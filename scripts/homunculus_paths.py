@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Homunculus Cross-OS Dynamic Workspace, Memory-Mode & Runtime Capability Resolver.
 
-Resolves Homunculus framework and target project paths generically across:
-  1. Linux   (Tier 1 Primary)
-  2. macOS   (Tier 2 Supported)
-  3. Windows (Tier 3 Supported)
+Resolves Homunculus framework and target project paths generically across
+Windows, macOS, and Linux.
 
 Requires ONLY Python 3.10+ standard library (zero third-party pip packages) and operates
 in both Zero-Install "Drop-In & Point" mode and Optional Installer mode.
@@ -29,7 +27,7 @@ VALID_CLIENTS = ("all", "agents_md", "antigravity", "claude_code", "claude_cowor
 
 
 def detect_os_tier(sys_platform: str | None = None) -> dict[str, Any]:
-    """Classify host operating system strictly in order: 1. Linux -> 2. macOS -> 3. Windows."""
+    """Classify host operating system across Windows, macOS, and Linux."""
     plat = (sys_platform or sys.platform).lower()
     if plat.startswith("linux"):
         return {
@@ -128,9 +126,14 @@ def resolve_workspace_config(
         git_root = _find_git_root(start)
         project_root = git_root if git_root is not None else start
 
-    # Resolve memory directory (relative to project_root unless configured otherwise)
-    rel_memory = raw_cfg.get("memory_dir", "memory")
-    memory_root = (project_root / rel_memory).resolve()
+    # Resolve memory directory: explicit HOMUNCULUS_MEMORY_ROOT env var -> .homunculus.json memory_dir -> ./memory
+    env_mem_root = os.environ.get("HOMUNCULUS_MEMORY_ROOT", "").strip()
+    if env_mem_root:
+        env_mem_path = Path(env_mem_root.replace("\\", "/")).expanduser()
+        memory_root = env_mem_path.resolve() if env_mem_path.is_absolute() else (project_root / env_mem_path).resolve()
+    else:
+        rel_memory = str(raw_cfg.get("memory_dir", "memory")).replace("\\", "/")
+        memory_root = (project_root / rel_memory).resolve()
 
     # Determine memory_mode: explicit config -> env var -> auto-detect .obsidian -> default 'headless'
     cfg_mode = str(raw_cfg.get("memory_mode", "")).strip().lower()
@@ -309,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
         cap = resolved["capabilities"]
         print(
             f"[PASS] Homunculus Path & Capability Resolver | "
-            f"OS: {os_meta['os_label']} (Tier {os_meta['priority_order']}) | "
+            f"OS: {os_meta['os_label']} | "
             f"Deployment: {resolved['deployment_mode']} | "
             f"Memory: {resolved['memory_mode']} | "
             f"Visual Studio: SVG-Ready | "

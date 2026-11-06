@@ -1,0 +1,49 @@
+{
+  "default_palette": "default_dark",
+  "palettes": {
+    "default_dark": {
+      "palette_id": "default_dark",
+      "palette_name": "Engineering Dark Slate",
+      "canvas_bg": "#0F141C",
+      "container_bg": "#151C28",
+      "container_bg_alt": "#18202E",
+      "card_bg_primary": "#1D2636",
+      "card_bg_secondary": "#232E42",
+      "card_bg_recessed": "#111722",
+      "structural_border": "#33435E",
+      "primary_accent": "#38BDF8",
+      "secondary_accent": "#A78BFA",
+      "tertiary_accent": "#94A3B8",
+      "pass_accent": "#34D399",
+      "warn_accent": "#FBBF24",
+      "alert_accent": "#F87171",
+      "text_bright": "#F8FAFC",
+      "text_primary": "#E2E8F0",
+      "text_muted": "#94A3B8",
+      "font_stack": "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      "mono_stack": "'JetBrains Mono', 'Fira Code', Consolas, monospace"
+    },
+    "default_light": {
+      "palette_id": "default_light",
+      "palette_name": "Clean Daylight Blueprint",
+      "canvas_bg": "#F8FAFC",
+      "container_bg": "#F1F5F9",
+      "container_bg_alt": "#E2E8F0",
+      "card_bg_primary": "#FFFFFF",
+      "card_bg_secondary": "#E2E8F0",
+      "card_bg_recessed": "#F8FAFC",
+      "structural_border": "#CBD5E1",
+      "primary_accent": "#0284C7",
+      "secondary_accent": "#7C3AED",
+      "tertiary_accent": "#475569",
+      "pass_accent": "#059669",
+      "warn_accent": "#D97706",
+      "alert_accent": "#DC2626",
+      "text_bright": "#0F172A",
+      "text_primary": "#1E293B",
+      "text_muted": "#64748B",
+      "font_stack": "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      "mono_stack": "'JetBrains Mono', 'Fira Code', Consolas, monospace"
+    }
+  }
+}

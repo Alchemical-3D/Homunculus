@@ -333,6 +333,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--repo",
+        "--root",
+        dest="repo",
         default=str(Path(__file__).resolve().parent.parent),
         help="Target repository directory to audit (default: Homunculus root).",
     )

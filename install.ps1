@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Homunculus Optional Setup Wrapper for Windows (Tier 3).
+    Homunculus Optional Setup Wrapper for Windows.
 .DESCRIPTION
     Optional non-admin workspace initializer for Homunculus on Windows.
     If PowerShell script execution is restricted by corporate IT policy, skip this script
@@ -10,6 +10,11 @@ param(
     [string]$Workspace = (Get-Location).Path,
     [ValidateSet("headless", "obsidian")]
     [string]$MemoryMode = "headless",
+    [ValidateSet("", "all", "agents_md", "agents-md", "antigravity", "claude_code", "claude-code", "claude_cowork", "claude-cowork", "cursor")]
+    [string]$Client = "all",
+    [switch]$NoAdapters,
+    [switch]$PreferCopy,
+    [switch]$InstallGitHooks,
     [switch]$DryRun,
     [switch]$Check
 )
@@ -29,6 +34,7 @@ if (Get-Command "python" -ErrorAction SilentlyContinue) {
 
 $AuditScript = Join-Path $ScriptDir "scripts\audit_portability.py"
 $PathsScript = Join-Path $ScriptDir "scripts\homunculus_paths.py"
+$AdaptersScript = Join-Path $ScriptDir "scripts\build_adapters.py"
 
 if ($Check) {
     & $PythonCmd $AuditScript --repo $ScriptDir
@@ -38,7 +44,7 @@ if ($Check) {
 }
 
 if ($DryRun) {
-    Write-Output "[DRY-RUN] Would initialize Homunculus in workspace: $Workspace (memory_mode=$MemoryMode)"
+    Write-Output "[DRY-RUN] Would initialize Homunculus in workspace: $Workspace (memory_mode=$MemoryMode, client=$Client)"
     & $PythonCmd $PathsScript --homunculus-root $ScriptDir --workspace $Workspace --check
     exit $LASTEXITCODE
 }
@@ -56,4 +62,19 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     --init-config `
     --memory-mode $MemoryMode `
     --check
-exit $LASTEXITCODE
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+if (-not $NoAdapters -and ($Client -ne "" -or $InstallGitHooks)) {
+    $NormalizedClient = if ($Client -ne "") { $Client.Replace("-", "_") } else { "all" }
+    $AdapterArgs = @("--homunculus-root", $ScriptDir, "--workspace", $Workspace, "--client", $NormalizedClient)
+    if ($PreferCopy -or $true) {
+        # Default to copy mode on Windows to avoid Developer Mode / symlink privilege prompts
+        $AdapterArgs += "--prefer-copy"
+    }
+    if ($InstallGitHooks) {
+        $AdapterArgs += "--install-git-hooks"
+    }
+    & $PythonCmd $AdaptersScript @AdapterArgs
+    exit $LASTEXITCODE
+}
+exit 0
