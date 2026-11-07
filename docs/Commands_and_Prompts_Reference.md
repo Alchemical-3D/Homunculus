@@ -24,7 +24,7 @@
 2. [Workspace Setup & Client Config Commands](#2-workspace-setup--client-config-commands)
 3. [Project Memory, Telemetry & Session Handoff Commands](#3-project-memory-telemetry--session-handoff-commands)
 4. [Fact-Checking, Hardware Inspection & Safe Sandbox Commands](#4-fact-checking-hardware-inspection--safe-sandbox-commands)
-5. [Skill Architect & Hygiene Commands](#5-skill-architect--hygiene-commands)
+5. [Skill Architect, Hygiene & Engineering Learning (`Brief+`) Commands](#5-skill-architect-hygiene--engineering-learning-brief-commands)
 6. [Data Privacy & Portability Check Commands](#6-data-privacy--portability-check-commands)
 7. [Diagram Studio, Doc Polisher & Voice Add-On Commands](#7-diagram-studio-doc-polisher--voice-add-on-commands)
 
@@ -41,6 +41,7 @@ Drop the `Homunculus/` folder into your project and paste any of these natural p
 | **Save Your Stopping Point Before a Break** | `"Save our current stopping point, verification status, and next-session discussion points to our project Session Handoff."` |
 | **Pick Up a Project After Days/Weeks Away** | `"Kickstart our project from memory, check if any files changed while I was away, and show our next steps."` |
 | **Fact-Check a Document, BOM, or Guide** | `"Check this document against our project source files to verify all numbers, units, and file references."` |
+| **Learn How `<X>` Impacts `<Y>` (`Brief+`)** | `"/teach-me about '<Subject X>' impact on '<Subject Y>'"` *(Runs in a throw-away subagent and saves a verified `Brief+` to `study_briefs/` without cluttering your active window.)* |
 | **Create or Audit Custom AI Skills** | `"Use Skill Architect to check if this new workflow overlaps our existing skills, or run a non-destructive hygiene check."` |
 | **Generate a Diagram in Your Brand Colors** | `"Render an SVG architecture diagram for this system using our custom color palette."` |
 | **Steer Background Subagent Speed vs. Depth** | Add **`[lite]`** (quick lookup), **`[fast]`** (standard parallel scan), or **`[deep]`** (thorough review) to the end of any prompt. |
@@ -79,21 +80,25 @@ Your AI runs `sync_memory.py` automatically when managing project notes, or you 
 
 | Argument / Flag | Default | What It Does |
 | :--- | :--- | :--- |
-| `--memory-root <PATH>` | `./memory` | Folder where your project memory notes live. |
-| `--init-memory` | `False` | Creates a fresh memory folder structure (`Projects/`, `Tasks/`, `Standards_and_Specs/`, `Templates/`, `Diagrams/`). |
+| `--memory-root <PATH>` *(or `--vault`)* | `./memory` | Folder where your project memory notes live. |
+| `--init-memory` *(or `--init-vault`)* | `False` | Creates a fresh memory folder structure (`Projects/`, `Tasks/`, `Standards_and_Specs/`, `Templates/`, `Diagrams/`). |
 | `--mode {headless,obsidian}` | `headless` | Sets standard Markdown mode (`headless`, default) or Obsidian Vault mode (`obsidian`). |
 | `--convert-mode {headless,obsidian}` | `None` | Switches an existing memory folder between standard Markdown and Obsidian mode anytime. |
 | `--init-project <NAME>` | `None` | Creates a new project hub folder (`<Name>.md`, hardware/software index, lessons learned, and `Quarantine/`). |
 | `--repo-path <PATH>` | `.` | Links the project hub to your code or hardware repository path. |
 | `--type {hardware,software,hybrid}` | `software` | Selects whether to track software details, hardware/CAD details, or both. |
 | `--entity <NAME>` | `Default_Entity` | Tags the project with an owner or client name so separate clients never mix. |
-| `--project <NAME>` | `None` | Selects which project to update, hand off, or resume. |
+| `--project <NAME>` | `None` | Selects which project to read, update, hand off, or resume. |
+| `--section <SECTION>` | `all` | Prints a targeted section (`all`, `concept`, `inventory`, `specs`, `hazards`, `architecture`, `tbd`, `tasks`, `lessons`, `handoff`, `hardware`, `software`) with inline task transclusion. |
 | `--sync-software` / `--sync-hardware` | `False` | Refreshes the project's software or hardware summary tables from your repo files. |
-| `--sync-tree` / `--check-stale` | `False` | Updates the project's file map (`--sync-tree`) or checks if repo files changed since the last update (`--check-stale`). |
+| `--sync-tree` / `--sync-trees` / `--check-stale` | `False` | Updates one project's file map (`--sync-tree --project <P>`), batch-updates all projects (`--sync-trees`), or checks for repo changes (`--check-stale`). |
 | `--save-handoff` | `False` | Saves your stopping point, blockers, and next-session discussion points (`--stopped-at`, `--next-steps`, `--discussion`, or `--handoff-file`). |
 | `--kickstart` | `False` | Loads your saved stopping point and checks if any repository files changed while you were away. |
 | `--create-project-template <NAME>` | `None` | Saves a reusable document template inside `Projects/<Project>/Templates/`. |
-| `--audit` | `False` | Checks all memory notes for broken links or accidental cross-client references. |
+| `--tasks` / `--umbrella <FILTER>` | `False` | Lists all open `- [ ]` tasks across `Tasks/*.md` (or filtered to a specific client/domain umbrella). |
+| `--tbd-ledger` | `False` | Scans all `Projects/<P>/<P>.md` hubs and prints a consolidated ledger of open `[TBD: ...]` and `[CONFLICT]` items. |
+| `--sync-visuals` / `--export-canvas` | `False` | Refreshes `README.md` project index, task rollups, Obsidian `.base`/`graph.json` views, and optional `.canvas` topology map (`--canvas-out-dir`). |
+| `--audit` *(or `--check`)* | `False` | Checks all memory notes for broken links or accidental cross-client references. |
 
 ```bash
 # 1. Initialize project memory and onboard a project:
@@ -142,11 +147,12 @@ python3 Homunculus/skills/engineering-sandbox/scripts/sandbox_runner.py \
 
 ---
 
-## 5. Skill Architect & Hygiene Commands
+## 5. Skill Architect, Hygiene & Engineering Learning (`Brief+`) Commands
 
 | Tool | Key Arguments & Options | What It Does |
 | :--- | :--- | :--- |
 | **`audit_skill_hygiene.py`** | `--check-new "<NAME>: <DESCRIPTION>"`, `--audit`, `--strict-structure`, `--target-skill <NAME>`, `--root <PATH>`, `--json` | **Mode 1 (`--check-new`)**: Checks if a new skill idea overlaps existing rules or skills.<br>**Mode 2 (`--audit`)**: Reviews existing skills for duplicate text, broken links, or context waste in non-destructive advisory mode. |
+| **`teach_brief.py`** | `--init-brief`, `--subject "<X>"`, `--impact-on "<Y>"`, `--slug "<SLUG>"`, `--domain {mechanical,electrical,firmware,cabling,software,hybrid}`, `--verify <BRIEF>`, `--auto-slug`, `--sources <PATH...>`, `--rename-clean <BRIEF>`, `--list`, `--promote <BRIEF>`, `--target {standards,project-doc,lessons-learned}` | Scaffolds (or single-call verifies + `--auto-slug` renames with whole-word smart naming), stamps `VRF-<12hex>` + aligned `┏━━ 🎓 TEACH-ME // BRIEF+ ... ━━┓` chat cards, lists, and optionally promotes multi-domain `Brief+` study briefs in `study_briefs/`. |
 
 ```bash
 # 1. Check if a new skill idea overlaps with skills you already have:
@@ -155,6 +161,10 @@ python3 Homunculus/skills/skill-architect/scripts/audit_skill_hygiene.py \
 
 # 2. Run a non-destructive hygiene check across your skills:
 python3 Homunculus/skills/skill-architect/scripts/audit_skill_hygiene.py --audit --strict-structure
+
+# 3. Scaffold and verify an on-the-fly Engineering Brief+ in study_briefs/:
+python3 Homunculus/skills/teach-me/scripts/teach_brief.py \
+  --init-brief --subject "TMC2209 Sense Resistor Dissipation" --impact-on "Stepper Motor Thermal Cutoff" --domain electrical --project "My_Project"
 ```
 
 ---

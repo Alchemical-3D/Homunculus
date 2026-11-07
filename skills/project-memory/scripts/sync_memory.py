@@ -8,8 +8,8 @@ Supported Operating Systems:
     Windows, macOS, and Linux (100% Python 3.10+ standard library; zero PyYAML/pip dependencies).
 
 Key Architectural Guarantees:
-    - Fixes Parent Flaw PF-01: Uses pure-stdlib YAML frontmatter parsing/serialization (zero `import yaml`).
-    - Fixes Parent Flaw PF-03: Scaffolds all memory notes from editable `Homunculus/templates/memory/*.md`.
+    - Pure-Stdlib Frontmatter Engine: Uses pure-stdlib YAML frontmatter parsing/serialization (zero `import yaml`).
+    - Editable Template Scaffolding: Scaffolds all memory notes from editable `Homunculus/templates/memory/*.md`.
     - Separate Domain Telemetry Functions:
         1. `sync_hardware_telemetry()` (`--sync-hardware`) -> `<Project>_Hardware.md`
         2. `sync_software_telemetry()` (`--sync-software`) -> `<Project>_Software.md`
@@ -35,8 +35,9 @@ from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 HOMUNCULUS_ROOT = SCRIPT_DIR.parents[2]
-if str(HOMUNCULUS_ROOT / "scripts") not in sys.path:
-    sys.path.insert(0, str(HOMUNCULUS_ROOT / "scripts"))
+for _p in (str(SCRIPT_DIR), str(HOMUNCULUS_ROOT / "scripts")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import homunculus_paths  # noqa: E402
 
@@ -77,28 +78,8 @@ def sanitize_entity_filename(entity: str) -> str:
 
 
 def parse_stdlib_frontmatter(text: str) -> tuple[dict[str, Any], str]:
-    """Parse simple YAML frontmatter using 100% Python stdlib (fixes PF-01)."""
-    match = FRONTMATTER_RE.match(text)
-    if not match:
-        return {}, text
-    raw_fm = match.group(1)
-    body = text[match.end() :]
-    meta: dict[str, Any] = {}
-    for line in raw_fm.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#") or ":" not in stripped:
-            continue
-        key, val = stripped.split(":", 1)
-        key = key.strip()
-        val = val.strip()
-        if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")):
-            val = val[1:-1]
-        if val.lower() == "true":
-            meta[key] = True
-        elif val.lower() == "false":
-            meta[key] = False
-        else:
-            meta[key] = val
+    """Parse simple YAML frontmatter using 100% Python stdlib."""
+    meta, body, _start_line = homunculus_paths.parse_frontmatter_full(text, coerce_bools=True)
     return meta, body
 
 
@@ -283,6 +264,119 @@ def build_repo_auto_tree(repo_path: Path, max_depth: int = 3, max_entries: int =
     return "\n".join(lines), digest
 
 
+ALLOWED_DOTFILES = frozenset({
+    ".gitignore",
+    ".gitattributes",
+    ".editorconfig",
+    ".npmrc",
+    ".cursorignore",
+    ".claudeignore",
+    ".geminiignore",
+    ".homunculus.json",
+})
+ALLOWED_DOTDIRS = frozenset({".github"})
+
+
+def build_ascii_directory_tree(
+    root_path: Path,
+    max_depth: int = 3,
+    max_entries: int = 180,
+    allowed_top_dirs: set[str] | None = None,
+    allowed_projects: set[str] | None = None,
+    allowed_task_files: set[str] | None = None,
+    allowed_directory_files: set[str] | None = None,
+) -> tuple[str, str]:
+    """
+    Render a box-header ASCII directory tree (`├──` / `└──`) matching the Homunculus Directory standard,
+    plus a deterministic 12-hex SHA-256 tree hash.
+    """
+    banner = "+------------------------------------------------------------+"
+    header = [
+        "```text",
+        banner,
+        "            --- DIRECTORY STRUCTURE ---",
+        banner,
+        "",
+        "./",
+    ]
+    if not root_path.is_dir():
+        header.append(f"└── [missing on disk: {root_path.name}]")
+        header.append(banner)
+        header.append("```")
+        return "\n".join(header), "MISSING"
+
+    flat_manifest: list[str] = []
+    entry_count = 0
+    truncated = False
+
+    def _walk_dir(cur_dir: Path, prefix: str, depth: int) -> None:
+        nonlocal entry_count, truncated
+        if truncated or depth > max_depth:
+            return
+        try:
+            raw_items = sorted(cur_dir.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            return
+
+        subdirs: list[Path] = []
+        files: list[Path] = []
+        rel_cur = cur_dir.relative_to(root_path)
+
+        for item in raw_items:
+            name = item.name
+            if item.is_dir():
+                if name in IGNORED_TREE_DIRS or name.startswith(".cache") or name == ".obsidian":
+                    continue
+                if name.startswith(".") and name not in ALLOWED_DOTDIRS:
+                    continue
+                if depth == 0 and allowed_top_dirs is not None and name not in allowed_top_dirs:
+                    continue
+                if depth == 1 and rel_cur.as_posix() == "Projects" and allowed_projects is not None:
+                    if name not in allowed_projects:
+                        continue
+                subdirs.append(item)
+            elif item.is_file():
+                if name.startswith(".") and name not in ALLOWED_DOTFILES:
+                    continue
+                if depth == 1 and rel_cur.as_posix() == "Projects" and name.endswith(".base"):
+                    continue
+                if depth == 1 and rel_cur.as_posix() == "Tasks" and allowed_task_files is not None:
+                    if name not in allowed_task_files:
+                        continue
+                if depth == 1 and rel_cur.as_posix() == "Directory" and allowed_directory_files is not None:
+                    if name not in allowed_directory_files:
+                        continue
+                files.append(item)
+
+        entries: list[tuple[str, Path | None]] = [(f"{d.name}/", d) for d in subdirs]
+        if depth == 0 and (cur_dir / ".git").exists():
+            entries.append((".git/ (excluded)", None))
+        entries.extend((f.name, None) for f in files)
+
+        for idx, (label, dir_obj) in enumerate(entries):
+            if entry_count >= max_entries:
+                truncated = True
+                header.append(f"{prefix}└── ... (truncated at {max_entries} entries)")
+                return
+            is_last = idx == len(entries) - 1
+            connector = "└── " if is_last else "├── "
+            header.append(f"{prefix}{connector}{label}")
+            rel_entry = (rel_cur / label.rstrip("/")).as_posix() if str(rel_cur) != "." else label
+            flat_manifest.append(rel_entry)
+            entry_count += 1
+            if dir_obj is not None and depth < max_depth:
+                child_prefix = prefix + ("    " if is_last else "│   ")
+                _walk_dir(dir_obj, child_prefix, depth + 1)
+                if truncated:
+                    return
+
+    _walk_dir(root_path, "", 0)
+    header.append(banner)
+    header.append("```")
+    digest = hashlib.sha256("\n".join(flat_manifest).encode("utf-8")).hexdigest()[:12]
+    return "\n".join(header), digest
+
+
 def init_memory_root(
     memory_root: Path,
     mode: str = "headless",
@@ -291,7 +385,7 @@ def init_memory_root(
 ) -> dict[str, Any]:
     """Scaffold a Dual-Mode (`headless` or `obsidian`) memory root directory."""
     memory_root = memory_root.resolve()
-    for subdir in ("Projects", "Tasks", "Standards_and_Specs", "Templates", "Diagrams"):
+    for subdir in ("Directory", "Projects", "Tasks", "Standards_and_Specs", "Templates", "Diagrams"):
         (memory_root / subdir).mkdir(parents=True, exist_ok=True)
 
     # Copy canonical templates from Homunculus/templates/memory/ into <memory_root>/Templates/
@@ -318,6 +412,7 @@ def init_memory_root(
     if not standards_path.exists():
         standards_path.write_text(render_template("Global_Standards_Index.md", ctx, memory_root), encoding="utf-8")
 
+    sync_directory_trees(memory_root)
     if mode == "obsidian":
         _write_obsidian_extras(memory_root)
 
@@ -330,26 +425,344 @@ def init_memory_root(
     }
 
 
+def _hex_to_obsidian_rgb(hex_code: str) -> int:
+    return int(hex_code.lstrip("#"), 16)
+
+
+def _detect_memory_mode(memory_root: Path) -> str:
+    readme_path = memory_root / "README.md"
+    if readme_path.is_file():
+        fm, _ = parse_stdlib_frontmatter(readme_path.read_text(encoding="utf-8", errors="ignore"))
+        mode_val = str(fm.get("memory_mode", "")).strip().lower()
+        if mode_val in ("headless", "obsidian"):
+            return mode_val
+    if (memory_root / ".obsidian").is_dir() or (memory_root / "Projects" / "Projects_Directory.base").is_file():
+        return "obsidian"
+    return "headless"
+
+
+def sync_obsidian_visual_brain(
+    memory_root: Path,
+    export_canvas: bool = False,
+    canvas_out_dir: Path | None = None,
+) -> dict[str, Any]:
+    """
+    Dynamic Obsidian Visual-Brain Generator (`--sync-visuals` in `obsidian` mode & `--export-canvas`):
+    100% dynamically discovers indexed entities, project hubs, telemetry manifests, and task umbrellas to build:
+      1. `Projects/Projects_Directory.base` (with dynamic per-entity filtered views + universal portfolio views)
+      2. `.obsidian/graph.json` semantic colorGroups (preserving existing user physics/zoom settings)
+      3. `Diagrams/Project_Ecosystem_Map.canvas` (JSON Canvas 1.0 topology grouped by entity with zero cross-entity edges)
+    """
+    memory_root = memory_root.resolve()
+    projects_dir = memory_root / "Projects"
+    projects_dir.mkdir(parents=True, exist_ok=True)
+    written_files: list[str] = []
+
+    # Discover all indexed project hubs grouped by entity
+    entities_map: dict[str, list[dict[str, Any]]] = {}
+    for hub in sorted(projects_dir.glob("*/*.md")):
+        if hub.stem != hub.parent.name:
+            continue
+        text = hub.read_text(encoding="utf-8", errors="ignore")
+        fm, _ = parse_stdlib_frontmatter(text)
+        proj = hub.stem
+        ent = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+        comp = str(fm.get("compartment", "private")).strip()
+        ptype = str(fm.get("project_type", "software")).strip()
+        worktree = str(fm.get("checkpoint_worktree", fm.get("status", "clean"))).strip()
+        has_tbd = bool(re.search(r"\[(?:TBD|CONFLICT)", text, re.IGNORECASE))
+        has_hw = (hub.parent / f"{proj}_Hardware.md").is_file()
+        has_sw = (hub.parent / f"{proj}_Software.md").is_file()
+        entities_map.setdefault(ent, []).append({
+            "project": proj,
+            "entity": ent,
+            "compartment": comp,
+            "project_type": ptype,
+            "worktree": worktree,
+            "has_tbd": has_tbd,
+            "has_hw": has_hw,
+            "has_sw": has_sw,
+            "rel_hub": f"Projects/{proj}/{proj}.md",
+        })
+
+    # 1. Generate dynamic `Projects/Projects_Directory.base`
+    base_lines = [
+        "# Auto-generated by Homunculus sync_memory.py (Dual-Mode Obsidian Visual-Brain)",
+        "filters:",
+        "  and:",
+        '    - file.inFolder("Projects")',
+        '    - file.ext == "md"',
+        '    - "project != null"',
+        "",
+        "properties:",
+        "  file.name:",
+        '    displayName: "Project Dossier"',
+        "  note.entity:",
+        '    displayName: "Entity"',
+        "  note.compartment:",
+        '    displayName: "Compartment"',
+        "  note.project_type:",
+        '    displayName: "Archetype"',
+        "  note.status:",
+        '    displayName: "Status"',
+        "  note.repo_head_sha:",
+        '    displayName: "HEAD SHA"',
+        "  note.checkpoint_worktree:",
+        '    displayName: "Worktree State"',
+        "  note.last_synced:",
+        '    displayName: "Last Synced"',
+        "  note.local_path:",
+        '    displayName: "Repository Path"',
+        "",
+        "views:",
+        "  - type: table",
+        '    name: "All Indexed Projects"',
+        "    order:",
+        "      - file.name",
+        "      - note.entity",
+        "      - note.compartment",
+        "      - note.project_type",
+        "      - note.status",
+        "      - note.repo_head_sha",
+        "      - note.checkpoint_worktree",
+        "      - note.last_synced",
+        "      - note.local_path",
+    ]
+    for ent_name in sorted(entities_map.keys()):
+        base_lines.extend([
+            "  - type: table",
+            f'    name: "Entity: {ent_name}"',
+            "    filters:",
+            "      and:",
+            f"        - 'entity == \"{ent_name}\"'",
+            "    order:",
+            "      - file.name",
+            "      - note.compartment",
+            "      - note.project_type",
+            "      - note.status",
+            "      - note.repo_head_sha",
+            "      - note.checkpoint_worktree",
+            "      - note.local_path",
+        ])
+    base_lines.extend([
+        "  - type: cards",
+        '    name: "Session Handoff & Checkpoint Cards"',
+        "    order:",
+        "      - file.name",
+        "      - note.entity",
+        "      - note.compartment",
+        "      - note.repo_head_sha",
+        "      - note.checkpoint_worktree",
+    ])
+    projects_base = projects_dir / "Projects_Directory.base"
+    projects_base.write_text("\n".join(base_lines) + "\n", encoding="utf-8")
+    written_files.append(str(projects_base))
+
+    # 2. Update `.obsidian/graph.json` semantic colorGroups if `.obsidian/` exists or in obsidian mode
+    obs_dir = memory_root / ".obsidian"
+    obs_dir.mkdir(parents=True, exist_ok=True)
+    graph_path = obs_dir / "graph.json"
+    color_groups: list[dict[str, Any]] = [
+        {"query": 'path:"Directory"', "color": {"a": 1, "rgb": _hex_to_obsidian_rgb("#03A6D9")}},
+        {"query": 'path:"Tasks"', "color": {"a": 1, "rgb": _hex_to_obsidian_rgb("#FE8019")}},
+        {"query": "file:_Hardware", "color": {"a": 1, "rgb": _hex_to_obsidian_rgb("#8EC07C")}},
+        {"query": "file:_Software", "color": {"a": 1, "rgb": _hex_to_obsidian_rgb("#83A598")}},
+        {"query": "file:_Lessons_Learned", "color": {"a": 1, "rgb": _hex_to_obsidian_rgb("#D3869B")}},
+        {"query": 'path:"Quarantine"', "color": {"a": 1, "rgb": _hex_to_obsidian_rgb("#FB4934")}},
+        {"query": 'path:"Standards_and_Specs"', "color": {"a": 1, "rgb": _hex_to_obsidian_rgb("#FABD2F")}},
+        {"query": 'path:"Templates"', "color": {"a": 1, "rgb": _hex_to_obsidian_rgb("#B8BB26")}},
+    ]
+    entity_palette = ("#FF3985", "#03A6D9", "#B8BB26", "#D3869B", "#83A598", "#FABD2F")
+    for idx, ent_name in enumerate(sorted(entities_map.keys())):
+        hex_col = entity_palette[idx % len(entity_palette)]
+        color_groups.append(
+            {"query": f'["entity":"{ent_name}"]', "color": {"a": 1, "rgb": _hex_to_obsidian_rgb(hex_col)}}
+        )
+    color_groups.append({"query": 'path:"Projects"', "color": {"a": 1, "rgb": _hex_to_obsidian_rgb("#FF3985")}})
+
+    gdata: dict[str, Any] = {}
+    if graph_path.is_file():
+        try:
+            gdata = json.loads(graph_path.read_text(encoding="utf-8"))
+        except Exception:
+            gdata = {}
+    gdata["colorGroups"] = color_groups
+    gdata["collapse-color-groups"] = False
+    graph_path.write_text(json.dumps(gdata, indent=2) + "\n", encoding="utf-8")
+    written_files.append(str(graph_path))
+
+    # 3. Optional JSON Canvas 1.0 Topology Map (`--export-canvas`)
+    canvas_path_str = ""
+    if export_canvas or canvas_out_dir is not None:
+        out_dir = canvas_out_dir.resolve() if canvas_out_dir is not None else (memory_root / "Diagrams")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        canvas_file = out_dir / "Project_Ecosystem_Map.canvas"
+
+        nodes: list[dict[str, Any]] = [
+            {
+                "id": "nd-root-readme",
+                "type": "file",
+                "file": "README.md",
+                "x": 0,
+                "y": -380,
+                "width": 520,
+                "height": 240,
+                "color": "#FABD2F",
+            },
+            {
+                "id": "nd-projects-base",
+                "type": "file",
+                "file": "Projects/Projects_Directory.base",
+                "x": 580,
+                "y": -380,
+                "width": 480,
+                "height": 240,
+                "color": "#8EC07C",
+            },
+        ]
+        edges: list[dict[str, Any]] = []
+
+        cur_y = -60
+        for e_idx, ent_name in enumerate(sorted(entities_map.keys())):
+            projs = entities_map[ent_name]
+            ent_safe = sanitize_entity_filename(ent_name)
+            ent_color = entity_palette[e_idx % len(entity_palette)]
+            cols = max(1, min(4, len(projs)))
+            rows_cnt = (len(projs) + cols - 1) // cols
+            grp_width = max(620, cols * 440 + 420)
+            grp_height = max(420, rows_cnt * 460 + 100)
+            grp_id = f"grp-entity-{ent_safe.lower()}"
+
+            nodes.append({
+                "id": grp_id,
+                "type": "group",
+                "label": f"Entity Compartment: {ent_name} ({len(projs)} Projects — Zero Cross-Entity Links)",
+                "x": -60,
+                "y": cur_y,
+                "width": grp_width,
+                "height": grp_height,
+                "color": ent_color,
+            })
+
+            umb_rel = f"Tasks/{ent_safe}_Tasks.md"
+            umb_id = f"nd-tasks-{ent_safe.lower()}"
+            if (memory_root / umb_rel).is_file():
+                nodes.append({
+                    "id": umb_id,
+                    "type": "file",
+                    "file": umb_rel,
+                    "x": -20,
+                    "y": cur_y + 50,
+                    "width": 340,
+                    "height": 320,
+                    "color": "#FE8019",
+                })
+
+            for p_idx, p_info in enumerate(projs):
+                col = p_idx % cols
+                row = p_idx // cols
+                px = 360 + col * 430
+                py = cur_y + 50 + row * 440
+                pname = p_info["project"]
+                pid = f"nd-proj-{pname.lower()}"
+
+                # Health color: orange if dirty, yellow if open TBD, green if clean
+                wt_low = p_info["worktree"].lower()
+                if "dirty" in wt_low:
+                    p_color = "#FE8019"
+                elif p_info["has_tbd"]:
+                    p_color = "#FABD2F"
+                else:
+                    p_color = "#8EC07C"
+
+                nodes.append({
+                    "id": pid,
+                    "type": "file",
+                    "file": p_info["rel_hub"],
+                    "x": px,
+                    "y": py,
+                    "width": 380,
+                    "height": 220,
+                    "color": p_color,
+                })
+
+                if (memory_root / umb_rel).is_file():
+                    edges.append({
+                        "id": f"ed-task-{pname.lower()}",
+                        "fromNode": umb_id,
+                        "fromSide": "right",
+                        "toNode": pid,
+                        "toSide": "left",
+                        "toEnd": "arrow",
+                        "label": "Single-Writer Tasks",
+                        "color": "#FE8019",
+                    })
+
+                if p_info["has_hw"]:
+                    hw_id = f"nd-hw-{pname.lower()}"
+                    nodes.append({
+                        "id": hw_id,
+                        "type": "file",
+                        "file": f"Projects/{pname}/{pname}_Hardware.md",
+                        "x": px,
+                        "y": py + 240,
+                        "width": 380,
+                        "height": 150,
+                        "color": "#8EC07C",
+                    })
+                    edges.append({
+                        "id": f"ed-hw-{pname.lower()}",
+                        "fromNode": hw_id,
+                        "fromSide": "top",
+                        "toNode": pid,
+                        "toSide": "bottom",
+                        "toEnd": "arrow",
+                        "label": "CAD / CFG Telemetry",
+                        "color": "#8EC07C",
+                    })
+                elif p_info["has_sw"]:
+                    sw_id = f"nd-sw-{pname.lower()}"
+                    nodes.append({
+                        "id": sw_id,
+                        "type": "file",
+                        "file": f"Projects/{pname}/{pname}_Software.md",
+                        "x": px,
+                        "y": py + 240,
+                        "width": 380,
+                        "height": 150,
+                        "color": "#83A598",
+                    })
+                    edges.append({
+                        "id": f"ed-sw-{pname.lower()}",
+                        "fromNode": sw_id,
+                        "fromSide": "top",
+                        "toNode": pid,
+                        "toSide": "bottom",
+                        "toEnd": "arrow",
+                        "label": "Software Telemetry",
+                        "color": "#83A598",
+                    })
+
+            cur_y += grp_height + 80
+
+        canvas_payload = {"nodes": nodes, "edges": edges}
+        canvas_file.write_text(json.dumps(canvas_payload, indent=2) + "\n", encoding="utf-8")
+        canvas_path_str = str(canvas_file)
+        written_files.append(canvas_path_str)
+
+    return {
+        "status": "PASS",
+        "entities_indexed": len(entities_map),
+        "projects_indexed": sum(len(v) for v in entities_map.values()),
+        "canvas_file": canvas_path_str,
+        "written_files": written_files,
+    }
+
+
 def _write_obsidian_extras(memory_root: Path) -> list[str]:
-    """Create optional Obsidian `.base` view files when operating in `obsidian` vault mode."""
-    projects_base = memory_root / "Projects" / "Projects_Directory.base"
-    base_content = (
-        "filters:\n"
-        '  and:\n'
-        '    - file.inFolder("Projects")\n'
-        '    - file.ext == "md"\n'
-        "views:\n"
-        "  - type: table\n"
-        "    name: All Indexed Projects\n"
-        "    order:\n"
-        "      - file.name\n"
-        "      - entity\n"
-        "      - compartment\n"
-        "      - project_type\n"
-        "      - status\n"
-    )
-    projects_base.write_text(base_content, encoding="utf-8")
-    return [str(projects_base)]
+    """Create or refresh Obsidian `.base` and `.obsidian/graph.json` files when operating in `obsidian` vault mode."""
+    res = sync_obsidian_visual_brain(memory_root, export_canvas=False)
+    return res["written_files"]
 
 
 def convert_memory_mode(memory_root: Path, target_mode: str) -> dict[str, Any]:
@@ -494,6 +907,7 @@ def init_project(
 
     sync_task_rollups(memory_root)
     sync_root_project_index(memory_root)
+    sync_directory_trees(memory_root)
 
     return {
         "status": "PASS",
@@ -509,10 +923,32 @@ def init_project(
 
 
 def _resolve_project_repo(memory_root: Path, project_name: str, repo_override: Path | None = None) -> tuple[Path, Path, dict[str, Any]]:
-    """Return (hub_path, repo_dir, frontmatter_dict) for a project."""
+    """Return (hub_path, repo_dir, frontmatter_dict) for a project (supports case-insensitive / substring match)."""
     hub_path = memory_root / "Projects" / project_name / f"{project_name}.md"
     if not hub_path.is_file():
-        raise FileNotFoundError(f"Project hub dossier not found: {hub_path}")
+        projects_dir = memory_root / "Projects"
+        q_low = project_name.strip().lower()
+        matched_hub: Path | None = None
+        if projects_dir.is_dir():
+            for cand_hub in sorted(projects_dir.glob("*/*.md")):
+                if cand_hub.stem != cand_hub.parent.name:
+                    continue
+                if cand_hub.stem.lower() == q_low:
+                    matched_hub = cand_hub
+                    break
+            if matched_hub is None:
+                for cand_hub in sorted(projects_dir.glob("*/*.md")):
+                    if cand_hub.stem != cand_hub.parent.name:
+                        continue
+                    fm_c, _ = parse_stdlib_frontmatter(cand_hub.read_text(encoding="utf-8", errors="ignore"))
+                    proj_c = str(fm_c.get("project", "")).lower()
+                    if q_low in cand_hub.stem.lower() or (proj_c and q_low in proj_c):
+                        matched_hub = cand_hub
+                        break
+        if matched_hub is not None:
+            hub_path = matched_hub
+        else:
+            raise FileNotFoundError(f"Project hub dossier not found: {hub_path}")
     fm, _ = parse_stdlib_frontmatter(hub_path.read_text(encoding="utf-8"))
     if repo_override is not None:
         return hub_path, repo_override.resolve(), fm
@@ -526,11 +962,271 @@ def _resolve_project_repo(memory_root: Path, project_name: str, repo_override: P
     return hub_path, hub_path.parent, fm
 
 
+SECTION_QUERY_CHOICES = (
+    "all",
+    "concept",
+    "root",
+    "inventory",
+    "specs",
+    "hazards",
+    "architecture",
+    "tbd",
+    "tasks",
+    "lessons",
+    "handoff",
+    "hardware",
+    "software",
+)
+
+SECTION_HEADING_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "concept": ("concept", "design philosophy", "executive architecture"),
+    "root": ("concept", "design philosophy", "executive architecture"),
+    "inventory": ("repository", "file inventory", "repository file tree", "auto-tree"),
+    "specs": ("verified specs", "cots", "print matrix", "locked specifications", "key parameters"),
+    "hazards": ("paramount assembly", "hazards", "mechanical \"whys\"", "critical"),
+    "architecture": ("architectural decisions", "kinematic", "companion", "executive architecture"),
+    "tbd": ("provenance status", "open [tbd]", "[conflict] ledger", "quarantine zone"),
+    "tasks": ("active tasks", "task umbrella"),
+    "handoff": ("session handoff", "kickstart", "session-handoff"),
+}
+
+
+def _extract_markdown_sections(text: str) -> list[tuple[int, str, str]]:
+    """Return list of (heading_level, raw_heading_title, section_markdown_including_children)."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    in_fm = False
+    in_code = False
+    headings: list[tuple[int, int, str]] = []
+    for idx, ln in enumerate(lines):
+        s = ln.strip()
+        if idx == 0 and s == "---":
+            in_fm = True
+            continue
+        if in_fm:
+            if s == "---":
+                in_fm = False
+            continue
+        if s.startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code:
+            continue
+        m = re.match(r"^(#{1,6})[ \t]+(.+?)[ \t]*$", ln)
+        if m:
+            headings.append((idx, len(m.group(1)), m.group(2).strip()))
+
+    sections: list[tuple[int, str, str]] = []
+    for i, (start_idx, lvl, raw_h) in enumerate(headings):
+        end_idx = len(lines)
+        for next_idx, next_lvl, _ in headings[i + 1 :]:
+            if next_lvl <= lvl:
+                end_idx = next_idx
+                break
+        body = "\n".join(lines[start_idx:end_idx]).rstrip()
+        sections.append((lvl, raw_h, body))
+    return sections
+
+
+def _extract_project_tasks_from_umbrella(memory_root: Path, hub_path: Path, fm: dict[str, Any], project_name: str) -> tuple[str, str]:
+    """Locate the owning task umbrella and extract the section matching `project_name`."""
+    umbrella_rel = str(fm.get("task_umbrella", "")).strip().replace("\\", "/")
+    task_path: Path | None = None
+    if umbrella_rel:
+        cand = (hub_path.parent / umbrella_rel.split("#", 1)[0]).resolve()
+        if cand.is_file():
+            task_path = cand
+    if task_path is None:
+        entity = str(fm.get("entity", "Default_Entity"))
+        ent_safe = sanitize_entity_filename(entity)
+        cand = memory_root / "Tasks" / f"{ent_safe}_Tasks.md"
+        if cand.is_file():
+            task_path = cand
+    if task_path is None or not task_path.is_file():
+        return "", ""
+
+    rel_task = task_path.relative_to(memory_root).as_posix()
+    t_text = task_path.read_text(encoding="utf-8", errors="ignore")
+    t_sections = _extract_markdown_sections(t_text)
+    p_low = project_name.lower()
+    for lvl, raw_h, body in t_sections:
+        if lvl in (2, 3):
+            clean_h = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", raw_h).replace("`", "").strip().lower()
+            if p_low == clean_h or p_low in clean_h:
+                return rel_task, body
+    return rel_task, ""
+
+
+def query_project_section(
+    memory_root: Path,
+    project_name: str,
+    section: str = "all",
+    repo_override: Path | None = None,
+) -> dict[str, Any]:
+    """
+    Targeted Memory Dossier & Section Reader (`--project <Name> --section <Section>`):
+    Reads a project hub dossier or companion note (`lessons`, `hardware`, `software`) and expands
+    transcluded `Tasks/<Entity>_Tasks.md#<Project>` items inline in a single read-only call.
+    """
+    memory_root = memory_root.resolve()
+    hub_path, _repo_dir, fm = _resolve_project_repo(memory_root, project_name, repo_override)
+    canonical_proj = hub_path.stem
+    proj_dir = hub_path.parent
+    rel_hub = hub_path.relative_to(memory_root).as_posix()
+    sec_norm = section.strip().lower().replace("-", "_")
+    if sec_norm not in SECTION_QUERY_CHOICES:
+        raise ValueError(f"Unsupported --section '{section}'. Choose from: {', '.join(SECTION_QUERY_CHOICES)}")
+
+    # Companion file sections: lessons, hardware, software
+    companion_map = {
+        "lessons": (proj_dir / f"{canonical_proj}_Lessons_Learned.md", "Project Lessons Learned"),
+        "hardware": (proj_dir / f"{canonical_proj}_Hardware.md", "Project Hardware Telemetry"),
+        "software": (proj_dir / f"{canonical_proj}_Software.md", "Project Software Telemetry"),
+    }
+    if sec_norm in companion_map:
+        comp_path, label = companion_map[sec_norm]
+        if not comp_path.is_file():
+            return {
+                "status": "FAIL",
+                "project": canonical_proj,
+                "section": sec_norm,
+                "source_file": comp_path.relative_to(memory_root).as_posix(),
+                "header": f"[WARN] No companion `{comp_path.name}` found in `Projects/{canonical_proj}/`.",
+                "content": "",
+            }
+        rel_comp = comp_path.relative_to(memory_root).as_posix()
+        comp_text = comp_path.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip()
+        return {
+            "status": "PASS",
+            "project": canonical_proj,
+            "entity": str(fm.get("entity", "Default_Entity")),
+            "compartment": str(fm.get("compartment", "private")),
+            "section": sec_norm,
+            "source_file": rel_comp,
+            "header": f"=== {label}: {rel_comp} ===",
+            "content": comp_text,
+        }
+
+    raw_text = hub_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    rel_task, task_body = _extract_project_tasks_from_umbrella(memory_root, hub_path, fm, canonical_proj)
+
+    # Inline-expand Active Task Queue transclusion pointer when present
+    expanded_text = raw_text
+    if task_body:
+        transcluded_block = f"<!-- Transcluded from {rel_task}#{canonical_proj} -->\n{task_body}"
+        if "> **Active Task Queue**:" in expanded_text:
+            expanded_text = re.sub(
+                r"(> \*\*Active Task Queue\*\*:[^\n]*)",
+                lambda m: f"{m.group(1)}\n\n{transcluded_block}",
+                expanded_text,
+                count=1,
+            )
+        elif "## 🎯 Active Tasks" not in expanded_text:
+            expanded_text = expanded_text.rstrip() + f"\n\n## Active Tasks (Transcluded from `{rel_task}`)\n\n{transcluded_block}\n"
+
+    if sec_norm == "all":
+        return {
+            "status": "PASS",
+            "project": canonical_proj,
+            "entity": str(fm.get("entity", "Default_Entity")),
+            "compartment": str(fm.get("compartment", "private")),
+            "section": "all",
+            "source_file": rel_hub,
+            "header": f"=== Dossier: {rel_hub} (Transclusions Expanded Inline) ===",
+            "content": expanded_text.rstrip(),
+        }
+
+    if sec_norm == "tasks":
+        if task_body:
+            return {
+                "status": "PASS",
+                "project": canonical_proj,
+                "entity": str(fm.get("entity", "Default_Entity")),
+                "compartment": str(fm.get("compartment", "private")),
+                "section": "tasks",
+                "source_file": f"{rel_task}#{canonical_proj}",
+                "header": f"=== Dossier Section [tasks]: {rel_task}#{canonical_proj} ===",
+                "content": task_body,
+            }
+
+    sections = _extract_markdown_sections(expanded_text)
+    kws = SECTION_HEADING_KEYWORDS.get(sec_norm, (sec_norm,))
+    matched_blocks = [
+        body for lvl, raw_h, body in sections if lvl == 2 and any(k in raw_h.lower() for k in kws)
+    ]
+
+    # Fallback to explicit marker blocks for handoff, inventory, or tbd if heading wording differs
+    if not matched_blocks:
+        if sec_norm == "handoff":
+            blk = extract_marker_block(expanded_text, "SESSION-HANDOFF")
+            if blk:
+                matched_blocks.append(blk)
+        elif sec_norm == "inventory":
+            blk = extract_marker_block(expanded_text, "AUTO-TREE")
+            if blk:
+                matched_blocks.append(blk)
+        elif sec_norm == "tbd":
+            blk = extract_marker_block(expanded_text, "QUARANTINE-ZONE")
+            if blk:
+                matched_blocks.append(blk)
+
+    if not matched_blocks:
+        return {
+            "status": "FAIL",
+            "project": canonical_proj,
+            "entity": str(fm.get("entity", "Default_Entity")),
+            "compartment": str(fm.get("compartment", "private")),
+            "section": sec_norm,
+            "source_file": rel_hub,
+            "header": f"[WARN] No section matching '{sec_norm}' in {rel_hub}",
+            "content": "",
+        }
+
+    return {
+        "status": "PASS",
+        "project": canonical_proj,
+        "entity": str(fm.get("entity", "Default_Entity")),
+        "compartment": str(fm.get("compartment", "private")),
+        "section": sec_norm,
+        "source_file": rel_hub,
+        "header": f"=== Dossier Section [{sec_norm}]: {rel_hub} ===",
+        "content": "\n\n".join(matched_blocks),
+    }
+
+
 # ============================================================================
 # Function 1 of 2: Dedicated Hardware Telemetry (`sync_hardware_telemetry`)
 # ============================================================================
+def _detect_step_unit_scale(
+    text: str,
+    xs: list[float],
+    ys: list[float],
+    zs: list[float],
+) -> float:
+    """Detect STEP file coordinate unit scale factor to millimeters (1.0=mm, 1000.0=m, 10.0=cm, 25.4=inch)."""
+    if re.search(r"SI_UNIT\s*\(\s*\$\s*,\s*\.METRE\.\s*\)", text, re.IGNORECASE):
+        return 1000.0
+    if re.search(r"SI_UNIT\s*\(\s*\.CENTI\.\s*,\s*\.METRE\.\s*\)", text, re.IGNORECASE):
+        return 10.0
+    if re.search(r"CONVERSION_BASED_UNIT\s*\(\s*'INCH'", text, re.IGNORECASE):
+        return 25.4
+    if re.search(r"SI_UNIT\s*\(\s*\.MILLI\.\s*,\s*\.METRE\.\s*\)", text, re.IGNORECASE):
+        return 1.0
+    if xs and ys and zs:
+        max_abs = max(max(abs(v) for v in xs), max(abs(v) for v in ys), max(abs(v) for v in zs))
+        span = max(max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs))
+        if 0.0 < max_abs <= 1.5 and 0.0 < span <= 1.5:
+            return 1000.0
+    return 1.0
+
+
+STEP_CYL_SURF_RE = re.compile(
+    r"CYLINDRICAL_SURFACE\s*\(\s*'[^']*'\s*,\s*#\d+\s*,\s*([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*\)",
+    re.IGNORECASE,
+)
+
+
 def _parse_step_metrics(step_file: Path) -> tuple[str, str]:
-    """Extract bounding box (X x Y x Z mm) and cylindrical bore diameters from an ASCII STEP file."""
+    """Extract unit-scaled bounding box (X x Y x Z mm) and cylindrical bore diameters from an ASCII STEP file."""
     text = step_file.read_text(encoding="utf-8", errors="ignore")
     xs: list[float] = []
     ys: list[float] = []
@@ -542,20 +1238,23 @@ def _parse_step_metrics(step_file: Path) -> tuple[str, str]:
             zs.append(float(m.group(3)))
         except ValueError:
             continue
+    unit_scale = _detect_step_unit_scale(text, xs, ys, zs)
     if xs and ys and zs:
-        dx = max(xs) - min(xs)
-        dy = max(ys) - min(ys)
-        dz = max(zs) - min(zs)
+        dx = (max(xs) - min(xs)) * unit_scale
+        dy = (max(ys) - min(ys)) * unit_scale
+        dz = (max(zs) - min(zs)) * unit_scale
         bbox = f"`{dx:.2f} x {dy:.2f} x {dz:.2f} mm`"
     else:
         bbox = "`[TBD: step_bbox]`"
 
     diameters: set[str] = set()
-    for cm in STEP_CIRCLE_RADIUS_RE.finditer(text):
+    cyl_matches = list(STEP_CYL_SURF_RE.finditer(text))
+    radius_matches = cyl_matches if cyl_matches else list(STEP_CIRCLE_RADIUS_RE.finditer(text))
+    for cm in radius_matches:
         try:
-            r = float(cm.group(1))
-            if 0.25 <= r <= 50.0:
-                diameters.add(f"Ø{r * 2.0:.2f}mm")
+            r_mm = float(cm.group(1)) * unit_scale
+            if 0.25 <= r_mm <= 50.0:
+                diameters.add(f"Ø{r_mm * 2.0:.2f}mm")
         except ValueError:
             continue
     bores = ", ".join(sorted(diameters)[:6]) if diameters else "—"
@@ -604,6 +1303,38 @@ def sync_hardware_telemetry(
     hub_path, repo_dir, fm = _resolve_project_repo(memory_root, project_name, repo_override)
     proj_dir = hub_path.parent
     hw_path = proj_dir / f"{project_name}_Hardware.md"
+    inspect_hw_script = HOMUNCULUS_ROOT / "skills" / "subagent-orchestrator" / "scripts" / "inspect_hardware_ecosystem.py"
+    if (
+        hw_path.is_file()
+        and inspect_hw_script.is_file()
+        and "# 📐 Hardware & CAD Telemetry Manifest:" in hw_path.read_text(encoding="utf-8", errors="ignore")
+    ):
+        cmd = [
+            sys.executable,
+            str(inspect_hw_script),
+            "--memory-root",
+            str(memory_root),
+            "--project",
+            project_name,
+            "--repo",
+            str(repo_dir),
+            "--sync-manifest",
+        ]
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if proc.returncode == 0:
+            hw_fm = parse_stdlib_frontmatter(hw_path.read_text(encoding="utf-8", errors="ignore"))[0]
+            cad_c = int(hw_fm.get("step_count", 0) or 0) + int(hw_fm.get("stl_count", 0) or 0)
+            cfg_c = int(hw_fm.get("firmware_count", 0) or 0)
+            return {
+                "status": "PASS",
+                "telemetry_domain": "hardware",
+                "project": project_name,
+                "hardware_note": str(hw_path),
+                "cad_files_indexed": cad_c,
+                "cfg_files_indexed": cfg_c,
+                "inventory_sha256": str(hw_fm.get("inventory_sha256", "")),
+            }
+
     if not hw_path.is_file():
         ctx = {
             "PROJECT": project_name,
@@ -820,22 +1551,97 @@ def sync_software_telemetry(
 
 
 def sync_project_tree(memory_root: Path, project_name: str, repo_override: Path | None = None) -> dict[str, Any]:
-    """Refresh the `AUTO-TREE` block and `repo_head_sha` inside `Projects/<Project>/<Project>.md`."""
+    """Refresh the `AUTO-TREE` block and `repo_head_sha` inside `Projects/<Project>/<Project>.md` (write-if-changed)."""
     hub_path, repo_dir, _fm = _resolve_project_repo(memory_root, project_name, repo_override)
     tree_block, tree_hash = build_repo_auto_tree(repo_dir)
     head_sha = get_git_head_sha(repo_dir)
-    text = hub_path.read_text(encoding="utf-8")
-    text = replace_marker_block(text, "AUTO-TREE", tree_block)
-    text = update_frontmatter_fields(
-        text,
-        {"repo_head_sha": head_sha, "tree_hash": tree_hash, "last_synced": today_iso()},
-    )
-    hub_path.write_text(text, encoding="utf-8")
+    orig_text = hub_path.read_text(encoding="utf-8")
+    cur_tree_block = extract_marker_block(orig_text, "AUTO-TREE")
+    cur_head = str(_fm.get("repo_head_sha", ""))
+    cur_hash = str(_fm.get("tree_hash", ""))
+    updated = False
+    if cur_tree_block != tree_block.strip() or cur_head != head_sha or cur_hash != tree_hash:
+        text = replace_marker_block(orig_text, "AUTO-TREE", tree_block)
+        text = update_frontmatter_fields(
+            text,
+            {"repo_head_sha": head_sha, "tree_hash": tree_hash, "last_synced": today_iso()},
+        )
+        hub_path.write_text(text, encoding="utf-8")
+        updated = True
+    dir_res = sync_directory_trees(memory_root)
     return {
         "status": "PASS",
-        "project": project_name,
+        "project": hub_path.stem,
+        "updated": updated,
         "repo_head_sha": head_sha,
         "tree_hash": tree_hash,
+        "directory_files_written": dir_res.get("written_files", []),
+    }
+
+
+def sync_all_project_trees(memory_root: Path) -> dict[str, Any]:
+    """
+    Batch All-Project `AUTO-TREE` Synchronizer (`--sync-trees` / `--sync-tree` without `--project`):
+    Iterates over all indexed `Projects/<P>/<P>.md` dossiers, skips any project whose `local_path` repository
+    is currently unmounted/missing (preserving its existing `AUTO-TREE`), and updates only dossiers whose
+    `AUTO-TREE`, `repo_head_sha`, or `tree_hash` actually changed.
+    """
+    memory_root = memory_root.resolve()
+    projects_dir = memory_root / "Projects"
+    if not projects_dir.is_dir():
+        return {
+            "status": "PASS",
+            "projects_checked": 0,
+            "updated_projects": [],
+            "unchanged_projects": [],
+            "skipped_missing_repos": [],
+        }
+
+    updated_projects: list[str] = []
+    unchanged_projects: list[str] = []
+    skipped_missing: list[str] = []
+    hub_files = sorted(hub for hub in projects_dir.glob("*/*.md") if hub.stem == hub.parent.name)
+
+    for hub in hub_files:
+        proj = hub.stem
+        orig_text = hub.read_text(encoding="utf-8")
+        fm, _ = parse_stdlib_frontmatter(orig_text)
+        local_path_str = str(fm.get("local_path", "")).strip().replace("\\", "/")
+        if not local_path_str:
+            skipped_missing.append(proj)
+            continue
+        repo_cand = Path(local_path_str)
+        if not repo_cand.is_absolute():
+            repo_cand = (memory_root / repo_cand).resolve()
+        if not repo_cand.is_dir():
+            skipped_missing.append(proj)
+            continue
+
+        tree_block, tree_hash = build_repo_auto_tree(repo_cand)
+        head_sha = get_git_head_sha(repo_cand)
+        cur_tree_block = extract_marker_block(orig_text, "AUTO-TREE")
+        cur_head = str(fm.get("repo_head_sha", ""))
+        cur_hash = str(fm.get("tree_hash", ""))
+
+        if cur_tree_block == tree_block.strip() and cur_head == head_sha and cur_hash == tree_hash:
+            unchanged_projects.append(proj)
+            continue
+
+        new_text = replace_marker_block(orig_text, "AUTO-TREE", tree_block)
+        new_text = update_frontmatter_fields(
+            new_text,
+            {"repo_head_sha": head_sha, "tree_hash": tree_hash, "last_synced": today_iso()},
+        )
+        hub.write_text(new_text, encoding="utf-8")
+        updated_projects.append(proj)
+
+    sync_directory_trees(memory_root)
+    return {
+        "status": "PASS",
+        "projects_checked": len(hub_files),
+        "updated_projects": updated_projects,
+        "unchanged_projects": unchanged_projects,
+        "skipped_missing_repos": skipped_missing,
     }
 
 
@@ -867,7 +1673,7 @@ def save_session_handoff(
     handoff_file: Path | None = None,
 ) -> dict[str, Any]:
     """
-    End-of-Session Handoff Writer (`--save-handoff` — Fixes Parent Flaw PF-17):
+    End-of-Session Handoff Writer (`--save-handoff`):
     Captures live `checkpoint_head_sha`, `checkpoint_tree_hash`, and `checkpoint_worktree`
     and overwrites `<!-- SESSION-HANDOFF:START/END -->` in `<Project>.md` in place (`O(1)` size;
     supports rich 500–800+ word stopping context and Project State Ledger snapshots without
@@ -958,7 +1764,7 @@ def kickstart_project(
     repo_override: Path | None = None,
 ) -> dict[str, Any]:
     """
-    Turn-1 Cold-Resume Verification Oracle (`--kickstart` — Fixes Parent Flaw PF-17):
+    Turn-1 Cold-Resume Verification Oracle (`--kickstart`):
     Reads `<Project>.md`, extracts `SESSION-HANDOFF`, and deterministically compares the saved
     `checkpoint_head_sha` and `checkpoint_tree_hash` against the live repository in `<10ms`
     so multi-day/multi-week breaks never resume on stale assumptions.
@@ -985,6 +1791,11 @@ def kickstart_project(
     if tree_changed:
         drift_reasons.append(f"TREE_HASH_CHANGED ({saved_tree} -> {live_tree})")
 
+    # Auto-heal AUTO-TREE and Directory/*.md on Turn-1 kickstart AFTER recording drift truth
+    trees_refresh: dict[str, Any] = {"status": "SKIPPED"}
+    if hasattr(homunculus_paths, "ensure_directory_fresh"):
+        trees_refresh = homunculus_paths.ensure_directory_fresh(memory_root_override=memory_root)
+
     return {
         "status": "DRIFT_DETECTED" if drift_detected else "VERIFIED_MATCH",
         "project": project_name,
@@ -1002,6 +1813,7 @@ def kickstart_project(
         "dirty_files": dirty_files[:20],
         "drift_detected": drift_detected,
         "drift_reasons": drift_reasons,
+        "trees_auto_refreshed": trees_refresh.get("status", "SKIPPED"),
         "session_handoff": handoff_block or "(No SESSION-HANDOFF block recorded yet; run --save-handoff)",
     }
 
@@ -1083,6 +1895,276 @@ def sync_task_rollups(memory_root: Path) -> dict[str, Any]:
     return {"status": "PASS", "updated_task_files": updated}
 
 
+def query_open_tasks(memory_root: Path, umbrella: str = "all") -> dict[str, Any]:
+    """
+    Open Task & Domain Umbrella Reader (`--tasks` / `--recommend` + `--umbrella <Filter>`):
+    Scans `Tasks/*.md` dynamically (zero hardcoded project/umbrella lists), skips fenced code blocks,
+    and lists all open `- [ ]` tasks grouped by domain umbrella and section heading.
+    """
+    memory_root = memory_root.resolve()
+    tasks_dir = memory_root / "Tasks"
+    u_filter = (umbrella or "all").strip()
+    u_low = u_filter.lower()
+    if not tasks_dir.is_dir():
+        return {
+            "status": "FAIL",
+            "umbrella_filter": u_filter,
+            "total_open": 0,
+            "umbrellas": [],
+            "header": f"=== 🎯 Canonical Umbrella Open Task Queue (scope={u_filter}) ===",
+            "warning": "No Tasks/*.md umbrella directory found yet.",
+        }
+
+    all_tfiles = sorted(p for p in tasks_dir.glob("*.md") if not p.name.startswith("."))
+    if not all_tfiles:
+        return {
+            "status": "FAIL",
+            "umbrella_filter": u_filter,
+            "total_open": 0,
+            "umbrellas": [],
+            "header": f"=== 🎯 Canonical Umbrella Open Task Queue (scope={u_filter}) ===",
+            "warning": "No Tasks/*.md umbrella files found yet.",
+        }
+
+    selected: list[tuple[Path, dict[str, Any], str]] = []
+    for tfile in all_tfiles:
+        text = tfile.read_text(encoding="utf-8", errors="ignore")
+        fm, _ = parse_stdlib_frontmatter(text)
+        entity_val = str(fm.get("entity", "")).strip()
+        if u_low == "all":
+            selected.append((tfile, fm, text))
+        else:
+            stem_low = tfile.stem.lower()
+            ent_low = entity_val.lower()
+            ent_safe_low = sanitize_entity_filename(entity_val).lower() if entity_val else ""
+            if u_low in stem_low or (ent_low and u_low in ent_low) or (ent_safe_low and u_low in ent_safe_low):
+                selected.append((tfile, fm, text))
+
+    if not selected:
+        return {
+            "status": "FAIL",
+            "umbrella_filter": u_filter,
+            "total_open": 0,
+            "umbrellas": [],
+            "header": f"=== 🎯 Canonical Umbrella Open Task Queue (scope={u_filter}) ===",
+            "warning": f"No Tasks/*.md umbrella matched filter '{u_filter}'.",
+        }
+
+    umbrellas_out: list[dict[str, Any]] = []
+    total_open = 0
+    for tfile, fm, text in selected:
+        rel_path = tfile.relative_to(memory_root).as_posix()
+        entity = str(fm.get("entity", "Default_Entity"))
+        compartment = str(fm.get("compartment", "private"))
+        cur_h = rel_path
+        open_under_h: dict[str, list[str]] = {}
+        order_h: list[str] = []
+        in_fm = False
+        in_fence = False
+
+        for idx, line in enumerate(text.replace("\r\n", "\n").splitlines()):
+            s = line.strip()
+            if idx == 0 and s == "---":
+                in_fm = True
+                continue
+            if in_fm:
+                if s == "---":
+                    in_fm = False
+                continue
+            if s.startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            if s.startswith("## ") or s.startswith("### "):
+                raw_h = s.lstrip("#").strip()
+                clean_h = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", raw_h)
+                cur_h = f"{rel_path} :: {clean_h}"
+                if cur_h not in open_under_h:
+                    open_under_h[cur_h] = []
+                    order_h.append(cur_h)
+            else:
+                m = CHECKBOX_LINE_RE.match(line)
+                if m and m.group(1) == " ":
+                    if cur_h not in open_under_h:
+                        open_under_h[cur_h] = []
+                        order_h.append(cur_h)
+                    task_body = re.sub(r"^\s*-\s*\[\s\]\s+", "", line).strip()
+                    open_under_h[cur_h].append(task_body)
+                    total_open += 1
+
+        sections_list = [
+            {"heading": h, "open_tasks": open_under_h[h]}
+            for h in order_h
+            if open_under_h[h]
+        ]
+        umbrellas_out.append({
+            "file": rel_path,
+            "entity": entity,
+            "compartment": compartment,
+            "open_count": sum(len(sec["open_tasks"]) for sec in sections_list),
+            "sections": sections_list,
+        })
+
+    return {
+        "status": "PASS",
+        "umbrella_filter": u_filter,
+        "total_open": total_open,
+        "umbrellas": umbrellas_out,
+        "header": f"=== 🎯 Canonical Umbrella Open Task Queue (scope={u_filter} | open={total_open}) ===",
+    }
+
+
+TBD_TOKEN_RE = re.compile(r"\[(?:TBD(?:\s*:\s*[^\]]+)?|CONFLICT[^\]]*)\]", re.IGNORECASE)
+
+
+def query_tbd_ledger(
+    memory_root: Path,
+    umbrella_filter: str = "all",
+    project_filter: str | None = None,
+) -> dict[str, Any]:
+    """
+    Workspace-Wide Open `[TBD]` / `[CONFLICT]` Ledger (`--tbd-ledger`):
+    Scans all indexed `Projects/<P>/<P>.md` dossiers, extracts live `[TBD: ...]` and `[CONFLICT]`
+    items from both `## ... Open [TBD] / [CONFLICT] Ledger` sections, `<!-- QUARANTINE-ZONE -->`
+    blocks, and inline specification bullets (skipping fenced code blocks and boilerplate callouts),
+    and computes exact live open `[TBD]` counts without relying on stale frontmatter integers.
+    """
+    memory_root = memory_root.resolve()
+    projects_dir = memory_root / "Projects"
+    u_filter = (umbrella_filter or "all").strip()
+    u_low = u_filter.lower()
+    p_low = project_filter.strip().lower() if project_filter else ""
+
+    if not projects_dir.is_dir():
+        return {
+            "status": "FAIL",
+            "umbrella_filter": u_filter,
+            "projects_scanned": 0,
+            "total_open_tbd": 0,
+            "projects": [],
+            "header": "=== 🔍 Ecosystem Provenance & Open [TBD] / [CONFLICT] Ledger ===",
+            "warning": "No Projects/ directory found in memory_root.",
+        }
+
+    hub_files = sorted(
+        hub for hub in projects_dir.glob("*/*.md") if hub.stem == hub.parent.name
+    )
+    if not hub_files:
+        return {
+            "status": "FAIL",
+            "umbrella_filter": u_filter,
+            "projects_scanned": 0,
+            "total_open_tbd": 0,
+            "projects": [],
+            "header": "=== 🔍 Ecosystem Provenance & Open [TBD] / [CONFLICT] Ledger ===",
+            "warning": "No indexed project hub dossiers found in Projects/<P>/<P>.md.",
+        }
+
+    projects_out: list[dict[str, Any]] = []
+    total_open_tbd = 0
+
+    for hub in hub_files:
+        text = hub.read_text(encoding="utf-8", errors="ignore").replace("\r\n", "\n")
+        fm, _ = parse_stdlib_frontmatter(text)
+        proj_name = hub.stem
+        entity = str(fm.get("entity", "Default_Entity")).strip()
+        compartment = str(fm.get("compartment", "private")).strip()
+        worktree = str(fm.get("checkpoint_worktree", fm.get("status", "unknown"))).strip()
+        head_sha = str(fm.get("repo_head_sha", "UNTRACKED")).strip()
+
+        if p_low and p_low not in proj_name.lower():
+            continue
+        if u_low != "all":
+            ent_low = entity.lower()
+            ent_safe_low = sanitize_entity_filename(entity).lower()
+            if u_low not in ent_low and u_low not in ent_safe_low and u_low not in proj_name.lower():
+                continue
+
+        rel_hub = hub.relative_to(memory_root).as_posix()
+        sections = _extract_markdown_sections(text)
+
+        # Collect lines from dedicated Provenance / Open [TBD] / Quarantine sections + inline [TBD] bullets elsewhere
+        ledger_lines: list[str] = []
+        seen_lines: set[str] = set()
+
+        def _collect_block_lines(raw_block: str, require_tbd_token: bool) -> None:
+            in_fence = False
+            for ln in raw_block.splitlines():
+                s = ln.strip()
+                if not s:
+                    continue
+                if s.startswith("```"):
+                    in_fence = not in_fence
+                    continue
+                if in_fence:
+                    continue
+                if s.startswith("#") or s.startswith("<!--"):
+                    continue
+                # Skip admonition callouts / instructional blockquotes
+                if s.startswith(">"):
+                    continue
+                if require_tbd_token:
+                    if not TBD_TOKEN_RE.search(s):
+                        continue
+                    # Skip instructional prose explaining what [TBD] is
+                    if "placeholder" in s.lower() and "replace `[tbd:" in s.lower():
+                        continue
+                if s not in seen_lines:
+                    seen_lines.add(s)
+                    ledger_lines.append(s)
+
+        for lvl, raw_h, body in sections:
+            if lvl == 2:
+                h_low = raw_h.lower()
+                if any(k in h_low for k in ("provenance", "open [tbd]", "[conflict] ledger", "quarantine zone")):
+                    _collect_block_lines(body, require_tbd_token=False)
+                elif "session handoff" not in h_low and "companion notes" not in h_low:
+                    _collect_block_lines(body, require_tbd_token=True)
+
+        quar_block = extract_marker_block(text, "QUARANTINE-ZONE")
+        if quar_block:
+            _collect_block_lines(quar_block, require_tbd_token=False)
+
+        # Count explicit [TBD...] / [CONFLICT...] lines
+        tbd_item_count = sum(1 for item in ledger_lines if TBD_TOKEN_RE.search(item))
+        total_open_tbd += tbd_item_count
+
+        projects_out.append({
+            "project": proj_name,
+            "entity": entity,
+            "compartment": compartment,
+            "hub_file": rel_hub,
+            "repo_head_sha": head_sha,
+            "worktree": worktree,
+            "open_tbd_count": tbd_item_count,
+            "items": ledger_lines,
+        })
+
+    if not projects_out:
+        return {
+            "status": "FAIL",
+            "umbrella_filter": u_filter,
+            "projects_scanned": 0,
+            "total_open_tbd": 0,
+            "projects": [],
+            "header": "=== 🔍 Ecosystem Provenance & Open [TBD] / [CONFLICT] Ledger ===",
+            "warning": f"No projects matched filter (umbrella={u_filter}, project={project_filter}).",
+        }
+
+    return {
+        "status": "PASS",
+        "umbrella_filter": u_filter,
+        "projects_scanned": len(projects_out),
+        "total_open_tbd": total_open_tbd,
+        "projects": projects_out,
+        "header": (
+            f"=== 🔍 Ecosystem Provenance & Open [TBD] / [CONFLICT] Ledger "
+            f"(projects={len(projects_out)} | open_tbd={total_open_tbd}) ==="
+        ),
+    }
+
+
 def sync_root_project_index(memory_root: Path) -> None:
     """Refresh the `AUTO-PROJECT-INDEX` table inside `<memory_root>/README.md`."""
     readme_path = memory_root / "README.md"
@@ -1121,6 +2203,217 @@ def sync_root_project_index(memory_root: Path) -> None:
     text = replace_marker_block(text, "AUTO-PROJECT-INDEX", "\n".join(rows))
     text = update_frontmatter_fields(text, {"last_synced": today_iso()})
     readme_path.write_text(text, encoding="utf-8")
+
+
+def _strip_last_synced_line(text: str) -> str:
+    """Mask `last_synced:` frontmatter lines so write-if-changed skips pure date-only churn."""
+    return re.sub(r'^last_synced:\s*"[^"]*"\s*$', 'last_synced: "__KEEP__"', text, flags=re.MULTILINE)
+
+
+def sync_directory_trees(memory_root: Path) -> dict[str, Any]:
+    """
+    Maintain `<memory_root>/Directory/` Turn-1 location lookup maps (`Directory_Index.md` +
+    entity-isolated `<Entity_Safe>_Directory.md` box trees) using write-if-changed semantics so
+    unchanged runs touch 0 disk bytes while resolving exact paths without `ls`/`find`/`os.listdir`.
+    """
+    memory_root = memory_root.resolve()
+    dir_root = memory_root / "Directory"
+    dir_root.mkdir(parents=True, exist_ok=True)
+    projects_dir = memory_root / "Projects"
+    today_str = today_iso()
+
+    # Group indexed projects by owning entity
+    entities_projects: dict[str, list[dict[str, Any]]] = {}
+    if projects_dir.is_dir():
+        for hub in sorted(projects_dir.glob("*/*.md")):
+            if hub.stem != hub.parent.name:
+                continue
+            proj = hub.stem
+            fm, _ = parse_stdlib_frontmatter(hub.read_text(encoding="utf-8", errors="ignore"))
+            ent = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+            comp = str(fm.get("compartment", "private")).strip() or "private"
+            ptype = str(fm.get("project_type", "software")).strip() or "software"
+            local_p = str(fm.get("local_path", "")).strip().replace("\\", "/")
+            head_sha = str(fm.get("repo_head_sha", "UNTRACKED")).strip() or "UNTRACKED"
+            repo_dir: Path | None = None
+            if local_p:
+                cand = Path(local_p)
+                if not cand.is_absolute():
+                    cand = (memory_root / cand).resolve()
+                if cand.is_dir():
+                    repo_dir = cand
+                    live_sha = get_git_head_sha(cand)
+                    if live_sha != "UNTRACKED":
+                        head_sha = live_sha
+            entities_projects.setdefault(ent, []).append({
+                "project": proj,
+                "entity": ent,
+                "compartment": comp,
+                "project_type": ptype,
+                "local_path": local_p or f"../Projects/{proj}",
+                "repo_dir": repo_dir,
+                "head_sha": head_sha,
+            })
+
+    written_files: list[str] = []
+    index_path = dir_root / "Directory_Index.md"
+    if not index_path.exists():
+        index_path.write_text("# Memory & Workspace Directory Index\n", encoding="utf-8")
+
+    expected_entity_files: set[str] = {"Directory_Index.md"}
+    entity_rows: list[str] = [
+        "| Entity Scope | Compartment | Projects Indexed | Entity Directory Map | Task Umbrella |",
+        "| :--- | :--- | :---: | :--- | :--- |",
+    ]
+    comp_rank = {"cleanroom": 3, "public": 2, "private": 1}
+
+    for ent in sorted(entities_projects.keys()):
+        plist = entities_projects[ent]
+        ent_safe = sanitize_entity_filename(ent)
+        ent_fname = f"{ent_safe}_Directory.md"
+        expected_entity_files.add(ent_fname)
+        ent_path = dir_root / ent_fname
+        if not ent_path.exists():
+            ent_path.write_text(f"# {ent}\n", encoding="utf-8")
+        strictest_comp = max((p["compartment"] for p in plist), key=lambda c: comp_rank.get(c, 1))
+        proj_names = {p["project"] for p in plist}
+        task_fname = f"{ent_safe}_Tasks.md"
+        task_link = f"[`{task_fname}`](../Tasks/{task_fname})" if (memory_root / "Tasks" / task_fname).is_file() else "—"
+
+        mem_tree, mem_hash = build_ascii_directory_tree(
+            memory_root,
+            max_depth=3,
+            max_entries=180,
+            allowed_projects=proj_names,
+            allowed_task_files={task_fname},
+            allowed_directory_files={"Directory_Index.md", ent_fname},
+        )
+
+        sec_lines = [
+            "---",
+            f'title: "{ent} — Memory & Repository Directory Tree"',
+            f'entity: "{ent}"',
+            f'compartment: "{strictest_comp}"',
+            'type: "entity-directory"',
+            f'tree_hash: "{mem_hash}"',
+            f'last_synced: "{today_str}"',
+            "---",
+            "",
+            f"# 🗂️ `{ent}` — Directory Lookup Map (`entity: {ent}`)",
+            "",
+            "> **Turn-1 Cold-Start Location Map (`pre-commit-gate` Stage X)**: Read this note on Turn 1 to resolve exact file paths across `<memory_root>/` and `"
+            + ent
+            + "` repositories without running `ls`, `find`, or `os.listdir` probes. Cross-entity repositories outside `"
+            + ent
+            + "` are strictly excluded (`CROSS_ENTITY_CONTAMINATION` firewall).",
+            "",
+            f"- **Directory Index**: [`Directory_Index.md`](Directory_Index.md) | **Task Umbrella**: {task_link}",
+            "",
+            "---",
+            "",
+            f"## 1. `{ent}` Memory Dossiers, Standards & Templates (`<memory_root>/`)",
+            "",
+            mem_tree,
+            "",
+            "---",
+            "",
+            f"## 2. `{ent}` Repository Directory Trees (`{len(plist)}` Indexed)",
+            "",
+        ]
+        for p in plist:
+            pname = p["project"]
+            rdir = p["repo_dir"]
+            if rdir is not None and rdir.is_dir():
+                rtree, rhash = build_ascii_directory_tree(rdir, max_depth=3, max_entries=160)
+            else:
+                rtree = (
+                    "```text\n"
+                    "+------------------------------------------------------------+\n"
+                    "            --- DIRECTORY STRUCTURE ---\n"
+                    "+------------------------------------------------------------+\n\n"
+                    "./\n"
+                    f"└── [unmounted or external path: {p['local_path']}]\n"
+                    "+------------------------------------------------------------+\n"
+                    "```"
+                )
+                rhash = "UNMOUNTED"
+            sec_lines.extend([
+                f"### [`{pname}`](../Projects/{pname}/{pname}.md) (`{p['project_type']}` | `HEAD: {p['head_sha']}` | `Tree: {rhash}`)",
+                f"- **Repository Location**: `{p['local_path']}`",
+                "",
+                rtree,
+                "",
+            ])
+
+        rendered_ent = "\n".join(sec_lines).rstrip() + "\n"
+        existing_ent = ent_path.read_text(encoding="utf-8", errors="ignore") if ent_path.is_file() else ""
+        if _strip_last_synced_line(existing_ent) != _strip_last_synced_line(rendered_ent):
+            ent_path.write_text(rendered_ent, encoding="utf-8")
+            written_files.append(str(ent_path))
+        idx_task_link = f"[`{task_fname}`](../Tasks/{task_fname})" if (memory_root / "Tasks" / task_fname).is_file() else "—"
+        entity_rows.append(
+            f"| `{ent}` | `{strictest_comp}` | `{len(plist)}` | [`{ent_fname}`]({ent_fname}) | {idx_task_link} |"
+        )
+
+    # Prune stale entity directory files if an entity no longer exists
+    pruned_files: list[str] = []
+    for existing_md in sorted(dir_root.glob("*_Directory.md")):
+        if existing_md.name not in expected_entity_files:
+            existing_md.unlink()
+            pruned_files.append(str(existing_md))
+
+    if len(entity_rows) == 2:
+        entity_rows.append("| *(No projects onboarded yet — run `--init-project`)* | — | `0` | — | — |")
+
+    shared_tree, shared_hash = build_ascii_directory_tree(
+        memory_root,
+        max_depth=3,
+        max_entries=160,
+        allowed_top_dirs={"Directory", "Standards_and_Specs", "Templates", "Diagrams"},
+        allowed_directory_files={"Directory_Index.md"},
+    )
+    idx_lines = [
+        "---",
+        'title: "Memory & Workspace Directory Index"',
+        'type: "directory-index"',
+        f'tree_hash: "{shared_hash}"',
+        f'last_synced: "{today_str}"',
+        "---",
+        "",
+        "# 🗂️ Engineering Memory — Directory Lookup Hub (`Directory/`)",
+        "",
+        "> **Turn-1 Location Lookup (`Zero Shell Recon`)**: Maintained automatically by `sync_memory.py` (`--sync-trees` / `--sync-visuals` at `pre-commit-gate` Stage X). Agents read [`Directory_Index.md`](Directory_Index.md) or the active entity's `<Entity>_Directory.md` map on Turn 1 to locate standards, templates, dossiers, and repository files without `ls`, `find`, or `os.listdir` probes.",
+        "",
+        "- **Memory Hub**: [`README.md`](../README.md) | **Global Standards**: [`Standards_Index.md`](../Standards_and_Specs/Standards_Index.md)",
+        "",
+        "---",
+        "",
+        "## 1. Shared `<memory_root>/` Directory Structure",
+        "",
+        shared_tree,
+        "",
+        "---",
+        "",
+        "## 2. Entity-Isolated Directory Trees (`Multi-Customer Firewall`)",
+        "",
+        "> **Containment Rule**: Only open the `<Entity>_Directory.md` file matching the active task's `entity:` scope.",
+        "",
+        *entity_rows,
+        "",
+    ]
+    rendered_idx = "\n".join(idx_lines)
+    existing_idx = index_path.read_text(encoding="utf-8", errors="ignore") if index_path.is_file() else ""
+    if _strip_last_synced_line(existing_idx) != _strip_last_synced_line(rendered_idx):
+        index_path.write_text(rendered_idx, encoding="utf-8")
+        written_files.insert(0, str(index_path))
+
+    return {
+        "status": "PASS",
+        "directory_root": str(dir_root),
+        "entities_indexed": len(entities_projects),
+        "written_files": written_files,
+        "pruned_files": pruned_files,
+    }
 
 
 def audit_memory(memory_root: Path) -> dict[str, Any]:
@@ -1201,8 +2494,18 @@ def audit_memory(memory_root: Path) -> dict[str, Any]:
                     ),
                 })
 
-            # 2. Check Markdown links for existence & Cross-Entity Contamination (strip inline code spans first)
+            # 2. Check Markdown links for existence, forbidden WikiLinks & Cross-Entity Contamination (strip inline code spans first)
             line_no_code = re.sub(r"`[^`]*`", "", line)
+            for wl_match in re.finditer(r"\[\[([^\]]+)\]\]", line_no_code):
+                violations.append({
+                    "code": "WIKILINK_SYNTAX_FORBIDDEN",
+                    "file": str(md_file),
+                    "line": lineno,
+                    "detail": (
+                        f"Obsidian-only WikiLink `[[{wl_match.group(1)}]]` found in `{md_file.name}#L{lineno}`. "
+                        "Use universal relative POSIX Markdown links `[label](relative/path.md)`."
+                    ),
+                })
             for match in MD_LINK_RE.finditer(line_no_code):
                 raw_target = match.group(1).strip()
                 if not raw_target or raw_target.startswith(("http://", "https://", "mailto:", "#", "file://")):
@@ -1253,9 +2556,22 @@ def audit_memory(memory_root: Path) -> dict[str, Any]:
                                     f"links to task umbrella `{resolved_target.name}` (`entity: {t_ent}`)."
                                 ),
                             })
+                    elif len(target_rel) >= 2 and target_rel[0] == "Directory" and resolved_target.is_file():
+                        d_fm, _ = parse_stdlib_frontmatter(resolved_target.read_text(encoding="utf-8", errors="ignore"))
+                        d_ent = str(d_fm.get("entity", "")).strip()
+                        if d_ent and d_ent.lower() != "shared" and d_ent != file_entity:
+                            violations.append({
+                                "code": "CROSS_ENTITY_CONTAMINATION",
+                                "file": str(md_file),
+                                "line": lineno,
+                                "detail": (
+                                    f"Cross-customer/entity directory link blocked: `{md_file.name}` (`entity: {file_entity}`) "
+                                    f"links to directory map `{resolved_target.name}` (`entity: {d_ent}`)."
+                                ),
+                            })
 
-            # 3. Also check for unlinked cross-entity project name references inside project dossiers
-            if owning_project and file_entity and file_entity.lower() != "shared":
+            # 3. Also check for unlinked cross-entity project name references inside project dossiers or entity directories
+            if (owning_project or (len(rel_parts) >= 2 and rel_parts[0] == "Directory")) and file_entity and file_entity.lower() != "shared":
                 for other_proj, other_entity in project_entity_map.items():
                     if other_proj == owning_project or not other_entity or other_entity == file_entity:
                         continue
@@ -1288,10 +2604,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--memory-root",
+        "--vault",
+        dest="memory_root",
         default=None,
-        help="Path to the memory root directory (`./memory` for Headless or `./vault` for Obsidian). Defaults to HOMUNCULUS_MEMORY_ROOT / .homunculus.json / ./memory.",
+        help="Path to the memory root directory (`./memory` for Headless or `./vault` for Obsidian). Alias: `--vault`.",
     )
-    parser.add_argument("--init-memory", action="store_true", help="Initialize the Dual-Mode memory root structure.")
+    parser.add_argument(
+        "--init-memory",
+        "--init-vault",
+        dest="init_memory",
+        action="store_true",
+        help="Initialize the Dual-Mode memory root structure. Alias: `--init-vault`.",
+    )
     parser.add_argument(
         "--mode",
         choices=("headless", "obsidian"),
@@ -1309,7 +2633,16 @@ def main(argv: list[str] | None = None) -> int:
         help="Default owning entity/organization name for `--init-memory`.",
     )
     parser.add_argument("--init-project", help="Onboard and scaffold a new project folder under `Projects/<Project>/`.")
-    parser.add_argument("--project", help="Target project name for `--sync-hardware`, `--sync-software`, `--sync-tree`, or `--check-stale`.")
+    parser.add_argument(
+        "--project",
+        help="Target project name for read-only dossier/section queries (`--section`) or `--sync-hardware`, `--sync-software`, `--sync-tree`, `--check-stale`, `--save-handoff`, `--kickstart`.",
+    )
+    parser.add_argument(
+        "--section",
+        choices=SECTION_QUERY_CHOICES,
+        default=None,
+        help="Print a targeted section of `<Project>.md` (or companion `lessons`, `hardware`, `software` note) to stdout with inline task transclusion.",
+    )
     parser.add_argument("--repo-path", help="Path to the target project's source repository.")
     parser.add_argument(
         "--type",
@@ -1336,8 +2669,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--sync-tree",
+        "--sync-trees",
+        dest="sync_tree",
         action="store_true",
-        help="Refresh the `AUTO-TREE` block and `repo_head_sha` in `<Project>.md`.",
+        help="Refresh `AUTO-TREE` and `repo_head_sha` in `<Project>.md` (or across all indexed projects when `--project` is omitted / `--sync-trees` is used).",
     )
     parser.add_argument(
         "--check-stale",
@@ -1387,12 +2722,50 @@ def main(argv: list[str] | None = None) -> int:
         "--create-project-template",
         help="Create a reusable project deliverable template in `Projects/<Project>/Templates/<Name>.md`.",
     )
+    parser.add_argument(
+        "--tasks",
+        "--recommend",
+        dest="tasks",
+        action="store_true",
+        help="List all open `- [ ]` tasks across `Tasks/*.md` domain umbrellas (or filtered via `--umbrella`).",
+    )
+    parser.add_argument(
+        "--umbrella",
+        default=None,
+        help="Optional domain/entity umbrella substring filter for `--tasks` or `--tbd-ledger` (e.g. `all`, `client_alpha`, `client_beta`).",
+    )
+    parser.add_argument(
+        "--tbd-ledger",
+        action="store_true",
+        help="Scan all indexed `Projects/<P>/<P>.md` dossiers and print a consolidated open `[TBD]` / `[CONFLICT]` ledger.",
+    )
     parser.add_argument("--sync-tasks", action="store_true", help="Refresh checkbox rollups across `Tasks/*_Tasks.md`.")
-    parser.add_argument("--sync-visuals", action="store_true", help="Refresh root `AUTO-PROJECT-INDEX` and task rollups.")
+    parser.add_argument(
+        "--sync-directory",
+        action="store_true",
+        help="Refresh `<memory_root>/Directory/` (`Directory_Index.md` + entity-isolated `<Entity>_Directory.md` box trees).",
+    )
+    parser.add_argument(
+        "--sync-visuals",
+        action="store_true",
+        help="Refresh root `AUTO-PROJECT-INDEX`, `Directory/` lookup trees, task rollups, and (when `memory_mode: obsidian`) `.base` & `graph.json` views.",
+    )
+    parser.add_argument(
+        "--export-canvas",
+        action="store_true",
+        help="Dynamically generate a JSON Canvas 1.0 project topology map (`Diagrams/Project_Ecosystem_Map.canvas`).",
+    )
+    parser.add_argument(
+        "--canvas-out-dir",
+        default=None,
+        help="Optional output directory for `--export-canvas` (defaults to `<memory_root>/Diagrams/`).",
+    )
     parser.add_argument(
         "--audit",
+        "--check",
+        dest="audit",
         action="store_true",
-        help="Audit `<memory_root>` for `CROSS_ENTITY_CONTAMINATION`, broken links, and checkbox leaks.",
+        help="Audit `<memory_root>` for `CROSS_ENTITY_CONTAMINATION`, broken links, and checkbox leaks. Alias: `--check`.",
     )
     parser.add_argument("--json", action="store_true", help="Emit JSON output.")
     args = parser.parse_args(argv)
@@ -1432,10 +2805,10 @@ def main(argv: list[str] | None = None) -> int:
 
     target_proj = args.project or args.init_project
     if args.sync_tree:
-        if not target_proj:
-            print("[FAIL] --sync-tree requires --project <Project>.", file=sys.stderr)
-            return 2
-        results["sync_tree"] = sync_project_tree(mem_root, target_proj, repo_override)
+        if target_proj:
+            results["sync_tree"] = sync_project_tree(mem_root, target_proj, repo_override)
+        else:
+            results["sync_trees"] = sync_all_project_trees(mem_root)
 
     if args.sync_hardware:
         if not target_proj:
@@ -1486,11 +2859,68 @@ def main(argv: list[str] | None = None) -> int:
             mem_root, target_proj, args.create_project_template
         )
 
+    project_action_used = any((
+        args.init_project,
+        args.sync_tree,
+        args.sync_hardware,
+        args.sync_software,
+        args.check_stale,
+        args.save_handoff,
+        args.kickstart,
+        args.create_project_template,
+        args.tbd_ledger,
+    ))
+    if args.section is not None or (args.project and not project_action_used):
+        if not target_proj:
+            print("[FAIL] --section requires --project <Project>.", file=sys.stderr)
+            return 2
+        if not args.audit and not args.check_stale and hasattr(homunculus_paths, "ensure_directory_fresh"):
+            homunculus_paths.ensure_directory_fresh(memory_root_override=mem_root)
+        sec_choice = args.section or "all"
+        q_res = query_project_section(mem_root, target_proj, sec_choice, repo_override)
+        results["query_section"] = q_res
+
+    if args.sync_directory:
+        results["sync_directory"] = sync_directory_trees(mem_root)
+
     if args.sync_tasks or args.sync_visuals:
         results["sync_tasks"] = sync_task_rollups(mem_root)
         sync_root_project_index(mem_root)
+        if args.sync_visuals:
+            results["sync_directory"] = sync_directory_trees(mem_root)
+        if args.sync_visuals and _detect_memory_mode(mem_root) == "obsidian":
+            c_dir = Path(str(args.canvas_out_dir).replace("\\", "/")).expanduser().resolve() if args.canvas_out_dir else None
+            results["obsidian_visual_brain"] = sync_obsidian_visual_brain(
+                mem_root, export_canvas=args.export_canvas, canvas_out_dir=c_dir
+            )
+
+    if (args.export_canvas or args.canvas_out_dir) and "obsidian_visual_brain" not in results:
+        c_dir = Path(str(args.canvas_out_dir).replace("\\", "/")).expanduser().resolve() if args.canvas_out_dir else None
+        results["obsidian_visual_brain"] = sync_obsidian_visual_brain(
+            mem_root, export_canvas=True, canvas_out_dir=c_dir
+        )
+
+    if args.tasks or (args.umbrella is not None and not args.tbd_ledger):
+        if not args.audit and not args.check_stale and hasattr(homunculus_paths, "ensure_directory_fresh"):
+            homunculus_paths.ensure_directory_fresh(memory_root_override=mem_root)
+        results["query_tasks"] = query_open_tasks(mem_root, args.umbrella or "all")
+
+    if args.tbd_ledger:
+        if not args.audit and not args.check_stale and hasattr(homunculus_paths, "ensure_directory_fresh"):
+            homunculus_paths.ensure_directory_fresh(memory_root_override=mem_root)
+        results["tbd_ledger"] = query_tbd_ledger(
+            mem_root,
+            umbrella_filter=args.umbrella or "all",
+            project_filter=args.project,
+        )
 
     exit_code = 0
+    if "query_section" in results and results["query_section"].get("status") != "PASS":
+        exit_code = 1
+    if "query_tasks" in results and results["query_tasks"].get("status") != "PASS":
+        exit_code = 1
+    if "tbd_ledger" in results and results["tbd_ledger"].get("status") != "PASS":
+        exit_code = 1
     if args.audit:
         audit_res = audit_memory(mem_root)
         results["audit"] = audit_res
@@ -1512,6 +2942,31 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 for v in val["violations"]:
                     print(f"  [!] {v['code']} @ {v['file']}#L{v['line']}: {v['detail']}")
+            elif key == "query_section" and isinstance(val, dict):
+                print(val["header"])
+                if val.get("content"):
+                    print(val["content"])
+            elif key == "query_tasks" and isinstance(val, dict):
+                print(val["header"])
+                if val.get("warning"):
+                    print(f"  [WARN] {val['warning']}")
+                for umb in val.get("umbrellas", []):
+                    for sec in umb.get("sections", []):
+                        print(f"\n[{sec['heading']}]")
+                        for item in sec.get("open_tasks", []):
+                            print(f"  - [ ] {item}")
+            elif key == "tbd_ledger" and isinstance(val, dict):
+                print(val["header"])
+                if val.get("warning"):
+                    print(f"  [WARN] {val['warning']}")
+                for proj_entry in val.get("projects", []):
+                    print(
+                        f"\n• {proj_entry['hub_file']} "
+                        f"(entity={proj_entry['entity']}, head={proj_entry['repo_head_sha']}, "
+                        f"open_tbd_count={proj_entry['open_tbd_count']})"
+                    )
+                    for item in proj_entry.get("items", []):
+                        print(f"  {item}")
             elif key == "kickstart" and isinstance(val, dict):
                 print(
                     f"[KICKSTART: {val['status']}] Project: {val['project']} "

@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # Global Rule: Data Protection, Entity Decontamination & Credential Safety
 
 Priority Order: `1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed`.

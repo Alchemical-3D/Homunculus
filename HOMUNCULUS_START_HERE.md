@@ -82,6 +82,7 @@ Load a skill's `SKILL.md` only when relevant to the active task:
 - **Skill Architect & Hygiene Auditor**: `skills/skill-architect/SKILL.md` (`skills/skill-architect/scripts/audit_skill_hygiene.py`)
 - **Visual Studio (Engineering Diagrams)**: `skills/visual-studio/SKILL.md` (`skills/visual-studio/scripts/render_diagram.py`)
 - **Doc & Showcase Card Auditor**: `skills/doc-and-card-studio/SKILL.md` (`audit_repo_docs.py` + `format_image.py`)
+- **Universal Engineering & Technical Learning (`Brief+`)**: `skills/teach-me/SKILL.md` (`skills/teach-me/scripts/teach_brief.py`)
 - **Pre-Commit Release Gate (`X -> Y -> Z`)**: `skills/pre-commit-gate/SKILL.md`
 
 ### Side-Loaded Add-Ons (`addons/` — Drop into `skills/` When Ready)

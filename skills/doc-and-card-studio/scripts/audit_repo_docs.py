@@ -19,13 +19,13 @@ Checks:
      or vague `using the appropriate screws`).
   5. [ISOLATED] BOM / Assembly Guide `.stl` and `.step` filename mismatches against actual
      files in `STL_Files/`, `STEP_Files/`, or `Releases/`.
-  6. [ISOLATED] Placeholder documents (`currently a placeholder`, `[TODO`), missing Ko-fi
-     support footer in `README.md` / `Assembly_Guide.md`, or missing standard AI assistance
-     transparency footer across content Markdown files.
-  7. [ISOLATED] Ecosystem link & affiliate tag consistency:
-     - Outdated Discord invites (e.g., `discord.gg/r97kK5B7B7` vs canonical `https://discord.gg/aE49DW2xXe`)
-     - Outdated repo URLs (`Homunculus/Core_Module` -> `Core_Module_Toolhead`, `Homunculus/Drive_Module` -> `Drive_Module_Rotational_Bowden`)
-     - KB-3D product links missing `ref=partner_id`
+  6. [ISOLATED] Placeholder documents (`currently a placeholder`, `[TODO`), plus optional
+     organization support/transparency footers when configured via `.homunculus_brand.json`.
+  7. [ISOLATED] Optional declarative brand, ecosystem link & affiliate tag consistency via
+     `.homunculus_brand.json` (`--brand-config`):
+     - Canonical vs. outdated Discord invites (`canonical_discord`, `deprecated_discord_codes`)
+     - Deprecated repository URLs (`deprecated_repo_urls`)
+     - Partner/affiliate query parameters (`required_affiliate_params`)
   8. [ISOLATED] Known recurring copy-paste typos (`mastercloth`, `pnuematic`, `base principal`,
      `core principals`, `granualar`, `roational`, `hight temp`, `dessicant`, `gudeline`).
   9. [ISOLATED] Modular hardware repo file structure (`README.md`, `BOM.md`, `Print_Settings.md`,
@@ -33,18 +33,24 @@ Checks:
 """
 
 import argparse
+import json
 import os
 import re
 import sys
-from typing import Dict, List, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 from urllib.parse import unquote
 
 import importlib
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
+_HOM_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "..", ".."))
+BRAND_CONFIG_FILENAME = ".homunculus_brand.json"
 sys.dont_write_bytecode = True
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
+if os.path.join(_HOM_ROOT, "scripts") not in sys.path:
+    sys.path.insert(0, os.path.join(_HOM_ROOT, "scripts"))
+import homunculus_paths  # noqa: E402
 from format_image import _inspect_png_stdlib, is_already_formatted  # noqa: E402
 
 
@@ -56,7 +62,68 @@ def _open_image_lazy(path: str):
         return None
 
 
-CANONICAL_DISCORD = "https://discord.gg/aE49DW2xXe"
+def load_brand_config(
+    repo_root: str,
+    explicit_path: Optional[str] = None,
+    disable_brand: bool = False,
+) -> Dict[str, Any]:
+    """
+    Loads optional declarative brand/ecosystem link rules from .homunculus_brand.json.
+    """
+    if disable_brand:
+        return {}
+
+    candidates: List[Tuple[str, bool]] = []
+    if explicit_path:
+        candidates.append((os.path.abspath(explicit_path), True))
+    env_cfg = os.environ.get("HOMUNCULUS_BRAND_CONFIG", "").strip()
+    if env_cfg:
+        candidates.append((os.path.abspath(env_cfg), True))
+
+    curr = os.path.abspath(repo_root)
+    while True:
+        cand = os.path.join(curr, BRAND_CONFIG_FILENAME)
+        if os.path.isfile(cand):
+            candidates.append((cand, True))
+            break
+        parent = os.path.dirname(curr)
+        if parent == curr:
+            break
+        curr = parent
+
+    ws_brand = os.path.join(os.path.dirname(_HOM_ROOT), BRAND_CONFIG_FILENAME)
+    if os.path.isfile(ws_brand):
+        candidates.append((ws_brand, False))
+
+    abs_repo = os.path.abspath(repo_root)
+    repo_name = os.path.basename(abs_repo)
+
+    for cfg_path, direct_match in candidates:
+        if not os.path.isfile(cfg_path):
+            continue
+        try:
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                continue
+            if not direct_match:
+                prefixes = data.get("match_path_prefixes") or []
+                if not any(
+                    abs_repo == os.path.abspath(p)
+                    or abs_repo.startswith(os.path.abspath(p) + os.sep)
+                    for p in prefixes
+                ):
+                    continue
+            excl = {str(x).lower() for x in (data.get("exclude_repos") or [])}
+            if repo_name.lower() in excl and not explicit_path:
+                return {}
+            data["_config_path"] = cfg_path
+            return data
+        except Exception:
+            continue
+    return {}
+
+
 KNOWN_TYPOS: Dict[str, str] = {
     r"\bmastercloth\b": "masterclass (or walkthrough)",
     r"\bpnuematic\w*\b": "pneumatic",
@@ -157,6 +224,7 @@ def audit_markdown_file(
     repo_type: str = "hardware",
     fail_on_tbd: bool = False,
     skip_image_check: bool = False,
+    brand_config: Optional[Dict[str, Any]] = None,
 ) -> Tuple[List[str], List[str], List[str]]:
     """
     Returns (load_bearing_errors, isolated_warnings, checked_images)
@@ -164,6 +232,15 @@ def audit_markdown_file(
     errors: List[str] = []
     warnings: List[str] = []
     checked_images: List[Tuple[str, str]] = []
+    bcfg = brand_config or {}
+    org_name = str(bcfg.get("organization") or "Brand").strip()
+    canonical_discord = str(bcfg.get("canonical_discord") or "").strip()
+    deprecated_discord_codes = [str(c).strip() for c in (bcfg.get("deprecated_discord_codes") or []) if str(c).strip()]
+    deprecated_repo_urls: Dict[str, str] = dict(bcfg.get("deprecated_repo_urls") or {})
+    required_affiliate_params: Dict[str, str] = dict(bcfg.get("required_affiliate_params") or {})
+    excl_aff = {str(x).lower() for x in (bcfg.get("exclude_repos_from_affiliate_check") or [])}
+    repo_name_lower = os.path.basename(os.path.abspath(repo_root)).lower()
+    enforce_affiliates = bool(required_affiliate_params) and (repo_name_lower not in excl_aff)
 
     rel_md = os.path.relpath(md_path, repo_root)
     if rel_md.startswith(".."):
@@ -271,20 +348,25 @@ def audit_markdown_file(
         # 5. Markdown links []()
         for link_url in MD_LINK_RE.findall(line_for_links):
             link_url = link_url.strip()
-            if "discord.gg/" in link_url and link_url != CANONICAL_DISCORD:
+            if canonical_discord and "discord.gg/" in link_url and link_url != canonical_discord:
                 warnings.append(
-                    f"[ISOLATED] {loc}: Non-canonical Homunculus Discord link `{link_url}` (expected `{CANONICAL_DISCORD}` unless pointing to an external vendor server)."
+                    f"[ISOLATED] {loc}: Non-canonical {org_name} Discord link `{link_url}` (expected `{canonical_discord}` unless pointing to an external vendor server)."
                 )
-            if re.search(
-                r"github\.com/Homunculus/(Core_Module|Drive_Module|Flow_Module)(?:[/)#]|$)", link_url
-            ):
+            elif deprecated_discord_codes and any( f"discord.gg/{code}" in link_url for code in deprecated_discord_codes ):
                 warnings.append(
-                    f"[ISOLATED] {loc}: Outdated short repo URL `{link_url}` (use `Core_Module_Toolhead`, `Drive_Module_Rotational_Bowden`, or `Flow_Module_Remote_Air`)."
+                    f"[ISOLATED] {loc}: Deprecated Discord invite link `{link_url}`."
                 )
-            if "kb-3d.com/store/" in link_url and "ref=partner_id" not in link_url:
-                warnings.append(
-                    f"[ISOLATED] {loc}: KB-3D link `{link_url}` is missing affiliate tag `ref=partner_id`."
-                )
+            for old_repo_pat, new_repo_url in deprecated_repo_urls.items():
+                if re.search(rf"{re.escape(old_repo_pat)}(?:[/)#]|$)", link_url):
+                    warnings.append(
+                        f"[ISOLATED] {loc}: Outdated short repo URL `{link_url}` (use `{new_repo_url}`)."
+                    )
+            if enforce_affiliates:
+                for domain_prefix, req_param in required_affiliate_params.items():
+                    if domain_prefix in link_url and req_param not in link_url:
+                        warnings.append(
+                            f"[ISOLATED] {loc}: Partner link `{link_url}` is missing affiliate tag `{req_param}`."
+                        )
             if not link_url.startswith(("http://", "https://", "mailto:", "#")):
                 clean_target = unquote(link_url.split("#")[0]).strip()
                 if clean_target:
@@ -369,21 +451,25 @@ def audit_markdown_file(
                         "include explicit count `(N)` or tag `[TBD: <fastener_qty_or_conflict>]` (never omit quantity to dodge missing/conflicting specs)."
                     )
 
-    # 8. Check Ko-fi support block presence in root hardware README.md and Assembly_Guide.md
-    if repo_type == "hardware" and rel_md in ("README.md", "Assembly_Guide.md"):
-        if "ko-fi.com/alchemical3d" not in full_text.lower():
+    # 8. Optional support block presence in root hardware README.md and Assembly_Guide.md (when configured in .homunculus_brand.json)
+    support_footer_url = str(bcfg.get("required_hardware_support_footer") or "").strip()
+    if support_footer_url and repo_type == "hardware" and rel_md in ("README.md", "Assembly_Guide.md"):
+        check_tok = support_footer_url.lower().replace("https://", "").replace("http://", "")
+        if check_tok not in full_text.lower():
             warnings.append(
-                f"[ISOLATED] {rel_md}: Missing standard Ko-fi support footer (`https://ko-fi.com/alchemical3d`)."
+                f"[ISOLATED] {rel_md}: Missing standard support footer (`{support_footer_url}`)."
             )
 
-    # 9. Check AI transparency footer presence across all non-license Markdown documents
-    if base_md.upper() not in ("LICENSE.MD", "LICENSE"):
-        if "ai editorial assistance" not in full_text.lower():
+    # 9. Optional AI transparency footer presence across non-license Markdown documents (when configured in .homunculus_brand.json)
+    ai_footer_sub = str(bcfg.get("required_ai_footer_substring") or "").strip()
+    if ai_footer_sub and base_md.upper() not in ("LICENSE.MD", "LICENSE"):
+        if ai_footer_sub.lower() not in full_text.lower():
             warnings.append(
-                f"[ISOLATED] {rel_md}: Missing standard AI transparency footer (`*Documentation prepared with AI editorial assistance • Engineered & maintained by Homunculus.*`)."
+                f"[ISOLATED] {rel_md}: Missing standard AI transparency footer (`*Documentation prepared with AI editorial assistance • Engineered & maintained by {org_name}.*`)."
             )
 
-    # 9b. Validate Mermaid diagrams & check for local Gruvbox palette leakage in public GitHub repos
+    # 9b. Validate Mermaid diagrams & check for local Gruvbox palette leakage in public brand repos
+    mermaid_palette_hint = str(bcfg.get("brand_mermaid_palette_hint") or "").strip()
     for m_idx, blk in enumerate(MERMAID_BLOCK_RE.findall(full_text), start=1):
         m_lines = [
             ln.strip()
@@ -411,9 +497,9 @@ def audit_markdown_file(
                     f"[LOAD-BEARING] {rel_md} [Mermaid #{m_idx} L{lno}]: HTML tag in Mermaid label `{mln}`."
                 )
         m_gruv = GRUVBOX_HEX_RE.search(blk)
-        if m_gruv:
+        if m_gruv and mermaid_palette_hint:
             warnings.append(
-                f"[ISOLATED] {rel_md} [Mermaid #{m_idx}]: Uses local machine Gruvbox token `{m_gruv.group(0)}`; public Homunculus GitHub repos should use the Homunculus Brand Mermaid palette (`#1E1E24`, `#FF3985`, `#C90448`, `#595959`, `#808080`)."
+                f"[ISOLATED] {rel_md} [Mermaid #{m_idx}]: Uses local machine Gruvbox token `{m_gruv.group(0)}`; public {org_name} GitHub repos should use the {org_name} Brand Mermaid palette ({mermaid_palette_hint})."
             )
 
     # 10. Verify local images exist and meet the #FFFFFF card formatting spec
@@ -495,6 +581,16 @@ def main() -> int:
         "--skip-image-check",
         action="store_true",
         help="Verify local image file existence without enforcing #FFFFFF rounded-corner pixel card formatting.",
+    )
+    parser.add_argument(
+        "--brand-config",
+        default=None,
+        help="Optional path to .homunculus_brand.json for organization-specific Discord, repo URL, and affiliate link rules.",
+    )
+    parser.add_argument(
+        "--no-brand-config",
+        action="store_true",
+        help="Disable automatic .homunculus_brand.json discovery.",
     )
     args = parser.parse_args()
 
@@ -583,7 +679,16 @@ def main() -> int:
             print(f"Error: {t_item} does not exist.", file=sys.stderr)
             return 2
 
+    abs_target = os.path.abspath(target)
+    if os.path.basename(abs_target) != "Directory" and os.path.basename(os.path.dirname(abs_target)) != "Directory":
+        homunculus_paths.ensure_directory_fresh(workspace_dir=repo_root, homunculus_root=_HOM_ROOT)
+
     cad_exact, cad_suffixes = collect_repo_cad_files(repo_root)
+    brand_cfg = load_brand_config(
+        repo_root,
+        explicit_path=args.brand_config,
+        disable_brand=args.no_brand_config,
+    )
 
     for md_file in md_files:
         errs, warns, _ = audit_markdown_file(
@@ -594,6 +699,7 @@ def main() -> int:
             repo_type=repo_type,
             fail_on_tbd=args.fail_on_tbd,
             skip_image_check=args.skip_image_check,
+            brand_config=brand_cfg,
         )
         all_errors.extend(errs)
         all_warnings.extend(warns)

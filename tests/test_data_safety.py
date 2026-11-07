@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit and integration tests for Homunculus Phase 2A (Data Safety, Declarative Boundary Engine & Core Rules).
+"""Unit and integration tests for Data Safety, Declarative Boundary Engine & Core Rules (`test_data_safety.py`).
 
 Verifies:
   1. Governing Priority Law presence across HOMUNCULUS_START_HERE.md and all 3 rules/*.md files
@@ -27,8 +27,8 @@ import audit_portability  # noqa: E402
 import audit_skill_hygiene  # noqa: E402
 
 
-class TestHomunculusPhase2ADataSafetyAndRules(unittest.TestCase):
-    def test_five_tier_priority_law_in_start_here_and_rules(self) -> None:
+class TestDataSafety(unittest.TestCase):
+    def test_governing_priority_law_in_start_here_and_rules(self) -> None:
         required_files = [
             REPO_ROOT / "HOMUNCULUS_START_HERE.md",
             REPO_ROOT / "rules" / "co-engineering-partner.md",
@@ -38,7 +38,7 @@ class TestHomunculusPhase2ADataSafetyAndRules(unittest.TestCase):
             REPO_ROOT / "docs" / "Commands_and_Prompts_Reference.md",
         ]
         for fpath in required_files:
-            self.assertTrue(fpath.is_file(), f"Missing Phase 2A file: {fpath}")
+            self.assertTrue(fpath.is_file(), f"Missing required foundation file: {fpath}")
             txt = fpath.read_text(encoding="utf-8")
             self.assertIn("Accuracy", txt)
             self.assertIn("Efficiency", txt)

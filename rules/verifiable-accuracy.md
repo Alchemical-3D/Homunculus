@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # Global Rule: Verifiable Engineering Accuracy & Anti-Hallucination
 
 This rule governs factual truth, quantitative accuracy, variable binding, and verification discipline across **all** engineering, technical, analytical, and authoring contexts (software, electronics, structured cabling, mechanical prototyping, data workbooks, and technical content). It operates alongside `co-engineering-partner.md` and `data-and-credential-safety.md` and applies unconditionally across primary threads and subagents.

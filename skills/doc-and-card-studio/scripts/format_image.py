@@ -29,11 +29,18 @@ import importlib
 import struct
 from typing import Any
 
+_SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
+_HOM_ROOT = os.path.abspath(os.path.join(_SCRIPT_DIR, "..", "..", ".."))
+for _p in (_SCRIPT_DIR, os.path.join(_HOM_ROOT, "scripts")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import homunculus_paths  # noqa: E402
+
 
 def _load_imaging_libs() -> Tuple[Any, Any, Any, Any, Any]:
     """
     Lazily loads Pillow (`PIL`) and `numpy` via `importlib` so `format_image.py`
-    keeps zero top-level third-party imports (resolving PF-02) and works on
+    keeps zero top-level third-party imports and works on
     stdlib-only hosts for `--help` and PNG header inspection.
     """
     try:
@@ -675,6 +682,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             border_color=args.border_color,
             whiten_bg=not args.no_whiten_bg,
         )
+        homunculus_paths.ensure_directory_fresh(
+            workspace_dir=os.path.dirname(os.path.abspath(args.output)), homunculus_root=_HOM_ROOT
+        )
         return 0
 
     for p in expanded_inputs:
@@ -703,6 +713,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             force_inner_padding=args.force_inner_padding,
             force=args.force,
         )
+
+    if expanded_inputs:
+        probe_out = os.path.dirname(os.path.abspath(args.output if args.output else expanded_inputs[0]))
+        homunculus_paths.ensure_directory_fresh(workspace_dir=probe_out, homunculus_root=_HOM_ROOT)
 
     return 0
 

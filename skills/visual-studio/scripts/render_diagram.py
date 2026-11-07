@@ -26,13 +26,43 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-_HOM_ROOT = Path(__file__).resolve().parents[3]
+_SCRIPT_DIR = Path(__file__).resolve().parent
+_HOM_ROOT = _SCRIPT_DIR.parents[2]
+for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT / "scripts")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import homunculus_paths  # noqa: E402
+
 VAULT_TEMPLATES_DIR = _HOM_ROOT / "templates" / "diagrams"
 PALETTES_DIR = VAULT_TEMPLATES_DIR / "Color_Palettes"
 BLUEPRINTS_DIR = VAULT_TEMPLATES_DIR / "Diagram_Blueprints"
 FORMAT_IMAGE_SCRIPT = (
     _HOM_ROOT / "skills" / "doc-and-card-studio" / "scripts" / "format_image.py"
 )
+
+
+def _resolve_active_memory_root(explicit_memory_root: Optional[str] = None) -> Optional[Path]:
+    """Resolve optional active <memory_root> so <memory_root>/Templates/ palettes & blueprints are discovered."""
+    if explicit_memory_root:
+        cand = Path(explicit_memory_root).expanduser().resolve()
+        return cand if cand.is_dir() else None
+    env_mem = os.environ.get("HOMUNCULUS_MEMORY_ROOT", "").strip()
+    if env_mem:
+        cand = Path(env_mem).expanduser().resolve()
+        if cand.is_dir():
+            return cand
+    try:
+        cfg = homunculus_paths.resolve_workspace_config(homunculus_root=_HOM_ROOT)
+        cand = Path(cfg["memory_root"]).resolve()
+        if cand.is_dir():
+            return cand
+    except Exception:
+        pass
+    # Also check sibling ../memory relative to _HOM_ROOT if running inside a workstation layout
+    sibling_mem = (_HOM_ROOT.parent / "memory").resolve()
+    if sibling_mem.is_dir():
+        return sibling_mem
+    return None
 
 PALETTE_BLOCK_RE = re.compile(
     r"```json\s+palette_tokens\s*\n(.*?)\n```", re.DOTALL
@@ -156,7 +186,10 @@ def normalize_key(k: str) -> str:
     return k.strip().lower().replace("-", "_")
 
 
-def discover_palettes(palettes_dir: Path = PALETTES_DIR) -> Dict[str, Dict[str, Any]]:
+def discover_palettes(
+    palettes_dir: Path = PALETTES_DIR,
+    memory_root: Optional[Path] = None,
+) -> Dict[str, Dict[str, Any]]:
     default_dark = dict(DEFAULT_DARK_TOKENS)
     default_dark["palette_id"] = "default_dark"
     default_dark["_source_file"] = "<builtin:DEFAULT_DARK_TOKENS>"
@@ -185,47 +218,84 @@ def discover_palettes(palettes_dir: Path = PALETTES_DIR) -> Dict[str, Dict[str, 
                         palettes["dark"] = merged
                     elif pid == "default_light":
                         palettes["light"] = merged
+                    elif pid == "gruvbox_dark":
+                        palettes["gruvbox"] = merged
+                        palettes["gruvbox_local"] = merged
         except json.JSONDecodeError as exc:
             print(f"[WARNING] Invalid JSON in {json_palettes_file}: {exc}", file=sys.stderr)
-    if not palettes_dir.exists():
-        return palettes
-    for md_path in sorted(palettes_dir.glob("*.md")):
-        content = md_path.read_text(encoding="utf-8")
-        match = PALETTE_BLOCK_RE.search(content)
-        if match:
-            try:
-                raw_data = json.loads(match.group(1))
-                data = apply_palette_defaults(raw_data)
-                pid = normalize_key(data.get("palette_id") or md_path.stem)
-                data["palette_id"] = pid
-                data["_source_file"] = str(md_path)
-                palettes[pid] = data
-                palettes[normalize_key(md_path.stem)] = data
-                for al in extract_frontmatter_aliases(content):
-                    palettes[normalize_key(al)] = data
-            except json.JSONDecodeError as exc:
-                print(f"[WARNING] Invalid JSON in {md_path}: {exc}", file=sys.stderr)
+
+    search_dirs: List[Path] = [palettes_dir]
+    active_mem = (
+        _resolve_active_memory_root()
+        if (memory_root is None and palettes_dir == PALETTES_DIR)
+        else memory_root
+    )
+    if active_mem is not None and active_mem.is_dir():
+        for cand_dir in (
+            active_mem / "Templates" / "Color_Palettes",
+            active_mem / "Templates",
+        ):
+            if cand_dir.is_dir() and cand_dir not in search_dirs:
+                search_dirs.append(cand_dir)
+
+    for sdir in search_dirs:
+        if not sdir.exists():
+            continue
+        for md_path in sorted(sdir.glob("*.md")):
+            content = md_path.read_text(encoding="utf-8")
+            match = PALETTE_BLOCK_RE.search(content)
+            if match:
+                try:
+                    raw_data = json.loads(match.group(1))
+                    data = apply_palette_defaults(raw_data)
+                    pid = normalize_key(data.get("palette_id") or md_path.stem)
+                    data["palette_id"] = pid
+                    data["_source_file"] = str(md_path)
+                    palettes[pid] = data
+                    palettes[normalize_key(md_path.stem)] = data
+                    for al in extract_frontmatter_aliases(content):
+                        palettes[normalize_key(al)] = data
+                except json.JSONDecodeError as exc:
+                    print(f"[WARNING] Invalid JSON in {md_path}: {exc}", file=sys.stderr)
     return palettes
 
 
-def discover_blueprints(blueprints_dir: Path = BLUEPRINTS_DIR) -> Dict[str, Dict[str, Any]]:
+def discover_blueprints(
+    blueprints_dir: Path = BLUEPRINTS_DIR,
+    memory_root: Optional[Path] = None,
+) -> Dict[str, Dict[str, Any]]:
     blueprints: Dict[str, Dict[str, Any]] = {}
-    if not blueprints_dir.exists():
-        return blueprints
-    for md_path in sorted(blueprints_dir.glob("*.md")):
-        content = md_path.read_text(encoding="utf-8")
-        match = SPEC_BLOCK_RE.search(content)
-        if match:
-            try:
-                data = json.loads(match.group(1))
-                arch = normalize_key(data.get("archetype") or md_path.stem)
-                data["_source_file"] = str(md_path)
-                blueprints[arch] = data
-                blueprints[normalize_key(md_path.stem)] = data
-                for al in extract_frontmatter_aliases(content):
-                    blueprints[normalize_key(al)] = data
-            except json.JSONDecodeError as exc:
-                print(f"[WARNING] Invalid JSON in {md_path}: {exc}", file=sys.stderr)
+    search_dirs: List[Path] = [blueprints_dir]
+    active_mem = (
+        _resolve_active_memory_root()
+        if (memory_root is None and blueprints_dir == BLUEPRINTS_DIR)
+        else memory_root
+    )
+    if active_mem is not None and active_mem.is_dir():
+        for cand_dir in (
+            active_mem / "Templates" / "Diagram_Blueprints",
+            active_mem / "Templates",
+        ):
+            if cand_dir.is_dir() and cand_dir not in search_dirs:
+                search_dirs.append(cand_dir)
+
+    for sdir in search_dirs:
+        if not sdir.exists():
+            continue
+        for md_path in sorted(sdir.glob("*.md")):
+            content = md_path.read_text(encoding="utf-8")
+            match = SPEC_BLOCK_RE.search(content)
+            if match:
+                try:
+                    data = json.loads(match.group(1))
+                    arch = normalize_key(data.get("archetype") or md_path.stem)
+                    data["_source_file"] = str(md_path)
+                    blueprints[arch] = data
+                    blueprints[normalize_key(md_path.stem)] = data
+                    for al in extract_frontmatter_aliases(content):
+                        blueprints[normalize_key(al)] = data
+                except json.JSONDecodeError as exc:
+                    print(f"[WARNING] Invalid JSON in {md_path}: {exc}", file=sys.stderr)
     return blueprints
 
 
@@ -1541,9 +1611,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Render publication-grade SVG technical diagrams (plus opt-in 300 DPI PNG / GitHub showcase cards) using Obsidian Vault Color Palettes and Blueprints."
     )
-    parser.add_argument("--list-palettes", action="store_true", help="List discovered Obsidian color palettes")
-    parser.add_argument("--list-blueprints", action="store_true", help="List discovered Obsidian diagram blueprints")
-    parser.add_argument("--spec", type=str, help="Path to JSON spec file or Obsidian Blueprint .md file")
+    parser.add_argument("--list-palettes", action="store_true", help="List discovered color palettes (built-in + <memory_root>/Templates/)")
+    parser.add_argument("--list-blueprints", action="store_true", help="List discovered diagram blueprints (built-in + <memory_root>/Templates/)")
+    parser.add_argument("--memory-root", type=str, default=None, help="Optional <memory_root> path to discover custom Templates/Color_Palettes/ and Templates/Diagram_Blueprints/")
+    parser.add_argument("--spec", type=str, help="Path to JSON spec file or Blueprint .md file")
     parser.add_argument("--blueprint", type=str, help="Render directly from a registered blueprint ID (demo/template mode)")
     parser.add_argument("--palette", type=str, default="default_dark", help="Palette ID or alias from Templates/Color_Palettes/")
     parser.add_argument("--out-dir", type=str, default=".", help="Output directory for .svg (and opt-in .png) files")
@@ -1556,8 +1627,13 @@ def main() -> int:
     parser.add_argument("--strict", action="store_true", help="Exit non-zero if any layout warning is emitted")
     args = parser.parse_args()
 
-    palettes = discover_palettes()
-    blueprints = discover_blueprints()
+    active_mem = (
+        Path(args.memory_root).expanduser().resolve()
+        if args.memory_root
+        else _resolve_active_memory_root()
+    )
+    palettes = discover_palettes(memory_root=active_mem)
+    blueprints = discover_blueprints(memory_root=active_mem)
 
     if args.list_palettes:
         seen = set()
@@ -1674,6 +1750,9 @@ def main() -> int:
         png_label = "SKIPPED (SVG-only default; pass --png or --github-card for raster export)"
     else:
         png_label = str(png_path) if png_ok else "SKIPPED (no rasterizer)"
+
+    if not gate_failed:
+        homunculus_paths.ensure_directory_fresh(workspace_dir=svg_path.parent, homunculus_root=_HOM_ROOT)
 
     print(
         f"Rendered [{archetype}] with palette [{palette.get('palette_id')}]:\n"

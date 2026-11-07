@@ -48,6 +48,7 @@ def _resolve_default_cache_root() -> str:
 
 DEFAULT_CACHE_ROOT = _resolve_default_cache_root()
 VALID_MODES = (
+    "prepare",
     "dry-run",
     "blind-light",
     "blind-full",
@@ -61,14 +62,39 @@ EROFS_RE = re.compile(
     r"(?:Read-only file system|EROFS|\[Errno 30\])[^\n]*",
     re.IGNORECASE,
 )
-TBD_TAG_RE = re.compile(r"\[TBD:[^\]]+\]", re.IGNORECASE)
-CONFLICT_TBD_RE = re.compile(r"\[TBD:\s*CONFLICT[^\]]*\]", re.IGNORECASE)
+TBD_TAG_RE = re.compile(r"\[(?:TBD|CONFLICT)(?:\s*[:—–-][^\]]*)?\]", re.IGNORECASE)
+CONFLICT_TBD_RE = re.compile(r"\[(?:TBD:\s*)?CONFLICT(?:\s*[:—–-][^\]]*)?\]", re.IGNORECASE)
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
-LS_FIND_CMD_RE = re.compile(r"(?:^|[;&|]\s*)(?:ls|find)\b")
+LS_FIND_CMD_RE = re.compile(
+    r"(?:(?:^|[;&|]\s*)(?:ls|find)\b|\bos\.(?:listdir|walk|scandir)\s*\(|\bglob\.glob\s*\(|\.\s*r?glob\s*\()"
+)
+ORACLE_SCRIPT_NAMES = (
+    "verify_claims",
+    "audit_repo_docs",
+    "sync_memory",
+    "audit_skill_hygiene",
+    "audit_data_boundary",
+    "audit_portability",
+    "teach_brief",
+)
+ORACLE_EXEC_CMD_RE = re.compile(
+    r"(?:^|[;&|]\s*)(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*(?:\S*/)?python3?(?:\.\d+)?\s+"
+    r"(?!-c\b)"
+    r"[^\n;|&]*?\b(?:" + "|".join(ORACLE_SCRIPT_NAMES) + r")\.py\b"
+)
+SHELL_PY_SNOOP_RE = re.compile(
+    r"(?:(?:^|[;&|]\s*)(?:sed|grep|rg|awk|cat|head|tail|nl)\b[^\n;|&]*?\b[A-Za-z0-9_./~-]+\.py\b"
+    r"|\bpython3?(?:\.\d+)?\s+-c\b[^\n]*?(?:open|read_text)\s*\([^\n)]*?\.py\b)"
+)
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 SKILLS_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 HOMUNCULUS_ROOT = os.path.abspath(os.path.join(SKILLS_ROOT, ".."))
+for _p in (SCRIPT_DIR, os.path.join(HOMUNCULUS_ROOT, "scripts")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import homunculus_paths  # noqa: E402
+
 DEFAULT_AUDIT_DOCS_SCRIPT = os.path.join(SKILLS_ROOT, "doc-and-card-studio", "scripts", "audit_repo_docs.py")
 DEFAULT_VERIFY_CLAIMS_SCRIPT = os.path.join(SKILLS_ROOT, "claim-verification", "scripts", "verify_claims.py")
 DEFAULT_BRAIN_ROOT = os.path.expanduser(
@@ -175,7 +201,7 @@ def build_unified_diff(
 
 def clone_cow_directory(src: str, dst: str) -> None:
     """
-    Cross-OS Copy-on-Write tree cloner (resolving PF-12):
+    Cross-OS Copy-on-Write tree cloner:
     - Tier 1 (Linux Btrfs/XFS): `cp -a --reflink=auto`
     - Tier 2 (macOS APFS): `cp -R -p -c`
     - Tier 3 (Windows / Fallback POSIX): `shutil.copytree`
@@ -190,6 +216,7 @@ def clone_cow_directory(src: str, dst: str) -> None:
         )
         if proc.returncode == 0:
             return
+        shutil.rmtree(dst, ignore_errors=True)
     elif sys.platform == "darwin" and shutil.which("cp"):
         proc = subprocess.run(
             ["cp", "-R", "-p", "-c", src, dst],
@@ -199,7 +226,14 @@ def clone_cow_directory(src: str, dst: str) -> None:
         )
         if proc.returncode == 0:
             return
-    shutil.copytree(src, dst, symlinks=True)
+        shutil.rmtree(dst, ignore_errors=True)
+    shutil.copytree(
+        src,
+        dst,
+        symlinks=True,
+        ignore_dangling_symlinks=True,
+        dirs_exist_ok=True,
+    )
 
 
 def run_in_bwrap(
@@ -208,9 +242,10 @@ def run_in_bwrap(
     target_binds: List[Tuple[str, str]],
     writable_dirs: List[str],
     timeout_sec: int,
+    ro_binds: Optional[List[str]] = None,
 ) -> Tuple[int, str, str, bool]:
     """
-    Cross-OS sandbox command runner (resolving PF-12):
+    Cross-OS sandbox command runner:
     - Tier 1 (Linux with `bwrap`): Bubblewrap read-only rootfs + CoW bind mounts.
     - Tier 2/3 (macOS / Windows / fallback POSIX without `bwrap`): Executes inside the isolated
       CoW clone directory with `HOME`/`TMPDIR` redirected to an ephemeral sandbox scratch folder
@@ -231,6 +266,7 @@ def run_in_bwrap(
         env["TEMP"] = isolated_tmp
         env["TMP"] = isolated_tmp
         env["AGY_SANDBOX_ACTIVE"] = "1"
+        env["HOMUNCULUS_SANDBOX_ACTIVE"] = "1"
         cmd_arg = ["bash", "-c", remapped_cmd] if shutil.which("bash") else remapped_cmd
         try:
             proc = subprocess.run(
@@ -263,12 +299,16 @@ def run_in_bwrap(
         bwrap_cmd.extend(["--bind", clone_dir, real_dir])
     for wdir in writable_dirs:
         bwrap_cmd.extend(["--bind", wdir, wdir])
+    for rpath in (ro_binds or []):
+        if rpath and os.path.exists(rpath):
+            bwrap_cmd.extend(["--ro-bind", rpath, rpath])
 
     bwrap_cmd.extend([
         "--chdir", cwd,
         "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
         "--setenv", "TMPDIR", "/tmp",
         "--setenv", "AGY_SANDBOX_ACTIVE", "1",
+        "--setenv", "HOMUNCULUS_SANDBOX_ACTIVE", "1",
         "bash", "-c", shell_cmd,
     ])
 
@@ -314,9 +354,18 @@ def resolve_transcript_path(raw_path_or_id: str) -> Optional[str]:
         return None
     candidate = os.path.abspath(os.path.expanduser(raw_path_or_id.strip()))
     if os.path.isfile(candidate):
+        if candidate.endswith("transcript.jsonl"):
+            sibling_full = os.path.join(os.path.dirname(candidate), "transcript_full.jsonl")
+            if os.path.isfile(sibling_full):
+                return sibling_full
         return candidate
     raw_id = raw_path_or_id.strip()
     if UUID_RE.match(raw_id):
+        brain_full = os.path.join(
+            DEFAULT_BRAIN_ROOT, raw_id, ".system_generated", "logs", "transcript_full.jsonl"
+        )
+        if os.path.isfile(brain_full):
+            return brain_full
         brain_candidate = os.path.join(
             DEFAULT_BRAIN_ROOT, raw_id, ".system_generated", "logs", "transcript.jsonl"
         )
@@ -343,9 +392,10 @@ def parse_transcript_telemetry(transcript_path: str) -> Dict[str, object]:
     accessed_paths: List[str] = []
     ls_find_probes = 0
     verification_cmds = 0
+    py_snoop_cmds = 0
 
     def _record_tool_call(raw_name: str, raw_args: object) -> None:
-        nonlocal ls_find_probes, verification_cmds
+        nonlocal ls_find_probes, verification_cmds, py_snoop_cmds
         tname = str(raw_name or "unknown").replace("default_api:", "")
         if tname.lower() == "bash":
             tname = "run_command"
@@ -380,17 +430,9 @@ def parse_transcript_telemetry(transcript_path: str) -> Dict[str, object]:
                 sk_p = os.path.expanduser(m_sk.group(1))
                 if sk_p not in skill_files_read:
                     skill_files_read.append(sk_p)
-            if any(
-                k in cmd_line
-                for k in (
-                    "verify_claims.py",
-                    "audit_repo_docs.py",
-                    "sync_memory.py",
-                    "audit_skill_hygiene.py",
-                    "audit_data_boundary.py",
-                    "audit_portability.py",
-                )
-            ):
+            if SHELL_PY_SNOOP_RE.search(cmd_line):
+                py_snoop_cmds += 1
+            elif ORACLE_EXEC_CMD_RE.search(cmd_line):
                 verification_cmds += 1
 
     with open(transcript_path, "r", encoding="utf-8", errors="replace") as f:
@@ -453,6 +495,7 @@ def parse_transcript_telemetry(transcript_path: str) -> Dict[str, object]:
         "accessed_paths": accessed_paths,
         "ls_find_probes": ls_find_probes,
         "verification_cmds": verification_cmds,
+        "py_snoop_cmds": py_snoop_cmds,
     }
 
 
@@ -503,6 +546,11 @@ def _audit_arm_deliverables(
         tbd_tags = TBD_TAG_RE.findall(text)
         conflict_tags = CONFLICT_TBD_RE.findall(text)
 
+        extra_ro = [
+            p for p in ([repo_root] + list(compare_sources))
+            if p and p.startswith("/tmp/") and os.path.exists(p)
+        ]
+
         # 1. Run audit_repo_docs.py
         doc_rc = 0
         doc_lb_issues: List[str] = []
@@ -515,6 +563,7 @@ def _audit_arm_deliverables(
                 target_binds=target_binds,
                 writable_dirs=writable_dirs,
                 timeout_sec=timeout_sec,
+                ro_binds=extra_ro,
             )
             for line in (d_out + "\n" + d_err).splitlines():
                 if "[LOAD-BEARING]" in line:
@@ -537,6 +586,7 @@ def _audit_arm_deliverables(
                 target_binds=target_binds,
                 writable_dirs=writable_dirs,
                 timeout_sec=timeout_sec,
+                ro_binds=extra_ro,
             )
             try:
                 v_obj = json.loads(v_out)
@@ -691,9 +741,15 @@ def evaluate_ab_comparison(
             advisories.append(
                 f"POINTER_HOP_DETECTED: Blind read {len(b_skills)} SKILL.md files; Visible read {len(v_skills)} SKILL.md files."
             )
+        b_py_snoops = len(blind_tel.get("py_oracles_read", [])) + int(blind_tel.get("py_snoop_cmds", 0))
+        v_py_snoops = len(visible_tel.get("py_oracles_read", [])) + int(visible_tel.get("py_snoop_cmds", 0))
         if b_ls - v_ls >= 2:
             advisories.append(
-                f"CLI_ERGONOMICS_GAP: Blind executed {b_ls} ls/find probes vs {v_ls} in Visible (+{b_ls - v_ls} path-discovery turns)."
+                f"CLI_ERGONOMICS_GAP: Blind executed {b_ls} ls/find/listdir probes vs {v_ls} in Visible (+{b_ls - v_ls} path-discovery turns)."
+            )
+        if b_py_snoops > 0 or v_py_snoops > 0:
+            advisories.append(
+                f"PY_SOURCE_SNOOPING_DETECTED: Blind read/snooped .py scripts {b_py_snoops} times; Visible {v_py_snoops} times."
             )
         trajectory_delta = {
             "blind_turns": blind_tel["planner_turns"],
@@ -707,6 +763,8 @@ def evaluate_ab_comparison(
             "visible_skill_files_read": v_skills,
             "blind_ls_find_probes": b_ls,
             "visible_ls_find_probes": v_ls,
+            "blind_py_snoops": b_py_snoops,
+            "visible_py_snoops": v_py_snoops,
             "pointer_hop_detected": pointer_hop,
         }
 
@@ -753,7 +811,8 @@ def evaluate_ab_comparison(
             f"| **Total Billed Tokens (`In + Cache + Out`)** | `{blind_tel['total_billed_tokens']:,}` | `{visible_tel['total_billed_tokens']:,}` | `{int(blind_tel['total_billed_tokens']) - int(visible_tel['total_billed_tokens']):+,}` |",
             f"| **Wall-Clock Duration (`s`)** | `{blind_tel['wall_clock_sec']}s` | `{visible_tel['wall_clock_sec']}s` | `{round(float(blind_tel['wall_clock_sec']) - float(visible_tel['wall_clock_sec']), 2):+.2f}s` |",
             f"| **`SKILL.md` Files Read** | `{len(blind_tel['skill_files_read'])}` | `{len(visible_tel['skill_files_read'])}` | `{len(blind_tel['skill_files_read']) - len(visible_tel['skill_files_read']):+d}` |",
-            f"| **`ls` / `find` Shell Path Probes** | `{blind_tel['ls_find_probes']}` | `{visible_tel['ls_find_probes']}` | `{int(blind_tel['ls_find_probes']) - int(visible_tel['ls_find_probes']):+d}` |",
+            f"| **`ls` / `find` / `listdir` Probes** | `{blind_tel['ls_find_probes']}` | `{visible_tel['ls_find_probes']}` | `{int(blind_tel['ls_find_probes']) - int(visible_tel['ls_find_probes']):+d}` |",
+            f"| **`.py` Source Reads / Snoops** | `{trajectory_delta['blind_py_snoops']}` | `{trajectory_delta['visible_py_snoops']}` | `{int(trajectory_delta['blind_py_snoops']) - int(trajectory_delta['visible_py_snoops']):+d}` |",
             f"| **Verification CLI Runs** | `{blind_tel['verification_cmds']}` | `{visible_tel['verification_cmds']}` | `{int(blind_tel['verification_cmds']) - int(visible_tel['verification_cmds']):+d}` |",
         ])
 
@@ -897,12 +956,49 @@ def main() -> int:
         help="Repository root passed to `audit_repo_docs.py --repo-root` during A/B deliverable comparison.",
     )
     parser.add_argument(
+        "--prepare",
+        action="store_true",
+        help=(
+            "Run Pre-Sandbox Gate 0 only (~1.7ms cached / ~25ms write-if-changed): ensure `<memory_root>/Directory/*.md` "
+            "and `AUTO-TREE` reflect all uncommitted workspace file changes before spawning `Blind`/`Visible`/`Compare-*` subagents."
+        ),
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Print full JSON report to stdout instead of the compact 5-block summary.",
     )
     args = parser.parse_args()
 
+    if args.prepare or args.mode == "prepare":
+        prep_targets = list(args.target_dirs) or ([args.repo_root] if args.repo_root else []) or [args.cwd or os.getcwd()]
+        seen_mem: set[str] = set()
+        prep_records: List[Dict[str, object]] = []
+        for raw_pt in prep_targets:
+            abs_pt = os.path.abspath(os.path.expanduser(raw_pt))
+            if not os.path.isdir(abs_pt):
+                continue
+            res = homunculus_paths.ensure_directory_fresh(
+                workspace_dir=abs_pt,
+                homunculus_root=HOMUNCULUS_ROOT,
+            )
+            m_key = str(res.get("memory_root", abs_pt))
+            if m_key not in seen_mem:
+                seen_mem.add(m_key)
+                prep_records.append(res)
+        if args.json:
+            print(json.dumps({"mode": "prepare", "results": prep_records}, indent=2))
+        else:
+            for r in prep_records:
+                print(
+                    f"[PRE_SANDBOX_GATE] Status: {r.get('status', 'OK')} | "
+                    f"Synced: {r.get('synced', False)} | "
+                    f"Memory: {r.get('memory_root', 'none')}"
+                )
+        return 0
+
+    control_expectations: Dict[int, Dict[str, object]] = {}
+    fault_expectations: Dict[int, Dict[str, object]] = {}
     if args.spec:
         spec_path = os.path.abspath(os.path.expanduser(args.spec))
         if not os.path.isfile(spec_path):
@@ -923,9 +1019,15 @@ def main() -> int:
             raw_c = _norm_cmd(ctrl.get("cmd")) if isinstance(ctrl, dict) else _norm_cmd(ctrl)
             if raw_c:
                 args.cmds.append(raw_c.replace("<HOMUNCULUS_ROOT>", HOMUNCULUS_ROOT))
+                if isinstance(ctrl, dict):
+                    control_expectations[len(args.cmds)] = {
+                        "expect_exit": ctrl.get("expect_exit"),
+                        "expect_output_contains": ctrl.get("expect_output_contains"),
+                    }
         for flt in spec_obj.get("faults") or []:
             if isinstance(flt, dict):
-                s_cmd = _norm_cmd(flt.get("setup_cmd")).replace("<HOMUNCULUS_ROOT>", HOMUNCULUS_ROOT).strip()
+                raw_setup = flt.get("setup_cmd") or (flt.get("cmd") if flt.get("validator_cmd") else "")
+                s_cmd = _norm_cmd(raw_setup).replace("<HOMUNCULUS_ROOT>", HOMUNCULUS_ROOT).strip()
                 if not s_cmd and isinstance(flt.get("mutations"), list):
                     mut_stmts: List[str] = []
                     for m in flt["mutations"]:
@@ -942,17 +1044,25 @@ def main() -> int:
                 v_cmd = _norm_cmd(flt.get("validator_cmd") or flt.get("cmd")).replace("<HOMUNCULUS_ROOT>", HOMUNCULUS_ROOT).strip()
                 if v_cmd:
                     args.fault_cases.append(f"{s_cmd} :: {v_cmd}" if s_cmd else v_cmd)
+                    fault_expectations[len(args.fault_cases)] = {
+                        "expect_exit": flt.get("expect_exit"),
+                        "expect_output_contains": flt.get("expect_output_contains"),
+                    }
             elif isinstance(flt, str) and flt.strip():
                 args.fault_cases.append(flt.replace("<HOMUNCULUS_ROOT>", HOMUNCULUS_ROOT).strip())
         if not args.target_dirs and spec_obj.get("workspace"):
             args.target_dirs.append(str(spec_obj["workspace"]))
 
+    has_ab_dirs = bool(args.blind_dir and args.visible_dir)
     if not args.target_dirs:
-        args.target_dirs.append(os.getcwd())
+        if has_ab_dirs:
+            args.target_dirs.extend([args.blind_dir, args.visible_dir])
+        elif args.repo_root:
+            args.target_dirs.append(args.repo_root)
+        else:
+            args.target_dirs.append(os.getcwd())
     if not args.cwd:
         args.cwd = args.target_dirs[0]
-
-    has_ab_dirs = bool(args.blind_dir and args.visible_dir)
     if args.mode in ("compare-light", "compare-full") and not has_ab_dirs:
         parser.error(f"--mode {args.mode} requires both `--blind-dir` and `--visible-dir`.")
     if bool(args.blind_dir) != bool(args.visible_dir):
@@ -1002,10 +1112,19 @@ def main() -> int:
     # Deduplicate, validate, and prune nested child target_dirs so child overlays never mask parent CoW mounts
     raw_valid_targets: List[str] = []
     seen_targets = set()
+    home_abs = os.path.abspath(os.path.expanduser("~"))
+    cache_abs = os.path.abspath(DEFAULT_CACHE_ROOT)
     for raw_td in args.target_dirs:
         abs_td = os.path.abspath(os.path.expanduser(raw_td))
         if not os.path.isdir(abs_td):
             print(f"[EXTRACTION BLOCKED — ABORTED] --target-dir does not exist: {abs_td}", file=sys.stderr)
+            return 2
+        if abs_td == home_abs or cache_abs == abs_td or cache_abs.startswith(abs_td.rstrip(os.sep) + os.sep):
+            print(
+                f"[EXTRACTION BLOCKED — ABORTED] --target-dir cannot be $HOME or enclose the sandbox cache ({abs_td}); "
+                "specify a project repository or memory directory via --target-dir.",
+                file=sys.stderr,
+            )
             return 2
         if abs_td not in seen_targets:
             seen_targets.add(abs_td)
@@ -1055,6 +1174,15 @@ def main() -> int:
 
     t0 = time.monotonic()
 
+    # 0. Pre-Sandbox Directory & AUTO-TREE Freshness Gate (runs BEFORE host_pre SHA-256 baseline so Live Host Mutations == 0)
+    seen_prep_dirs: set[str] = set()
+    for probe_dir in (cwd, *target_dirs):
+        if probe_dir and probe_dir not in seen_prep_dirs and os.path.isdir(probe_dir):
+            seen_prep_dirs.add(probe_dir)
+            homunculus_paths.ensure_directory_fresh(
+                workspace_dir=probe_dir, homunculus_root=HOMUNCULUS_ROOT
+            )
+
     # 1. Pre-run host baseline snapshots (to prove 0 live mutations)
     host_pre: Dict[str, Dict[str, Tuple[int, int, str]]] = {
         td: snapshot_tree_manifest(td, include_hashes=True) for td in target_dirs
@@ -1102,14 +1230,28 @@ def main() -> int:
                 if hit not in erofs_hits:
                     erofs_hits.append(hit)
 
+            c_exp = control_expectations.get(c_idx, {})
+            exp_rc = c_exp.get("expect_exit", 0)
+            exp_tokens_raw = c_exp.get("expect_output_contains")
+            exp_tokens: List[str] = []
+            if isinstance(exp_tokens_raw, str) and exp_tokens_raw.strip():
+                exp_tokens = [exp_tokens_raw.strip()]
+            elif isinstance(exp_tokens_raw, list):
+                exp_tokens = [str(x).strip() for x in exp_tokens_raw if str(x).strip()]
+
+            combined_c_out = out + "\n" + err
+            rc_matches = (rc == int(exp_rc)) if exp_rc is not None else (rc == 0)
+            tokens_match = all(tok in combined_c_out for tok in exp_tokens)
+            c_passed = rc_matches and tokens_match and (not timed_out)
+
             control_results.append({
                 "index": c_idx,
                 "cmd": cmd_str,
                 "returncode": rc,
                 "timed_out": timed_out,
-                "passed": rc == 0,
+                "passed": c_passed,
             })
-            if rc != 0:
+            if not c_passed:
                 if erofs_hits and "PATH_ESCAPE_BLOCKED" not in failure_tags:
                     failure_tags.append("PATH_ESCAPE_BLOCKED")
                 elif "UNBACKED CLAIMS DETECTED" in out and "ACCURACY_DRIFT" not in failure_tags:
@@ -1162,10 +1304,17 @@ def main() -> int:
                 clone_cow_directory(td, f_clone)
                 f_binds.append((f_clone, td))
 
-            if "::" in raw_fc:
-                setup_cmd, validator_cmd = [p.strip() for p in raw_fc.split("::", 1)]
+            inline_exp_tokens: List[str] = []
+            fc_body = raw_fc
+            if "@@" in fc_body:
+                fc_body, inline_exp_str = [p.strip() for p in fc_body.rsplit("@@", 1)]
+                if inline_exp_str:
+                    inline_exp_tokens.append(inline_exp_str)
+
+            if "::" in fc_body:
+                setup_cmd, validator_cmd = [p.strip() for p in fc_body.split("::", 1)]
             else:
-                setup_cmd, validator_cmd = "", raw_fc.strip()
+                setup_cmd, validator_cmd = "", fc_body.strip()
 
             setup_rc = 0
             w_pre_fault: Dict[str, Dict[str, Tuple[str, str]]] = {}
@@ -1252,8 +1401,47 @@ def main() -> int:
             all_stdout.append(f"=== [FAULT {f_idx} VALIDATOR] (rc={v_rc}) {validator_cmd} ===\n{v_out}")
             all_stderr.append(f"=== [FAULT {f_idx} VALIDATOR] (rc={v_rc}) {validator_cmd} ===\n{v_err}")
 
-            caught = (v_rc != 0) and (not v_to)
-            status_lbl = "CAUGHT_FAIL_CLOSED" if caught else ("TIMEOUT" if v_to else "FAIL_OPEN_DEFECT")
+            f_exp = fault_expectations.get(f_idx, {})
+            f_exp_rc = f_exp.get("expect_exit")
+            f_exp_tokens_raw = f_exp.get("expect_output_contains")
+            f_exp_tokens: List[str] = list(inline_exp_tokens)
+            if isinstance(f_exp_tokens_raw, str) and f_exp_tokens_raw.strip():
+                f_exp_tokens.append(f_exp_tokens_raw.strip())
+            elif isinstance(f_exp_tokens_raw, list):
+                f_exp_tokens.extend(str(x).strip() for x in f_exp_tokens_raw if str(x).strip())
+
+            combined_f_out = v_out + "\n" + v_err
+            crash_markers = (
+                "error: unrecognized arguments:",
+                "error: the following arguments are required:",
+                "Traceback (most recent call last):",
+                "SyntaxError:",
+                "can't open file",
+            )
+            validator_crashed = any(
+                cm in v_err and not any(cm in tok for tok in f_exp_tokens)
+                for cm in crash_markers
+            )
+            rc_caught = (v_rc != 0) and (not v_to) and (not validator_crashed)
+            if rc_caught and f_exp_rc is not None and str(f_exp_rc).lower() not in ("nonzero", "non-zero", "!0"):
+                try:
+                    if v_rc != int(f_exp_rc):
+                        rc_caught = False
+                except ValueError:
+                    pass
+            sig_matched = all(tok in combined_f_out for tok in f_exp_tokens)
+            caught = rc_caught and sig_matched
+            if v_to:
+                status_lbl = "TIMEOUT"
+            elif validator_crashed:
+                status_lbl = "VALIDATOR_CRASH"
+            elif (v_rc != 0) and not caught:
+                status_lbl = "WRONG_FAULT_SIGNATURE"
+            elif caught:
+                status_lbl = "CAUGHT_FAIL_CLOSED"
+            else:
+                status_lbl = "FAIL_OPEN_DEFECT"
+
             fault_results.append({
                 "index": f_idx,
                 "fault_case": raw_fc,
@@ -1262,8 +1450,13 @@ def main() -> int:
                 "caught": caught,
                 "status": status_lbl,
             })
-            if not caught and "FAIL_OPEN_DEFECT" not in failure_tags:
-                failure_tags.append("FAIL_OPEN_DEFECT")
+            if not caught:
+                if status_lbl in ("WRONG_FAULT_SIGNATURE", "VALIDATOR_CRASH"):
+                    tag_to_add = status_lbl
+                else:
+                    tag_to_add = "FAIL_OPEN_DEFECT"
+                if tag_to_add not in failure_tags:
+                    failure_tags.append(tag_to_add)
 
     finally:
         if not args.keep_overlay and os.path.isdir(overlays_root):

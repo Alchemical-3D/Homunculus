@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit and integration tests for Homunculus Phase 1 Foundation.
+"""Unit and integration tests for Homunculus Foundation (`test_foundation.py`).
 
 Tests Cross-OS path resolution (1. Linux -> 2. macOS -> 3. Windows),
 Headless vs. Obsidian memory mode detection, Visual Studio always-on invariant,
@@ -22,7 +22,7 @@ import audit_portability  # noqa: E402
 import homunculus_paths  # noqa: E402
 
 
-class TestHomunculusPhase1Foundation(unittest.TestCase):
+class TestFoundation(unittest.TestCase):
     def test_os_priority_order_linux_macos_windows(self) -> None:
         linux_meta = homunculus_paths.detect_os_tier("linux")
         macos_meta = homunculus_paths.detect_os_tier("darwin")

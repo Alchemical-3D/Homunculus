@@ -13,8 +13,8 @@ Refer to [`Memory_Setup_README.md`](../../docs/Memory_Setup_README.md) for direc
 
 Before reading or mutating project files or memory notes, verify:
 1. **Memory Root Resolution**: Locate `<memory_root>` via `.homunculus.json` (`memory_dir`), `--memory-root`, or `./memory` / `./vault`. If no memory root exists and the user requests project memory onboarding, initialize it via [`sync_memory.py`](scripts/sync_memory.py) (`--init-memory`) or native file writes from [`templates/memory/`](../../templates/memory/).
-2. **Turn-1 Hub Dossier, Session Kickstart & Staleness Check**: Read `<memory_root>/Projects/<Project>/<Project>.md` on Turn 1 to obtain `entity`, `compartment`, `project_type`, `local_path`, `SESSION-HANDOFF` stopping context, and the `AUTO-TREE` file map without running blind `ls`/`find` scans. When resuming after a break, run `sync_memory.py --memory-root <memory_root> --project <Project> --kickstart` (`< 10ms` provenance check comparing `checkpoint_head_sha` and `checkpoint_tree_hash` against the live repository) and present the saved stopping point and discussion items to the user before mutating files.
-3. **Peer-Entity / Multi-Customer Firewall**: Check the `entity:` key inside `<Project>.md` frontmatter and enforce `CROSS_ENTITY_CONTAMINATION` isolation across `Projects/<Other>/` and `Tasks/<Other>_Tasks.md` whenever `entity:` values differ.
+2. **Turn-1 Hub Dossier, `Directory/` Lookup Tree, Session Kickstart & Staleness Check**: Read `<memory_root>/Projects/<Project>/<Project>.md` or `<memory_root>/Directory/<Entity>_Directory.md` (`Directory/Directory_Index.md` for shared `Standards_and_Specs/` / `Templates/` lookup) on Turn 1 to obtain `entity`, `compartment`, `project_type`, `local_path`, `SESSION-HANDOFF` stopping context, and the `--- DIRECTORY STRUCTURE ---` / `AUTO-TREE` file map without running blind `ls`/`find`/`os.listdir` scans. When resuming after a break, run `sync_memory.py --memory-root <memory_root> --project <Project> --kickstart` (`< 10ms` provenance check comparing `checkpoint_head_sha` and `checkpoint_tree_hash` against the live repository) and present the saved stopping point and discussion items to the user before mutating files.
+3. **Peer-Entity / Multi-Customer Firewall**: Check the `entity:` key inside `<Project>.md` frontmatter and enforce `CROSS_ENTITY_CONTAMINATION` isolation across `Projects/<Other>/`, `Tasks/<Other>_Tasks.md`, and `Directory/<Other>_Directory.md` whenever `entity:` values differ.
 
 ---
 
@@ -48,20 +48,23 @@ Never use a monolithic parser for unrelated domains. Invoke the specific telemet
      --memory-root <memory_root> --project <Project> --sync-software
    ```
    Indexes runtime entrypoints, CLI flags (`argparse`/commands), JSON/YAML schemas, and test suite receipts.
-3. **Single-Project `AUTO-TREE` Refresh (`--sync-tree`)**:
+3. **Single-Project, Batch `AUTO-TREE` & `Directory/` Tree Refresh (`--sync-tree` / `--sync-trees` / `--sync-directory`)**:
    ```bash
    python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
      --memory-root <memory_root> --project <Project> --sync-tree
+   # Or batch-refresh all indexed project AUTO-TREEs + Directory/ box trees at pre-commit-gate wrap-up:
+   python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
+     --memory-root <memory_root> --sync-trees
    ```
 
 ### Workflow C: Quarantine Zone & Lessons Learned Management
 1. **Quarantine Holding Zone (`## Quarantine Zone` & `Projects/<Project>/Quarantine/`)**:
-   - Store all unverified scratch notes, preliminary vendor quotes, and unresolved `[TBD: ...]` items inside `<Project>.md`'s `<!-- QUARANTINE-ZONE:START -->` block or inside `Projects/<Project>/Quarantine/`.
+   - Store all unverified scratch notes, preliminary vendor quotes, and unresolved `[TBD: ...]` items inside `<Project>.md`'s `<!-- QUARANTINE-ZONE:START -->` block or inside `Projects/<Project>/Quarantine/`, and query the workspace-wide open `[TBD]` / `[CONFLICT]` rollup anytime via `--tbd-ledger [--umbrella <Entity>]`.
    - Treat all quarantined content as `[QUARANTINED — DO NOT CITE AS FACT]`. Only promote an item out of Quarantine after verifying it via `verify_claims.py` (`claim-verification`) against primary source telemetry.
 2. **Lessons Learned (`<Project>_Lessons_Learned.md`)**:
    - Record every root-cause post-mortem (`Symptom -> Root Cause -> Permanent Guardrail`) and Architectural Decision Record (`ADR-xx`) via `--add-lesson` or direct table edits in `<Project>_Lessons_Learned.md`.
 3. **Single-Writer Task Umbrellas (`Tasks/<Entity>_Tasks.md`)**:
-   - Record all `- [ ]` / `- [x]` checkboxes exclusively inside `Tasks/<Entity>_Tasks.md` and refresh rollup counts via `--sync-tasks`.
+   - Record all `- [ ]` / `- [x]` checkboxes exclusively inside `Tasks/<Entity>_Tasks.md`, query open tasks via `--tasks [--umbrella <Entity>]`, and refresh rollup counts via `--sync-tasks`.
 
 ### Workflow D: Session Handoff & Multi-Session Kickstart (`--save-handoff` / `--kickstart`)
 1. **End-of-Session Handoff Recording (`--save-handoff`)**:
@@ -75,11 +78,17 @@ Never use a monolithic parser for unrelated domains. Invoke the specific telemet
      --next-steps "<Step 1 | Step 2 | Step 3>" \
      --discussion "<Key decision or alignment point for next session>"
    ```
-2. **Turn-1 Cold-Resume Verification (`--kickstart`)**:
-   - When resuming a project after days or weeks, verify live `git HEAD` and `tree_hash` provenance against the saved checkpoint before mutating files:
+2. **Turn-1 Cold-Resume Verification & Auto-Heal (`--kickstart`)**:
+   - When resuming a project after days or weeks, verify live `git HEAD` and `tree_hash` provenance against the saved checkpoint before mutating files (`--kickstart` records `DRIFT_DETECTED` against `checkpoint_tree_hash` *first*, then automatically refreshes `Directory/*.md` and `AUTO-TREE` via write-if-changed):
    ```bash
    python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
      --memory-root <memory_root> --project <Project> --kickstart
+   ```
+3. **Targeted Dossier & Section Reader (`--project <Project> --section <Section>`)**:
+   - To fetch a specific section (`all`, `concept`, `inventory`, `specs`, `hazards`, `architecture`, `tbd`, `tasks`, `lessons`, `handoff`, `hardware`, `software`) with inline task transclusion in a single CLI call:
+   ```bash
+   python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
+     --memory-root <memory_root> --project <Project> --section <Section>
    ```
 
 ---
@@ -97,7 +106,7 @@ Before completing any memory initialization, project onboarding, or pre-commit w
    - `CHECKBOX_IN_PROJECT_HUB` (zero `- [ ]` checkboxes leaked into `Projects/<Project>/<Project>.md`).
    - `BROKEN_MEMORY_LINK` (all relative POSIX markdown links resolve on disk).
    - `MISSING_ENTITY_FRONTMATTER` (every project hub declares `entity:`, `compartment:`, and `project_type:`).
-3. Defer full multi-project visual/index rebuilds (`--sync-visuals`) to `pre-commit-gate` (`X -> Y -> Z`) rather than running them after intermediate mid-session edits.
+3. Defer full multi-project visual/index rebuilds (`--sync-visuals` and `--export-canvas`) to `pre-commit-gate` (`X -> Y -> Z`) rather than running them after intermediate mid-session edits.
 
 ---
 

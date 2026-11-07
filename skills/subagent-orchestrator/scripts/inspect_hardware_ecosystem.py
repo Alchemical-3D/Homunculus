@@ -25,11 +25,16 @@ from typing import Dict, List, Optional, Tuple
 
 sys.dont_write_bytecode = True
 
-_HOM_ROOT = Path(__file__).resolve().parents[3]
+_SCRIPT_DIR = Path(__file__).resolve().parent
+_HOM_ROOT = _SCRIPT_DIR.parents[2]
+for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT / "scripts")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import homunculus_paths  # noqa: E402
+
 DEFAULT_VAULT = "./memory"
 DEFAULT_REPOS_ROOT = "."
 
-FRONTMATTER_RE = re.compile(r"^---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", re.DOTALL)
 VERTEX_PT_RE = re.compile(r"#(\d+)\s*=\s*VERTEX_POINT\s*\(\s*'[^']*'\s*,\s*#(\d+)\s*\)")
 CARTESIAN_PT_RE = re.compile(
     r"#(\d+)\s*=\s*CARTESIAN_POINT\s*\(\s*'[^']*'\s*,\s*\(\s*([-\d.Ee+]+)\s*,\s*([-\d.Ee+]+)\s*,\s*([-\d.Ee+]+)\s*\)\s*\)"
@@ -60,55 +65,50 @@ ORIG_SYS_RE = re.compile(
 
 # Generic prefixes/suffixes stripped when matching STEP <-> STL part stems across any CAD project
 STEM_PREFIX_RE = re.compile(
-    r"^(?:[A-Za-z0-9_.\s]+?\s*-\s*|\[[A-Za-z0-9_]+\]_?|pestle_)+",
+    r"^(?:[A-Za-z0-9_.\s]+?\s+-\s+|\[[A-Za-z0-9_]+\]_?)+",
     re.IGNORECASE,
 )
 STEM_SUFFIX_RE = re.compile(r"(?:\(\d+\)|\s*<\d+>)$")
 
 
 def parse_frontmatter(text: str) -> Dict[str, str]:
-    text = text.replace("\r\n", "\n")
-    m = FRONTMATTER_RE.match(text)
-    if not m:
-        return {}
-    meta: Dict[str, str] = {}
-    for line in m.group(1).splitlines():
-        if ":" in line and not line.startswith((" ", "\t", "-")):
-            k, v = line.split(":", 1)
-            val = v.strip()
-            if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
-                val = val[1:-1].strip()
-            meta[k.strip()] = val
-    return meta
+    fields, _body, _line = homunculus_paths.parse_frontmatter_full(text)
+    return {k: str(v) for k, v in fields.items()}
 
 
-def normalize_part_stem(filename: str) -> str:
+def normalize_part_stem(filename: str, repo_prefix: str = "") -> str:
     stem = os.path.splitext(os.path.basename(filename))[0].strip()
     stem = STEM_PREFIX_RE.sub("", stem)
     stem = STEM_SUFFIX_RE.sub("", stem).strip()
-    return stem.lower().replace(" ", "_").replace("-", "_")
+    norm = stem.lower().replace(" ", "_").replace("-", "_")
+    if repo_prefix:
+        rp = repo_prefix.lower().strip("_") + "_"
+        while norm.startswith(rp) and len(norm) > len(rp):
+            norm = norm[len(rp) :]
+    return norm
 
 
-def classify_bore_diameter(diam_mm: float) -> str:
-    """Annotate common Homunculus / Voron metric hardware bore diameters."""
-    if 1.70 <= diam_mm <= 2.10:
-        return "Filament path (~1.75-2mm)"
+def classify_bore_diameter(diam_mm: float, include_metric_hint: bool = False) -> str:
+    """
+    By default (include_metric_hint=False), returns "" so STEP CYLINDRICAL_SURFACE
+    histograms emit pure geometric diameters (`Ø6.00mm×4`) without injecting speculative
+    COTS component nouns (e.g., 'Magnet', 'Bearing', 'PC4-M10', 'Filament path') into
+    `<Project>_Hardware.md` that could poison `verify_claims.py`'s closed-world truth oracle.
+    """
+    if not include_metric_hint:
+        return ""
     if 2.45 <= diam_mm <= 2.85:
-        return "M3 self-tap / thread (~2.5-2.8mm)"
+        return "~M3 tap/thread range"
     if 2.95 <= diam_mm <= 3.45:
-        return "M3 clearance (~3.0-3.4mm)"
+        return "~M3 clearance range"
     if 3.95 <= diam_mm <= 4.35:
-        return "M4 clearance / 4mm Bowden (~4.0-4.3mm)"
+        return "~M4 clearance / 4mm range"
     if 4.65 <= diam_mm <= 5.05:
-        return "M3x5x4 Heat-Set / 5mm OD (~4.7-5.0mm)"
+        return "~4.7-5.0mm range"
     if 5.10 <= diam_mm <= 5.55:
-        return "M5 clearance (~5.2-5.5mm)"
+        return "~M5 clearance range"
     if 5.85 <= diam_mm <= 6.25:
-        return "6mm OD Project_Alphatic / Magnet (~6.0mm)"
-    if 7.85 <= diam_mm <= 8.25:
-        return "8mm Rod / Bearing (~8.0mm)"
-    if 9.40 <= diam_mm <= 10.25:
-        return "PC4-M10 / 10mm Bore (~9.5-10.0mm)"
+        return "~6.0mm cylindrical surface"
     return ""
 
 
@@ -165,7 +165,7 @@ def detect_step_unit_scale(text: str) -> Tuple[float, bool]:
     return (1.0, True)
 
 
-def inspect_step_file(filepath: str) -> Dict[str, object]:
+def inspect_step_file(filepath: str, repo_prefix: str = "") -> Dict[str, object]:
     with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
         text = f.read()
 
@@ -301,20 +301,22 @@ def inspect_step_file(filepath: str) -> Dict[str, object]:
     return {
         "file": os.path.basename(filepath),
         "rel_path": filepath,
-        "stem": normalize_part_stem(filepath),
+        "stem": normalize_part_stem(filepath, repo_prefix=repo_prefix),
         "mtime": os.path.getmtime(filepath),
         "export_date": export_ts,
         "cad_system": orig_sys,
         "unit_scale_assumed": scale_assumed,
         "product_count": len(products),
         "products": products,
-        "product_stems": {normalize_part_stem(p) for p in products if p},
+        "product_stems": sorted(
+            {normalize_part_stem(p, repo_prefix=repo_prefix) for p in products if p}
+        ),
         "bbox_mm": bbox_mm,
         "top_bores": top_bores,
     }
 
 
-def inspect_stl_file(filepath: str) -> Dict[str, object]:
+def inspect_stl_file(filepath: str, repo_prefix: str = "") -> Dict[str, object]:
     file_size = os.path.getsize(filepath)
     n_tris = 0
     min_x = min_y = min_z = float("inf")
@@ -402,20 +404,14 @@ def inspect_stl_file(filepath: str) -> Dict[str, object]:
         bbox_mm = (0.0, 0.0, 0.0)
         vol_cm3 = 0.0
 
-    # ABS/ASA density ~1.04 g/cm3; standard Voron 4-wall + 40% infill effective factor ~0.55
-    solid_abs_g = round(vol_cm3 * 1.04, 1)
-    est_print_abs_g = round(vol_cm3 * 1.04 * 0.55, 1)
-
     return {
         "file": os.path.basename(filepath),
         "rel_path": filepath,
-        "stem": normalize_part_stem(filepath),
+        "stem": normalize_part_stem(filepath, repo_prefix=repo_prefix),
         "mtime": os.path.getmtime(filepath),
         "triangles": n_tris,
         "bbox_mm": bbox_mm,
         "vol_cm3": vol_cm3,
-        "solid_abs_g": solid_abs_g,
-        "est_print_abs_g": est_print_abs_g,
     }
 
 
@@ -510,8 +506,11 @@ def scan_repo_hardware(repo_path: str, mtime_only: bool = False) -> Dict[str, ob
             "step_only_parts": [],
         }
 
-    steps_data = [inspect_step_file(p) for p in step_files]
-    stls_data = [inspect_stl_file(p) for p in stl_files]
+    repo_base = os.path.basename(os.path.abspath(repo_path))
+    repo_prefix = re.split(r"[_\-\s]+", repo_base)[0] if repo_base else ""
+
+    steps_data = [inspect_step_file(p, repo_prefix=repo_prefix) for p in step_files]
+    stls_data = [inspect_stl_file(p, repo_prefix=repo_prefix) for p in stl_files]
     cfgs_data = [inspect_cfg_file(p) for p in cfg_files]
 
     # Read markdown docs to check part & macro mentions
@@ -634,7 +633,8 @@ def render_manifest_markdown(
     meta = existing_meta or {}
     entity_val = meta.get("entity", "My_Organization")
     compartment_val = meta.get("compartment", "private")
-    mode_val = meta.get("mode", "headless")
+    telemetry_domain_val = meta.get("telemetry_domain", "hardware")
+    mode_val = meta.get("mode", "obsidian")
     rel_or_abs_repo = meta.get("local_path", str(scan["repo_path"]))
 
     drift_count = sum(
@@ -647,9 +647,9 @@ def render_manifest_markdown(
     if stls:
         cad_lines.extend(
             [
-                "### Printable STL Mesh & Mass Telemetry",
+                "### STL Mesh Envelope & Volume Telemetry",
                 "",
-                "| STL File | Envelope `X × Y × Z (mm)` | Volume (`cm³`) | Est. ABS (`g`) | STEP Sync | Doc Ref |",
+                "| STL File | Envelope `X × Y × Z (mm)` | Solid Volume (`cm³`) | Triangles | STEP Sync | Doc Ref |",
                 "| :--- | :---: | :---: | :---: | :---: | :---: |",
             ]
         )
@@ -657,7 +657,7 @@ def render_manifest_markdown(
             bx, by, bz = s["bbox_mm"]  # type: ignore
             doc_flag = str(s.get("doc_ref", "Yes" if s.get("in_docs") else "Unlisted"))
             cad_lines.append(
-                f"| `{s['file']}` | `{bx:.2f} × {by:.2f} × {bz:.2f}` | `{s['vol_cm3']:.2f}` | `~{s['est_print_abs_g']:.1f}g` | `{s['step_sync']}` | `{doc_flag}` |"
+                f"| `{s['file']}` | `{bx:.2f} × {by:.2f} × {bz:.2f}` | `{s['vol_cm3']:.2f}` | `{s['triangles']}` | `{s['step_sync']}` | `{doc_flag}` |"
             )
 
     if steps:
@@ -665,9 +665,9 @@ def render_manifest_markdown(
             cad_lines.append("")
         cad_lines.extend(
             [
-                "### STEP Analytic Geometry & Bore Histogram",
+                "### STEP Analytic Geometry & Cylindrical Surface Histogram",
                 "",
-                "| STEP File | Export Date | Envelope `X × Y × Z (mm)` | Detected Cylindrical Bores `Ø (mm)` × Count |",
+                "| STEP File | Export Date | Envelope `X × Y × Z (mm)` | Detected Cylindrical Surfaces `Ø (mm)` × Count |",
                 "| :--- | :---: | :---: | :--- |",
             ]
         )
@@ -710,10 +710,14 @@ def render_manifest_markdown(
         existing_text
         and "<!-- AUTO-HARDWARE-CAD:START -->" in existing_text
         and "<!-- AUTO-HARDWARE-CFG:START -->" in existing_text
+        and "*(Rich STEP/STL B-Rep & Mass Telemetry preserved in Sections 2 & 3 above)*"
+        not in existing_text
+        and "# 📐 Hardware & CAD Telemetry Manifest:" not in existing_text
     ):
         updated = _upsert_frontmatter_keys(
             existing_text,
             {
+                "telemetry_domain": telemetry_domain_val,
                 "last_cad_sync": now_date,
                 "last_synced": now_date,
                 "latest_disk_mtime": str(scan["latest_iso"]),
@@ -728,30 +732,40 @@ def render_manifest_markdown(
         updated = _replace_html_marker_block(updated, "AUTO-HARDWARE-CFG", "\n".join(cfg_lines))
         return updated
 
-    if mode_val == "obsidian":
-        nav_line = f"Linked Parent Note: [[{parent_note_stem}]] | Standards: [[Standards_Index]]"
-    else:
-        nav_line = (
-            f"Linked Parent Note: [{parent_note_stem}]({parent_note_stem}.md) | "
-            "Standards: [Standards_Index](../../Standards_and_Specs/Standards_Index.md)"
-        )
+    preserved_bom_lines = [
+        "## 4. Verified Fasteners, Inserts & BOM Schedule",
+        "- Populate verified hardware counts from authoritative assembly sources (`verify_claims.py` whitelist).",
+        "",
+    ]
+    if existing_text and "## 4. Verified Fasteners, Inserts & BOM Schedule" in existing_text:
+        bom_tail = existing_text.split("## 4. Verified Fasteners, Inserts & BOM Schedule", 1)[1]
+        preserved_bom_lines = [
+            "## 4. Verified Fasteners, Inserts & BOM Schedule" + bom_tail.rstrip(),
+            "",
+        ]
+
+    nav_line = (
+        f"Linked Parent Note: [`{parent_note_stem}`]({parent_note_stem}.md) | "
+        "Hub: [`README.md`](../../README.md)"
+    )
 
     lines = [
         "---",
-        f"project: {project_name}",
-        f"parent_note: {parent_note_stem}",
-        f"entity: {entity_val}",
-        f"compartment: {compartment_val}",
-        f"mode: {mode_val}",
-        f"local_path: {rel_or_abs_repo}",
-        f"last_cad_sync: {now_date}",
-        f"last_synced: {now_date}",
-        f"latest_disk_mtime: {scan['latest_iso']}",
-        f"inventory_sha256: {scan['inventory_sha256']}",
+        f'project: "{project_name}"',
+        f'parent_note: "{parent_note_stem}"',
+        f'entity: "{entity_val}"',
+        f'compartment: "{compartment_val}"',
+        f'telemetry_domain: "{telemetry_domain_val}"',
+        f'mode: "{mode_val}"',
+        f'local_path: "{rel_or_abs_repo}"',
+        f'last_cad_sync: "{now_date}"',
+        f'last_synced: "{now_date}"',
+        f'latest_disk_mtime: "{scan["latest_iso"]}"',
+        f'inventory_sha256: "{scan["inventory_sha256"]}"',
         f"step_count: {len(steps)}",
         f"stl_count: {len(stls)}",
         f"firmware_count: {len(cfgs)}",
-        f"parity_status: {parity_status}",
+        f'parity_status: "{parity_status}"',
         "---",
         "",
         f"# 📐 Hardware & CAD Telemetry Manifest: {project_name}",
@@ -769,9 +783,8 @@ def render_manifest_markdown(
 
     if stls:
         total_vol = sum(float(s["vol_cm3"]) for s in stls)
-        total_print_g = sum(float(s["est_print_abs_g"]) for s in stls)
         lines.append(
-            f"- **Total Printable Mesh Volume:** `{total_vol:.2f} cm³` (~`{total_print_g:.1f} g` total printed ABS/ASA at ~55% effective density)"
+            f"- **Total Closed-Mesh Geometric Volume:** `{total_vol:.2f} cm³`"
         )
 
     if step_only:
@@ -788,14 +801,8 @@ def render_manifest_markdown(
     lines.extend(cfg_lines)
     lines.append("<!-- AUTO-HARDWARE-CFG:END -->")
 
-    lines.extend(
-        [
-            "",
-            "## 4. Verified Fasteners, Inserts & BOM Schedule",
-            "- Populate verified hardware counts from authoritative assembly sources (`verify_claims.py` whitelist).",
-            "",
-        ]
-    )
+    lines.append("")
+    lines.extend(preserved_bom_lines)
     return "\n".join(lines)
 
 
@@ -921,6 +928,12 @@ def main() -> int:
         help="Force full STEP/STL geometric re-parse even when inventory_sha256 cache is valid",
     )
     args = parser.parse_args()
+    if not args.check_cache:
+        homunculus_paths.ensure_directory_fresh(
+            workspace_dir=args.repo if args.repo else None,
+            homunculus_root=_HOM_ROOT,
+            memory_root_override=args.vault if os.path.isdir(os.path.join(args.vault, "Projects")) else None,
+        )
 
     if args.repo and os.path.isdir(os.path.abspath(args.repo)):
         abs_repo = os.path.abspath(args.repo)
@@ -955,16 +968,6 @@ def main() -> int:
             if args.sync_manifest:
                 os.makedirs(proj_subdir, exist_ok=True)
             manifest_path = os.path.join(proj_subdir, manifest_name)
-        if not has_hw and not os.path.isfile(manifest_path):
-            if (args.project or args.repo) and not args.all:
-                print(
-                    f"[NO_CAD_OR_CFG] {proj:<25} | STEPs: 0  | STLs: 0  | CFGs: 0 | "
-                    "Docs/Software repo (no Hardware Manifest required)"
-                )
-            continue
-
-        processed += 1
-
         cached_mtime_str = "none"
         cached_inv_sha = ""
         m_meta: Dict[str, str] = {}
@@ -979,6 +982,31 @@ def main() -> int:
                 m_meta.update(hw_meta)
                 cached_mtime_str = hw_meta.get("latest_disk_mtime", "none")
                 cached_inv_sha = hw_meta.get("inventory_sha256", "")
+        mem_cfg_path = os.path.join(args.vault, ".homunculus_memory.json")
+        if os.path.isfile(mem_cfg_path):
+            try:
+                with open(mem_cfg_path, "r", encoding="utf-8") as f:
+                    mem_cfg = json.load(f)
+                if isinstance(mem_cfg, dict) and mem_cfg.get("mode"):
+                    m_meta["mode"] = str(mem_cfg["mode"])
+            except Exception:
+                pass
+        elif os.path.isdir(os.path.join(args.vault, ".obsidian")):
+            m_meta["mode"] = "obsidian"
+
+        had_cached_hw = any(
+            int(m_meta.get(k, "0") or 0) > 0
+            for k in ("step_count", "stl_count", "firmware_count")
+        )
+        if not has_hw and not had_cached_hw:
+            if (args.project or args.repo) and not args.all:
+                print(
+                    f"[NO_CAD_OR_CFG] {proj:<25} | STEPs: 0  | STLs: 0  | CFGs: 0 | "
+                    "Docs/Software repo (no CAD/CFG files on disk)"
+                )
+            continue
+
+        processed += 1
 
         is_stale = (
             not os.path.isfile(manifest_path)

@@ -37,6 +37,13 @@ import subprocess
 import sys
 from typing import Dict, List, Optional, Set, Tuple
 
+_SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
+_HOM_ROOT = os.path.abspath(os.path.join(_SCRIPT_DIR, "..", "..", ".."))
+for _p in (_SCRIPT_DIR, os.path.join(_HOM_ROOT, "scripts")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import homunculus_paths  # noqa: E402
+
 TEXT_EXTENSIONS = {
     ".md", ".txt", ".cfg", ".conf", ".ini", ".toml", ".yaml", ".yml",
     ".json", ".csv", ".tsv", ".py", ".sh", ".js", ".ts", ".c", ".h",
@@ -45,6 +52,7 @@ TEXT_EXTENSIONS = {
 
 BULK_EXCLUDE_DIRS = {
     "corpus_inbox",
+    "study_briefs",
     "node_modules",
     "venv",
     ".venv",
@@ -171,7 +179,7 @@ UNIT_REGEX_STR = "|".join(re.escape(u) for u in SORTED_UNIT_PATTERNS)
 # Therefore:
 # - Attached without space ("20AWG", "2m", "60g", "12V", "100%", "0.20mm", "250°C") -> allow all units.
 # - Separated by space ("70 kPa", "5,040 FT", "60 grams", "1.2 Nm", "10 L/min") -> disallow ambiguous English words ("a", "in") unless uppercase ("5 A") or full unit word ("inches", "amps")!
-AMBIGUOUS_LOWER_SPACED_UNITS = {"a", "in", "m", "l", "n", "v", "w", "g", "s", "d"}
+AMBIGUOUS_LOWER_SPACED_UNITS = {"a", "in", "l", "n", "v", "w", "d"}
 CASE_SENSITIVE_SPACED_OK = {"A", "V", "W", "N", "L", "S", "D"}
 
 NUM_PAT = r"(?<!\w)[+-]?\d{1,3}(?:,\d{3})*(?:\.\d+)?|[+-]?\d+(?:\.\d+)?"
@@ -225,22 +233,48 @@ QUALIFIER_GROUPS: List[Tuple[str, Tuple[str, ...]]] = [
     ("pullup", ("pull-up", "pullup")),
     ("pulldown", ("pull-down", "pulldown")),
     ("gate", ("gate resistor", "vgs")),
+    ("magnet", ("magnet", "magnets")),
+    ("bearing", ("bearing", "bearings")),
+    ("heatset", ("heat-set", "heat-sets", "heatset", "heatsets")),
+    ("bowden", ("bowden",)),
+    ("rod", ("rod", "rods", "shaft", "shafts")),
+    ("nozzle", ("nozzle", "nozzles", "orifice", "orifices")),
+    ("belt", ("belt", "belts")),
+    ("pulley", ("pulley", "pulleys", "idler", "idlers")),
+    ("standoff", ("standoff", "standoffs", "spacer", "spacers")),
+    ("spring", ("spring", "springs")),
+    ("dowel", ("dowel", "dowels")),
+    ("bushing", ("bushing", "bushings")),
+    ("oring", ("o-ring", "o-rings", "oring", "orings", "gasket", "gaskets")),
+    ("thermistor", ("thermistor", "thermistors")),
+    ("heater", ("heater", "heaters", "cartridge", "cartridges")),
+    ("fan", ("fan", "fans", "blower", "blowers")),
+    ("fuse", ("fuse", "fuses", "breaker", "breakers")),
+    ("resistor", ("resistor", "resistors")),
+    ("capacitor", ("capacitor", "capacitors")),
+    ("inductor", ("inductor", "inductors", "choke", "chokes")),
+    ("conduit", ("conduit", "conduits", "raceway", "raceways")),
 ]
 COMPILED_QUALIFIER_GROUPS: List[Tuple[str, re.Pattern]] = [
     (grp, re.compile(rf"\b(?:{'|'.join(re.escape(s) for s in syns)})\b"))
     for grp, syns in QUALIFIER_GROUPS
 ]
 
+_ALL_QUALIFIER_SYNONYMS_PATTERN = "|".join(
+    re.escape(syn).replace(r"\ ", r"\s+")
+    for _, syns in QUALIFIER_GROUPS
+    for syn in sorted(syns, key=len, reverse=True)
+)
+
 QUALIFIED_NUM_UNIT_RE = re.compile(
     rf"(?<![A-Za-z0-9_.])([+-]?\d+(?:,\d{{3}})*(?:\.\d+)?)(\s*)({UNIT_REGEX_STR})\s+"
-    r"(id|od|internal\s+diameter|inner\s+diameter|inside\s+diameter|outer\s+diameter|outside\s+diameter|"
-    r"infill|pull-up|pullup|pull-down|pulldown)\b",
+    rf"({_ALL_QUALIFIER_SYNONYMS_PATTERN})\b",
     re.IGNORECASE,
 )
 
 DIGIT_RE = re.compile(r"\d")
 QUALIFIER_QUICK_RE = re.compile(
-    r"\b(id|od|bore|infill|pull-up|pullup|pull-down|pulldown|gate|vgs|diameter)\b",
+    rf"\b(?:diameter|gate|{_ALL_QUALIFIER_SYNONYMS_PATTERN})\b",
     re.IGNORECASE,
 )
 DATE_SHA_MASK_RE = re.compile(
@@ -252,7 +286,7 @@ SPELLED_QUICK_RE = re.compile(
 )
 
 REVERSE_QUALIFIED_RE = re.compile(
-    r"\b(infill|id|od|internal\s+diameter|outer\s+diameter|pull-up|pull-down)\b[^.\n;|]{0,35}?"
+    rf"\b({_ALL_QUALIFIER_SYNONYMS_PATTERN})\b[^.\n;|,]{{0,35}}?"
     rf"(?<![A-Za-z0-9_.])([+-]?\d+(?:,\d{{3}})*(?:\.\d+)?)(\s*)({UNIT_REGEX_STR})(?![A-Za-z0-9_/])",
     re.IGNORECASE,
 )
@@ -296,7 +330,7 @@ HYPHENATED_COUNT_RE = re.compile(
     re.IGNORECASE,
 )
 COUNTED_NOUN_RE = re.compile(
-    r"(?<![A-Za-z0-9_.#])(\d{1,3}(?:,\d{3})+|\d+)\s+"
+    r"(?<![A-Za-z0-9_.#])(\d{1,3}(?:,\d{3})+|\d+)[x×]?\s+"
     r"((?:[A-Za-z][A-Za-z0-9/-]*\s+){0,3})"
     r"(skills?|rules?|oracles?|scripts?|subagents?|workers?|blueprints?|palettes?|archetypes?|umbrellas?|"
     r"dossiers?|manifests?|gates?|layers?|workbooks?|worksheets?|sheets?|columns?|rows?|categories|"
@@ -506,6 +540,10 @@ SESSION_HANDOFF_BLOCK_RE = re.compile(
     r"<!--\s*SESSION-HANDOFF:START\s*-->.*?<!--\s*SESSION-HANDOFF:END\s*-->",
     re.DOTALL | re.IGNORECASE,
 )
+FIRST_PRINCIPLES_THEORY_BLOCK_RE = re.compile(
+    r"<!--\s*FIRST-PRINCIPLES-THEORY:START\s*-->.*?<!--\s*FIRST-PRINCIPLES-THEORY:END\s*-->",
+    re.DOTALL | re.IGNORECASE,
+)
 
 
 def _blank_preserving_newlines(match: re.Match) -> str:
@@ -515,6 +553,7 @@ def _blank_preserving_newlines(match: re.Match) -> str:
 def quarantine_unverified_source_zones(text: str) -> str:
     text = QUARANTINE_HTML_BLOCK_RE.sub(_blank_preserving_newlines, text)
     text = SESSION_HANDOFF_BLOCK_RE.sub(_blank_preserving_newlines, text)
+    text = FIRST_PRINCIPLES_THEORY_BLOCK_RE.sub(_blank_preserving_newlines, text)
     """
     Strip inline `[TBD: ...]` / `[UNVERIFIED ...]` spans, strip synthetic asset-count
     rollup badges inside `<!-- BEGIN AUTO-TREE -->` blocks (while preserving real file
@@ -732,12 +771,26 @@ def _is_sibling_derivative_of_target(
 
 
 def _is_lessons_learned_source(fp: str) -> bool:
-    """Return True if the file is a historical Lessons Learned ledger (`*_Lessons_Learned.md`) or inside `Quarantine/`."""
+    """Return True if the file is a historical Lessons Learned ledger (`*_Lessons_Learned.md`), explicitly `authoritative: false`, inside `Quarantine/`, or inside `study_briefs/`."""
     bname_low = os.path.basename(fp).lower()
     parts_low = [seg.lower() for seg in os.path.abspath(fp).split(os.sep)]
-    if "quarantine" in parts_low:
+    if "quarantine" in parts_low or "study_briefs" in parts_low:
         return True
-    return bname_low.endswith("_lessons_learned.md") or bname_low == "lessons_learned_template.md"
+    if bname_low.endswith("_lessons_learned.md") or bname_low == "lessons_learned_template.md":
+        return True
+    if bname_low.endswith(".md") and os.path.isfile(fp):
+        try:
+            with open(fp, "rb") as fh:
+                head = fh.read(512).decode("utf-8", errors="ignore")
+            if head.startswith("---") and re.search(
+                r"^(?:authoritative:\s*false|status:\s*['\"]?NON_AUTHORITATIVE_REFERENCE['\"]?)\b",
+                head,
+                re.IGNORECASE | re.MULTILINE,
+            ):
+                return True
+        except OSError:
+            pass
+    return False
 
 
 def collect_source_files(
@@ -765,10 +818,16 @@ def collect_source_files(
             raise FileNotFoundError(f"Authoritative source path does not exist: {p}")
         if os.path.isfile(p):
             rp = os.path.realpath(p)
-            if "quarantine" in [seg.lower() for seg in rp.split(os.sep)] and not allow_lessons_source:
+            rp_parts_low = [seg.lower() for seg in rp.split(os.sep)]
+            if "quarantine" in rp_parts_low and not allow_lessons_source:
                 raise ValueError(
                     f"QUARANTINE_SOURCE_REJECTED: Source file '{p}' resides inside a Quarantine/ "
                     f"directory and cannot be used as authoritative ground truth."
+                )
+            if "study_briefs" in rp_parts_low and not allow_lessons_source:
+                raise ValueError(
+                    f"STUDY_BRIEF_SOURCE_REJECTED: Source file '{p}' resides inside an unpromoted study_briefs/ "
+                    f"directory and cannot be used as authoritative ground truth until promoted to memory/."
                 )
             if target_rp and (
                 rp == target_rp
@@ -846,10 +905,15 @@ class SourceFileInfo:
         for idx, ln in enumerate(self.lines):
             line_no = idx + 1
             s_ln = ln.strip()
-            if re.search(r"<!--\s*(?:QUARANTINE-ZONE|SESSION-HANDOFF):START\s*-->", s_ln, re.IGNORECASE):
+            if re.search(r"<!--\s*(?:QUARANTINE-ZONE|SESSION-HANDOFF|FIRST-PRINCIPLES-THEORY):START\s*-->", s_ln, re.IGNORECASE):
                 marker_start = line_no
-                marker_title = "SESSION-HANDOFF" if "SESSION-HANDOFF" in s_ln.upper() else "QUARANTINE-ZONE"
-            if marker_start is not None and re.search(r"<!--\s*(?:QUARANTINE-ZONE|SESSION-HANDOFF):END\s*-->", s_ln, re.IGNORECASE):
+                if "SESSION-HANDOFF" in s_ln.upper():
+                    marker_title = "SESSION-HANDOFF"
+                elif "FIRST-PRINCIPLES-THEORY" in s_ln.upper():
+                    marker_title = "FIRST-PRINCIPLES-THEORY"
+                else:
+                    marker_title = "QUARANTINE-ZONE"
+            if marker_start is not None and re.search(r"<!--\s*(?:QUARANTINE-ZONE|SESSION-HANDOFF|FIRST-PRINCIPLES-THEORY):END\s*-->", s_ln, re.IGNORECASE):
                 self.quarantined_ranges.append((marker_start, line_no, marker_title))
                 marker_start = None
                 marker_title = ""
@@ -869,6 +933,7 @@ class SourceFileInfo:
             self.quarantined_ranges.append((q_start, len(self.lines), q_title))
 
         self.customer_entity = ""
+        self.raw_customer_token = ""
         m_cust = re.search(
             r"^\s*['\"]?entity['\"]?\s*:\s*['\"\[]?([A-Za-z0-9_-]+)['\"\]]?",
             text[:500],
@@ -877,13 +942,10 @@ class SourceFileInfo:
         if m_cust:
             raw_c = m_cust.group(1).lower().replace("-", "_")
             if raw_c not in ("default_entity", "my_organization", "shared", "none", "unset"):
+                self.raw_customer_token = raw_c
                 self.customer_entity = _canonicalize_entity_token(raw_c)
 
         self.entity = self._detect_entity(text)
-        if self.customer_entity and self.entity != "*" and self.customer_entity != self.entity:
-            ENTITY_ALIASES.setdefault(self.customer_entity, self.entity)
-            if m_cust:
-                ENTITY_ALIASES.setdefault(m_cust.group(1).lower().replace("-", "_"), self.entity)
 
     def check_warning_context(self, start_line: int, end_line: int, claiming_text: str) -> Optional[str]:
         ext = os.path.splitext(self.abs_fp)[1].lower()
@@ -951,27 +1013,49 @@ class SourceFileInfo:
             for prefix in ("project_alpha", "project_beta", "client_a", "client_b"):
                 if re.search(rf"(?:^|[_-]){prefix}(?:$|[_-])", seg):
                     return prefix
-        # Dynamic project discovery for any new/unindexed project folder or repository
-        for idx_p in range(len(path_parts) - 2, -1, -1):
-            if path_parts[idx_p] == "projects" and idx_p + 1 < len(path_parts) - 1:
-                cand_proj = path_parts[idx_p + 1].replace("-", "_")
-                if cand_proj not in GENERIC_NON_ENTITY_SEGMENTS:
-                    return _canonicalize_entity_token(cand_proj)
-            if path_parts[idx_p] in ("repositories", "workspaces") and idx_p + 1 < len(path_parts) - 1:
-                cand_repo = path_parts[idx_p + 1].replace("-", "_")
-                if cand_repo not in GENERIC_NON_ENTITY_SEGMENTS and not cand_repo.startswith("."):
-                    return _canonicalize_entity_token(cand_repo)
-        # Check enclosing git repo root or explicit Project_<Name> / <Project>_Hardware.md pattern
+        # Walk from innermost parent directory outward so enclosing git repos
+        # (e.g., /Projects/<Org>/<Repo>/.git) and leaf project folders win over outer org grouping folders.
         cur_d = os.path.dirname(self.abs_fp)
+        prev_non_generic: Optional[str] = None
         while cur_d and cur_d != os.sep:
             d_base = os.path.basename(cur_d).lower().replace("-", "_")
-            if os.path.exists(os.path.join(cur_d, ".git")) and d_base not in GENERIC_NON_ENTITY_SEGMENTS:
-                return _canonicalize_entity_token(d_base)
-            if re.match(r"^(?:project_[a-z0-9_]+|proj_[a-z0-9_]+|[a-z0-9]+_(?:toolhead|gantry|bowden|air|extruder|heater|sensor|controller|board|assembly|drybox))$", d_base):
-                if d_base not in GENERIC_NON_ENTITY_SEGMENTS:
-                    return _canonicalize_entity_token(d_base)
             parent_d = os.path.dirname(cur_d)
-            if parent_d == cur_d:
+            parent_base = os.path.basename(parent_d).lower().replace("-", "_") if parent_d and parent_d != cur_d else ""
+            grandparent_d = os.path.dirname(parent_d) if parent_d and parent_d != cur_d else ""
+            grandparent_base = (
+                os.path.basename(grandparent_d).lower().replace("-", "_")
+                if grandparent_d and grandparent_d != parent_d
+                else ""
+            )
+            if d_base and not d_base.startswith(".") and d_base not in GENERIC_NON_ENTITY_SEGMENTS:
+                if os.path.exists(os.path.join(cur_d, ".git")):
+                    return _canonicalize_entity_token(d_base)
+                if re.match(
+                    r"^(?:project_[a-z0-9_]+|proj_[a-z0-9_]+|repo_[a-z0-9_]+|[a-z0-9]+_(?:remote_air|toolhead|gantry|bowden|air|extruder|heater|sensor|controller|board|assembly|drybox|rig|module|router))$",
+                    d_base,
+                ):
+                    return _canonicalize_entity_token(d_base)
+                if parent_base in ("projects", "repositories", "workspaces"):
+                    if grandparent_base in ("memory", "homunculus_memory", "vault") or not prev_non_generic:
+                        return _canonicalize_entity_token(d_base)
+                    has_repo_root_markers = any(
+                        os.path.exists(os.path.join(cur_d, marker))
+                        for marker in (
+                            "README.md",
+                            "pyproject.toml",
+                            "package.json",
+                            "Cargo.toml",
+                            "Makefile",
+                            "CMakeLists.txt",
+                            ".homunculus.json",
+                            "BOM.md",
+                            "Assembly_Guide.md",
+                        )
+                    )
+                    chosen = d_base if has_repo_root_markers else prev_non_generic
+                    return _canonicalize_entity_token(chosen)
+                prev_non_generic = d_base
+            if not parent_d or parent_d == cur_d:
                 break
             cur_d = parent_d
         m_fn_ent = re.match(r"^([a-z0-9]+(?:_[a-z0-9]+)?)_(?:hardware|bom|spec|manifest|control)\.", bname)
@@ -985,13 +1069,28 @@ class SourceFileInfo:
 GENERIC_NON_ENTITY_SEGMENTS: Set[str] = {
     "home", "users", "root", "tmp", "var", "opt", "etc", "usr",
     "projects", "engineering", "workspaces", "repositories",
-    "homunculus_memory", "memory", "vault", "quarantine",
+    "homunculus_memory", "memory", "vault", "quarantine", "study_briefs",
     "standards_and_specs", "templates", "visuals", "tasks", "engineering_logs",
     "rules", "skills", "scripts", "adapters", "docs", "references", "tests",
     "stl_files", "step_files", "cad", "firmware", "images", "assets", "releases",
     "scratch", "sandbox_runs", "brain", "sources", "src", "data", "config",
     "print", "assembly", "main", "rear", "front", "top", "bottom", "system", "repo", "skill",
 }
+
+GENERIC_ENTITY_PREFIXES: Set[str] = {
+    "the", "new", "my", "our", "custom",
+    "project", "proj", "repo", "repository", "workspace",
+    "client", "customer", "tenant", "org", "team", "partner", "vendor",
+    "system", "subsystem", "module", "board", "pcb", "mcu", "service",
+    "app", "lib", "pkg", "node", "unit", "stage", "rig", "pod", "hub",
+    "sensor", "motor", "heater", "valve", "pump", "drive", "test", "mock",
+}
+
+TRAILING_ROLE_SUFFIX_RE = re.compile(
+    r"_(?:remote_air|toolhead|gantry|bowden|air|extruder|heater|sensor|controller|"
+    r"board|pcb|assembly|drybox|rig|module|router|bracket|service|system|subsystem|"
+    r"hardware|software|firmware|docs|spec|manifest|hub|v\d+|rev\d+|mk\d+)$"
+)
 
 ENTITY_ALIASES: Dict[str, str] = {
     "project_alpha": "project_alpha",
@@ -1010,18 +1109,26 @@ def _canonicalize_entity_token(raw_token: str) -> str:
     clean = raw_token.strip().lower().replace("-", "_")
     if clean in ENTITY_ALIASES:
         return ENTITY_ALIASES[clean]
-    if clean.startswith(("project_", "proj_", "client_", "customer_", "tenant_", "org_", "team_", "partner_", "vendor_")):
-        return clean
     first = clean.split("_")[0]
-    if first in ("the", "new", "my", "our", "custom", "client", "customer", "tenant", "org", "team", "partner", "vendor") and "_" in clean:
+    if first in GENERIC_ENTITY_PREFIXES and "_" in clean:
         return clean
-    return ENTITY_ALIASES.get(first, first)
+    stripped = TRAILING_ROLE_SUFFIX_RE.sub("", clean)
+    if stripped and stripped not in GENERIC_ENTITY_PREFIXES and stripped not in GENERIC_NON_ENTITY_SEGMENTS:
+        return ENTITY_ALIASES.get(stripped, stripped)
+    return ENTITY_ALIASES.get(clean, clean)
 
 
-def detect_entities_in_text(text: str, known_entities: Optional[Set[str]] = None) -> Set[str]:
+def detect_entities_in_text(
+    text: str,
+    known_entities: Optional[Set[str]] = None,
+    extra_aliases: Optional[Dict[str, str]] = None,
+) -> Set[str]:
     t_low = text.lower()
     found: Set[str] = set()
-    for alias, canonical in ENTITY_ALIASES.items():
+    combined_aliases = dict(ENTITY_ALIASES)
+    if extra_aliases:
+        combined_aliases.update(extra_aliases)
+    for alias, canonical in combined_aliases.items():
         alias_pat = re.escape(alias).replace(r"\_", r"[\s_-]+")
         if re.search(rf"(?<![a-z0-9]){alias_pat}(?![a-z0-9])", t_low):
             if known_entities and canonical not in known_entities and "*" not in known_entities:
@@ -1036,8 +1143,12 @@ def detect_entities_in_text(text: str, known_entities: Optional[Set[str]] = None
     return found
 
 
-def detect_entity_in_text(text: str, known_entities: Optional[Set[str]] = None) -> Optional[str]:
-    ents = detect_entities_in_text(text, known_entities)
+def detect_entity_in_text(
+    text: str,
+    known_entities: Optional[Set[str]] = None,
+    extra_aliases: Optional[Dict[str, str]] = None,
+) -> Optional[str]:
+    ents = detect_entities_in_text(text, known_entities, extra_aliases=extra_aliases)
     return sorted(ents)[0] if ents else None
 
 
@@ -1072,8 +1183,12 @@ class SourceIndex:
         self.entity_raw_chunks: Dict[str, List[str]] = {}
         self.entity_raw_blobs: Dict[str, str] = {}
         self.entity_raw_blobs_nocomma: Dict[str, str] = {}
+        self.dynamic_aliases: Dict[str, str] = {}
+        self.ambiguous_umbrellas: Dict[str, Set[str]] = {}
 
         git_cache = GitWorktreeCache()
+        cust_to_projects: Dict[str, Set[str]] = {}
+        prefix_to_projects: Dict[str, Set[str]] = {}
 
         for fp in source_files:
             raw_bytes = open(fp, "rb").read()
@@ -1092,7 +1207,29 @@ class SourceIndex:
             prov_reasons = inspect_source_provenance(fp, text, git_cache=git_cache)
             if prov_reasons:
                 self.provenance_warnings.append({"file": fp, "reasons": prov_reasons})
+            if info.entity != "*":
+                for cust_tok in (info.customer_entity, info.raw_customer_token):
+                    if cust_tok and cust_tok != info.entity:
+                        cust_to_projects.setdefault(cust_tok, set()).add(info.entity)
+                        compact_cust = cust_tok.replace("_", "")
+                        if compact_cust and compact_cust != info.entity:
+                            cust_to_projects.setdefault(compact_cust, set()).add(info.entity)
+                if "_" in info.entity:
+                    p_first = info.entity.split("_")[0]
+                    if p_first not in GENERIC_ENTITY_PREFIXES and p_first not in GENERIC_NON_ENTITY_SEGMENTS:
+                        prefix_to_projects.setdefault(p_first, set()).add(info.entity)
             self._index_text(text, info.entity)
+
+        # Register customer_entity -> project_entity ONLY when unambiguous (1-to-1 across indexed sources).
+        # Never alias an umbrella owner (e.g. Umbrella-Org) across multiple distinct projects (e.g. project_alpha vs project_beta).
+        for cust_tok, proj_set in cust_to_projects.items():
+            if len(proj_set) == 1:
+                self.dynamic_aliases[cust_tok] = next(iter(proj_set))
+            elif len(proj_set) > 1:
+                self.ambiguous_umbrellas[cust_tok] = set(proj_set)
+        for p_first, proj_set in prefix_to_projects.items():
+            if len(proj_set) == 1 and p_first not in self.dynamic_aliases and p_first not in self.ambiguous_umbrellas:
+                self.dynamic_aliases[p_first] = next(iter(proj_set))
 
         self.raw_blob = "\n".join(self.raw_lower_chunks)
         self.raw_blob_nocomma = re.sub(r"(?<=\d),(?=\d{3}\b)", "", self.raw_blob)
@@ -1134,27 +1271,42 @@ class SourceIndex:
         for raw_ln in q_text.splitlines():
             if not DIGIT_RE.search(raw_ln):
                 continue
-            if QUALIFIER_QUICK_RE.search(raw_ln) and SINGLE_NUM_UNIT_RE.search(raw_ln):
-                ln_low = re.sub(r"\s+", " ", raw_ln.lower())
-                active_grps = [
-                    grp for grp, rx in COMPILED_QUALIFIER_GROUPS
-                    if rx.search(ln_low)
-                ]
-                if active_grps:
-                    for m in SINGLE_NUM_UNIT_RE.finditer(raw_ln):
-                        cu = canonicalize_unit(m.group(3), m.group(2))
-                        if cu:
-                            v = round(parse_num(m.group(1)), 6)
-                            for g in active_grps:
-                                pair_q = (v, cu, g)
-                                self.qualified_num_units.add(pair_q)
-                                self.entity_qualified_num_units[entity].add(pair_q)
+            qual_scan_ln = re.sub(
+                r"\([^()\n]*\b(?:not\s+specified|unspecified|unknown|undetermined|absent|not\s+defined)\b[^()\n]*\)",
+                " ",
+                raw_ln,
+                flags=re.IGNORECASE,
+            )
+            if not re.search(
+                r"\b(?:is|are|was|were|remains?)\s+not\s+(?:specified|defined|known|determined|provided)\b|\bnot\s+specified\s+in\b",
+                qual_scan_ln,
+                re.IGNORECASE,
+            ):
+                if QUALIFIER_QUICK_RE.search(qual_scan_ln) and SINGLE_NUM_UNIT_RE.search(qual_scan_ln):
+                    ln_low = re.sub(r"\s+", " ", qual_scan_ln.lower())
+                    active_grps = [
+                        grp for grp, rx in COMPILED_QUALIFIER_GROUPS
+                        if rx.search(ln_low)
+                    ]
+                    if active_grps:
+                        for m in SINGLE_NUM_UNIT_RE.finditer(qual_scan_ln):
+                            cu = canonicalize_unit(m.group(3), m.group(2))
+                            if cu:
+                                v = round(parse_num(m.group(1)), 6)
+                                for g in active_grps:
+                                    pair_q = (v, cu, g)
+                                    self.qualified_num_units.add(pair_q)
+                                    self.entity_qualified_num_units[entity].add(pair_q)
 
             if ALL_COUNTED_NOUN_STEM_RE.search(raw_ln):
                 ln_unquoted = re.sub(r"`([+-]?\d[\d,.–—-]*)`", r"\1", raw_ln)
                 ln_nouns = {normalize_counted_noun(nm.group(0)) for nm in ALL_COUNTED_NOUN_STEM_RE.finditer(ln_unquoted)}
                 if ln_nouns:
-                    for nm_num in re.finditer(r"(?<![A-Za-z0-9_.#])(\d{1,3}(?:,\d{3})+|\d+)(?![A-Za-z0-9_.%])", ln_unquoted):
+                    for nm_num in re.finditer(
+                        r"(?<![A-Za-z0-9_.#])(\d{1,3}(?:,\d{3})+|\d+)(?:[x×]\b|(?![A-Za-z0-9_.%]))",
+                        ln_unquoted,
+                        re.IGNORECASE,
+                    ):
                         v_cnt = round(parse_num(nm_num.group(1)), 6)
                         for cn in ln_nouns:
                             pair_c = (v_cnt, cn)
@@ -1229,9 +1381,9 @@ class SourceIndex:
 
         # Standalone numbers: mask dates and git commit SHAs to prevent date bleed into numbers_all
         num_clean = DATE_SHA_MASK_RE.sub(" ", q_text)
-        for m in re.finditer(r"(?<![A-Za-z0-9_.])[+-]?\d+(?:,\d{3})*(?:\.\d+)?(?![A-Za-z0-9_.])", num_clean):
+        for m in re.finditer(r"(?<![A-Za-z0-9_.])([+-]?\d+(?:,\d{3})*(?:\.\d+)?)(?:[x×]\b|(?![A-Za-z0-9_.]))", num_clean, re.IGNORECASE):
             try:
-                num_v = round(parse_num(m.group(0)), 6)
+                num_v = round(parse_num(m.group(1)), 6)
                 self.numbers_all.add(num_v)
                 self.entity_numbers_all[entity].add(num_v)
             except ValueError:
@@ -1545,13 +1697,13 @@ def _safe_eval_arith_with_dim(
 
 
 def verify_calc_marker(
-    calc_body: str, idx: SourceIndex
+    calc_body: str, idx: SourceIndex, require_source_operands: bool = True
 ) -> Tuple[bool, str, Optional[Tuple[float, str]], Optional[float]]:
     """
     Verify `[CALC: <lhs_expr> = <rhs_val><unit>]`:
-      1. Every `<num><unit>` operand in `<lhs_expr>` must exist in `idx.num_units`.
+      1. Every `<num><unit>` operand in `<lhs_expr>` must exist in `idx.num_units` (when require_source_operands=True).
       2. Every bare number in `<lhs_expr>` (excluding `** 2` / `** 3` formula exponents)
-         must exist in `idx.numbers_all`.
+         must exist in `idx.numbers_all` (when require_source_operands=True).
       3. Pure arithmetic `<lhs_expr>` must equal `<rhs_val>` within rounding tolerance.
       4. Dimensional physics must hold: units must not suffer dimensional mismatch.
     Returns `(ok, tag, derived_num_unit_pair, derived_rhs_number)`.
@@ -1571,9 +1723,10 @@ def verify_calc_marker(
         if not cu:
             continue
         val = parse_num(n_str)
-        ok_op, _ = idx.has_num_unit(val, cu)
-        if not ok_op:
-            return False, f"CALC_UNBACKED_OPERAND({m.group(0).strip()})", None, None
+        if require_source_operands:
+            ok_op, _ = idx.has_num_unit(val, cu)
+            if not ok_op:
+                return False, f"CALC_UNBACKED_OPERAND({m.group(0).strip()})", None, None
         var_name = f"__u{idx_i}__"
         dim = UNIT_DIMENSIONS.get(cu)
         if dim == "count":
@@ -1587,10 +1740,11 @@ def verify_calc_marker(
         lhs_bare_scan = lhs_bare_scan[:st] + (" " * (en - st)) + lhs_bare_scan[en:]
 
     lhs_bare_no_exp = re.sub(r"(?:\*\*|\^)\s*[23]\b", " ", lhs_bare_scan)
-    for m_bare in re.finditer(r"(?<![A-Za-z0-9_.])[+-]?\d+(?:,\d{3})*(?:\.\d+)?(?![A-Za-z0-9_.])", lhs_bare_no_exp):
-        bval = round(parse_num(m_bare.group(0)), 6)
-        if bval not in idx.numbers_all:
-            return False, f"CALC_UNBACKED_NUMBER({m_bare.group(0)})", None, None
+    if require_source_operands:
+        for m_bare in re.finditer(r"(?<![A-Za-z0-9_.])[+-]?\d+(?:,\d{3})*(?:\.\d+)?(?![A-Za-z0-9_.])", lhs_bare_no_exp):
+            bval = round(parse_num(m_bare.group(0)), 6)
+            if bval not in idx.numbers_all:
+                return False, f"CALC_UNBACKED_NUMBER({m_bare.group(0)})", None, None
 
     lhs_expr = re.sub(r"(?<=\d),(?=\d{3}\b)", "", lhs_expr)
     lhs_expr = lhs_expr.replace("×", "*").replace("^", "**")
@@ -2044,32 +2198,81 @@ def audit_target(
 
     current_heading_entities: Optional[Set[str]] = None
     in_evidence_packet = False
-    idx_known_entities: Set[str] = set(idx.entity_num_units.keys())
+    in_theory_zone = False
+    is_study_brief = bool(
+        re.search(
+            r"^(?:type:\s*study-brief|status:\s*['\"]?(?:UNPROMOTED_STUDY_BRIEF|PROMOTED_ENGINEERING_BRIEF)['\"]?)\b",
+            target_text[:600],
+            re.IGNORECASE | re.MULTILINE,
+        )
+    )
+    idx_known_entities: Set[str] = (
+        set(idx.entity_num_units.keys())
+        | set(idx.entity_fasteners.keys())
+        | set(idx.entity_designators.keys())
+        | set(idx.entity_raw_chunks.keys())
+    ) - {"*"}
     default_active_entities: Optional[Set[str]] = None
+    ambiguous_umbrella_projects: Optional[Set[str]] = None
     raw_def_ent = (default_entity or "").strip().strip("'\"")
-    if not raw_def_ent and target_text.startswith("---"):
+    fm_proj_raw = ""
+    fm_ent_raw = ""
+    if target_text.startswith("---"):
         fm_m = re.match(r"\A---\s*\n(.*?)\n---", target_text, flags=re.DOTALL)
         if fm_m:
             fm_p = re.search(r"^(?:project|parent_note)\s*:\s*(.+)$", fm_m.group(1), flags=re.MULTILINE | re.I)
             fm_e = re.search(r"^entity\s*:\s*(.+)$", fm_m.group(1), flags=re.MULTILINE | re.I)
             if fm_p:
-                raw_def_ent = fm_p.group(1).strip().strip("'\"")
-            elif fm_e:
-                raw_def_ent = fm_e.group(1).strip().strip("'\"")
-    if raw_def_ent:
-        det_def = detect_entities_in_text(raw_def_ent, idx_known_entities)
-        if det_def:
-            default_active_entities = det_def
-        else:
-            canon_def = ENTITY_ALIASES.get(raw_def_ent.lower(), raw_def_ent.lower().replace("-", "_").replace(" ", "_"))
-            if canon_def in idx_known_entities:
-                default_active_entities = {canon_def}
+                fm_proj_raw = fm_p.group(1).strip().strip("'\"")
+            if fm_e:
+                fm_ent_raw = fm_e.group(1).strip().strip("'\"")
+
+    def _resolve_candidate_entities(cand_raw: str) -> Optional[Set[str]]:
+        if not cand_raw:
+            return None
+        det_c = detect_entities_in_text(cand_raw, idx_known_entities, extra_aliases=idx.dynamic_aliases)
+        if det_c:
+            return det_c
+        norm_c = cand_raw.lower().replace("-", "_").replace(" ", "_")
+        canon_c = (
+            idx.dynamic_aliases.get(norm_c)
+            or idx.dynamic_aliases.get(norm_c.replace("_", ""))
+            or ENTITY_ALIASES.get(norm_c, _canonicalize_entity_token(norm_c))
+        )
+        if canon_c in idx_known_entities:
+            return {canon_c}
+        return None
+
+    for cand in (raw_def_ent, fm_proj_raw, fm_ent_raw):
+        resolved_def = _resolve_candidate_entities(cand)
+        if resolved_def:
+            default_active_entities = resolved_def
+            break
+    if default_active_entities is None:
+        for cand in (raw_def_ent, fm_ent_raw):
+            if not cand:
+                continue
+            norm_u = cand.lower().replace("-", "_").replace(" ", "_")
+            umb = idx.ambiguous_umbrellas.get(norm_u) or idx.ambiguous_umbrellas.get(norm_u.replace("_", ""))
+            if umb:
+                ambiguous_umbrella_projects = umb
+                raw_def_ent = cand
+                break
 
     for line_no, ln, tbds in cleaned_lines:
+        line_sup_start = len(supported)
         for t in tbds:
             tbd_offenders.append({"line": line_no, "marker": t})
         if not ln.strip():
             continue
+
+        if is_study_brief:
+            if re.search(r"<!--\s*FIRST-PRINCIPLES-THEORY:START\s*-->", ln, re.IGNORECASE):
+                in_theory_zone = True
+                continue
+            if re.search(r"<!--\s*FIRST-PRINCIPLES-THEORY:END\s*-->", ln, re.IGNORECASE):
+                in_theory_zone = False
+                continue
 
         if "=== Subagent Evidence Packet" in ln:
             in_evidence_packet = True
@@ -2078,13 +2281,13 @@ def audit_target(
 
         hm = HEADING_LEVEL_RE.match(ln.strip())
         if hm:
-            h_ents = detect_entities_in_text(ln, idx_known_entities)
+            h_ents = detect_entities_in_text(ln, idx_known_entities, extra_aliases=idx.dynamic_aliases)
             if h_ents:
                 current_heading_entities = h_ents
             elif len(hm.group(1)) <= 2:
                 current_heading_entities = None
 
-        line_entities = detect_entities_in_text(ln, idx_known_entities)
+        line_entities = detect_entities_in_text(ln, idx_known_entities, extra_aliases=idx.dynamic_aliases)
         if is_standard_doc and not in_evidence_packet:
             active_entities = None
         else:
@@ -2139,8 +2342,10 @@ def audit_target(
                 is_standard_doc and (raw_calc in ("...", "…") or "<" in raw_calc or "…" in raw_calc or "..." in raw_calc)
             ):
                 continue
-            ok, tag, d_pair, d_num = verify_calc_marker(raw_calc, idx)
-            if ok:
+            ok, tag, d_pair, d_num = verify_calc_marker(
+                raw_calc, idx, require_source_operands=not in_theory_zone
+            )
+            if ok and not in_theory_zone:
                 if d_pair is not None:
                     derived_num_units.add(d_pair)
                 if d_num is not None:
@@ -2154,12 +2359,24 @@ def audit_target(
                     chars[i] = " "
             ln = "".join(chars)
 
+        if in_theory_zone:
+            continue
+
         # 1. Backticked Identifiers (`*.stl`, `*.cfg`, `PF7`, `D33:I34`, etc.)
         id_backtick_spans: List[Tuple[int, int]] = []
         unquoted_chars = list(ln)
         for m in BACKTICK_RE.finditer(ln):
             lit = m.group(1).strip()
-            if not lit or lit.startswith("[TBD") or not re.search(r"[A-Za-z0-9]", lit):
+            if (
+                not lit
+                or lit.startswith("[TBD")
+                or re.match(
+                    r"^\[(?:VERIFIED FACT|CAD TELEMETRY|CLI TELEMETRY|CONTEXT ANALOGY|SPATIAL / DFM ADVISORY|CONFLICT)\]$",
+                    lit,
+                    re.IGNORECASE,
+                )
+                or not re.search(r"[A-Za-z0-9]", lit)
+            ):
                 id_backtick_spans.append(m.span())
                 continue
             if (lit.startswith('"') and lit.endswith('"')) or (lit.startswith("'") and lit.endswith("'")):
@@ -2306,7 +2523,7 @@ def audit_target(
                 (supported if ok_fp else unbacked).append(rec_fp)
                 continue
 
-            if re.match(r"^[<>≤≥~≈±]?\s*\d", lit) and (SINGLE_NUM_UNIT_RE.search(lit) or RANGE_NUM_UNIT_RE.search(lit)):
+            if re.match(r"^[<>≤≥~≈±Øø⌀]?\s*\d", lit) and (SINGLE_NUM_UNIT_RE.search(lit) or RANGE_NUM_UNIT_RE.search(lit)):
                 unquoted_chars[m.start()] = " "
                 unquoted_chars[m.end() - 1] = " "
                 continue
@@ -2411,16 +2628,24 @@ def audit_target(
                 (supported if ok else unbacked).append(rec)
 
         # 6b. Qualified Number + Unit ("100% infill", "4mm internal diameter", "Infill: 40%")
+        is_unspecified_stmt = bool(
+            re.search(
+                r"\b(?:is|are|was|were|remains?)\s+not\s+(?:specified|defined|known|determined|provided)\b|\bnot\s+specified\s+in\b",
+                prose_ln,
+                re.IGNORECASE,
+            )
+        )
         qual_spans: List[Tuple[int, int]] = []
-        for m in QUALIFIED_NUM_UNIT_RE.finditer(prose_ln):
-            n_str, sep, u_str, q_str = m.group(1), m.group(2), m.group(3), m.group(4)
-            cu = canonicalize_unit(u_str, sep)
-            grp = map_qualifier_group(q_str)
-            if cu and grp:
-                qual_spans.append(m.span())
-                ok, err_q = idx.has_qualified_num_unit(parse_num(n_str), cu, grp, entities=active_entities)
-                rec = {"line": line_no, "type": err_q or f"QUALIFIED_QUANTITY({grp.upper()})", "claim": m.group(0).strip()}
-                (supported if ok else unbacked).append(rec)
+        if not is_unspecified_stmt:
+            for m in QUALIFIED_NUM_UNIT_RE.finditer(prose_ln):
+                n_str, sep, u_str, q_str = m.group(1), m.group(2), m.group(3), m.group(4)
+                cu = canonicalize_unit(u_str, sep)
+                grp = map_qualifier_group(q_str)
+                if cu and grp:
+                    qual_spans.append(m.span())
+                    ok, err_q = idx.has_qualified_num_unit(parse_num(n_str), cu, grp, entities=active_entities)
+                    rec = {"line": line_no, "type": err_q or f"QUALIFIED_QUANTITY({grp.upper()})", "claim": m.group(0).strip()}
+                    (supported if ok else unbacked).append(rec)
 
         if qual_spans:
             chars = list(prose_ln)
@@ -2430,15 +2655,16 @@ def audit_target(
             prose_ln = "".join(chars)
 
         rev_spans: List[Tuple[int, int]] = []
-        for m in REVERSE_QUALIFIED_RE.finditer(prose_ln):
-            q_str, n_str, sep, u_str = m.group(1), m.group(2), m.group(3), m.group(4)
-            cu = canonicalize_unit(u_str, sep)
-            grp = map_qualifier_group(q_str)
-            if cu and grp:
-                rev_spans.append(m.span())
-                ok, err_rq = idx.has_qualified_num_unit(parse_num(n_str), cu, grp, entities=active_entities)
-                rec = {"line": line_no, "type": err_rq or f"QUALIFIED_QUANTITY({grp.upper()})", "claim": m.group(0).strip()}
-                (supported if ok else unbacked).append(rec)
+        if not is_unspecified_stmt:
+            for m in REVERSE_QUALIFIED_RE.finditer(prose_ln):
+                q_str, n_str, sep, u_str = m.group(1), m.group(2), m.group(3), m.group(4)
+                cu = canonicalize_unit(u_str, sep)
+                grp = map_qualifier_group(q_str)
+                if cu and grp:
+                    rev_spans.append(m.span())
+                    ok, err_rq = idx.has_qualified_num_unit(parse_num(n_str), cu, grp, entities=active_entities)
+                    rec = {"line": line_no, "type": err_rq or f"QUALIFIED_QUANTITY({grp.upper()})", "claim": m.group(0).strip()}
+                    (supported if ok else unbacked).append(rec)
 
         if rev_spans:
             chars = list(prose_ln)
@@ -2500,8 +2726,37 @@ def audit_target(
             ok_cn, err_cn = idx.has_counted_entity(cval, cnoun, entities=active_entities)
             if not ok_cn and (cval in derived_numbers) and not err_cn:
                 ok_cn = True
-            rec_cn = {"line": line_no, "type": err_cn or f"COUNTED_ENTITY({cnoun.upper()})", "claim": m.group(0).strip()}
+            rec_cn = {
+                "line": line_no,
+                "type": err_cn or f"COUNTED_ENTITY({cnoun.upper()})",
+                "claim": re.sub(r"\s+", " ", m.group(0).strip()),
+            }
             (supported if ok_cn else unbacked).append(rec_cn)
+
+        if (
+            ambiguous_umbrella_projects
+            and active_entities is None
+            and not is_standard_doc
+            and len(supported) > line_sup_start
+        ):
+            scoped_claims = [
+                rec
+                for rec in supported[line_sup_start:]
+                if rec["type"] in ("LITERAL_ID", "FASTENER_SPEC", "QUANTITY_UNIT", "RANGE_UNIT")
+                or str(rec["type"]).startswith(("QUALIFIED_", "COUNTED_"))
+            ]
+            if scoped_claims:
+                unbacked.append(
+                    {
+                        "line": line_no,
+                        "type": "CROSS_ENTITY_BORROWING",
+                        "claim": (
+                            f"Ambiguous umbrella entity '{raw_def_ent}' spans multiple indexed projects "
+                            f"{sorted(ambiguous_umbrella_projects)}; attribute project explicitly on claim/heading "
+                            f"({scoped_claims[0]['claim']})"
+                        ),
+                    }
+                )
 
     return {
         "vrf_token": idx.vrf_token,
@@ -2547,6 +2802,8 @@ def main() -> int:
     )
     parser.add_argument(
         "--target",
+        "--draft",
+        dest="target",
         required=False,
         default="",
         help="Draft/output file to verify (or '-' for stdin). Optional when --dump-whitelist is set.",
@@ -2667,6 +2924,8 @@ def main() -> int:
             return 3
         return 0
     t_dir = os.path.dirname(os.path.abspath(args.target)) if (args.target and args.target != "-") else None
+    if t_dir and os.path.basename(t_dir) != "Directory":
+        homunculus_paths.ensure_directory_fresh(workspace_dir=t_dir, homunculus_root=_HOM_ROOT)
     def_ent = args.entity or (os.path.basename(os.path.normpath(args.project_dir)) if args.project_dir else "")
     report = audit_target(target_text, idx, target_dir=t_dir, default_entity=def_ent)
 

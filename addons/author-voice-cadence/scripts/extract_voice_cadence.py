@@ -11,11 +11,10 @@ supporting both:
 Maker Org & Supplier Domain Taxonomy (Zero Gaming/DM Contamination):
   - TIER_1A_BLOG: Primary Author official blog & announcements (2.4x exemplar weight)
   - TIER_1B_ORG_RND: Primary Author engineering, R&D & subsystem channels (1.55x)
-  - TIER_2A_MAKER_SUPPLIERS: Maker suppliers, webstore companies & hardware vendors
-    operating on Discord (Fabreeko, KB-3D, West3D Printing, LDO Motors, Bondtech,
-    3D-Fuel, Advanced3dPrinting, 3DO, mammoth-3D, X.R. Bunker LLC, etc.) (1.15x)
-  - TIER_2B_MAKER_ORGS: Open-source printer/firmware orgs & dedicated 3D-printing
-    channels (VORONDesign, ANNEX, Monolith, Kalico, Klipper, Prusa, etc.) (1.0x)
+  - TIER_2A_MAKER_SUPPLIERS: Hardware suppliers, webstore companies & component vendors
+    operating on Discord or community forums (configurable via --tier-config) (1.15x)
+  - TIER_2B_MAKER_ORGS: Open-source hardware/firmware orgs & dedicated engineering
+    communities (configurable via --tier-config) (1.0x)
   - TIER_3_TECH_LINUX: General Linux / sysadmin communities (excluded in 'maker' scope)
   - EXCLUDED_GAMING_SOCIAL / EXCLUDED_DM_PRIVATE: Gaming servers, private DMs, and
     internal business/admin channels (excluded)
@@ -94,7 +93,7 @@ CONTRACTION_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Generic, configurable channel/document tier rules (zero personal or client server names; fixes PF-04)
+# Generic, configurable channel/document tier rules (zero personal or client server names)
 PRIVATE_ADMIN_CHANNEL_PATTERNS = (
     "business", "supplier-only", "admin-channel", "admin-command",
     "moderators-chat", "verification", "nsfw", "private", "finance", "credentials",

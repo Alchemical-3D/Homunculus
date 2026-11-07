@@ -24,4 +24,7 @@ DevToolsActivePort
 **/corpus_inbox/*
 !**/corpus_inbox/README.md
 !**/corpus_inbox/.gitkeep
+**/study_briefs/*
+!**/study_briefs/README.md
+!**/study_briefs/.gitkeep
 **/scratch/sandbox_runs/**

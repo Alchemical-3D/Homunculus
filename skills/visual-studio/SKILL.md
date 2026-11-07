@@ -26,13 +26,14 @@ This skill governs deterministic, zero-collision SVG diagram generation and opti
 
 ## 2. Step-Level Verification Gates (`render_diagram.py` CLI)
 
-### Gate 1 — List Available Palettes & Archetypes
+### Gate 1 — List Available Palettes & Archetype Blueprints
 ```bash
 python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/render_diagram.py --list-palettes
+python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/render_diagram.py --list-blueprints
 ```
 
-### Gate 2 — Render & Validate Zero-Collision SVG
-Render the JSON specification into SVG and enforce strict text-fit, node-containment, and Manhattan edge-collision checks:
+### Gate 2 — Render & Validate Zero-Collision SVG (Spec or Built-In Blueprint)
+Render the JSON/Markdown specification (or a registered `--blueprint` archetype) into SVG and enforce strict text-fit, node-containment, and Manhattan edge-collision checks:
 
 ```bash
 python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/render_diagram.py \
