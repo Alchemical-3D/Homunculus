@@ -44,7 +44,7 @@ python3 <HOMUNCULUS_ROOT>/skills/engineering-sandbox/scripts/sandbox_runner.py \
 ```
 
 ### Gate 2 — Subagent Sandbox Frames (`Blind`, `Visible`, `Compare`)
-When the user approves a subagent sandbox frame (`Blind-Light`, `Blind-Full`, `Visible-Light`, `Visible-Full`, `Compare-Light`, `Compare-Full`), run the isolated CoW bench or differential A/B comparison (`--workspace` and `--keep-failed-cow` are also supported as aliases for `--target-dir` and `--keep-overlay`):
+When the user approves a subagent sandbox frame (`Blind-Light`, `Blind-Full`, `Visible-Light`, `Visible-Full`, `Compare-Light`, `Compare-Full`), always pass `Workspace: 'branch'` and an explicit model tier (`'flash'`/`'sonnet'` for `*-Light`, `'pro'`/`'opus'` for `*-Full`—never `Model: 'inherit'`) when invoking mutating subagents, and run the isolated CoW bench or differential A/B comparison (`--workspace` and `--keep-failed-cow` are also supported as aliases for `--target-dir` and `--keep-overlay`):
 
 ```bash
 python3 <HOMUNCULUS_ROOT>/skills/engineering-sandbox/scripts/sandbox_runner.py \

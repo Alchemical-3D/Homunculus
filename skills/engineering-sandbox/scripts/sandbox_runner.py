@@ -21,14 +21,15 @@ Linux Bubblewrap (`bwrap`) mount namespace where:
   Contract      : `scripts/script_contracts.json` [`sandbox_runner.py`]
   CLI Flags     : --mode, --target-dir, --workspace, --writable-dir, --cwd, --spec, --faults, --cmd, --fault-case, --allow-noop-setup, --timeout, --report-dir, --keep-overlay, --keep-failed-cow, --blind-dir, --visible-dir, --blind-transcript, --visible-transcript, --compare-source, --repo-root, --prepare, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _resolve_default_cache_root (#L52-L63)     | def sha256_file (#L133-L141)
-    - def snapshot_tree_manifest (#L144-L167)        | def diff_manifests (#L170-L183)
-    - def build_unified_diff (#L186-L224)            | def clone_cow_directory (#L227-L261)
-    - def run_in_bwrap (#L264-L352)                  | def check_bwrap_available (#L355-L365)
-    - def _strip_json_arg (#L368-L374)               | def resolve_transcript_path (#L377-L404)
-    - def parse_transcript_telemetry (#L407-L541)    | def _resolve_overlay_path (#L544-L552)
-    - def _collect_md_files (#L555-L563)             | def _audit_arm_deliverables (#L566-L684)
-    - def evaluate_ab_comparison (#L687-L904)        | def main (#L907-L1659)
+    - def _resolve_default_cache_root (#L53-L64)     | def sha256_file (#L131-L139)
+    - def snapshot_tree_manifest (#L145-L202)        | def diff_manifests (#L205-L218)
+    - def build_unified_diff (#L221-L259)            | def clone_cow_directory (#L262-L296)
+    - def run_in_bwrap (#L299-L387)                  | def check_bwrap_available (#L390-L400)
+    - def _strip_json_arg (#L403-L409)               | def _candidate_agy_brain_roots (#L412-L425)
+    - def resolve_transcript_path (#L428-L463)       | def parse_transcript_telemetry (#L466-L608)
+    - def _resolve_overlay_path (#L611-L619)         | def _collect_md_files (#L622-L630)
+    - def _audit_arm_deliverables (#L633-L751)       | def evaluate_ab_comparison (#L754-L983)
+    - def main (#L986-L1761)
 === END NAVIGATION MAP ===
 """
 
@@ -76,7 +77,7 @@ VALID_MODES = (
 )
 VRF_RE = re.compile(r"\bVRF-[0-9a-f]{12}\b", re.IGNORECASE)
 EROFS_RE = re.compile(
-    r"(?:Read-only file system|EROFS|\[Errno 30\])[^\n]*",
+    r"(?:Read-only file system|\[Errno\s+30\]|\(os error 30\)|\bEROFS\s*:(?!\s*\d+\b)|:\s*EROFS\b)[^\n]*",
     re.IGNORECASE,
 )
 TBD_TAG_RE = re.compile(r"\[(?:TBD|CONFLICT)(?:\s*[:—–-][^\]]*)?\]", re.IGNORECASE)
@@ -122,9 +123,6 @@ import homunculus_paths  # noqa: E402
 
 DEFAULT_AUDIT_DOCS_SCRIPT = os.path.join(SKILLS_ROOT, "doc-and-card-studio", "scripts", "audit_repo_docs.py")
 DEFAULT_VERIFY_CLAIMS_SCRIPT = os.path.join(SKILLS_ROOT, "claim-verification", "scripts", "verify_claims.py")
-DEFAULT_BRAIN_ROOT = os.path.expanduser(
-    os.environ.get("HOMUNCULUS_TRANSCRIPT_DIR", "~/.gemini/antigravity-cli/brain")
-)
 DEFAULT_CLAUDE_PROJECTS_ROOT = os.path.expanduser("~/.claude/projects")
 
 SKIP_WALK_DIRS = {".git", "__pycache__", ".mypy_cache", ".pytest_cache", "node_modules", ".venv"}
@@ -141,15 +139,38 @@ def sha256_file(path: str) -> str:
     return h.hexdigest()
 
 
-def snapshot_tree_manifest(root: str, include_hashes: bool = True) -> Dict[str, Tuple[int, int, str]]:
+FAST_STAT_MIN_BYTES = 65536
+
+
+def snapshot_tree_manifest(
+    root: str,
+    include_hashes: bool = True,
+    reference_manifest: Optional[Dict[str, Tuple[int, int, str]]] = None,
+) -> Dict[str, Tuple[int, int, str]]:
     """
     Build a deterministic map of `rel_path -> (size, mtime_ns, sha256_or_symlink)`
     for every non-.git file under `root`.
+    When `reference_manifest` is provided, files > 64 KiB whose `(size, mtime_ns)`
+    are unchanged reuse the verified SHA-256 signature from `reference_manifest`.
     """
     manifest: Dict[str, Tuple[int, int, str]] = {}
     root = os.path.abspath(root)
     for dirpath, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_WALK_DIRS)
+        kept_dirs: List[str] = []
+        for d in sorted(dirnames):
+            if d in SKIP_WALK_DIRS:
+                continue
+            full_d = os.path.join(dirpath, d)
+            if os.path.islink(full_d):
+                rel_d = os.path.relpath(full_d, root)
+                try:
+                    st_d = os.lstat(full_d)
+                    manifest[rel_d] = (st_d.st_size, st_d.st_mtime_ns, f"symlink->{os.readlink(full_d)}")
+                except FileNotFoundError:
+                    pass
+                continue
+            kept_dirs.append(d)
+        dirnames[:] = kept_dirs
         for fn in sorted(filenames):
             full = os.path.join(dirpath, fn)
             rel = os.path.relpath(full, root)
@@ -158,7 +179,21 @@ def snapshot_tree_manifest(root: str, include_hashes: bool = True) -> Dict[str, 
                 if os.path.islink(full):
                     sig = f"symlink->{os.readlink(full)}"
                 elif os.path.isfile(full):
-                    sig = sha256_file(full) if include_hashes else ""
+                    if not include_hashes:
+                        sig = ""
+                    else:
+                        ref_entry = reference_manifest.get(rel) if reference_manifest is not None else None
+                        if (
+                            ref_entry is not None
+                            and st.st_size > FAST_STAT_MIN_BYTES
+                            and st.st_size == ref_entry[0]
+                            and st.st_mtime_ns == ref_entry[1]
+                            and ref_entry[2]
+                            and not ref_entry[2].startswith("symlink->")
+                        ):
+                            sig = ref_entry[2]
+                        else:
+                            sig = sha256_file(full)
                 else:
                     sig = "special"
                 manifest[rel] = (st.st_size, st.st_mtime_ns, sig)
@@ -374,32 +409,56 @@ def _strip_json_arg(val: object) -> str:
     return s
 
 
+def _candidate_agy_brain_roots() -> List[str]:
+    roots: List[str] = []
+    env_dir = os.environ.get("HOMUNCULUS_TRANSCRIPT_DIR", "").strip()
+    if env_dir:
+        roots.append(os.path.expanduser(env_dir))
+    for default_rel in (
+        "~/.gemini/antigravity-cli/brain",
+        "~/.gemini/antigravity/brain",
+        "~/.gemini/antigravity-ide/brain",
+    ):
+        exp = os.path.expanduser(default_rel)
+        if exp not in roots:
+            roots.append(exp)
+    return roots
+
+
 def resolve_transcript_path(raw_path_or_id: str) -> Optional[str]:
     if not raw_path_or_id:
         return None
-    candidate = os.path.abspath(os.path.expanduser(raw_path_or_id.strip()))
+    cleaned = raw_path_or_id.strip()
+    if cleaned.startswith("file://"):
+        cleaned = cleaned[7:]
+    candidate = os.path.abspath(os.path.expanduser(cleaned))
     if os.path.isfile(candidate):
         if candidate.endswith("transcript.jsonl"):
             sibling_full = os.path.join(os.path.dirname(candidate), "transcript_full.jsonl")
-            if os.path.isfile(sibling_full):
+            if os.path.isfile(sibling_full) and os.path.getsize(sibling_full) > 0:
                 return sibling_full
         return candidate
-    raw_id = raw_path_or_id.strip()
-    if UUID_RE.match(raw_id):
-        brain_full = os.path.join(
-            DEFAULT_BRAIN_ROOT, raw_id, ".system_generated", "logs", "transcript_full.jsonl"
-        )
-        if os.path.isfile(brain_full):
-            return brain_full
-        brain_candidate = os.path.join(
-            DEFAULT_BRAIN_ROOT, raw_id, ".system_generated", "logs", "transcript.jsonl"
-        )
-        if os.path.isfile(brain_candidate):
-            return brain_candidate
+    if os.path.isdir(candidate):
+        for rel_sub in (
+            os.path.join(".system_generated", "logs", "transcript_full.jsonl"),
+            os.path.join(".system_generated", "logs", "transcript.jsonl"),
+            "transcript_full.jsonl",
+            "transcript.jsonl",
+        ):
+            sub_p = os.path.join(candidate, rel_sub)
+            if os.path.isfile(sub_p) and os.path.getsize(sub_p) > 0:
+                return sub_p
+    if UUID_RE.match(cleaned):
+        brain_roots = _candidate_agy_brain_roots()
+        for fname in ("transcript_full.jsonl", "transcript.jsonl"):
+            for b_root in brain_roots:
+                cand_f = os.path.join(b_root, cleaned, ".system_generated", "logs", fname)
+                if os.path.isfile(cand_f) and os.path.getsize(cand_f) > 0:
+                    return cand_f
         if os.path.isdir(DEFAULT_CLAUDE_PROJECTS_ROOT):
             for dirpath, _, filenames in os.walk(DEFAULT_CLAUDE_PROJECTS_ROOT):
                 for fn in filenames:
-                    if fn in (f"{raw_id}.jsonl", f"{raw_id}.json"):
+                    if fn in (f"{cleaned}.jsonl", f"{cleaned}.json"):
                         return os.path.join(dirpath, fn)
     return None
 
@@ -415,6 +474,7 @@ def parse_transcript_telemetry(transcript_path: str) -> Dict[str, object]:
     skill_files_read: List[str] = []
     py_oracles_read: List[str] = []
     accessed_paths: List[str] = []
+    truncated_fields_detected: List[str] = []
     ls_find_probes = 0
     verification_cmds = 0
     py_snoop_cmds = 0
@@ -484,6 +544,12 @@ def parse_transcript_telemetry(transcript_path: str) -> Dict[str, object]:
                 obj = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            trunc_fields = obj.get("truncated_fields")
+            if isinstance(trunc_fields, list):
+                clean_tf = [str(tf).strip() for tf in trunc_fields if str(tf).strip()]
+                if clean_tf:
+                    step_idx = obj.get("step_index", "?")
+                    truncated_fields_detected.append(f"step {step_idx} ({','.join(clean_tf)})")
             ts_str = obj.get("created_at") or obj.get("timestamp")
             if isinstance(ts_str, str) and ts_str:
                 try:
@@ -538,6 +604,7 @@ def parse_transcript_telemetry(transcript_path: str) -> Dict[str, object]:
         "py_snoop_cmds": py_snoop_cmds,
         "adhoc_cad_snoop_cmds": adhoc_cad_snoop_cmds,
         "archive_raw_dump_cmds": archive_raw_dump_cmds,
+        "truncated_fields_detected": truncated_fields_detected,
     }
 
 
@@ -644,7 +711,7 @@ def _audit_arm_deliverables(
             srcs_quoted = " ".join(shlex.quote(s) for s in compare_sources)
             vrf_cmd = (
                 f"python3 {shlex.quote(DEFAULT_VERIFY_CLAIMS_SCRIPT)} "
-                f"--target {shlex.quote(abs_f)} --sources {srcs_quoted} --skip-freshness-check --json"
+                f"--target {shlex.quote(abs_f)} --sources {srcs_quoted} --json"
             )
             vrf_rc, v_out, v_err, _ = run_in_bwrap(
                 shell_cmd=vrf_cmd,
@@ -780,6 +847,18 @@ def evaluate_ab_comparison(
 
     blind_tel = parse_transcript_telemetry(blind_transcript) if blind_transcript else None
     visible_tel = parse_transcript_telemetry(visible_transcript) if visible_transcript else None
+    for arm_lbl, arm_tel in (("Blind", blind_tel), ("Visible", visible_tel)):
+        if arm_tel and arm_tel.get("truncated_fields_detected"):
+            if "TRUNCATED_TRANSCRIPT_FIELD" not in ab_tags:
+                ab_tags.append("TRUNCATED_TRANSCRIPT_FIELD")
+            tf_list = list(arm_tel["truncated_fields_detected"])
+            preview_tf = ", ".join(tf_list[:5])
+            if len(tf_list) > 5:
+                preview_tf += f", ... (+{len(tf_list) - 5} more)"
+            advisories.append(
+                f"TRUNCATED_TRANSCRIPT_FIELD: {arm_lbl} transcript `{os.path.basename(str(arm_tel['transcript_path']))}` "
+                f"contains truncated step field(s) without `transcript_full.jsonl` ({preview_tf}); telemetry is incomplete."
+            )
     trajectory_delta: Dict[str, object] = {}
     if blind_tel and visible_tel:
         b_skills = list(blind_tel["skill_files_read"])
@@ -1344,10 +1423,26 @@ def main() -> int:
             for t in ab_tags:
                 if t not in failure_tags:
                     failure_tags.append(t)
+        elif blind_tx_path or visible_tx_path:
+            for arm_lbl, tx_p in (("Blind", blind_tx_path), ("Visible", visible_tx_path)):
+                if not tx_p:
+                    continue
+                tx_tel = parse_transcript_telemetry(tx_p)
+                if tx_tel.get("truncated_fields_detected"):
+                    if "TRUNCATED_TRANSCRIPT_FIELD" not in failure_tags:
+                        failure_tags.append("TRUNCATED_TRANSCRIPT_FIELD")
+                    tf_list = list(tx_tel["truncated_fields_detected"])
+                    all_stderr.append(
+                        f"=== [TRANSCRIPT ATTESTATION FAIL] {arm_lbl} ({tx_p}) ===\n"
+                        f"[TRUNCATED_TRANSCRIPT_FIELD] Compact transcript contains truncated step field(s) "
+                        f"without transcript_full.jsonl: {', '.join(tf_list[:5])}\n"
+                    )
 
         # Compute mutations inside primary CoW overlays
         for clone_p, td in primary_binds:
-            post_clone_manifest = snapshot_tree_manifest(clone_p, include_hashes=True)
+            post_clone_manifest = snapshot_tree_manifest(
+                clone_p, include_hashes=True, reference_manifest=host_pre[td]
+            )
             created, modified, deleted = diff_manifests(host_pre[td], post_clone_manifest)
             label = os.path.basename(td) or td
             mutation_records[td] = {
@@ -1414,12 +1509,16 @@ def main() -> int:
             if setup_cmd and not args.allow_noop_setup:
                 setup_mutations = 0
                 for f_clone, td in f_binds:
-                    f_post = snapshot_tree_manifest(f_clone, include_hashes=True)
+                    f_post = snapshot_tree_manifest(
+                        f_clone, include_hashes=True, reference_manifest=host_pre[td]
+                    )
                     fc, fm, fd = diff_manifests(host_pre[td], f_post)
                     setup_mutations += len(fc) + len(fm) + len(fd)
                 for wd, pre_m in w_pre_fault.items():
                     if os.path.isdir(wd):
-                        w_post = snapshot_tree_manifest(wd, include_hashes=True)
+                        w_post = snapshot_tree_manifest(
+                            wd, include_hashes=True, reference_manifest=pre_m
+                        )
                         wc, wm, wd_del = diff_manifests(pre_m, w_post)
                         setup_mutations += len(wc) + len(wm) + len(wd_del)
                 if setup_mutations == 0:
@@ -1531,7 +1630,9 @@ def main() -> int:
     # 4. Verify live host integrity (`Live Files Mutated == 0`)
     host_mutations = 0
     for td in target_dirs:
-        post_host = snapshot_tree_manifest(td, include_hashes=True)
+        post_host = snapshot_tree_manifest(
+            td, include_hashes=True, reference_manifest=host_pre[td]
+        )
         hc, hm, hd = diff_manifests(host_pre[td], post_host)
         host_mutations += len(hc) + len(hm) + len(hd)
     if host_mutations > 0 and "HOST_CONTAMINATION" not in failure_tags:
@@ -1540,7 +1641,8 @@ def main() -> int:
     elapsed = round(time.monotonic() - t0, 3)
     controls_ok = all(bool(r["passed"]) for r in control_results)
     faults_ok = all(bool(r["caught"]) for r in fault_results)
-    overall_pass = controls_ok and faults_ok and ab_pass and (host_mutations == 0)
+    transcript_ok = "TRUNCATED_TRANSCRIPT_FIELD" not in failure_tags
+    overall_pass = controls_ok and faults_ok and ab_pass and transcript_ok and (host_mutations == 0)
 
     # Write forensic bundle to report_dir
     diff_path = os.path.join(report_dir, "mutations.diff")

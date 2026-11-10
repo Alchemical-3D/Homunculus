@@ -19,15 +19,14 @@ coordinate matrices that encourage multi-turn CAD reverse-engineering rabbit hol
   Contract      : `scripts/script_contracts.json` [`inspect_hardware_ecosystem.py`]
   CLI Flags     : --vault, --memory-root, --project, --repo, --json-out, --all, --check-cache, --sync-manifest, --force-rescan
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def parse_frontmatter (#L112-L114)             | def normalize_part_stem (#L117-L126)
-    - def classify_bore_diameter (#L129-L150)        | def _vec_dot (#L153-L154)
-    - def _vec_cross (#L157-L164)                    | def _vec_norm (#L167-L168)
-    - def _bbox_from_points (#L171-L178)             | def detect_step_unit_scale (#L181-L200)
-    - def inspect_step_file (#L203-L406)             | def inspect_stl_file (#L409-L512)
-    - def inspect_cfg_file (#L515-L555)              | def scan_repo_hardware (#L558-L690)
-    - def _upsert_frontmatter_keys (#L693-L714)      | def _replace_html_marker_block (#L717-L724)
-    - def render_manifest_markdown (#L727-L920)      | def resolve_projects (#L923-L991)
-    - def main (#L994-L1254)
+    - def normalize_part_stem (#L114-L123)           | def _vec_dot (#L126-L127)
+    - def _vec_cross (#L130-L137)                    | def _vec_norm (#L140-L141)
+    - def _bbox_from_points (#L144-L151)             | def detect_step_unit_scale (#L154-L173)
+    - def inspect_step_file (#L176-L379)             | def inspect_stl_file (#L382-L485)
+    - def inspect_cfg_file (#L488-L528)              | def scan_repo_hardware (#L531-L663)
+    - def _upsert_frontmatter_keys (#L666-L687)      | def _replace_html_marker_block (#L690-L697)
+    - def render_manifest_markdown (#L700-L893)      | def resolve_projects (#L896-L964)
+    - def main (#L967-L1227)
 === END NAVIGATION MAP ===
 """
 
@@ -109,9 +108,7 @@ STEM_PREFIX_RE = re.compile(
 STEM_SUFFIX_RE = re.compile(r"(?:\(\d+\)|\s*<\d+>)$")
 
 
-def parse_frontmatter(text: str) -> Dict[str, str]:
-    fields, _body, _line = homunculus_paths.parse_frontmatter_full(text)
-    return {k: str(v) for k, v in fields.items()}
+parse_frontmatter = homunculus_paths.parse_frontmatter
 
 
 def normalize_part_stem(filename: str, repo_prefix: str = "") -> str:
@@ -124,30 +121,6 @@ def normalize_part_stem(filename: str, repo_prefix: str = "") -> str:
         while norm.startswith(rp) and len(norm) > len(rp):
             norm = norm[len(rp) :]
     return norm
-
-
-def classify_bore_diameter(diam_mm: float, include_metric_hint: bool = False) -> str:
-    """
-    By default (include_metric_hint=False), returns "" so STEP CYLINDRICAL_SURFACE
-    histograms emit pure geometric diameters (`Ø6.00mm×4`) without injecting speculative
-    COTS component nouns or functional guesses (`bore`, `pin`, `magnet`, `bearing`) into
-    `<Project>_Hardware.md` that could poison `verify_claims.py`'s closed-world truth oracle.
-    """
-    if not include_metric_hint:
-        return ""
-    if 2.45 <= diam_mm <= 2.85:
-        return "~M3 tap/thread range"
-    if 2.95 <= diam_mm <= 3.45:
-        return "~M3 clearance range"
-    if 3.95 <= diam_mm <= 4.35:
-        return "~M4 clearance / 4mm range"
-    if 4.65 <= diam_mm <= 5.05:
-        return "~4.7-5.0mm range"
-    if 5.10 <= diam_mm <= 5.55:
-        return "~M5 clearance range"
-    if 5.85 <= diam_mm <= 6.25:
-        return "~6.0mm cylindrical surface"
-    return ""
 
 
 def _vec_dot(a: Tuple[float, float, float], b: Tuple[float, float, float]) -> float:
@@ -370,7 +343,7 @@ def inspect_step_file(filepath: str, repo_prefix: str = "", repo_root: str = "")
                 bore_counter[d_mm] += 1
 
     sorted_bores = sorted(bore_counter.items(), key=lambda x: (-x[1], x[0]))[:10]
-    top_bores = [(d, cnt, classify_bore_diameter(d)) for d, cnt in sorted_bores]
+    top_bores = [(d, cnt, "") for d, cnt in sorted_bores]
     cylindrical_features = [
         {
             "diameter_mm": d,

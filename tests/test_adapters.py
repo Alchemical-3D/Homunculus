@@ -283,6 +283,9 @@ class TestAdapters(unittest.TestCase):
             bad_script = fw_copy / "scripts" / "phase_3b.py"
             bad_script.write_text("x = 1\n", encoding="utf-8")
             (fw_copy / "Agent.md").write_text("# Wrong case\n", encoding="utf-8")
+            (fw_copy / "docs").mkdir(parents=True, exist_ok=True)
+            faq_doc = fw_copy / "docs" / "FAQ.md"
+            faq_doc.write_text("# FAQ\nSee [Missing](../addons/nonexistent-addon/SKILL.md).\n", encoding="utf-8")
             (fw_copy / "rules").chmod(0o755)
             rule_target = fw_copy / "rules" / "co-engineering-partner.md"
             rule_target.chmod(0o644)
@@ -296,6 +299,67 @@ class TestAdapters(unittest.TestCase):
             self.assertIn("MISSING_RULE_TRIGGER_FRONTMATTER", defect_codes)
             self.assertIn("MISNAMED_AGENTS_MD_CASE", defect_codes)
             self.assertIn("RULE_BYTE_CAP_EXCEEDED", defect_codes)
+            self.assertIn("BROKEN_DOC_LINK_OR_SCRIPT", defect_codes)
+
+    def test_section6_agy_skills_json_hooks_protection_and_carbon_hook_detection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            import shutil
+
+            ws = Path(tmp) / "ws_carbon"
+            g_cfg = Path(tmp) / "global_agy"
+            g_cfg.mkdir(parents=True, exist_ok=True)
+            custom_hooks_payload = {
+                "my-custom-guard": {
+                    "PreToolUse": [{"matcher": "run_command", "hooks": [{"command": "echo ok"}]}]
+                }
+            }
+            (g_cfg / "hooks.json").write_text(json.dumps(custom_hooks_payload, indent=2), encoding="utf-8")
+            (ws / ".agents").mkdir(parents=True, exist_ok=True)
+            (ws / ".agents" / "skills.json").write_text(
+                json.dumps({"entries": [{"path": "./team-skills"}]}, indent=2),
+                encoding="utf-8",
+            )
+
+            res = build_adapters.apply_workspace_adapters(
+                workspace_dir=ws,
+                fw_root=REPO_ROOT,
+                clients=["antigravity"],
+                prefer_copy=True,
+                global_agy_config_dir=g_cfg,
+                agy_skills_json=True,
+            )
+            self.assertGreaterEqual(res["installed_count"], 3)
+            # 1. Existing non-empty user hooks.json must NOT be overwritten with {}
+            preserved_hooks = json.loads((g_cfg / "hooks.json").read_text(encoding="utf-8"))
+            self.assertIn("my-custom-guard", preserved_hooks)
+            # 2. .agents/skills.json preserves user entries and appends Homunculus skills entry
+            skills_cfg = json.loads((ws / ".agents" / "skills.json").read_text(encoding="utf-8"))
+            paths = [e["path"] for e in skills_cfg["entries"]]
+            self.assertIn("./team-skills", paths)
+            self.assertTrue(any(p.endswith("/skills") for p in paths))
+            self.assertFalse((ws / ".agents" / "skills" / "claim-verification").exists())
+
+            # 3. Carbon named PostToolUse hook inside plugins/<name>/hooks.json is flagged as ACTIVE_POST_TOOL_HOOK
+            fw_copy = Path(tmp) / "FwCarbonHook"
+            shutil.copytree(REPO_ROOT / "rules", fw_copy / "rules")
+            shutil.copytree(REPO_ROOT / "skills", fw_copy / "skills")
+            shutil.copytree(REPO_ROOT / "scripts", fw_copy / "scripts")
+            shutil.copytree(REPO_ROOT / "templates", fw_copy / "templates")
+            plug_dir = fw_copy / "plugins" / "lint-plug"
+            plug_dir.mkdir(parents=True, exist_ok=True)
+            (plug_dir / "hooks.json").write_text(
+                json.dumps(
+                    {
+                        "lint-checker": {
+                            "PostToolUse": [{"matcher": "edit_file", "hooks": [{"command": "echo lint"}]}]
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            rep = audit_skill_hygiene.run_audit(fw_copy, fw_copy / "rules", fw_copy / "skills")
+            hazard_codes = {h["code"] for h in rep["turn_waste_hazards"]}
+            self.assertIn("ACTIVE_POST_TOOL_HOOK", hazard_codes)
 
 
 if __name__ == "__main__":

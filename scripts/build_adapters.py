@@ -22,14 +22,14 @@ Also provisions:
   Callers       : `install.sh`, `install.ps1`, `audit_skill_hygiene.py` (dynamic drift probe), `test_adapters.py`
   Callees       : `homunculus_paths.py` (`resolve_homunculus_root`, `ensure_directory_fresh`, co-bundled into `--prefer-copy` & `.zip`)
   Contract      : `scripts/script_contracts.json` [`build_adapters.py`]
-  CLI Flags     : --homunculus-root, --workspace, --client, --harness, --build-repo-adapters, --prefer-copy, --install-git-hooks, --package-cowork-zips, --global-agy-config-dir, --include-agents-md, --json
+  CLI Flags     : --homunculus-root, --workspace, --client, --harness, --build-repo-adapters, --prefer-copy, --install-git-hooks, --package-cowork-zips, --global-agy-config-dir, --include-agents-md, --agy-skills-json, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _strip_yaml_frontmatter (#L71-L73)         | def _load_ordered_rules (#L76-L89)
-    - def _discover_skills_and_addons (#L92-L112)    | def _compact_trigger_summary (#L115-L125)
-    - def _render_skill_index_markdown (#L128-L175)  | def render_agents_md (#L178-L203)
-    - def render_claude_md (#L206-L231)              | def render_cursor_mdc_files (#L234-L265)
-    - def build_reference_adapters_in_repo (#L268-L380) | def _link_or_copy (#L383-L404)
-    - def apply_workspace_adapters (#L407-L610)      | def main (#L613-L695)
+    - def _load_ordered_rules (#L74-L87)             | def _discover_skills_and_addons (#L90-L110)
+    - def _compact_trigger_summary (#L113-L123)      | def _render_skill_index_markdown (#L126-L173)
+    - def render_agents_md (#L176-L201)              | def render_claude_md (#L204-L229)
+    - def render_cursor_mdc_files (#L232-L263)       | def build_reference_adapters_in_repo (#L266-L378)
+    - def _link_or_copy (#L381-L402)                 | def _sync_hooks_json_non_destructive (#L405-L417)
+    - def apply_workspace_adapters (#L420-L653)      | def main (#L656-L744)
 === END NAVIGATION MAP ===
 """
 
@@ -68,9 +68,7 @@ _RE_SKILL_BOILERPLATE_PREFIX = re.compile(
 )
 
 
-def _strip_yaml_frontmatter(text: str) -> str:
-    """Strip leading YAML frontmatter (`--- ... ---`) for harnesses expecting plain Markdown bodies."""
-    return homunculus_paths.strip_yaml_frontmatter(text)
+_strip_yaml_frontmatter = homunculus_paths.strip_yaml_frontmatter
 
 
 def _load_ordered_rules(fw_root: Path) -> list[tuple[str, Path, str]]:
@@ -304,9 +302,9 @@ def build_reference_adapters_in_repo(fw_root: Path) -> dict[str, list[str]]:
         "   ```bash\n"
         "   python3 Homunculus/scripts/build_adapters.py --workspace /path/to/project --client antigravity\n"
         "   ```\n"
-        "   This populates `.agents/rules/*.md` (`trigger: always_on`), `.agents/skills/*`, `.geminiignore`, and "
-        "(when `--global-agy-config-dir ~/.gemini/config` is passed) links/copies `rules/*.md`, `skills/*`, and "
-        "empty `hooks.json` (`{}`) into `~/.gemini/config/`.\n",
+        "   This populates `.agents/rules/*.md` (`trigger: always_on`), `.agents/skills/*` (or declarative "
+        "`.agents/skills.json` when `--agy-skills-json` is passed), `.geminiignore`, and (when `--global-agy-config-dir "
+        "~/.gemini/config` is passed) links/copies `rules/*.md`, `skills/*`, and non-destructively syncs `hooks.json`.\n",
         encoding="utf-8",
     )
     written["antigravity"].extend([str(agy_hooks), str(agy_readme)])
@@ -404,6 +402,21 @@ def _link_or_copy(src: Path, dst: Path, prefer_copy: bool = False) -> str:
     return "copy"
 
 
+def _sync_hooks_json_non_destructive(src_hooks: Path, dst_hooks: Path, prefer_copy: bool = False) -> bool:
+    """Install empty/default Homunculus hooks.json without clobbering existing non-empty user hooks.json files."""
+    if not src_hooks.is_file():
+        return False
+    if dst_hooks.exists() and not dst_hooks.is_symlink():
+        try:
+            existing_obj = json.loads(dst_hooks.read_text(encoding="utf-8"))
+            if isinstance(existing_obj, dict) and len(existing_obj) > 0:
+                return False
+        except (OSError, json.JSONDecodeError):
+            return False
+    _link_or_copy(src_hooks, dst_hooks, prefer_copy=prefer_copy)
+    return True
+
+
 def apply_workspace_adapters(
     workspace_dir: Path,
     fw_root: Path,
@@ -413,6 +426,7 @@ def apply_workspace_adapters(
     package_cowork_zips: bool = False,
     global_agy_config_dir: Path | None = None,
     include_agents_md: bool = False,
+    agy_skills_json: bool = False,
 ) -> dict[str, Any]:
     """Install selected client adapters, context-ignore files, and optional Git hooks into workspace_dir."""
     workspace_dir = workspace_dir.resolve()
@@ -521,28 +535,57 @@ def apply_workspace_adapters(
             installed_files.append(str(dst_ws_r))
 
         ws_agents_skills = workspace_dir / ".agents" / "skills"
-        ws_agents_skills.mkdir(parents=True, exist_ok=True)
         active_skill_names = {
             s_dir.name for s_dir in (fw_root / "skills").glob("*") if (s_dir / "SKILL.md").is_file()
         }
         dormant_addon_names = {
             a_dir.name for a_dir in (fw_root / "addons").glob("*") if a_dir.is_dir()
         } if (fw_root / "addons").is_dir() else set()
-        # Prune any previously promoted add-on folders that were demoted back to addons/
-        for existing in list(ws_agents_skills.iterdir()):
-            if existing.name in dormant_addon_names and existing.name not in active_skill_names:
-                if existing.is_dir() and not existing.is_symlink():
-                    shutil.rmtree(existing)
-                else:
-                    existing.unlink()
         shared_paths_py = fw_root / "scripts" / "homunculus_paths.py"
-        for skill_dir in sorted((fw_root / "skills").glob("*")):
-            if (skill_dir / "SKILL.md").is_file():
-                dst = ws_agents_skills / skill_dir.name
-                mode = _link_or_copy(skill_dir, dst, prefer_copy=prefer_copy)
-                if mode == "copy" and (dst / "scripts").is_dir() and shared_paths_py.is_file():
-                    shutil.copy2(shared_paths_py, dst / "scripts" / "homunculus_paths.py")
-                installed_files.append(str(dst))
+
+        if agy_skills_json:
+            skills_rel = f"{rel_fw.rstrip('/')}/skills" if rel_fw != "." else "skills"
+            skills_json_path = workspace_dir / ".agents" / "skills.json"
+            existing_cfg: dict[str, Any] = {}
+            if skills_json_path.is_file():
+                try:
+                    loaded_cfg = json.loads(skills_json_path.read_text(encoding="utf-8"))
+                    if isinstance(loaded_cfg, dict):
+                        existing_cfg = loaded_cfg
+                except (OSError, json.JSONDecodeError):
+                    existing_cfg = {}
+            entries_list = existing_cfg.get("entries")
+            if not isinstance(entries_list, list):
+                entries_list = []
+            if not any(isinstance(e, dict) and e.get("path") == skills_rel for e in entries_list):
+                entries_list.append({"path": skills_rel})
+            existing_cfg["entries"] = entries_list
+            skills_json_path.write_text(json.dumps(existing_cfg, indent=2) + "\n", encoding="utf-8")
+            installed_files.append(str(skills_json_path))
+            # Prune duplicate Homunculus skill folders from .agents/skills/ when switching to declarative skills.json
+            if ws_agents_skills.is_dir():
+                for existing in list(ws_agents_skills.iterdir()):
+                    if existing.name in (active_skill_names | dormant_addon_names):
+                        if existing.is_dir() and not existing.is_symlink():
+                            shutil.rmtree(existing)
+                        else:
+                            existing.unlink()
+        else:
+            ws_agents_skills.mkdir(parents=True, exist_ok=True)
+            # Prune any previously promoted add-on folders that were demoted back to addons/
+            for existing in list(ws_agents_skills.iterdir()):
+                if existing.name in dormant_addon_names and existing.name not in active_skill_names:
+                    if existing.is_dir() and not existing.is_symlink():
+                        shutil.rmtree(existing)
+                    else:
+                        existing.unlink()
+            for skill_dir in sorted((fw_root / "skills").glob("*")):
+                if (skill_dir / "SKILL.md").is_file():
+                    dst = ws_agents_skills / skill_dir.name
+                    mode = _link_or_copy(skill_dir, dst, prefer_copy=prefer_copy)
+                    if mode == "copy" and (dst / "scripts").is_dir() and shared_paths_py.is_file():
+                        shutil.copy2(shared_paths_py, dst / "scripts" / "homunculus_paths.py")
+                    installed_files.append(str(dst))
 
         if global_agy_config_dir is not None:
             g_cfg = global_agy_config_dir.expanduser().resolve()
@@ -561,8 +604,8 @@ def apply_workspace_adapters(
                     installed_files.append(str(dst_s))
             if (fw_root / "hooks" / "hooks.json").is_file():
                 dst_h = g_cfg / "hooks.json"
-                _link_or_copy(fw_root / "hooks" / "hooks.json", dst_h, prefer_copy=prefer_copy)
-                installed_files.append(str(dst_h))
+                if _sync_hooks_json_non_destructive(fw_root / "hooks" / "hooks.json", dst_h, prefer_copy=prefer_copy):
+                    installed_files.append(str(dst_h))
 
     if "claude_cowork" in clients and package_cowork_zips:
         zip_out_dir = workspace_dir / ".homunculus_cowork_bundles"
@@ -654,6 +697,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Also generate workspace AGENTS.md when 'antigravity' is active under --client all.",
     )
+    parser.add_argument(
+        "--agy-skills-json",
+        action="store_true",
+        help="Emit declarative Antigravity .agents/skills.json (entries) instead of copying/linking .agents/skills/*.",
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON output.")
     args = parser.parse_args(argv)
 
@@ -684,6 +732,7 @@ def main(argv: list[str] | None = None) -> int:
         package_cowork_zips=args.package_cowork_zips,
         global_agy_config_dir=agy_cfg,
         include_agents_md=args.include_agents_md,
+        agy_skills_json=args.agy_skills_json,
     )
     if args.json:
         print(json.dumps(result, indent=2))

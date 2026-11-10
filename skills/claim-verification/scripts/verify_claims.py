@@ -33,22 +33,21 @@ Exit codes:
   Contract      : `scripts/script_contracts.json` [`verify_claims.py`]
   CLI Flags     : --target, --draft, --sources, --dump-whitelist, --fail-on-tbd, --strict-provenance, --require-anchors, --require-git-clean-sources, --memory-root, --project-dir, --entity, --transcript, --skip-freshness-check, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _norm_slash_path (#L66-L92)                | def _enforce_anti_snoop_gate (#L100-L145)
-    - def _installed_homunculus_script_basenames (#L157-L170) | def normalize_counted_noun (#L482-L500)
-    - def canonicalize_unit (#L503-L530)             | def parse_num (#L533-L534)
-    - def strip_non_claim_regions (#L537-L600)       | def normalize_fastener (#L603-L607)
-    - def normalize_designator (#L610-L611)          | def normalize_source_relpath (#L652-L664)
-    - def _blank_preserving_newlines (#L681-L682)    | def quarantine_unverified_source_zones (#L685-L715)
-    - class GitWorktreeCache (#L718-L796)            | def inspect_source_provenance (#L799-L882)
-    - def _is_sibling_derivative_of_target (#L889-L902) | def _is_lessons_learned_source (#L905-L930)
-    - def collect_source_files (#L933-L1011)         | def map_qualifier_group (#L1014-L1019)
-    - class SourceFileInfo (#L1022-L1244)            | def _canonicalize_entity_token (#L1286-L1296)
-    - def detect_entities_in_text (#L1299-L1321)     | def detect_entity_in_text (#L1324-L1330)
-    - class SourceIndex (#L1333-L1953)               | def _safe_eval_arith_with_dim (#L1956-L2052)
-    - def verify_calc_marker (#L2055-L2142)          | def attest_subagent_transcript (#L2145-L2357)
-    - def audit_target (#L2360-L3347)                | def format_whitelist_summary (#L3350-L3368)
-    - def verify_target_inprocess (#L3371-L3395)     | def verify_multiple_targets_inprocess (#L3398-L3429)
-    - def main (#L3432-L3662)
+    - def _installed_homunculus_script_basenames (#L109-L122) | def normalize_counted_noun (#L437-L455)
+    - def canonicalize_unit (#L458-L485)             | def parse_num (#L488-L489)
+    - def strip_non_claim_regions (#L492-L555)       | def normalize_fastener (#L558-L562)
+    - def normalize_designator (#L565-L566)          | def normalize_source_relpath (#L607-L619)
+    - def _blank_preserving_newlines (#L636-L637)    | def quarantine_unverified_source_zones (#L640-L670)
+    - class GitWorktreeCache (#L673-L751)            | def inspect_source_provenance (#L754-L837)
+    - def _is_sibling_derivative_of_target (#L844-L857) | def _is_lessons_learned_source (#L860-L885)
+    - def collect_source_files (#L888-L965)          | def map_qualifier_group (#L968-L973)
+    - class SourceFileInfo (#L976-L1198)             | def _canonicalize_entity_token (#L1240-L1250)
+    - def detect_entities_in_text (#L1253-L1275)     | class SourceIndex (#L1278-L1919)
+    - def _safe_eval_arith_with_dim (#L1922-L2018)   | def verify_calc_marker (#L2021-L2108)
+    - def _candidate_agy_brain_roots (#L2114-L2127)  | def resolve_subagent_transcript_path (#L2130-L2166)
+    - def attest_subagent_transcript (#L2169-L2392)  | def audit_target (#L2415-L3412)
+    - def format_whitelist_summary (#L3415-L3433)    | def verify_target_inprocess (#L3436-L3458)
+    - def verify_multiple_targets_inprocess (#L3461-L3490) | def main (#L3493-L3722)
 === END NAVIGATION MAP ===
 """
 
@@ -63,93 +62,46 @@ import subprocess
 import sys
 from typing import Dict, List, Optional, Set, Tuple
 
-def _norm_slash_path(p: str, resolve_links: bool = False) -> str:
-    s = p.replace("\\", "/")
-    if not s.startswith("/") and not (len(s) > 2 and s[1:3] == ":/"):
-        s = os.getcwd().replace("\\", "/").rstrip("/") + "/" + s
-    parts: List[str] = []
-    for seg in s.split("/"):
-        if seg in ("", "."):
-            continue
-        if seg == "..":
-            if parts:
-                parts.pop()
-            continue
-        parts.append(seg)
-        if resolve_links:
-            cur = ("/" if s.startswith("/") else "") + "/".join(parts)
-            for _ in range(16):
-                try:
-                    target = os.readlink(cur).replace("\\", "/")
-                except OSError:
-                    break
-                if target.startswith("/") or (len(target) > 2 and target[1:3] == ":/"):
-                    cur = _norm_slash_path(target, resolve_links=False)
-                else:
-                    parent = ("/" + "/".join(parts[:-1])) if len(parts) > 1 else "/"
-                    cur = _norm_slash_path(parent.rstrip("/") + "/" + target, resolve_links=False)
-                parts = [x for x in cur.split("/") if x]
-    return ("/" if s.startswith("/") else "") + "/".join(parts)
-
-
 _RAW_FILE = globals().get("__file__", "")
-_SCRIPT_DIR = "/".join(_norm_slash_path(_RAW_FILE, resolve_links=True).split("/")[:-1]) if _RAW_FILE else ""
-_HOM_ROOT = "/".join(_SCRIPT_DIR.split("/")[:-3]) if _SCRIPT_DIR else ""
-
-
-def _enforce_anti_snoop_gate(script_basename: str, hom_root: str) -> None:
-    orig_argv = getattr(sys, "orig_argv", [])
-    if any(a in ("-c", "-") for a in orig_argv[1:4]):
-        raise SystemExit(
-            f"[ANTI-SNOOP GATE — BLOCKED] Executing or importing {script_basename} via `python3 -c` / stdin "
-            f"is prohibited. Run `{script_basename}` directly via CLI."
-        )
-    argv0_base = (sys.argv[0] if sys.argv else "").replace("\\", "/").split("/")[-1]
-    if not _RAW_FILE or (__name__ == "__main__" and argv0_base != script_basename):
-        raise SystemExit(
-            f"[ANTI-SNOOP GATE — BLOCKED] Executing {script_basename} via exec()/runpy inside {argv0_base!r} "
-            f"is prohibited. Run `{script_basename}` directly via CLI."
-        )
-    if __name__ == "__main__":
-        return
-    hom_prefix = _norm_slash_path(hom_root).rstrip("/") + "/"
-    stdlib_dir = _norm_slash_path(os.path.dirname(os.__file__)).rstrip("/") + "/"
-    depth = 1
-    found_hom_caller = False
-    bad_frame = ""
-    while True:
+if not _RAW_FILE or any(a in ("-c", "-") for a in getattr(sys, "orig_argv", [])[1:4]):
+    raise SystemExit(
+        "[ANTI-SNOOP GATE — BLOCKED] Executing or importing verify_claims.py via `python3 -c`, stdin, or exec() "
+        "is prohibited. Run `verify_claims.py` directly via CLI."
+    )
+_raw_s = _RAW_FILE.replace("\\", "/")
+if not _raw_s.startswith("/") and not (len(_raw_s) > 2 and _raw_s[1:3] == ":/"):
+    _raw_s = os.getcwd().replace("\\", "/").rstrip("/") + "/" + _raw_s
+_boot_parts: List[str] = []
+for _seg in _raw_s.split("/"):
+    if _seg in ("", "."):
+        continue
+    if _seg == "..":
+        if _boot_parts:
+            _boot_parts.pop()
+        continue
+    _boot_parts.append(_seg)
+    for _ in range(16):
         try:
-            f = sys._getframe(depth)
-        except ValueError:
+            _lnk = os.readlink(("/" if _raw_s.startswith("/") else "") + "/".join(_boot_parts)).replace("\\", "/")
+        except OSError:
             break
-        fn = f.f_code.co_filename.replace("\\", "/")
-        depth += 1
-        if "importlib" in fn or fn.startswith("<frozen") or fn.endswith("/" + script_basename):
-            continue
-        if fn.startswith("<"):
-            bad_frame = fn
-            break
-        abs_fn = _norm_slash_path(fn)
-        if abs_fn.startswith(hom_prefix):
-            found_hom_caller = True
-        elif abs_fn.startswith(stdlib_dir):
-            continue
-        else:
-            bad_frame = fn
-            break
-    if bad_frame or not found_hom_caller:
-        raise SystemExit(
-            f"[ANTI-SNOOP GATE — BLOCKED] Importing {script_basename} from ad-hoc/external scripts "
-            f"(caller={bad_frame or argv0_base!r}) to inspect source/regexes is prohibited. "
-            f"Run `{script_basename}` via CLI and follow the [Fix Hint] on any flagged claim."
-        )
-
-
-_enforce_anti_snoop_gate("verify_claims.py", _HOM_ROOT)
-for _p in (_SCRIPT_DIR, os.path.join(_HOM_ROOT, "scripts")):
-    if _p not in sys.path:
+        _raw_t = _lnk if (_lnk.startswith("/") or _lnk[1:3] == ":/") else ("/" + "/".join(_boot_parts[:-1]) + "/" + _lnk)
+        _boot_parts = []
+        for _ts in _raw_t.split("/"):
+            if _ts == "..":
+                if _boot_parts:
+                    _boot_parts.pop()
+            elif _ts not in ("", "."):
+                _boot_parts.append(_ts)
+_SCRIPT_DIR = ("/" if _raw_s.startswith("/") else "") + "/".join(_boot_parts[:-1])
+_HOM_ROOT = ("/" if _raw_s.startswith("/") else "") + "/".join(_boot_parts[:-4])
+for _p in (_SCRIPT_DIR, _HOM_ROOT + "/scripts"):
+    if _p and _p not in sys.path:
         sys.path.insert(0, _p)
 import homunculus_paths  # noqa: E402
+
+_norm_slash_path = homunculus_paths.norm_slash_path
+homunculus_paths.enforce_anti_snoop_gate("verify_claims.py", _RAW_FILE, __name__, _HOM_ROOT)
 
 _HOMUNCULUS_SCRIPT_BASENAMES_CACHE: Optional[frozenset[str]] = None
 
@@ -404,7 +356,10 @@ QUALIFIER_QUICK_RE = re.compile(
     re.IGNORECASE,
 )
 DATE_SHA_MASK_RE = re.compile(
-    r"\b\d{4}[-/]\d{2}[-/]\d{2}\b|\b[0-9a-f]{7,40}\b|\b(?:date|verified|last_verified):\s*\d{4}\b",
+    r"\b\d{4}[-/]\d{2}[-/]\d{2}\b"
+    r"|\b(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b"
+    r"|\b(?:commit|sha|rev|revision|head)\s*[:=#]?\s*`?[0-9a-f]{7,40}`?\b"
+    r"|\b(?:date|verified|last_verified):\s*\d{4}\b",
     re.IGNORECASE,
 )
 SPELLED_QUICK_RE = re.compile(
@@ -933,7 +888,6 @@ def _is_lessons_learned_source(fp: str) -> bool:
 def collect_source_files(
     paths: List[str],
     target_path: Optional[str] = None,
-    allow_lessons_source: bool = False,
 ) -> Tuple[List[str], List[str], List[str]]:
     collected: List[str] = []
     excluded_circular: List[str] = []
@@ -973,7 +927,7 @@ def collect_source_files(
                 raise ValueError(
                     f"Self-referential circular validation blocked: --target '{target_path}' cannot validate against '{p}'."
                 )
-            if not allow_lessons_source and _is_lessons_learned_source(p):
+            if _is_lessons_learned_source(p):
                 excluded_lessons.append(p)
                 continue
             if rp not in seen:
@@ -1002,7 +956,7 @@ def collect_source_files(
                         ):
                             excluded_circular.append(fp)
                             continue
-                        if not allow_lessons_source and _is_lessons_learned_source(fp):
+                        if _is_lessons_learned_source(fp):
                             excluded_lessons.append(fp)
                             continue
                         if rp not in seen:
@@ -1321,15 +1275,6 @@ def detect_entities_in_text(
     return found
 
 
-def detect_entity_in_text(
-    text: str,
-    known_entities: Optional[Set[str]] = None,
-    extra_aliases: Optional[Dict[str, str]] = None,
-) -> Optional[str]:
-    ents = detect_entities_in_text(text, known_entities, extra_aliases=extra_aliases)
-    return sorted(ents)[0] if ents else None
-
-
 class SourceIndex:
     def __init__(
         self,
@@ -1354,8 +1299,9 @@ class SourceIndex:
         self.entity_fasteners: Dict[str, Set[str]] = {}
         self.designators: Set[str] = set()
         self.entity_designators: Dict[str, Set[str]] = {}
-        self.git_full_shas: Set[str] = set()
-        self.entity_git_shas: Dict[str, Set[str]] = {}
+        self.git_root_entities: Dict[str, Set[str]] = {}
+        self.has_git_roots: bool = False
+        self._git_sha_cache: Dict[str, List[Tuple[str, Set[str]]]] = {}
         self.source_basenames: Set[str] = set()
         self.source_max_lines: Dict[str, int] = {}
         self.source_dirs: Set[str] = set()
@@ -1479,8 +1425,8 @@ class SourceIndex:
             if len(proj_set) == 1 and p_first not in self.dynamic_aliases and p_first not in self.ambiguous_umbrellas:
                 self.dynamic_aliases[p_first] = next(iter(proj_set))
 
-        # Index live git commit SHAs (`C1`) and PNG image IHDR pixel dimensions (`C2`) across source directories
-        seen_git_roots: Set[str] = set()
+        # Discover git repository roots for on-demand O(1) commit verification (`C1`) and index PNG IHDR pixel dimensions (`C2`)
+        checked_git_roots: Dict[str, bool] = {}
         seen_img_dirs: Set[str] = set()
         for sd in sorted(self.source_dirs):
             # Determine entity associated with this directory
@@ -1492,30 +1438,32 @@ class SourceIndex:
             cur_g = sd
             while cur_g and cur_g != os.sep:
                 if os.path.exists(os.path.join(cur_g, ".git")):
-                    if cur_g not in seen_git_roots:
-                        seen_git_roots.add(cur_g)
+                    if cur_g not in checked_git_roots:
+                        has_head = False
                         try:
-                            proc_g = subprocess.run(
-                                ["git", "-C", cur_g, "rev-list", "--all"],
+                            proc_h = subprocess.run(
+                                ["git", "--no-optional-locks", "-C", cur_g, "rev-parse", "--verify", "--quiet", "HEAD"],
                                 capture_output=True,
                                 text=True,
                                 timeout=2.0,
                                 check=False,
                             )
-                            if proc_g.returncode == 0:
-                                for sha_ln in proc_g.stdout.splitlines():
-                                    s_clean = sha_ln.strip().lower()
-                                    if len(s_clean) == 40:
-                                        self.git_full_shas.add(s_clean)
-                                        self.entity_git_shas.setdefault(sd_ent, set()).add(s_clean)
+                            has_head = proc_h.returncode == 0
                         except Exception:
-                            pass
+                            has_head = False
+                        checked_git_roots[cur_g] = has_head
+                    if checked_git_roots[cur_g]:
+                        self.git_root_entities.setdefault(cur_g, set()).add(sd_ent)
+                        self.has_git_roots = True
                     for img_sub in ("Images", "images", "assets", "."):
                         cand_img_dir = os.path.join(cur_g, img_sub) if img_sub != "." else cur_g
                         if os.path.isdir(cand_img_dir) and cand_img_dir not in seen_img_dirs:
                             seen_img_dirs.add(cand_img_dir)
                             for root_i, dirs_i, files_i in os.walk(cand_img_dir):
-                                dirs_i[:] = [d for d in dirs_i if not d.startswith(".")]
+                                dirs_i[:] = [
+                                    d for d in dirs_i
+                                    if not d.startswith(".") and d != "__pycache__" and d not in BULK_EXCLUDE_DIRS
+                                ]
                                 for fn_i in files_i:
                                     if fn_i.lower().endswith(".png"):
                                         fp_i = os.path.join(root_i, fn_i)
@@ -1542,12 +1490,12 @@ class SourceIndex:
                 cur_g = parent_g
 
         self.raw_blob = "\n".join(self.raw_lower_chunks)
-        self.raw_blob_nocomma = re.sub(r"(?<=\d),(?=\d{3}\b)", "", self.raw_blob)
+        self.raw_blob_nocomma = re.sub(r"(?<=\d),(?=\d{3}(?:,\d{3})*(?!\d))", "", self.raw_blob)
 
         for ent, chunks in self.entity_raw_chunks.items():
             blob = "\n".join(chunks)
             self.entity_raw_blobs[ent] = blob
-            self.entity_raw_blobs_nocomma[ent] = re.sub(r"(?<=\d),(?=\d{3}\b)", "", blob)
+            self.entity_raw_blobs_nocomma[ent] = re.sub(r"(?<=\d),(?=\d{3}(?:,\d{3})*(?!\d))", "", blob)
 
         # Compute deterministic 12-hex Proof-of-Verification Receipt with normalized relative paths
         receipt_seed = "|".join(
@@ -1566,20 +1514,38 @@ class SourceIndex:
         tok_low = re.sub(r"^head:", "", token.strip(), flags=re.IGNORECASE).lower()
         if not (7 <= len(tok_low) <= 40 and all(c in "0123456789abcdef" for c in tok_low)):
             return False, None
-        if not self.git_full_shas:
+        if not self.has_git_roots:
             return False, None
-        matched_full = [s for s in self.git_full_shas if s.startswith(tok_low)]
-        if not matched_full:
+        if tok_low not in self._git_sha_cache:
+            hits: List[Tuple[str, Set[str]]] = []
+            for g_root, g_ents in sorted(self.git_root_entities.items()):
+                try:
+                    proc_c = subprocess.run(
+                        ["git", "--no-optional-locks", "-C", g_root, "rev-parse", "--verify", "--quiet", f"{tok_low}^{{commit}}"],
+                        capture_output=True,
+                        text=True,
+                        timeout=2.0,
+                        check=False,
+                    )
+                    if proc_c.returncode == 0:
+                        full_sha = proc_c.stdout.strip().lower()
+                        if len(full_sha) == 40 and full_sha.startswith(tok_low):
+                            hits.append((full_sha, set(g_ents)))
+                except Exception:
+                    continue
+            self._git_sha_cache[tok_low] = hits
+        matched_hits = self._git_sha_cache[tok_low]
+        if not matched_hits:
             return False, "UNVERIFIED_GIT_COMMIT_SHA"
-        if entities and self.entity_git_shas:
-            for ent in entities:
-                if any(s.startswith(tok_low) for s in self.entity_git_shas.get(ent, set())):
-                    return True, None
-            if any(s.startswith(tok_low) for s in self.entity_git_shas.get("*", set())):
+        if entities:
+            matched_ents: Set[str] = set()
+            for _fsha, ents_s in matched_hits:
+                matched_ents |= ents_s
+            if "*" in matched_ents or (matched_ents & entities):
                 return True, None
-            for other_ent, shas in sorted(self.entity_git_shas.items()):
-                if other_ent not in entities and any(s.startswith(tok_low) for s in shas):
-                    return False, f"CROSS_ENTITY_BORROWING(from={other_ent}, active={sorted(entities)[0]})"
+            other_ents = sorted(e for e in matched_ents if e not in entities and e != "*")
+            if other_ents:
+                return False, f"CROSS_ENTITY_BORROWING(from={other_ents[0]}, active={sorted(entities)[0]})"
         return True, None
 
     def _index_text(self, text: str, entity: str) -> None:
@@ -1930,7 +1896,7 @@ class SourceIndex:
         return self._exact_token_match(tl, entities=entities)
 
     def _exact_token_match(self, tl: str, entities: Optional[Set[str]] = None) -> Tuple[bool, Optional[str]]:
-        tl_nocomma = re.sub(r"(?<=\d),(?=\d{3}\b)", "", tl)
+        tl_nocomma = re.sub(r"(?<=\d),(?=\d{3}(?:,\d{3})*(?!\d))", "", tl)
         pat1 = rf"(?<![a-z0-9]){re.escape(tl)}(?![a-z0-9])"
         pat2 = rf"(?<![a-z0-9]){re.escape(tl_nocomma)}(?![a-z0-9])"
         active = {e for e in (entities or set()) if e != "*"}
@@ -2142,23 +2108,76 @@ def verify_calc_marker(
     return True, "VERIFIED_CALC", derived_pair, round(rhs_val, 6)
 
 
+_UUID_TX_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
+
+
+def _candidate_agy_brain_roots() -> List[str]:
+    roots: List[str] = []
+    env_dir = os.environ.get("HOMUNCULUS_TRANSCRIPT_DIR", "").strip()
+    if env_dir:
+        roots.append(os.path.expanduser(env_dir))
+    for default_rel in (
+        "~/.gemini/antigravity-cli/brain",
+        "~/.gemini/antigravity/brain",
+        "~/.gemini/antigravity-ide/brain",
+    ):
+        exp = os.path.expanduser(default_rel)
+        if exp not in roots:
+            roots.append(exp)
+    return roots
+
+
+def resolve_subagent_transcript_path(raw_path_or_id: str) -> Optional[str]:
+    if not raw_path_or_id:
+        return None
+    cleaned = raw_path_or_id.strip()
+    if cleaned.startswith("file://"):
+        cleaned = cleaned[7:]
+    candidate = os.path.realpath(os.path.expanduser(cleaned))
+    if os.path.isfile(candidate):
+        if candidate.endswith("transcript.jsonl"):
+            sibling_full = os.path.join(os.path.dirname(candidate), "transcript_full.jsonl")
+            if os.path.isfile(sibling_full) and os.path.getsize(sibling_full) > 0:
+                return sibling_full
+        return candidate
+    if os.path.isdir(candidate):
+        for rel_sub in (
+            os.path.join(".system_generated", "logs", "transcript_full.jsonl"),
+            os.path.join(".system_generated", "logs", "transcript.jsonl"),
+            "transcript_full.jsonl",
+            "transcript.jsonl",
+        ):
+            sub_p = os.path.join(candidate, rel_sub)
+            if os.path.isfile(sub_p) and os.path.getsize(sub_p) > 0:
+                return sub_p
+    if _UUID_TX_RE.match(cleaned):
+        brain_roots = _candidate_agy_brain_roots()
+        for fname in ("transcript_full.jsonl", "transcript.jsonl"):
+            for b_root in brain_roots:
+                cand_f = os.path.join(b_root, cleaned, ".system_generated", "logs", fname)
+                if os.path.isfile(cand_f) and os.path.getsize(cand_f) > 0:
+                    return os.path.realpath(cand_f)
+        claude_root = os.path.expanduser("~/.claude/projects")
+        if os.path.isdir(claude_root):
+            for dirpath, _, filenames in os.walk(claude_root):
+                for fn in filenames:
+                    if fn in (f"{cleaned}.jsonl", f"{cleaned}.json"):
+                        return os.path.realpath(os.path.join(dirpath, fn))
+    return None
+
+
 def attest_subagent_transcript(transcript_path: str, target_text: str) -> List[str]:
     errors: List[str] = []
-    if transcript_path.startswith("file://"):
-        transcript_path = transcript_path[7:]
-    transcript_path = os.path.realpath(os.path.expanduser(transcript_path))
-    if not os.path.isfile(transcript_path):
+    resolved_tx = resolve_subagent_transcript_path(transcript_path)
+    if not resolved_tx or not os.path.isfile(resolved_tx):
         return [f"Transcript file not found: {transcript_path}"]
-
-    if transcript_path.endswith("transcript.jsonl"):
-        sibling_full = os.path.join(os.path.dirname(transcript_path), "transcript_full.jsonl")
-        if os.path.isfile(sibling_full):
-            transcript_path = sibling_full
+    transcript_path = resolved_tx
 
     executed_commands: List[Tuple[str, int]] = []
     file_reads: Dict[str, List[Dict[str, object]]] = {}
     pending_tool_calls: List[Tuple[str, Dict[str, object]]] = []
     all_generic_tool_outputs: List[str] = []
+    truncated_step_notices: List[str] = []
 
     with open(transcript_path, "r", encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -2169,6 +2188,13 @@ def attest_subagent_transcript(transcript_path: str, target_text: str) -> List[s
                 rec = json.loads(line)
             except Exception:
                 continue
+
+            trunc_fields = rec.get("truncated_fields")
+            if isinstance(trunc_fields, list):
+                clean_tf = [str(tf).strip() for tf in trunc_fields if str(tf).strip()]
+                if clean_tf:
+                    step_idx = rec.get("step_index", "?")
+                    truncated_step_notices.append(f"step {step_idx} ({','.join(clean_tf)})")
 
             rtype = rec.get("type")
             if rtype == "PLANNER_RESPONSE":
@@ -2292,6 +2318,15 @@ def attest_subagent_transcript(transcript_path: str, target_text: str) -> List[s
                                 "start_line": int(targs["StartLine"]) if explicit_start else 1,
                             })
 
+    if truncated_step_notices:
+        preview_steps = ", ".join(truncated_step_notices[:5])
+        if len(truncated_step_notices) > 5:
+            preview_steps += f", ... (+{len(truncated_step_notices) - 5} more)"
+        errors.append(
+            f"[TRUNCATED_TRANSCRIPT_FIELD] Compact transcript '{os.path.basename(transcript_path)}' contains truncated step field(s) "
+            f"without complete transcript_full.jsonl ({preview_steps}); cannot safely attest oracle execution or read completeness."
+        )
+
     unpaged_truncated = []
     for p, reads in file_reads.items():
         for i, r in enumerate(reads):
@@ -2355,6 +2390,26 @@ def attest_subagent_transcript(transcript_path: str, target_text: str) -> List[s
                 errors.append(f"UNATTESTED_RECEIPT_TOKEN: Claimed inventory receipt '{sha_tok}' was not found in any transcript tool output")
 
     return errors
+
+
+_SAFETY_LOCTITE_RE = re.compile(r"\b(loctite(?:\s+\d+[a-z]*)?|threadlocker)\b", re.I)
+_SAFETY_INCOMPAT_PLASTIC_RE = re.compile(
+    r"\b(abs|asa|pc|polycarbonate|acrylic|pmma|printed\s+(?:parts?|plastic|components?|threads?))\b",
+    re.I,
+)
+_SAFETY_RED_TL_RE = re.compile(r"\b(red\s+threadlocker|loctite\s*(?:262|271|272|277|290))\b", re.I)
+_SAFETY_PLASTIC_RE = re.compile(r"\b(abs|asa|pc|polycarbonate|printed\s+plastic)\b", re.I)
+_SAFETY_TORQUE_VERB_RE = re.compile(r"\b(torque|tighten)\b", re.I)
+_SAFETY_METAL_TORQUE_RE = re.compile(
+    r"\b(metal\s+specs?|1\.[0-5]\s*nm|1\.2\s*nm|3\.[0-9]\s*nm|4\.[0-5]\s*nm)\b",
+    re.I,
+)
+_SAFETY_NEGATION_RE = re.compile(
+    r"\b(never|do not|don't|not|avoid|incompatible|prohibit\w*|forbid\w*|disallow\w*|block\w*|prevent\w*|"
+    r"reject\w*|restrict\w*|precaution\w*|safeguard\w*|ban(?:s|ned|ning)?|isolat\w*|hazard\w*|danger\w*|"
+    r"caution|warning|keep\s+away|destroy\w*|fail\w*|crack\w*|attack\w*|damag\w*|craz\w*|delaminat\w*)\b",
+    re.I,
+)
 
 
 def audit_target(
@@ -2727,37 +2782,47 @@ def audit_target(
                 in_theory_zone = False
                 continue
 
-        # Polarity / Safety Inversion Check
-        has_loctite = bool(re.search(r"\b(loctite(?:\s+\d+[a-z]*)?|threadlocker)\b", ln, re.I))
-        has_incompatible_plastic = bool(re.search(r"\b(abs|asa|pc|polycarbonate|acrylic|pmma|printed\s+(?:parts?|plastic|components?|threads?))\b", ln, re.I))
-        has_red_threadlocker = bool(re.search(r"\b(red\s+threadlocker|loctite\s*(?:262|271|272|277|290))\b", ln, re.I))
-        has_plastic = bool(re.search(r"\b(abs|asa|pc|polycarbonate|printed\s+plastic)\b", ln, re.I))
-        has_metal_torque = bool(re.search(r"\b(torque|tighten)\b", ln, re.I)) and bool(re.search(r"\b(metal\s+specs?|1\.[0-5]\s*nm|1\.2\s*nm|3\.[0-9]\s*nm|4\.[0-5]\s*nm)\b", ln, re.I))
-        has_negation = bool(
-            re.search(
-                r"\b(never|do not|don't|not|avoid|incompatible|prohibit\w*|forbid\w*|disallow\w*|block\w*|prevent\w*|reject\w*|restrict\w*|precaution\w*|safeguard\w*|ban(?:s|ned|ning)?|isolat\w*|hazard\w*|danger\w*|caution|warning|keep\s+away|destroy\w*|fail\w*|crack\w*|attack\w*|damag\w*|craz\w*|delaminat\w*)\b",
-                ln,
-                re.I,
-            )
+        # Polarity / Safety Inversion Check (fast substring pre-filter + lazy negation check)
+        ln_low = ln.lower()
+        has_loctite = (
+            ("loctite" in ln_low or "threadlocker" in ln_low)
+            and bool(_SAFETY_LOCTITE_RE.search(ln))
         )
-        if has_loctite and has_incompatible_plastic and not has_negation:
-            unbacked.append({
-                "line": line_no,
-                "type": "SAFETY_POLARITY_INVERSION",
-                "claim": f"Prohibited application of anaerobic threadlocker onto printed polymer ({ln.strip()})",
-            })
-        elif has_red_threadlocker and not has_negation:
-            unbacked.append({
-                "line": line_no,
-                "type": "SAFETY_POLARITY_INVERSION",
-                "claim": f"Prohibited application of high-strength / red threadlocker ({ln.strip()})",
-            })
-        elif has_plastic and has_metal_torque and not has_negation:
-            unbacked.append({
-                "line": line_no,
-                "type": "SAFETY_POLARITY_INVERSION",
-                "claim": f"Prohibited torquing fasteners into printed polymer to metal specs ({ln.strip()})",
-            })
+        has_incompatible_plastic = (
+            bool(_SAFETY_INCOMPAT_PLASTIC_RE.search(ln)) if has_loctite else False
+        )
+        has_red_threadlocker = (
+            ("loctite" in ln_low or "threadlocker" in ln_low)
+            and bool(_SAFETY_RED_TL_RE.search(ln))
+        )
+        has_metal_torque = (
+            ("torque" in ln_low or "tighten" in ln_low)
+            and bool(_SAFETY_TORQUE_VERB_RE.search(ln))
+            and bool(_SAFETY_METAL_TORQUE_RE.search(ln))
+        )
+        has_plastic = (
+            bool(_SAFETY_PLASTIC_RE.search(ln)) if has_metal_torque else False
+        )
+        if (has_loctite and has_incompatible_plastic) or has_red_threadlocker or (has_plastic and has_metal_torque):
+            has_negation = bool(_SAFETY_NEGATION_RE.search(ln))
+            if has_loctite and has_incompatible_plastic and not has_negation:
+                unbacked.append({
+                    "line": line_no,
+                    "type": "SAFETY_POLARITY_INVERSION",
+                    "claim": f"Prohibited application of anaerobic threadlocker onto printed polymer ({ln.strip()})",
+                })
+            elif has_red_threadlocker and not has_negation:
+                unbacked.append({
+                    "line": line_no,
+                    "type": "SAFETY_POLARITY_INVERSION",
+                    "claim": f"Prohibited application of high-strength / red threadlocker ({ln.strip()})",
+                })
+            elif has_plastic and has_metal_torque and not has_negation:
+                unbacked.append({
+                    "line": line_no,
+                    "type": "SAFETY_POLARITY_INVERSION",
+                    "claim": f"Prohibited torquing fasteners into printed polymer to metal specs ({ln.strip()})",
+                })
 
         # 0. Deterministic Arithmetic Calculations (`[CALC: 120W / 24V = 5.0A]`)
         calc_spans: List[Tuple[int, int]] = []
@@ -2815,7 +2880,7 @@ def audit_target(
                 id_backtick_spans.append(m.span())
                 cval = round(parse_num(m_cnt.group(1)), 6)
                 ok_cnt = (cval == 0.0) or (cval in idx.numbers_all) or (cval in derived_numbers)
-                if not ok_cnt and idx.git_full_shas and re.match(r"^\d{7,40}$", lit):
+                if not ok_cnt and idx.has_git_roots and re.match(r"^\d{7,40}$", lit):
                     ok_sha, err_sha = idx.check_git_sha(lit, entities=active_entities)
                     if ok_sha:
                         supported.append({"line": line_no, "type": "GIT_COMMIT_SHA", "claim": f"`{lit}`"})
@@ -2983,7 +3048,7 @@ def audit_target(
                 (supported if ok_fp else unbacked).append(rec_fp)
                 continue
 
-            if " " not in lit and idx.git_full_shas and re.match(r"^(?:HEAD:)?[0-9a-f]{7,40}$", lit, re.IGNORECASE):
+            if " " not in lit and idx.has_git_roots and re.match(r"^(?:HEAD:)?[0-9a-f]{7,40}$", lit, re.IGNORECASE):
                 ok_sha_pre, err_sha_pre = idx.check_git_sha(lit, entities=active_entities)
                 has_git_ctx_pre = lit.lower().startswith("head:") or bool(
                     re.search(r"\b(?:commit|sha|git|revision|head)\b", ln, re.IGNORECASE)
@@ -3025,7 +3090,7 @@ def audit_target(
                 id_backtick_spans.append(m.span())
                 unbacked.append({"line": line_no, "type": err_code, "claim": f"`{lit}`"})
                 continue
-            if idx.git_full_shas and re.match(r"^(?:HEAD:)?[0-9a-f]{7,40}$", lit, re.IGNORECASE):
+            if idx.has_git_roots and re.match(r"^(?:HEAD:)?[0-9a-f]{7,40}$", lit, re.IGNORECASE):
                 ok_sha, err_sha = idx.check_git_sha(lit, entities=active_entities)
                 has_git_ctx = lit.lower().startswith("head:") or bool(
                     re.search(r"\b(?:commit|sha|git|revision|head)\b", ln, re.IGNORECASE)
@@ -3052,7 +3117,7 @@ def audit_target(
         prose_ln = "".join(unquoted_chars)
 
         # 1b. Unbackticked Git Commit Citations (`commit 2706629`, `commit 1a2b3c4`, `SHA deadbeef0`, `revision #1a2b3c4`)
-        if idx.git_full_shas and re.search(r"\b(?:commit|sha|revision|hash|rev)\s+#?[0-9a-f]{7,40}\b", prose_ln, re.IGNORECASE):
+        if idx.has_git_roots and re.search(r"\b(?:commit|sha|revision|hash|rev)\s+#?[0-9a-f]{7,40}\b", prose_ln, re.IGNORECASE):
             sha_spans: List[Tuple[int, int]] = []
             for m_cs in re.finditer(r"\b(?:commit|sha|revision|hash|rev)\s+#?([0-9a-f]{7,40})\b", prose_ln, re.IGNORECASE):
                 sha_tok = m_cs.group(1)
@@ -3372,7 +3437,6 @@ def verify_target_inprocess(
     target_path: str,
     sources: List[str],
     entity: str = "",
-    allow_lessons_source: bool = False,
 ) -> Dict[str, object]:
     """In-process fast-path (`Pairing B`) for `teach_brief.py` and parent orchestrators (skips duplicate process startup)."""
     if not os.path.isfile(target_path):
@@ -3382,7 +3446,6 @@ def verify_target_inprocess(
     source_files, excluded_circular, excluded_lessons = collect_source_files(
         sources,
         target_path,
-        allow_lessons_source=allow_lessons_source,
     )
     if not source_files:
         raise ValueError("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.")
@@ -3399,7 +3462,6 @@ def verify_multiple_targets_inprocess(
     target_paths: List[str],
     sources: List[str],
     entity: str = "",
-    allow_lessons_source: bool = False,
 ) -> Dict[str, Dict[str, object]]:
     """Shared-`SourceIndex` batch verifier (`Pairing B`) across multiple target files (~4.2x faster than per-file subprocesses)."""
     if not target_paths:
@@ -3407,7 +3469,6 @@ def verify_multiple_targets_inprocess(
     all_source_files, excluded_circular, excluded_lessons = collect_source_files(
         sources,
         target_paths[0],
-        allow_lessons_source=allow_lessons_source,
     )
     target_reals = {os.path.realpath(tp) for tp in target_paths if os.path.exists(tp)}
     filtered_sources = [sf for sf in all_source_files if os.path.realpath(sf) not in target_reals]
@@ -3484,7 +3545,7 @@ def main() -> int:
     parser.add_argument(
         "--skip-freshness-check",
         action="store_true",
-        help="Skip ensure_directory_fresh() when invoked from a parent orchestrator that already verified freshness.",
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--json", action="store_true", help="Emit JSON output."
@@ -3514,7 +3575,6 @@ def main() -> int:
         source_files, excluded_circular, excluded_lessons = collect_source_files(
             args.sources,
             args.target if args.target else None,
-            allow_lessons_source=False,
         )
         if not source_files:
             print("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.", file=sys.stderr)

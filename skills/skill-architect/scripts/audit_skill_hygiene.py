@@ -24,11 +24,11 @@ Modes:
     - def strip_markdown_formatting (#L90-L93)       | def stem_token (#L96-L105)
     - def tokenize_words (#L108-L123)                | def word_shingles (#L126-L131)
     - def extract_blocks (#L134-L192)                | def _resolve_root_placeholder (#L195-L202)
-    - def check_local_links_and_scripts (#L205-L284) | def audit_script_stdlib_compliance (#L287-L366)
-    - def scan_turn_waste_and_accuracy_hazards (#L369-L501) | def load_rules (#L504-L533)
-    - def load_skills (#L536-L584)                   | def run_audit (#L587-L1174)
-    - def run_check_new (#L1177-L1288)               | def print_human_audit (#L1291-L1384)
-    - def main (#L1387-L1447)
+    - def check_local_links_and_scripts (#L205-L300) | def audit_script_stdlib_compliance (#L303-L382)
+    - def scan_turn_waste_and_accuracy_hazards (#L385-L517) | def load_rules (#L520-L549)
+    - def load_skills (#L552-L600)                   | def run_audit (#L603-L1236)
+    - def run_check_new (#L1239-L1350)               | def print_human_audit (#L1353-L1446)
+    - def main (#L1449-L1509)
 === END NAVIGATION MAP ===
 """
 
@@ -214,9 +214,13 @@ def check_local_links_and_scripts(
     lines = text.splitlines()
     in_fence = False
     rel_doc = (
-        f"{skill_dir.name}/{doc_path.name}"
-        if doc_path.parent == skill_dir
-        else f"{skill_dir.name}/references/{doc_path.name}"
+        doc_path.relative_to(root).as_posix()
+        if doc_path.is_relative_to(root)
+        else (
+            f"{skill_dir.name}/{doc_path.name}"
+            if doc_path.parent == skill_dir
+            else f"{skill_dir.name}/references/{doc_path.name}"
+        )
     )
 
     for line_no, line in enumerate(lines, 1):
@@ -249,6 +253,18 @@ def check_local_links_and_scripts(
                     broken.append(f"{doc_path}#L{line_no}-L{line_no}: Broken link in {rel_doc} -> {target}")
                 elif target_path.suffix == ".py":
                     referenced_scripts.add(target_path.resolve())
+
+        # 1b. Check explicit `addons/<slug>/SKILL.md` path references
+        for m_add in re.finditer(
+            r"(?<![A-Za-z0-9_./-])((?:<HOMUNCULUS_ROOT>/|Homunculus/)?addons/([A-Za-z0-9_-]+)/SKILL\.md)\b",
+            line,
+        ):
+            raw_addon_ref, addon_slug = m_add.group(1), m_add.group(2)
+            if addon_slug.lower().startswith(("my-", "example", "sample", "custom", "your-")):
+                continue
+            addon_skill_p = (root / "addons" / addon_slug / "SKILL.md").resolve()
+            if not addon_skill_p.is_file():
+                broken.append(f"{doc_path}#L{line_no}-L{line_no}: Missing add-on SKILL.md in {rel_doc} -> {raw_addon_ref}")
 
         # 2. Check script path mentions (including <HOMUNCULUS_ROOT>/.../scripts/*.py) and bare script basenames
         for m in re.finditer(
@@ -625,12 +641,37 @@ def run_audit(
     for py_file in root.rglob("*.py"):
         local_py_modules.add(py_file.stem)
 
-    # Check hooks/hooks.json for per-edit PostToolUse hooks
-    hooks_json = root / "hooks" / "hooks.json"
-    if hooks_json.is_file():
+    # Check root/hooks/plugin hooks.json files for per-edit PostToolUse hooks (Claude + Antigravity Carbon formats)
+    hook_candidates = [
+        root / "hooks" / "hooks.json",
+        root / "hooks.json",
+        root / "adapters" / "antigravity" / "hooks.json",
+    ]
+    if (root / "plugins").is_dir():
+        hook_candidates.extend(sorted((root / "plugins").glob("*/hooks.json")))
+    seen_hook_files: set[Path] = set()
+    for hooks_json in hook_candidates:
+        if not hooks_json.is_file():
+            continue
+        r_hj = hooks_json.resolve()
+        if r_hj in seen_hook_files:
+            continue
+        seen_hook_files.add(r_hj)
         try:
             hooks_data = json.loads(hooks_json.read_text(encoding="utf-8"))
-            if hooks_data.get("hooks", {}).get("PostToolUse") or hooks_data.get("PostToolUse"):
+            has_post_tool = False
+            if isinstance(hooks_data, dict):
+                if hooks_data.get("hooks", {}).get("PostToolUse") or hooks_data.get("PostToolUse"):
+                    has_post_tool = True
+                for _hk_name, hk_cfg in hooks_data.items():
+                    if (
+                        isinstance(hk_cfg, dict)
+                        and hk_cfg.get("enabled", True) is not False
+                        and hk_cfg.get("PostToolUse")
+                    ):
+                        has_post_tool = True
+                        break
+            if has_post_tool:
                 turn_waste_hazards.append({
                     "category": "[TURN-WASTE HAZARD]",
                     "code": "ACTIVE_POST_TOOL_HOOK",
@@ -736,6 +777,26 @@ def run_audit(
                         f"Workspace `{root_rule_name}` is {rr_bytes} UTF-8 bytes, exceeding the "
                         f"{MAX_RULE_FILE_BYTES}-byte platform truncation cap."
                     ),
+                })
+
+    if not target_skill:
+        repo_doc_files: list[Path] = sorted(root.glob("*.md"))
+        docs_dir = root / "docs"
+        if docs_dir.is_dir():
+            repo_doc_files.extend(sorted(docs_dir.rglob("*.md")))
+        for doc_md in repo_doc_files:
+            try:
+                doc_text = doc_md.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            doc_broken, doc_scripts = check_local_links_and_scripts(root, doc_md.parent, doc_md, doc_text)
+            all_referenced_scripts.update(doc_scripts)
+            for broken in doc_broken:
+                load_bearing_defects.append({
+                    "category": "[LOAD-BEARING DEFECT]",
+                    "code": "BROKEN_DOC_LINK_OR_SCRIPT",
+                    "location": broken.split(": ")[0],
+                    "summary": broken.split(": ", 1)[1],
                 })
 
     if adapters_dir.is_dir():
@@ -1109,6 +1170,7 @@ def run_audit(
         cand_pf_files = [
             root / ".cache" / "preflight_state.json",
             homunculus_paths._resolve_tree_stamp_cache_dir() / "preflight_state.json",
+            Path.home() / ".cache" / "homunculus_tree_stamp" / "preflight_state.json",
         ]
         auto_mem = homunculus_paths._resolve_memory_root_fast()
         if auto_mem is not None:

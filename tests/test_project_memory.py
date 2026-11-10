@@ -46,26 +46,44 @@ class TestProjectMemory(unittest.TestCase):
             hw_repo.mkdir(parents=True)
             sw_repo.mkdir(parents=True)
 
-            # Populate synthetic STEP (both mm-scaled and meter-scaled Onshape) + CFG in hw_repo
+            # Populate synthetic STEP (both mm-scaled and meter-scaled Onshape, including non-vertex fillet arc center) + CFG in hw_repo
             (hw_repo / "bracket.step").write_text(
                 "ISO-10303-21;\n"
+                "DATA;\n"
+                "#1=( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) );\n"
                 "#10=CARTESIAN_POINT('',(0.0,0.0,0.0));\n"
                 "#11=CARTESIAN_POINT('',(40.0,25.0,10.0));\n"
-                "#12=CIRCLE('',#10,1.6);\n",
+                "#12=VERTEX_POINT('',#10);\n"
+                "#13=VERTEX_POINT('',#11);\n"
+                "#14=CYLINDRICAL_SURFACE('',#10,1.6);\n"
+                "#98=CARTESIAN_POINT('fillet_center',(-99.0,-99.0,-99.0));\n"
+                "#99=CIRCLE('',#98,0.5);\n"
+                "ENDSEC;\n"
+                "END-ISO-10303-21;\n",
                 encoding="utf-8",
             )
             (hw_repo / "bracket_metre.step").write_text(
                 "ISO-10303-21;\n"
+                "DATA;\n"
                 "#1=( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT($,.METRE.) );\n"
                 "#10=CARTESIAN_POINT('',(0.0,0.0,0.0));\n"
                 "#11=CARTESIAN_POINT('',(0.050,0.030,0.015));\n"
-                "#12=CYLINDRICAL_SURFACE('',#10,0.003);\n",
+                "#12=VERTEX_POINT('',#10);\n"
+                "#13=VERTEX_POINT('',#11);\n"
+                "#14=CYLINDRICAL_SURFACE('',#10,0.003);\n"
+                "ENDSEC;\n"
+                "END-ISO-10303-21;\n",
                 encoding="utf-8",
             )
             (hw_repo / "board.cfg").write_text(
                 "[stepper_x]\nstep_pin: PA1\nrotation_distance: 40\n",
                 encoding="utf-8",
             )
+
+            # Verify stdlib fallback `_parse_step_metrics` uses VERTEX_POINT-guarded bbox and zero unfiltered bore scraping
+            fb_bbox, fb_bores = sync_memory._parse_step_metrics(hw_repo / "bracket.step")
+            self.assertEqual(fb_bbox, "`40.00 x 25.00 x 10.00 mm`")
+            self.assertEqual(fb_bores, "—")
 
             # Populate synthetic Python + JSON schema in sw_repo
             (sw_repo / "app.py").write_text(
@@ -81,7 +99,7 @@ class TestProjectMemory(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            # 1. Onboard pure hardware project -> only _Hardware.md created
+            # 1. Onboard pure hardware project -> only _Hardware.md created; Turn-1 delegates to inspect_hardware_ecosystem.py
             sync_memory.init_project(
                 mem_root,
                 project_name="Mech_Bracket",
@@ -100,11 +118,14 @@ class TestProjectMemory(unittest.TestCase):
             self.assertEqual(hw_res["cad_files_indexed"], 2)
             self.assertEqual(hw_res["cfg_files_indexed"], 1)
             hw_md = (hw_proj_dir / "Mech_Bracket_Hardware.md").read_text(encoding="utf-8")
-            self.assertIn("40.00 x 25.00 x 10.00 mm", hw_md)
-            self.assertIn("50.00 x 30.00 x 15.00 mm", hw_md)
+            self.assertIn("10.00 × 25.00 × 40.00", hw_md)
+            self.assertIn("15.00 × 30.00 × 50.00", hw_md)
             self.assertIn("Ø3.20mm", hw_md)
             self.assertIn("Ø6.00mm", hw_md)
-            self.assertIn("step_pin", hw_md)
+            self.assertNotIn("Ø1.00mm", hw_md)
+            self.assertNotIn("139.00", hw_md)
+            self.assertIn("PA1", hw_md)
+            self.assertIn("rotation_distance=40", hw_md)
 
             # 2. Onboard pure software project -> only _Software.md created
             sync_memory.init_project(
@@ -1528,6 +1549,166 @@ class TestProjectMemory(unittest.TestCase):
 
             aud = sync_memory.audit_memory(mem_root)
             self.assertEqual(aud["violation_count"], 0, msg=str(aud["violations"]))
+
+    def test_unified_tree_hash_slim_index_sidecar_recovery_and_suppressed_cli_aliases(self) -> None:
+        """Section 4 (`S4-A..C`): Unified structural tree_hash, slim index + .cache/ vectors auto-recovery, suppressed CLI aliases."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            mem_root = base / "memory"
+            repo = base / "UnifiedRepo"
+            (repo / ".github" / "workflows").mkdir(parents=True)
+            (repo / "src").mkdir(parents=True)
+            (repo / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
+            (repo / ".github" / "workflows" / "ci.yml").write_text("name: CI\n", encoding="utf-8")
+            (repo / "src" / "valve.py").write_text("def open_valve():\n    return True\n", encoding="utf-8")
+            subprocess.run(["git", "init", str(repo)], capture_output=True, check=True)
+
+            # S4-A: build_repo_auto_tree and build_ascii_directory_tree must emit identical 12-hex tree_hash
+            _auto_txt, auto_hash = sync_memory.build_repo_auto_tree(repo, max_depth=3, max_entries=160)
+            ascii_txt, ascii_hash = sync_memory.build_ascii_directory_tree(repo, max_depth=3, max_entries=160)
+            self.assertEqual(auto_hash, ascii_hash)
+            self.assertIn(".git/ (excluded)", ascii_txt)
+
+            sync_memory.init_memory_root(mem_root)
+            sync_memory.init_project(mem_root, "UnifiedRepo", repo, "software", "Ent_Unified", "private")
+            sync_memory.add_project_lesson(
+                mem_root,
+                "UnifiedRepo",
+                lesson_id="LL-UNF-01",
+                symptom="Proportional valve hysteresis on rapid pressure step",
+                root_cause="Missing dither PWM component on coil driver",
+                guardrail="Enable 120 Hz dither modulation on proportional valve coil",
+                files=["src/valve.py"],
+                subsystem="valve.py",
+                must_keep="Dither modulation on proportional valve (`LL-UNF-01`)",
+                tier="TIER2",
+            )
+
+            hub_fm, _ = sync_memory.parse_stdlib_frontmatter(
+                (mem_root / "Projects" / "UnifiedRepo" / "UnifiedRepo.md").read_text(encoding="utf-8")
+            )
+            dir_txt = (mem_root / "Directory" / "Ent_Unified_Directory.md").read_text(encoding="utf-8")
+            self.assertEqual(hub_fm["tree_hash"], auto_hash)
+            self.assertIn(f"Tree: {auto_hash}", dir_txt)
+
+            # S4-B: Slim Git-tracked index omits raw BM25/3-gram dicts; .cache/ sidecar stores vectors & auto-recovers on deletion
+            idx_path = mem_root / "Directory" / "Ent_Unified_memory_index.json"
+            vec_path = mem_root / ".cache" / "Ent_Unified_scoring_vectors.json"
+            self.assertTrue(idx_path.is_file())
+            self.assertTrue(vec_path.is_file())
+            idx_raw = json.loads(idx_path.read_text(encoding="utf-8"))
+            self.assertEqual(idx_raw["schema_version"], "1.1")
+            self.assertNotIn("doc_freq", idx_raw)
+            proj_idx = idx_raw["projects"]["UnifiedRepo"]
+            self.assertNotIn("proj_doc_freq", proj_idx)
+            for l_entry in proj_idx["lessons"]:
+                self.assertNotIn("bm25_tf", l_entry)
+                self.assertNotIn("char_ngrams", l_entry)
+
+            rec_warm = sync_memory.recall_project_memory(
+                mem_root, "UnifiedRepo", "proportional valve dither hysteresis coil"
+            )
+            self.assertEqual(rec_warm["top_matches"][0]["id"], "LL-UNF-01")
+
+            # Delete .cache/ sidecar and verify transparent in-memory hydration + cache regeneration with identical score
+            vec_path.unlink()
+            self.assertFalse(vec_path.is_file())
+            rec_cold = sync_memory.recall_project_memory(
+                mem_root, "UnifiedRepo", "proportional valve dither hysteresis coil"
+            )
+            self.assertEqual(rec_cold["top_matches"][0]["id"], "LL-UNF-01")
+            self.assertEqual(rec_cold["top_matches"][0]["score"], rec_warm["top_matches"][0]["score"])
+            self.assertTrue(vec_path.is_file())
+
+            # S4-C: Legacy CLI aliases hidden from --help via argparse.SUPPRESS while still accepted at runtime
+            help_proc = subprocess.run(
+                [sys.executable, str(Path(sync_memory.__file__).resolve()), "--help"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            for legacy_flag in ("--vault", "--init-vault", "--sync-trees", "--check-stale", "--recommend", "\n  --check "):
+                self.assertNotIn(legacy_flag, help_proc.stdout)
+
+    def test_section5_stamp_cache_exclusion_scoped_sync_and_ast_memoization(self) -> None:
+        import os
+        import subprocess
+        import homunculus_paths
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            stamp_cache = base / "stamp_cache"
+            mem_root = base / "memory"
+            repo_a = base / "repos" / "Alpha_Mod"
+            repo_b = base / "repos" / "Beta_Mod"
+            repo_a.mkdir(parents=True)
+            repo_b.mkdir(parents=True)
+            (repo_a / "mod_a.py").write_text("def a_fn() -> int:\n    return 1\n", encoding="utf-8")
+            (repo_b / "mod_b.py").write_text("def b_fn() -> int:\n    return 2\n", encoding="utf-8")
+
+            sync_memory.init_project(
+                mem_root, project_name="Alpha_Mod", repo_path=repo_a, project_type="software", entity="Ent_A", compartment="private"
+            )
+            sync_memory.init_project(
+                mem_root, project_name="Beta_Mod", repo_path=repo_b, project_type="software", entity="Ent_B", compartment="private"
+            )
+
+            old_cache_env = os.environ.get("HOMUNCULUS_TREE_STAMP_CACHE")
+            os.environ["HOMUNCULUS_TREE_STAMP_CACHE"] = str(stamp_cache)
+            homunculus_paths._RESOLVED_STAMP_CACHE_DIR = None
+            homunculus_paths._AST_DISK_CACHE = None
+            try:
+                r1 = homunculus_paths.ensure_directory_fresh(homunculus_root=REPO_ROOT, memory_root_override=mem_root)
+                self.assertEqual(r1["status"], "SYNCED")
+
+                # S5-A: Writing new files inside memory/.cache/ must NOT invalidate structural stamp
+                (mem_root / ".cache").mkdir(parents=True, exist_ok=True)
+                (mem_root / ".cache" / "preflight_state.json").write_text('{"receipts": {}}\n', encoding="utf-8")
+                r_after_cache = homunculus_paths.ensure_directory_fresh(
+                    homunculus_root=REPO_ROOT, memory_root_override=mem_root
+                )
+                self.assertEqual(r_after_cache["status"], "FRESH_CACHED")
+
+                # S5-B: Read-only --section query must NOT auto-sync an unindexed file into Directory/
+                (repo_a / "unindexed_new.py").write_text("x = 1\n", encoding="utf-8")
+                alpha_dir_md = mem_root / "Directory" / "Ent_A_Directory.md"
+                beta_dir_md = mem_root / "Directory" / "Ent_B_Directory.md"
+                beta_mtime_before = beta_dir_md.stat().st_mtime_ns
+                subprocess.run(
+                    [
+                        sys.executable,
+                        str(Path(sync_memory.__file__).resolve()),
+                        "--memory-root",
+                        str(mem_root),
+                        "--project",
+                        "Alpha_Mod",
+                        "--section",
+                        "concept",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                self.assertNotIn("unindexed_new.py", alpha_dir_md.read_text(encoding="utf-8"))
+
+                # Single-project sync_project_tree scopes refresh to Ent_A without touching Ent_B_Directory.md
+                sync_memory.sync_project_tree(mem_root, "Alpha_Mod")
+                self.assertIn("unindexed_new.py", alpha_dir_md.read_text(encoding="utf-8"))
+                self.assertEqual(beta_dir_md.stat().st_mtime_ns, beta_mtime_before)
+
+                # S5-C: Content-addressed AST memoization preserves caller path and invalidates immediately on edit
+                info1 = homunculus_paths.inspect_python_ast_and_map(repo_a / "mod_a.py")
+                self.assertEqual([s["name"] for s in info1["symbols"]], ["a_fn"])
+                (repo_a / "mod_a.py").write_text("def a_fn() -> int:\n    return 1\n\ndef a_fn2() -> int:\n    return 2\n", encoding="utf-8")
+                info2 = homunculus_paths.inspect_python_ast_and_map(repo_a / "mod_a.py")
+                self.assertEqual([s["name"] for s in info2["symbols"]], ["a_fn", "a_fn2"])
+            finally:
+                homunculus_paths._RESOLVED_STAMP_CACHE_DIR = None
+                homunculus_paths._AST_DISK_CACHE = None
+                if old_cache_env is None:
+                    os.environ.pop("HOMUNCULUS_TREE_STAMP_CACHE", None)
+                else:
+                    os.environ["HOMUNCULUS_TREE_STAMP_CACHE"] = old_cache_env
 
 
 if __name__ == "__main__":

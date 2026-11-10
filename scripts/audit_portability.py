@@ -20,9 +20,8 @@ bypass inspection. Requires ONLY Python 3.10+ standard library.
   Contract      : `scripts/script_contracts.json` [`audit_portability.py`]
   CLI Flags     : --repo, --root, --repo-root, --forbid-token, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def decode_file_text (#L74-L76)                | def _check_cleanroom_hashes (#L79-L92)
-    - def _audit_python_stdlib_only (#L95-L120)      | def audit_repository (#L123-L281)
-    - def main (#L284-L328)
+    - def _check_cleanroom_hashes (#L76-L89)         | def _audit_python_stdlib_only (#L92-L117)
+    - def audit_repository (#L120-L278)              | def main (#L281-L325)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -71,9 +70,7 @@ SKIP_DIRS: frozenset[str] = frozenset(
 )
 
 
-def decode_file_text(raw_bytes: bytes) -> str:
-    """Decode text handling UTF-8, UTF-16 (LE/BE), and UTF-32 (LE/BE) BOMs or NUL-interleaved text."""
-    return homunculus_paths.decode_file_text(raw_bytes)
+decode_file_text = homunculus_paths.decode_file_text
 
 
 def _check_cleanroom_hashes(line: str) -> str | None:

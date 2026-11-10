@@ -35,12 +35,12 @@ Modes:
     - def _active_forbidden_hashes (#L296-L302)      | def redact_snippet (#L305-L315)
     - def scan_filenames (#L318-L326)                | def detect_text_encoding (#L329-L355)
     - def decode_candidate_text_bytes (#L358-L368)   | def scan_raw_bytes_complete (#L371-L407)
-    - def check_symlink_escape (#L410-L418)          | def scan_git_tree_entries (#L421-L467)
-    - def _find_forbidden_hash_token (#L470-L483)    | def scan_text_lines (#L486-L533)
-    - def parse_unified_diff_added_lines (#L536-L560) | def scan_git_binary_flagged_blobs (#L563-L580)
-    - def audit_staged (#L583-L606)                  | def verify_remote_and_author_for_push (#L609-L660)
-    - def audit_push_stdin (#L663-L728)              | def audit_worktree (#L731-L767)
-    - def main (#L770-L836)
+    - def check_symlink_escape (#L410-L418)          | def _scan_git_tree_entries_with_paths (#L421-L470)
+    - def scan_git_tree_entries (#L473-L478)         | def _find_forbidden_hash_token (#L484-L519)
+    - def scan_text_lines (#L522-L569)               | def parse_unified_diff_added_lines (#L572-L596)
+    - def scan_git_binary_flagged_blobs (#L599-L616) | def audit_staged (#L619-L642)
+    - def verify_remote_and_author_for_push (#L645-L696) | def audit_push_stdin (#L699-L760)
+    - def audit_worktree (#L763-L799)                | def main (#L802-L868)
 === END NAVIGATION MAP ===
 """
 
@@ -418,12 +418,13 @@ def check_symlink_escape(rel_path: str, target_str: str) -> str | None:
     return None
 
 
-def scan_git_tree_entries(
+def _scan_git_tree_entries_with_paths(
     repo_root: Path, treeish_or_index: str | None
-) -> tuple[list[str], dict[str, str]]:
-    """Inspect index or tree via NUL-delimited (-z) output; return (symlink_findings, mode100_oid_map)."""
+) -> tuple[list[str], dict[str, str], list[str]]:
+    """Inspect index or tree via NUL-delimited (-z) output; return (symlink_findings, mode100_oid_map, all_rel_paths)."""
     findings: list[str] = []
     blob_oids: dict[str, str] = {}
+    tree_paths: list[str] = []
     if treeish_or_index is None:
         raw = subprocess.check_output(
             ["git", "-C", str(repo_root), "ls-files", "--stage", "-z"],
@@ -431,6 +432,7 @@ def scan_git_tree_entries(
         entries = [e for e in raw.split("\x00") if e]
         for entry in entries:
             meta, rel_path = entry.split("\t", 1)
+            tree_paths.append(rel_path)
             parts = meta.split()
             mode, oid = parts[0], parts[1]
             if mode == "120000":
@@ -451,6 +453,7 @@ def scan_git_tree_entries(
         entries = [e for e in raw.split("\x00") if e]
         for entry in entries:
             meta, rel_path = entry.split("\t", 1)
+            tree_paths.append(rel_path)
             parts = meta.split()
             mode, oid = parts[0], parts[2]
             if mode == "120000":
@@ -464,22 +467,55 @@ def scan_git_tree_entries(
                     findings.append(err)
             elif mode.startswith("100"):
                 blob_oids[rel_path] = oid
+    return findings, blob_oids, tree_paths
+
+
+def scan_git_tree_entries(
+    repo_root: Path, treeish_or_index: str | None
+) -> tuple[list[str], dict[str, str]]:
+    """Inspect index or tree via NUL-delimited (-z) output; return (symlink_findings, mode100_oid_map)."""
+    findings, blob_oids, _tree_paths = _scan_git_tree_entries_with_paths(repo_root, treeish_or_index)
     return findings, blob_oids
+
+
+_TOKEN_SHA256_CACHE: dict[str, str] = {}
 
 
 def _find_forbidden_hash_token(line: str, active_hashes: set[str]) -> str | None:
     if not active_hashes:
         return None
+    cache = _TOKEN_SHA256_CACHE
+    if len(cache) > 65536:
+        cache.clear()
     for match in RE_CANDIDATE_TOKENS.finditer(line):
         raw_tok = match.group(0).strip(".,:;()[]{}<>\"'")
-        candidates = {raw_tok.lower()}
-        if "/" in raw_tok:
-            candidates.update(part.lower() for part in raw_tok.split("/") if len(part) >= 6)
-        if "=" in raw_tok and "?" in raw_tok:
-            candidates.update(part.lower() for part in raw_tok.split("?") if len(part) >= 6)
-        for cand in candidates:
-            if hashlib.sha256(cand.encode("utf-8")).hexdigest() in active_hashes:
-                return cand
+        if len(raw_tok) < 6:
+            continue
+        low_tok = raw_tok.lower()
+        sha = cache.get(low_tok)
+        if sha is None:
+            sha = hashlib.sha256(low_tok.encode("utf-8")).hexdigest()
+            cache[low_tok] = sha
+        if sha in active_hashes:
+            return low_tok
+        if "/" in low_tok:
+            for part in low_tok.split("/"):
+                if len(part) >= 6:
+                    psha = cache.get(part)
+                    if psha is None:
+                        psha = hashlib.sha256(part.encode("utf-8")).hexdigest()
+                        cache[part] = psha
+                    if psha in active_hashes:
+                        return part
+        if "=" in low_tok and "?" in low_tok:
+            for part in low_tok.split("?"):
+                if len(part) >= 6:
+                    qsha = cache.get(part)
+                    if qsha is None:
+                        qsha = hashlib.sha256(part.encode("utf-8")).hexdigest()
+                        cache[part] = qsha
+                    if qsha in active_hashes:
+                        return part
     return None
 
 
@@ -696,11 +732,7 @@ def audit_push_stdin(
         if any("_locked]" in item for item in rf):
             continue
 
-        sym_findings, blob_oids = scan_git_tree_entries(repo_root, local_oid)
-        raw_tree_names = subprocess.check_output(
-            ["git", "-C", str(repo_root), "ls-tree", "-r", "--name-only", "-z", local_oid],
-        ).decode("utf-8", errors="surrogateescape")
-        tree_files = [f for f in raw_tree_names.split("\x00") if f]
+        sym_findings, blob_oids, tree_files = _scan_git_tree_entries_with_paths(repo_root, local_oid)
         findings.extend(scan_filenames(tree_files, compartment))
         findings.extend(sym_findings)
 

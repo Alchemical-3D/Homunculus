@@ -46,7 +46,7 @@ Drop the `Homunculus/` folder into your project and paste any of these natural p
 | **Generate a Diagram in Your Brand Colors** | `"Render an SVG architecture diagram for this system using our custom color palette."` |
 | **Steer Background Subagent Speed vs. Depth** | Add **`[lite]`** (quick lookup), **`[fast]`** (standard parallel scan), or **`[deep]`** (thorough review) to the end of any prompt. |
 | **Activate Personal Writing Voice Matching** | `"Read Homunculus/addons/author-voice-cadence/SKILL.md and calibrate to my writing samples in corpus_inbox/."` |
-| **Activate Multi-Account Gmail MCP Triage** | `"Read Homunculus/addons/gmail-workspace-assistant/SKILL.md and triage our inbox threads safely."` |
+| **Activate Hardware CAD & Firmware Inspection** | `"Read Homunculus/addons/hardware-cad-inspector/SKILL.md and inspect our STEP/STL outer envelopes and .cfg pinouts."` |
 | **Run Pre-Commit Wrap-Up Checks** | `"Run our pre-commit wrap-up checks so we are ready to commit."` |
 
 ---

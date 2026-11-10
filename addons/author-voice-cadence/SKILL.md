@@ -1,6 +1,6 @@
 ---
 name: author-voice-cadence
-description: Optional side-loaded Drop-In add-on skill. Use whenever ingesting an author's writing/devlog corpus (Discord exports, Markdown blogs, engineering notes), drafting or editing long-form technical content (READMEs, Assembly Guides, devlogs, runbooks, blog posts) to match the author's natural writing voice and cadence, or running the Continuous Edit-Diff Learning loop (/learn) after the author revises a draft.
+description: Optional side-loaded Drop-In add-on skill. Use whenever ingesting an author's writing/devlog corpus (Discord exports, Markdown blogs, engineering notes), drafting or editing long-form technical content (READMEs, Assembly Guides, devlogs, runbooks, blog posts) to match the author's natural writing voice and cadence, or running the Continuous Edit-Diff Learning loop (/voice-learn) after the author revises a draft.
 ---
 
 # Author Voice & Cadence Studio (`addons/author-voice-cadence` — Drop-In Add-On)
@@ -66,10 +66,10 @@ When drafting or editing long-form prose:
 - Ground every quantitative spec, COTS designator, material grade, and `[Part] -> [Fastener] -> [Target]` pairing on Tier 1 sources (`Projects/<Project>/<Project>_Hardware.md`, `.cfg` files, locked standards, clean `git HEAD` commits). Never dodge missing specs, borrow `ABS/ASA` settings onto `TPU`, or hide source conflicts—insert explicit `[TBD: <specific_missing_variable>]` or `[TBD: CONFLICT — <source_A> vs <source_B>]` inline.
 - Run `<HOMUNCULUS_ROOT>/skills/claim-verification/scripts/verify_claims.py --target <draft_file> --sources <verified_source_files>` (without `--fail-on-tbd` during drafting) to confirm `0` unbacked claims (`VRF-<12hex>`).
 
-### Gate 4 — Continuous Edit-Diff Learning Loop (`/learn`)
+### Gate 4 — Continuous Edit-Diff Learning Loop (`/voice-learn`)
 Whenever the user revises a draft or corrects phrasing:
 1. Diff the original AI draft against the user's revised wording (`git diff` or side-by-side comparison) to identify the concrete phrasing delta.
-2. When requested via `/learn`, append the verified rule to Section 4.2 of `<memory_root>/Standards_and_Specs/Author_Voice_and_Cadence.md` (and any standout `>= 60`-word user-written paragraph to `Author_Voice_Verbatim_Exemplars.md`), then run `sync_memory.py --memory-root <memory_root> --audit`.
+2. When requested via `/voice-learn`, append the verified rule to Section 4.2 of `<memory_root>/Standards_and_Specs/Author_Voice_and_Cadence.md` (and any standout `>= 60`-word user-written paragraph to `Author_Voice_Verbatim_Exemplars.md`), then run `sync_memory.py --memory-root <memory_root> --audit`.
 
 ---
 

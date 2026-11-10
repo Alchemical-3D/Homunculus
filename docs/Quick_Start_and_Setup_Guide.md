@@ -130,7 +130,7 @@ Save our current stopping point and next-session discussion points to project me
 ### Step 4: Customize Colors, Learn On the Fly, or Activate Side-Loaded Add-Ons
 - **Your Own Brand Colors**: Ask your AI to render diagrams using your own hex color palette (see the [Community Extension SDK](../templates/community_sdk/README.md)).
 - **On-the-Fly Engineering Learning (`teach-me` / `Brief+`)**: Invoke `/teach-me about '<Subject X>' impact on '<Subject Y>'` to generate a source-verified `Brief+` in `study_briefs/` and receive a compact Datasheet Card in chat without cluttering your active window.
-- **Optional Side-Loaded Add-Ons (`addons/`)**: Drop writing samples into `corpus_inbox/` and activate `addons/author-voice-cadence/` to match your personal writing style, or activate `addons/gmail-workspace-assistant/` for multi-account Gmail MCP triage and draft staging.
+- **Optional Side-Loaded Add-Ons (`addons/`)**: Drop writing samples into `corpus_inbox/` and activate [`addons/author-voice-cadence/`](../addons/author-voice-cadence/SKILL.md) to match your personal writing style, or activate [`addons/hardware-cad-inspector/`](../addons/hardware-cad-inspector/SKILL.md) for one-pass STEP/STL outer envelopes and `.cfg` pinout telemetry.
 
 ---
 

@@ -24,55 +24,57 @@ Key Architectural Guarantees:
   Contract      : `scripts/script_contracts.json` [`sync_memory.py`]
   CLI Flags     : --memory-root, --vault, --init-memory, --init-vault, --mode, --convert-mode, --default-entity, --init-project, --project, --section, --invariants, --add-lesson, --reinforce-lesson, --add-playbook, --update-playbook, --playbook-id, --title, --trigger, --steps, --verification-gate, --force-new, --lesson-disposition, --verify-checkpoints, --lesson-id, --symptom, --root-cause, --guardrail, --anchor, --subsystem, --must-keep, --retired-bloat, --repo-path, --type, --entity, --compartment, --sync-hardware, --sync-software, --sync-tree, --sync-trees, --check-stale, --save-handoff, --stopped-at, --receipt, --blockers, --next-steps, --discussion, --handoff-file, --kickstart, --create-project-template, --tasks, --recommend, --umbrella, --tbd-ledger, --sync-tasks, --sync-directory, --sync-visuals, --export-canvas, --canvas-out-dir, --tier, --set-tier, --reason, --user-confirmed, --compact-memory, --keep-tier2, --preflight, --recall, --files, --top-k, --include-tier5, --repair-memory, --lock-memory-rules, --unlock-memory-rules, --seal-governance, --rebind-station, --dry-run, --audit, --check, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def today_iso (#L128-L129)                     | def sanitize_entity_filename (#L132-L135)
-    - def parse_stdlib_frontmatter (#L138-L141)      | def update_frontmatter_fields (#L144-L172)
-    - def replace_marker_block (#L175-L186)          | def extract_marker_block (#L189-L198)
-    - def get_git_worktree_state (#L201-L220)        | def _sanitize_handoff_checkboxes (#L223-L243)
-    - def render_template (#L246-L264)               | def get_git_head_sha (#L267-L272)
-    - def build_repo_auto_tree (#L275-L311)          | def build_ascii_directory_tree (#L327-L424)
-    - def init_memory_root (#L427-L486)              | def _hex_to_obsidian_rgb (#L489-L490)
-    - def _detect_memory_mode (#L493-L502)           | def sync_obsidian_visual_brain (#L505-L820)
-    - def _write_obsidian_extras (#L823-L826)        | def convert_memory_mode (#L829-L851)
-    - def init_project (#L854-L993)                  | def resolve_project_repo_state (#L996-L1076)
-    - def _resolve_project_repo (#L1079-L1086)       | def rebind_station_paths (#L1089-L1187)
-    - def _extract_markdown_sections (#L1221-L1254)  | def _extract_project_tasks_from_umbrella (#L1257-L1283)
-    - def query_project_section (#L1286-L1423)       | def _detect_step_unit_scale (#L1429-L1449)
-    - def _parse_step_metrics (#L1458-L1491)         | def _parse_stl_metrics (#L1494-L1519)
-    - def _sync_clean_bom_into_hardware_note (#L1523-L1565) | def sync_hardware_telemetry (#L1568-L1712)
-    - def _inspect_python_module (#L1718-L1753)      | def sync_software_telemetry (#L1756-L1867)
-    - def sync_project_tree (#L1870-L1908)           | def sync_all_project_trees (#L1911-L1974)
-    - def check_project_staleness (#L1977-L2001)     | def save_session_handoff (#L2004-L2170)
-    - def _extract_compact_invariant_table (#L2173-L2196) | def query_subsystem_invariants (#L2199-L2320)
-    - def _norm_worktree_cat (#L2396-L2402)          | def _truncate_markdown_safe (#L2405-L2423)
-    - def _write_protected_archive (#L2426-L2445)    | def _resolve_preflight_receipts (#L2448-L2480)
-    - def _compute_lessons_digest (#L2483-L2517)     | def _compute_retired_tier5_hashes (#L2520-L2550)
-    - def _scrub_lesson_fluff (#L2553-L2563)         | def _extract_invariant_covered_ll_ids (#L2566-L2580)
-    - def _adjust_relative_links (#L2583-L2621)      | def _format_lesson_heading (#L2624-L2628)
-    - def _parse_lesson_sections (#L2631-L2707)      | def _render_lesson_file (#L2710-L2719)
-    - def _ensure_archive_file (#L2722-L2752)        | def _validate_and_format_lesson_anchor (#L2756-L2923)
-    - def _ensure_playbooks_file (#L2926-L2957)      | def _check_near_duplicate_entry (#L2960-L2997)
-    - def add_project_lesson (#L3000-L3201)          | def reinforce_project_lesson (#L3205-L3297)
-    - def add_project_playbook (#L3300-L3431)        | def update_project_playbook (#L3434-L3555)
-    - def _sync_quick_lookup_table_tier (#L3558-L3576) | def _collect_protected_governance_files (#L3579-L3594)
-    - def _compute_invariant_row_hashes (#L3597-L3606) | def _compute_governance_state_snapshot (#L3609-L3634)
-    - def _compute_seal_root_digest (#L3637-L3651)   | def set_memory_rules_lock_state (#L3654-L3692)
-    - def _append_governance_audit_entry (#L3695-L3768) | def seal_memory_governance (#L3771-L3834)
-    - def verify_governance_seal (#L3837-L4034)      | def compact_project_lessons (#L4037-L4162)
-    - def set_lesson_tier (#L4165-L4358)             | def _stem_token (#L4372-L4387)
-    - def _strip_numeric_and_extract_ids (#L4399-L4415) | def _tokenize_for_bm25 (#L4418-L4447)
-    - def _char_ngrams (#L4450-L4471)                | def _cosine_sim (#L4474-L4489)
-    - def _extract_file_tokens (#L4492-L4499)        | def _build_1line_capsule (#L4502-L4544)
-    - def _load_hit_telemetry (#L4547-L4554)         | def _save_hit_telemetry (#L4557-L4561)
-    - def _compute_activity_modifier (#L4564-L4607)  | def _evaluate_promotion_signals (#L4610-L4636)
-    - def _parse_lessons_with_line_spans (#L4639-L4737) | def build_memory_index (#L4740-L4987)
-    - def check_manual_memory_edits (#L4990-L5085)   | def repair_project_memory (#L5088-L5160)
-    - def query_lesson_by_id (#L5163-L5275)          | def recall_project_memory (#L5278-L5708)
-    - def preflight_script_edit (#L5711-L5811)       | def kickstart_project (#L5814-L5908)
-    - def create_project_template (#L5911-L5951)     | def sync_task_rollups (#L5954-L5985)
-    - def query_open_tasks (#L5988-L6105)            | def query_tbd_ledger (#L6111-L6256)
-    - def sync_root_project_index (#L6259-L6296)     | def _strip_last_synced_line (#L6299-L6301)
-    - def sync_directory_trees (#L6304-L6517)        | def audit_memory (#L6520-L6982)
-    - def main (#L6985-L7825)
+    - def today_iso (#L138-L139)                     | def atomic_write_text (#L142-L165)
+    - def sanitize_entity_filename (#L168-L171)      | def parse_stdlib_frontmatter (#L174-L177)
+    - def update_frontmatter_fields (#L180-L208)     | def replace_marker_block (#L211-L222)
+    - def extract_marker_block (#L225-L234)          | def get_git_worktree_state (#L237-L256)
+    - def _sanitize_handoff_checkboxes (#L259-L279)  | def render_template (#L282-L300)
+    - def get_git_head_sha (#L303-L308)              | def _collect_structural_tree_entries (#L324-L412)
+    - def build_repo_auto_tree (#L415-L437)          | def build_ascii_directory_tree (#L440-L482)
+    - def init_memory_root (#L485-L544)              | def _hex_to_obsidian_rgb (#L547-L548)
+    - def _detect_memory_mode (#L551-L560)           | def sync_obsidian_visual_brain (#L563-L878)
+    - def _write_obsidian_extras (#L881-L884)        | def convert_memory_mode (#L887-L909)
+    - def init_project (#L912-L1051)                 | def resolve_project_repo_state (#L1054-L1134)
+    - def _resolve_project_repo (#L1137-L1144)       | def rebind_station_paths (#L1147-L1245)
+    - def _extract_markdown_sections (#L1279-L1312)  | def _extract_project_tasks_from_umbrella (#L1315-L1341)
+    - def query_project_section (#L1344-L1481)       | def _detect_step_unit_scale (#L1487-L1507)
+    - def _parse_step_metrics (#L1510-L1543)         | def _parse_stl_metrics (#L1546-L1571)
+    - def _sync_clean_bom_into_hardware_note (#L1575-L1617) | def sync_hardware_telemetry (#L1620-L1762)
+    - def _inspect_python_module (#L1768-L1803)      | def sync_software_telemetry (#L1806-L1918)
+    - def sync_project_tree (#L1921-L1960)           | def sync_all_project_trees (#L1963-L2026)
+    - def check_project_staleness (#L2029-L2053)     | def save_session_handoff (#L2056-L2223)
+    - def _extract_compact_invariant_table (#L2226-L2249) | def query_subsystem_invariants (#L2252-L2373)
+    - def _norm_worktree_cat (#L2449-L2455)          | def _truncate_markdown_safe (#L2458-L2476)
+    - def _write_protected_archive (#L2479-L2493)    | def _resolve_preflight_receipts (#L2496-L2528)
+    - def _compute_lessons_digest (#L2531-L2565)     | def _compute_retired_tier5_hashes (#L2568-L2598)
+    - def _scrub_lesson_fluff (#L2601-L2611)         | def _extract_invariant_covered_ll_ids (#L2614-L2628)
+    - def _adjust_relative_links (#L2631-L2669)      | def _format_lesson_heading (#L2672-L2676)
+    - def _parse_lesson_sections (#L2679-L2755)      | def _render_lesson_file (#L2758-L2767)
+    - def _ensure_archive_file (#L2770-L2800)        | def _validate_and_format_lesson_anchor (#L2804-L2971)
+    - def _ensure_playbooks_file (#L2974-L3005)      | def _check_near_duplicate_entry (#L3008-L3045)
+    - def add_project_lesson (#L3048-L3250)          | def reinforce_project_lesson (#L3254-L3347)
+    - def add_project_playbook (#L3350-L3482)        | def update_project_playbook (#L3485-L3607)
+    - def _sync_quick_lookup_table_tier (#L3610-L3628) | def _collect_protected_governance_files (#L3631-L3646)
+    - def _compute_invariant_row_hashes (#L3649-L3658) | def _compute_governance_state_snapshot (#L3661-L3686)
+    - def _compute_seal_root_digest (#L3689-L3703)   | def set_memory_rules_lock_state (#L3706-L3744)
+    - def _append_governance_audit_entry (#L3747-L3820) | def seal_memory_governance (#L3823-L3886)
+    - def _build_gov_seal_cache_key (#L3892-L3917)   | def verify_governance_seal (#L3920-L4124)
+    - def compact_project_lessons (#L4127-L4252)     | def set_lesson_tier (#L4255-L4448)
+    - def _stem_token (#L4462-L4477)                 | def _strip_numeric_and_extract_ids (#L4502-L4518)
+    - def _tokenize_for_bm25 (#L4521-L4550)          | def _char_ngrams (#L4553-L4574)
+    - def _cosine_sim (#L4577-L4592)                 | def _extract_file_tokens (#L4595-L4602)
+    - def _build_1line_capsule (#L4605-L4647)        | def _load_hit_telemetry (#L4650-L4657)
+    - def _save_hit_telemetry (#L4660-L4667)         | def _compute_activity_modifier (#L4670-L4713)
+    - def _evaluate_promotion_signals (#L4716-L4742) | def _parse_lessons_with_line_spans (#L4745-L4856)
+    - def build_memory_index (#L4859-L5184)          | def check_manual_memory_edits (#L5187-L5282)
+    - def repair_project_memory (#L5285-L5357)       | def query_lesson_by_id (#L5360-L5472)
+    - def _hydrate_entity_vectors_from_markdown (#L5475-L5556) | def _load_entity_index_with_vectors (#L5559-L5603)
+    - def recall_project_memory (#L5606-L6032)       | def preflight_script_edit (#L6035-L6135)
+    - def kickstart_project (#L6138-L6250)           | def create_project_template (#L6253-L6293)
+    - def sync_task_rollups (#L6296-L6327)           | def query_open_tasks (#L6330-L6447)
+    - def query_tbd_ledger (#L6453-L6598)            | def sync_root_project_index (#L6601-L6638)
+    - def _strip_last_synced_line (#L6641-L6643)     | def sync_directory_trees (#L6646-L6871)
+    - def audit_memory (#L6878-L7362)                | def main (#L7365-L8197)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -88,6 +90,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -105,7 +108,14 @@ CHECKBOX_LINE_RE = re.compile(r"^\s*-\s*\[([ xX])\]\s+")
 STEP_CARTESIAN_PT_RE = re.compile(
     r"CARTESIAN_POINT\s*\(\s*'[^']*'\s*,\s*\(\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*\)\s*\)"
 )
-STEP_CIRCLE_RADIUS_RE = re.compile(r"CIRCLE\s*\(\s*'[^']*'\s*,\s*#[0-9]+\s*,\s*([-+0-9.eE]+)\s*\)")
+STEP_INDEXED_PT_RE = re.compile(
+    r"#(\d+)\s*=\s*CARTESIAN_POINT\s*\(\s*'[^']*'\s*,\s*\(\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*\)\s*\)",
+    re.IGNORECASE,
+)
+STEP_VERTEX_PT_RE = re.compile(
+    r"VERTEX_POINT\s*\(\s*'[^']*'\s*,\s*#(\d+)\s*\)",
+    re.IGNORECASE,
+)
 CFG_SECTION_RE = re.compile(r"^\s*\[([^\]]+)\]\s*$")
 CFG_KV_RE = re.compile(r"^\s*([a-zA-Z0-9_]+)\s*[:=]\s*(.+?)\s*$")
 
@@ -127,6 +137,32 @@ IGNORED_TREE_DIRS = {
 
 def today_iso() -> str:
     return dt.date.today().isoformat()
+
+
+def atomic_write_text(path: Path, content: str, mode: int | None = None) -> None:
+    """Atomically write UTF-8 text via same-directory temp file + os.replace."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    target_mode: int | None = mode
+    if target_mode is None and path.exists():
+        try:
+            target_mode = path.stat().st_mode & 0o777
+        except OSError:
+            target_mode = None
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(content)
+        if target_mode is not None and os.name != "nt":
+            os.chmod(tmp_path, target_mode)
+        os.replace(tmp_path, path)
+    except Exception:
+        try:
+            if tmp_path.exists():
+                tmp_path.unlink()
+        except OSError:
+            pass
+        raise
 
 
 def sanitize_entity_filename(entity: str) -> str:
@@ -272,45 +308,6 @@ def get_git_head_sha(repo_path: Path) -> str:
     return sha if sha else "UNTRACKED"
 
 
-def build_repo_auto_tree(repo_path: Path, max_depth: int = 3, max_entries: int = 160) -> tuple[str, str]:
-    """Generate a deterministic POSIX file tree and SHA-256 tree_hash for repo_path."""
-    if not repo_path.is_dir():
-        return f"Repository path not found on disk: {repo_path.as_posix()}", "MISSING"
-
-    rel_entries: list[str] = []
-    for root, dirs, files in os.walk(repo_path):
-        dirs[:] = sorted(d for d in dirs if d not in IGNORED_TREE_DIRS and not d.startswith(".cache"))
-        rel_dir = Path(root).relative_to(repo_path)
-        depth = 0 if str(rel_dir) == "." else len(rel_dir.parts)
-        if depth > max_depth:
-            dirs[:] = []
-            continue
-        if str(rel_dir) != ".":
-            rel_entries.append(f"{rel_dir.as_posix()}/")
-        for f in sorted(files):
-            if f.startswith(".") and f not in (".cursorignore", ".claudeignore", ".geminiignore", ".gitignore"):
-                continue
-            rel_file = (rel_dir / f).as_posix() if str(rel_dir) != "." else f
-            rel_entries.append(rel_file)
-            if len(rel_entries) >= max_entries:
-                break
-        if len(rel_entries) >= max_entries:
-            break
-
-    digest = hashlib.sha256("\n".join(rel_entries).encode("utf-8")).hexdigest()[:12]
-    head_sha = get_git_head_sha(repo_path)
-    lines = [
-        "```text",
-        f"Repository: {repo_path.name} | HEAD SHA: {head_sha} | Tree Hash: {digest}",
-    ]
-    for entry in rel_entries:
-        lines.append(f"  {entry}")
-    if len(rel_entries) >= max_entries:
-        lines.append(f"  ... (truncated at {max_entries} entries)")
-    lines.append("```")
-    return "\n".join(lines), digest
-
-
 ALLOWED_DOTFILES = frozenset({
     ".gitignore",
     ".gitattributes",
@@ -324,6 +321,122 @@ ALLOWED_DOTFILES = frozenset({
 ALLOWED_DOTDIRS = frozenset({".github"})
 
 
+def _collect_structural_tree_entries(
+    root_path: Path,
+    max_depth: int = 3,
+    max_entries: int = 160,
+    allowed_top_dirs: set[str] | None = None,
+    allowed_projects: set[str] | None = None,
+    allowed_task_files: set[str] | None = None,
+    allowed_directory_files: set[str] | None = None,
+    include_git_excluded_display: bool = False,
+) -> tuple[list[str], list[str], bool]:
+    """
+    Shared deterministic pre-order structural tree walker for both `build_repo_auto_tree`
+    and `build_ascii_directory_tree` so `<Project>.md` (`tree_hash`) and `<Entity>_Directory.md`
+    (`Tree: <hash>`) always compute the exact same 12-hex SHA-256 structural digest.
+    """
+    flat_manifest: list[str] = []
+    ascii_lines: list[str] = []
+    entry_count = 0
+    truncated = False
+
+    def _walk_dir(cur_dir: Path, prefix: str, depth: int) -> None:
+        nonlocal entry_count, truncated
+        if truncated or depth > max_depth:
+            return
+        try:
+            raw_items = sorted(cur_dir.iterdir(), key=lambda p: (p.name.lower(), p.name))
+        except OSError:
+            return
+
+        subdirs: list[Path] = []
+        files: list[Path] = []
+        rel_cur = cur_dir.relative_to(root_path)
+        rel_cur_posix = rel_cur.as_posix()
+
+        for item in raw_items:
+            name = item.name
+            if item.is_dir():
+                if name in IGNORED_TREE_DIRS or name.startswith(".cache") or name == ".obsidian":
+                    continue
+                if name.startswith(".") and name not in ALLOWED_DOTDIRS:
+                    continue
+                if depth == 0 and allowed_top_dirs is not None and name not in allowed_top_dirs:
+                    continue
+                if depth == 1 and rel_cur_posix == "Projects" and allowed_projects is not None:
+                    if name not in allowed_projects:
+                        continue
+                subdirs.append(item)
+            elif item.is_file():
+                if name.startswith(".") and name not in ALLOWED_DOTFILES:
+                    continue
+                if depth == 1 and rel_cur_posix == "Projects" and name.endswith(".base"):
+                    continue
+                if depth == 1 and rel_cur_posix == "Tasks" and allowed_task_files is not None:
+                    if name not in allowed_task_files:
+                        continue
+                if depth == 1 and rel_cur_posix == "Directory" and allowed_directory_files is not None:
+                    if name not in allowed_directory_files:
+                        continue
+                files.append(item)
+
+        entries: list[tuple[str, Path | None, str | None]] = []
+        for d in subdirs:
+            rel_d = f"{(rel_cur / d.name).as_posix()}/" if rel_cur_posix != "." else f"{d.name}/"
+            entries.append((f"{d.name}/", d, rel_d))
+        if include_git_excluded_display and depth == 0 and (cur_dir / ".git").exists():
+            entries.append((".git/ (excluded)", None, None))
+        for f in files:
+            rel_f = (rel_cur / f.name).as_posix() if rel_cur_posix != "." else f.name
+            entries.append((f.name, None, rel_f))
+
+        for idx, (label, dir_obj, canon_rel) in enumerate(entries):
+            if entry_count >= max_entries:
+                truncated = True
+                ascii_lines.append(f"{prefix}└── ... (truncated at {max_entries} entries)")
+                return
+            is_last = idx == len(entries) - 1
+            connector = "└── " if is_last else "├── "
+            ascii_lines.append(f"{prefix}{connector}{label}")
+            if canon_rel is not None:
+                flat_manifest.append(canon_rel)
+                entry_count += 1
+            if dir_obj is not None and depth < max_depth:
+                child_prefix = prefix + ("    " if is_last else "│   ")
+                _walk_dir(dir_obj, child_prefix, depth + 1)
+                if truncated:
+                    return
+
+    _walk_dir(root_path, "", 0)
+    return flat_manifest, ascii_lines, truncated
+
+
+def build_repo_auto_tree(repo_path: Path, max_depth: int = 3, max_entries: int = 160) -> tuple[str, str]:
+    """Generate a deterministic POSIX file tree and SHA-256 structural tree_hash for repo_path."""
+    if not repo_path.is_dir():
+        return f"Repository path not found on disk: {repo_path.as_posix()}", "MISSING"
+
+    rel_entries, _ascii, truncated = _collect_structural_tree_entries(
+        repo_path,
+        max_depth=max_depth,
+        max_entries=max_entries,
+        include_git_excluded_display=False,
+    )
+    digest = hashlib.sha256("\n".join(rel_entries).encode("utf-8")).hexdigest()[:12]
+    head_sha = get_git_head_sha(repo_path)
+    lines = [
+        "```text",
+        f"Repository: {repo_path.name} | HEAD SHA: {head_sha} | Tree Hash: {digest}",
+    ]
+    for entry in rel_entries:
+        lines.append(f"  {entry}")
+    if truncated:
+        lines.append(f"  ... (truncated at {max_entries} entries)")
+    lines.append("```")
+    return "\n".join(lines), digest
+
+
 def build_ascii_directory_tree(
     root_path: Path,
     max_depth: int = 3,
@@ -335,7 +448,7 @@ def build_ascii_directory_tree(
 ) -> tuple[str, str]:
     """
     Render a box-header ASCII directory tree (`├──` / `└──`) matching the Homunculus Directory standard,
-    plus a deterministic 12-hex SHA-256 tree hash.
+    plus a deterministic 12-hex SHA-256 structural tree hash matching `build_repo_auto_tree()`.
     """
     banner = "+------------------------------------------------------------+"
     header = [
@@ -352,72 +465,17 @@ def build_ascii_directory_tree(
         header.append("```")
         return "\n".join(header), "MISSING"
 
-    flat_manifest: list[str] = []
-    entry_count = 0
-    truncated = False
-
-    def _walk_dir(cur_dir: Path, prefix: str, depth: int) -> None:
-        nonlocal entry_count, truncated
-        if truncated or depth > max_depth:
-            return
-        try:
-            raw_items = sorted(cur_dir.iterdir(), key=lambda p: p.name.lower())
-        except OSError:
-            return
-
-        subdirs: list[Path] = []
-        files: list[Path] = []
-        rel_cur = cur_dir.relative_to(root_path)
-
-        for item in raw_items:
-            name = item.name
-            if item.is_dir():
-                if name in IGNORED_TREE_DIRS or name.startswith(".cache") or name == ".obsidian":
-                    continue
-                if name.startswith(".") and name not in ALLOWED_DOTDIRS:
-                    continue
-                if depth == 0 and allowed_top_dirs is not None and name not in allowed_top_dirs:
-                    continue
-                if depth == 1 and rel_cur.as_posix() == "Projects" and allowed_projects is not None:
-                    if name not in allowed_projects:
-                        continue
-                subdirs.append(item)
-            elif item.is_file():
-                if name.startswith(".") and name not in ALLOWED_DOTFILES:
-                    continue
-                if depth == 1 and rel_cur.as_posix() == "Projects" and name.endswith(".base"):
-                    continue
-                if depth == 1 and rel_cur.as_posix() == "Tasks" and allowed_task_files is not None:
-                    if name not in allowed_task_files:
-                        continue
-                if depth == 1 and rel_cur.as_posix() == "Directory" and allowed_directory_files is not None:
-                    if name not in allowed_directory_files:
-                        continue
-                files.append(item)
-
-        entries: list[tuple[str, Path | None]] = [(f"{d.name}/", d) for d in subdirs]
-        if depth == 0 and (cur_dir / ".git").exists():
-            entries.append((".git/ (excluded)", None))
-        entries.extend((f.name, None) for f in files)
-
-        for idx, (label, dir_obj) in enumerate(entries):
-            if entry_count >= max_entries:
-                truncated = True
-                header.append(f"{prefix}└── ... (truncated at {max_entries} entries)")
-                return
-            is_last = idx == len(entries) - 1
-            connector = "└── " if is_last else "├── "
-            header.append(f"{prefix}{connector}{label}")
-            rel_entry = (rel_cur / label.rstrip("/")).as_posix() if str(rel_cur) != "." else label
-            flat_manifest.append(rel_entry)
-            entry_count += 1
-            if dir_obj is not None and depth < max_depth:
-                child_prefix = prefix + ("    " if is_last else "│   ")
-                _walk_dir(dir_obj, child_prefix, depth + 1)
-                if truncated:
-                    return
-
-    _walk_dir(root_path, "", 0)
+    flat_manifest, ascii_lines, _truncated = _collect_structural_tree_entries(
+        root_path,
+        max_depth=max_depth,
+        max_entries=max_entries,
+        allowed_top_dirs=allowed_top_dirs,
+        allowed_projects=allowed_projects,
+        allowed_task_files=allowed_task_files,
+        allowed_directory_files=allowed_directory_files,
+        include_git_excluded_display=True,
+    )
+    header.extend(ascii_lines)
     header.append(banner)
     header.append("```")
     digest = hashlib.sha256("\n".join(flat_manifest).encode("utf-8")).hexdigest()[:12]
@@ -1449,25 +1507,31 @@ def _detect_step_unit_scale(
     return 1.0
 
 
-STEP_CYL_SURF_RE = re.compile(
-    r"CYLINDRICAL_SURFACE\s*\(\s*'[^']*'\s*,\s*#\d+\s*,\s*([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*\)",
-    re.IGNORECASE,
-)
-
-
 def _parse_step_metrics(step_file: Path) -> tuple[str, str]:
-    """Extract unit-scaled bounding box (X x Y x Z mm) and cylindrical bore diameters from an ASCII STEP file."""
+    """Extract unit-scaled outer bounding box (X x Y x Z mm) from an ASCII STEP file (bbox-only stdlib fallback)."""
     text = step_file.read_text(encoding="utf-8", errors="ignore")
+    vertex_refs = set(STEP_VERTEX_PT_RE.findall(text))
     xs: list[float] = []
     ys: list[float] = []
     zs: list[float] = []
-    for m in STEP_CARTESIAN_PT_RE.finditer(text):
-        try:
-            xs.append(float(m.group(1)))
-            ys.append(float(m.group(2)))
-            zs.append(float(m.group(3)))
-        except ValueError:
-            continue
+    if vertex_refs:
+        for m in STEP_INDEXED_PT_RE.finditer(text):
+            if m.group(1) not in vertex_refs:
+                continue
+            try:
+                xs.append(float(m.group(2)))
+                ys.append(float(m.group(3)))
+                zs.append(float(m.group(4)))
+            except ValueError:
+                continue
+    if not xs:
+        for m in STEP_CARTESIAN_PT_RE.finditer(text):
+            try:
+                xs.append(float(m.group(1)))
+                ys.append(float(m.group(2)))
+                zs.append(float(m.group(3)))
+            except ValueError:
+                continue
     unit_scale = _detect_step_unit_scale(text, xs, ys, zs)
     if xs and ys and zs:
         dx = (max(xs) - min(xs)) * unit_scale
@@ -1476,19 +1540,7 @@ def _parse_step_metrics(step_file: Path) -> tuple[str, str]:
         bbox = f"`{dx:.2f} x {dy:.2f} x {dz:.2f} mm`"
     else:
         bbox = "`[TBD: step_bbox]`"
-
-    diameters: set[str] = set()
-    cyl_matches = list(STEP_CYL_SURF_RE.finditer(text))
-    radius_matches = cyl_matches if cyl_matches else list(STEP_CIRCLE_RADIUS_RE.finditer(text))
-    for cm in radius_matches:
-        try:
-            r_mm = float(cm.group(1)) * unit_scale
-            if 0.25 <= r_mm <= 50.0:
-                diameters.add(f"Ø{r_mm * 2.0:.2f}mm")
-        except ValueError:
-            continue
-    bores = ", ".join(sorted(diameters)[:6]) if diameters else "—"
-    return bbox, bores
+    return bbox, "—"
 
 
 def _parse_stl_metrics(stl_file: Path) -> str:
@@ -1579,15 +1631,22 @@ def sync_hardware_telemetry(
     hub_path, repo_dir, fm = _resolve_project_repo(memory_root, project_name, repo_override)
     proj_dir = hub_path.parent
     hw_path = proj_dir / f"{project_name}_Hardware.md"
+    if not hw_path.is_file():
+        ctx = {
+            "PROJECT": project_name,
+            "ENTITY": str(fm.get("entity", "Default_Entity")),
+            "COMPARTMENT": str(fm.get("compartment", "private")),
+            "LOCAL_PATH": str(fm.get("local_path", repo_dir.as_posix())),
+            "INVENTORY_SHA256": "INIT",
+            "DATE": today_iso(),
+        }
+        hw_path.write_text(render_template("Project_Hardware.md", ctx, memory_root), encoding="utf-8")
+
     inspect_hw_candidates = list((HOMUNCULUS_ROOT / "skills").glob("*/scripts/inspect_hardware_ecosystem.py")) + list(
         (HOMUNCULUS_ROOT / "addons").glob("*/scripts/inspect_hardware_ecosystem.py")
     )
     inspect_hw_script = inspect_hw_candidates[0] if inspect_hw_candidates else (HOMUNCULUS_ROOT / "scripts" / "inspect_hardware_ecosystem.py")
-    if (
-        hw_path.is_file()
-        and inspect_hw_script.is_file()
-        and "# 📐 Hardware & CAD Telemetry Manifest:" in hw_path.read_text(encoding="utf-8", errors="ignore")
-    ):
+    if inspect_hw_script.is_file():
         cmd = [
             sys.executable,
             str(inspect_hw_script),
@@ -1602,7 +1661,8 @@ def sync_hardware_telemetry(
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
         if proc.returncode == 0:
             _sync_clean_bom_into_hardware_note(hw_path, hub_path, repo_dir)
-            sync_directory_trees(memory_root)
+            ent_hw = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+            sync_directory_trees(memory_root, entity_filter=ent_hw)
             hw_fm = parse_stdlib_frontmatter(hw_path.read_text(encoding="utf-8", errors="ignore"))[0]
             cad_c = int(hw_fm.get("step_count", 0) or 0) + int(hw_fm.get("stl_count", 0) or 0)
             cfg_c = int(hw_fm.get("firmware_count", 0) or 0)
@@ -1615,17 +1675,6 @@ def sync_hardware_telemetry(
                 "cfg_files_indexed": cfg_c,
                 "inventory_sha256": str(hw_fm.get("inventory_sha256", "")),
             }
-
-    if not hw_path.is_file():
-        ctx = {
-            "PROJECT": project_name,
-            "ENTITY": str(fm.get("entity", "Default_Entity")),
-            "COMPARTMENT": str(fm.get("compartment", "private")),
-            "LOCAL_PATH": str(fm.get("local_path", repo_dir.as_posix())),
-            "INVENTORY_SHA256": "INIT",
-            "DATE": today_iso(),
-        }
-        hw_path.write_text(render_template("Project_Hardware.md", ctx, memory_root), encoding="utf-8")
 
     cad_rows: list[str] = [
         "| File Path | Format | Bounding Box (`X x Y x Z mm`) | Cylindrical Bore / Feature Summary | SHA-256 Prefix |",
@@ -1699,7 +1748,8 @@ def sync_hardware_telemetry(
     hw_text = update_frontmatter_fields(hw_text, {"inventory_sha256": inv_sha, "last_synced": today_iso()})
     hw_path.write_text(hw_text, encoding="utf-8")
     _sync_clean_bom_into_hardware_note(hw_path, hub_path, repo_dir)
-    sync_directory_trees(memory_root)
+    ent_hw_fb = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+    sync_directory_trees(memory_root, entity_filter=ent_hw_fb)
 
     return {
         "status": "PASS",
@@ -1854,7 +1904,8 @@ def sync_software_telemetry(
     sw_text = replace_marker_block(sw_text, "AUTO-SOFTWARE-SCHEMAS", "\n".join(schema_rows))
     sw_text = update_frontmatter_fields(sw_text, {"inventory_sha256": inv_sha, "last_synced": today_iso()})
     sw_path.write_text(sw_text, encoding="utf-8")
-    sync_directory_trees(memory_root)
+    ent_sw = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+    sync_directory_trees(memory_root, entity_filter=ent_sw)
 
     return {
         "status": "PASS",
@@ -1894,9 +1945,10 @@ def sync_project_tree(memory_root: Path, project_name: str, repo_override: Path 
             text,
             {"repo_head_sha": head_sha, "tree_hash": tree_hash, "last_synced": today_iso()},
         )
-        hub_path.write_text(text, encoding="utf-8")
+        atomic_write_text(hub_path, text)
         updated = True
-    dir_res = sync_directory_trees(memory_root)
+    ent_pt = str(_fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+    dir_res = sync_directory_trees(memory_root, entity_filter=ent_pt)
     return {
         "status": "PASS",
         "resolution_stage": res_stage,
@@ -1961,7 +2013,7 @@ def sync_all_project_trees(memory_root: Path) -> dict[str, Any]:
             new_text,
             {"repo_head_sha": head_sha, "tree_hash": tree_hash, "last_synced": today_iso()},
         )
-        hub.write_text(new_text, encoding="utf-8")
+        atomic_write_text(hub, new_text)
         updated_projects.append(proj)
 
     sync_directory_trees(memory_root)
@@ -2143,9 +2195,10 @@ def save_session_handoff(
             "last_synced": timestamp,
         },
     )
-    hub_path.write_text(text, encoding="utf-8")
+    atomic_write_text(hub_path, text)
     _resolve_preflight_receipts(memory_root, canonical_proj)
-    sync_directory_trees(memory_root)
+    ent_ho = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+    sync_directory_trees(memory_root, entity_filter=ent_ho)
 
     lessons_path = hub_path.parent / f"{hub_path.stem}_Lessons_Learned.md"
     lessons_last_synced = "MISSING"
@@ -2437,12 +2490,7 @@ def _write_protected_archive(archive_path: Path, content: str) -> None:
             archive_path.chmod(0o644)
         except OSError:
             pass
-    archive_path.write_text(content, encoding="utf-8")
-    if os.name != "nt":
-        try:
-            archive_path.chmod(0o444)
-        except OSError:
-            pass
+    atomic_write_text(archive_path, content, mode=0o444 if os.name != "nt" else None)
 
 
 def _resolve_preflight_receipts(memory_root: Path, project_name: str, target_files: list[str] | None = None) -> None:
@@ -3159,7 +3207,7 @@ def add_project_lesson(
             text = text.rstrip() + "\n" + section_entry
 
     text = update_frontmatter_fields(text, {"last_synced": timestamp})
-    lessons_path.write_text(text, encoding="utf-8")
+    atomic_write_text(lessons_path, text)
 
     # Signal 2 (Issue 3C): Check if new lesson is a near-miss / regression of an existing TIER3/TIER4 lesson
     promotion_candidates: list[dict[str, Any]] = []
@@ -3182,7 +3230,8 @@ def add_project_lesson(
                     })
         if promotion_candidates:
             _save_hit_telemetry(memory_root, hit_data)
-        sync_directory_trees(memory_root)
+        ent_ll = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+        sync_directory_trees(memory_root, entity_filter=ent_ll)
     except Exception:
         pass
     _resolve_preflight_receipts(memory_root, canonical_proj, verified_files or None)
@@ -3276,7 +3325,7 @@ def reinforce_project_lesson(
         inv_lines.insert(ins_at, new_row)
         l_txt = replace_marker_block(l_txt, "SUBSYSTEM-INVARIANTS", "\n".join(inv_lines))
     l_txt = update_frontmatter_fields(l_txt, {"last_synced": today_iso()})
-    ll_path.write_text(l_txt, encoding="utf-8")
+    atomic_write_text(ll_path, l_txt)
 
     hit_data = _load_hit_telemetry(memory_root)
     proj_hits = hit_data.setdefault(canonical_proj, {})
@@ -3284,7 +3333,8 @@ def reinforce_project_lesson(
     h_entry["regression_near_misses"] = int(h_entry.get("regression_near_misses", 0)) + 1
     _save_hit_telemetry(memory_root, hit_data)
     _resolve_preflight_receipts(memory_root, canonical_proj, verified_files or None)
-    sync_directory_trees(memory_root)
+    ent_rl = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+    sync_directory_trees(memory_root, entity_filter=ent_rl)
 
     promo_sigs = _evaluate_promotion_signals(matched["tier"], verified_files, h_entry)
     return {
@@ -3412,11 +3462,12 @@ def add_project_playbook(
         f"- **Verification Gate:** {clean_gate} ({anchor_val}).\n"
     )
     text = update_frontmatter_fields(text.rstrip() + "\n" + sec_block, {"last_synced": timestamp})
-    pb_path.write_text(text, encoding="utf-8")
+    atomic_write_text(pb_path, text)
 
     _resolve_preflight_receipts(memory_root, canonical_proj, verified_files or None)
     try:
-        sync_directory_trees(memory_root)
+        ent_pb = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+        sync_directory_trees(memory_root, entity_filter=ent_pb)
     except Exception:
         pass
 
@@ -3531,7 +3582,7 @@ def update_project_playbook(
 
     rendered = _render_lesson_file(new_prefix, pb_secs, suffix_t)
     rendered = update_frontmatter_fields(rendered, {"last_synced": timestamp})
-    pb_path.write_text(rendered, encoding="utf-8")
+    atomic_write_text(pb_path, rendered)
 
     hit_data = _load_hit_telemetry(memory_root)
     proj_hits = hit_data.setdefault(canonical_proj, {})
@@ -3540,7 +3591,8 @@ def update_project_playbook(
     _save_hit_telemetry(memory_root, hit_data)
     _resolve_preflight_receipts(memory_root, canonical_proj, verified_files or None)
     try:
-        sync_directory_trees(memory_root)
+        ent_pb = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+        sync_directory_trees(memory_root, entity_filter=ent_pb)
     except Exception:
         pass
 
@@ -3756,7 +3808,7 @@ def _append_governance_audit_entry(
                 entry_sha,
                 retired_tier5_hashes=t5_arg,
             )
-            seal_file.write_text(json.dumps(s_obj, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            atomic_write_text(seal_file, json.dumps(s_obj, indent=2, sort_keys=True) + "\n")
             if seal_locked or bool(s_obj.get("locked")):
                 seal_file.chmod(0o444)
                 log_file.chmod(0o444)
@@ -3820,7 +3872,7 @@ def seal_memory_governance(
     }
     if seal_file.is_file() and (seal_file.stat().st_mode & 0o222) == 0:
         seal_file.chmod(0o644)
-    seal_file.write_text(json.dumps(seal_obj, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    atomic_write_text(seal_file, json.dumps(seal_obj, indent=2, sort_keys=True) + "\n")
     lock_res = set_memory_rules_lock_state(memory_root, lock=lock_after)
     return {
         "status": "PASS",
@@ -3834,9 +3886,44 @@ def seal_memory_governance(
     }
 
 
+_GOV_SEAL_MEM_CACHE: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+
+
+def _build_gov_seal_cache_key(memory_root: Path) -> tuple[Any, ...]:
+    """Compute a fast cryptographic + mode state key across all governance-watched files."""
+    seal_file = memory_root / "Directory" / "governance_seal.json"
+    log_file = memory_root / "Directory" / "governance_audit_log.jsonl"
+    watched: list[Path] = [seal_file, log_file, *_collect_protected_governance_files(memory_root)]
+    projects_dir = memory_root / "Projects"
+    if projects_dir.is_dir():
+        watched.extend(sorted(projects_dir.glob("*/*_Lessons_Learned.md")))
+        watched.extend(sorted(projects_dir.glob("*/Archive/*_Lessons_Archive.md")))
+    items: list[tuple[str, int, str]] = []
+    seen_p: set[str] = set()
+    for p in watched:
+        ps = str(p)
+        if ps in seen_p:
+            continue
+        seen_p.add(ps)
+        if not p.is_file():
+            items.append((ps, -1, ""))
+        else:
+            try:
+                st_mode = p.stat().st_mode & 0o777
+                b_sha = hashlib.sha256(p.read_bytes()).hexdigest()[:24]
+                items.append((ps, st_mode, b_sha))
+            except OSError:
+                items.append((ps, -2, ""))
+    return (str(memory_root), tuple(items))
+
+
 def verify_governance_seal(memory_root: Path) -> list[dict[str, Any]]:
     """Verify `Directory/governance_seal.json`, hash-chained `governance_audit_log.jsonl`, `0444` locks, and `SUBSYSTEM-INVARIANTS`."""
     memory_root = memory_root.resolve()
+    cache_key = _build_gov_seal_cache_key(memory_root)
+    cached_v = _GOV_SEAL_MEM_CACHE.get(cache_key)
+    if cached_v is not None:
+        return [dict(v) for v in cached_v]
     seal_file = memory_root / "Directory" / "governance_seal.json"
     log_file = memory_root / "Directory" / "governance_audit_log.jsonl"
     violations: list[dict[str, Any]] = []
@@ -4031,6 +4118,9 @@ def verify_governance_seal(memory_root: Path) -> list[dict[str, Any]]:
                     ),
                 })
 
+    if len(_GOV_SEAL_MEM_CACHE) > 64:
+        _GOV_SEAL_MEM_CACHE.clear()
+    _GOV_SEAL_MEM_CACHE[cache_key] = [dict(v) for v in violations]
     return violations
 
 
@@ -4394,6 +4484,19 @@ _BM25_UNIT_STOPWORDS = frozenset({
     "kb", "mb", "gb", "tb", "kg", "mg", "mv", "kv", "ma", "ua", "kw", "mw",
     "lpm", "tok", "tokens", "word", "words", "char", "chars", "line", "lines", "pct",
 })
+_BM25_ALL_STOPWORDS = _BM25_STOPWORDS | _BM25_UNIT_STOPWORDS
+_BM25_RAW_WORD_RE = re.compile(r"[A-Za-z0-9_%°.-]{2,}")
+_CAMEL_LOWER_UPPER_RE = re.compile(r"([a-z0-9])([A-Z])")
+_CAMEL_ACRONYM_RE = re.compile(r"([A-Z]+)([A-Z][a-z])")
+_NON_ALNUM_SPLIT_RE = re.compile(r"[^A-Za-z0-9]+")
+_NON_LOWER_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+_CAPSULE_TRAILING_DATE_RE = re.compile(r"\(\s*`?\d{4}-\d{2}-\d{2}`?\s*\)\s*$")
+_WHITESPACE_RUN_RE = re.compile(r"\s+")
+_BOLD_BULLET_PREFIX_RE = re.compile(r"^-\s*\*\*[^*]+\*\*:?\s*")
+_LIST_ITEM_PREFIX_RE = re.compile(r"^(?:-\s*|\d+\.\s*)(?:\*\*[^*]+\*\*:?\s*)?")
+_MD_LINK_UNWRAP_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+_INLINE_TIER_BRACKET_RE = re.compile(r"\[(TIER[0-5])\]")
+_INLINE_TIER_STRIP_RE = re.compile(r"\s*\[(TIER[0-5])\]\s*")
 
 
 def _strip_numeric_and_extract_ids(text: str) -> tuple[list[str], str]:
@@ -4422,17 +4525,17 @@ def _tokenize_for_bm25(text: str) -> dict[str, int]:
     for lid_tok in intact_ids:
         counts[lid_tok] = counts.get(lid_tok, 0) + 2
 
-    all_stops = _BM25_STOPWORDS | _BM25_UNIT_STOPWORDS
-    for raw_word in re.findall(r"[A-Za-z0-9_%°.-]{2,}", scrubbed):
+    all_stops = _BM25_ALL_STOPWORDS
+    for raw_word in _BM25_RAW_WORD_RE.findall(scrubbed):
         w_clean = raw_word.strip("._-")
         if not w_clean or len(w_clean) < 2:
             continue
         if w_clean[0].isdigit() or _DIGIT_INITIAL_MAGNITUDE_RE.match(w_clean):
             continue
-        camel_split = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", w_clean)
-        camel_split = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", camel_split)
-        parts = [p for p in re.split(r"[^A-Za-z0-9]+", camel_split.lower()) if len(p) >= 2]
-        whole_alnum = re.sub(r"[^a-z0-9]+", "", w_clean.lower())
+        camel_split = _CAMEL_LOWER_UPPER_RE.sub(r"\1 \2", w_clean)
+        camel_split = _CAMEL_ACRONYM_RE.sub(r"\1 \2", camel_split)
+        parts = [p for p in _NON_ALNUM_SPLIT_RE.split(camel_split.lower()) if len(p) >= 2]
+        whole_alnum = _NON_LOWER_ALNUM_RE.sub("", w_clean.lower())
         if len(whole_alnum) >= 2 and not whole_alnum[0].isdigit() and whole_alnum not in all_stops:
             st_w = _stem_token(whole_alnum)
             if st_w and not st_w[0].isdigit() and st_w not in all_stops:
@@ -4450,10 +4553,10 @@ def _tokenize_for_bm25(text: str) -> dict[str, int]:
 def _char_ngrams(text: str, n: int = 3) -> dict[str, int]:
     """Extract non-numeric character n-gram frequencies across semantic words and letter-initial designators (`N1`)."""
     intact_ids, scrubbed = _strip_numeric_and_extract_ids(text)
-    camel_expanded = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", scrubbed)
-    clean = re.sub(r"[^a-zA-Z0-9]+", " ", camel_expanded).lower().strip()
+    camel_expanded = _CAMEL_LOWER_UPPER_RE.sub(r"\1 \2", scrubbed)
+    clean = _NON_ALNUM_SPLIT_RE.sub(" ", camel_expanded).lower().strip()
     grams: dict[str, int] = {}
-    all_stops = _BM25_STOPWORDS | _BM25_UNIT_STOPWORDS
+    all_stops = _BM25_ALL_STOPWORDS
     for lid_tok in intact_ids:
         padded_id = f"<{lid_tok}>"
         for i in range(max(1, len(padded_id) - n + 1)):
@@ -4501,8 +4604,8 @@ def _extract_file_tokens(text: str) -> list[str]:
 
 def _build_1line_capsule(sec: dict[str, Any], max_chars: int = 360) -> str:
     """Build a Guardrail-First 1-Line Radar Capsule (`Symptom <= 75c -> Guardrail <= 280c` or `[PLAYBOOK] Trigger -> Procedure | Gate`, no date stamp — Profile B)."""
-    raw_title = re.sub(r"\(\s*`?\d{4}-\d{2}-\d{2}`?\s*\)\s*$", "", sec.get("title", "")).strip()
-    title = re.sub(r"\s+", " ", raw_title).strip()
+    raw_title = _CAPSULE_TRAILING_DATE_RE.sub("", sec.get("title", "")).strip()
+    title = _WHITESPACE_RUN_RE.sub(" ", raw_title).strip()
     is_pb = str(sec.get("id", "")).upper().startswith("PB-")
     guardrail_snippet = ""
     if is_pb:
@@ -4511,9 +4614,9 @@ def _build_1line_capsule(sec: dict[str, Any], max_chars: int = 360) -> str:
         for ln in sec.get("body_lines", []):
             s = ln.strip()
             if "Ordered Execution Procedure" in s:
-                proc_part = re.sub(r"^-\s*\*\*[^*]+\*\*:?\s*", "", s).strip()
+                proc_part = _BOLD_BULLET_PREFIX_RE.sub("", s).strip()
             elif "Verification Gate" in s:
-                gate_part = re.sub(r"^-\s*\*\*[^*]+\*\*:?\s*", "", s).strip()
+                gate_part = _BOLD_BULLET_PREFIX_RE.sub("", s).strip()
         if proc_part and gate_part:
             guardrail_snippet = f"{proc_part} | Gate: {gate_part}"
         else:
@@ -4523,19 +4626,19 @@ def _build_1line_capsule(sec: dict[str, Any], max_chars: int = 360) -> str:
             break
         s = ln.strip()
         if any(k in s for k in ("Verified Resolution", "Hardened Solution", "Permanent Guardrail", "Canonical Owner")):
-            cleaned = re.sub(r"^-\s*\*\*[^*]+\*\*:?\s*", "", s)
-            guardrail_snippet = re.sub(r"\s+", " ", cleaned).strip()
+            cleaned = _BOLD_BULLET_PREFIX_RE.sub("", s)
+            guardrail_snippet = _WHITESPACE_RUN_RE.sub(" ", cleaned).strip()
             break
     if not guardrail_snippet:
         for ln in sec.get("body_lines", []):
             s = ln.strip()
             if s.startswith("- ") or s.startswith("1. "):
-                cleaned = re.sub(r"^(?:-\s*|\d+\.\s*)(?:\*\*[^*]+\*\*:?\s*)?", "", s)
-                guardrail_snippet = re.sub(r"\s+", " ", cleaned).strip()
+                cleaned = _LIST_ITEM_PREFIX_RE.sub("", s)
+                guardrail_snippet = _WHITESPACE_RUN_RE.sub(" ", cleaned).strip()
                 if guardrail_snippet:
                     break
-    title = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", title)
-    guardrail_snippet = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", guardrail_snippet)
+    title = _MD_LINK_UNWRAP_RE.sub(r"\1", title)
+    guardrail_snippet = _MD_LINK_UNWRAP_RE.sub(r"\1", guardrail_snippet)
     sym_short = _truncate_markdown_safe(title, int(MEMORY_SCORING_CONFIG["capsule_symptom_chars"]))
     if is_pb:
         sym_short = f"[PLAYBOOK] {sym_short}"
@@ -4555,10 +4658,13 @@ def _load_hit_telemetry(memory_root: Path) -> dict[str, Any]:
 
 
 def _save_hit_telemetry(memory_root: Path, data: dict[str, Any]) -> None:
-    cache_dir = memory_root / ".cache"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_file = cache_dir / "hit_telemetry.json"
-    cache_file.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    try:
+        cache_dir = memory_root / ".cache"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_file = cache_dir / "hit_telemetry.json"
+        atomic_write_text(cache_file, json.dumps(data, indent=2, sort_keys=True) + "\n")
+    except OSError:
+        pass
 
 
 def _compute_activity_modifier(
@@ -4643,11 +4749,16 @@ def _parse_lessons_with_line_spans(
     location_label: str,
     valid_file_basenames: set[str] | None = None,
     exclude_self_basenames: set[str] | None = None,
+    include_vectors: bool = True,
+    preloaded_text: str | None = None,
 ) -> list[dict[str, Any]]:
     """Parse all `### LL-xxx` / `### 1.x` sections in `file_path` with exact `#Lstart-Lend` line numbers."""
-    if not file_path.is_file():
-        return []
-    text = file_path.read_text(encoding="utf-8", errors="ignore")
+    if preloaded_text is None:
+        if not file_path.is_file():
+            return []
+        text = file_path.read_text(encoding="utf-8", errors="ignore")
+    else:
+        text = preloaded_text
     lines = text.splitlines()
     rel_file = file_path.relative_to(memory_root).as_posix()
     entries: list[dict[str, Any]] = []
@@ -4679,11 +4790,11 @@ def _parse_lessons_with_line_spans(
                 tier_found = m_h.group(3)
                 rest_title = m_h.group(4) or ""
                 if not tier_found:
-                    m_in = re.search(r"\[(TIER[0-5])\]", rest_title)
+                    m_in = _INLINE_TIER_BRACKET_RE.search(rest_title)
                     if m_in:
                         tier_found = m_in.group(1)
                 tier_val = tier_found if tier_found in VALID_MEMORY_TIERS else default_tier
-                clean_title = re.sub(r"\s*\[(TIER[0-5])\]\s*", " ", rest_title).strip()
+                clean_title = _INLINE_TIER_STRIP_RE.sub(" ", rest_title).strip()
                 cur = {
                     "id": lid,
                     "tier": tier_val,
@@ -4719,7 +4830,15 @@ def _parse_lessons_with_line_spans(
             if valid_lower is not None and tfl not in valid_lower:
                 continue
             filtered_tfiles.append(tf)
-        tf_dict = _tokenize_for_bm25(f"{item['id']} {full_text}")
+        if include_vectors:
+            id_and_text = f"{item['id']} {full_text}"
+            tf_dict = _tokenize_for_bm25(id_and_text)
+            ng_dict = _char_ngrams(id_and_text)
+            cap_1line = _build_1line_capsule(item)
+        else:
+            tf_dict = {}
+            ng_dict = {}
+            cap_1line = ""
         out.append({
             "id": item["id"],
             "tier": item["tier"],
@@ -4729,10 +4848,10 @@ def _parse_lessons_with_line_spans(
             "start_line": item["start_line"],
             "end_line": item["end_line"],
             "title": item["title"],
-            "capsule_1line": _build_1line_capsule(item),
+            "capsule_1line": cap_1line,
             "touched_files": filtered_tfiles,
             "bm25_tf": tf_dict,
-            "char_ngrams": _char_ngrams(f"{item['id']} {full_text}"),
+            "char_ngrams": ng_dict,
         })
     return out
 
@@ -4779,6 +4898,14 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
     written_routers: list[str] = []
     comp_rank = {"cleanroom": 3, "public": 2, "private": 1}
 
+    base_shared_bnames: set[str] = set()
+    for shared_root in (HOMUNCULUS_ROOT, memory_root):
+        if shared_root.is_dir():
+            for _rw, dw, fw in os.walk(shared_root):
+                dw[:] = [d for d in dw if d not in IGNORED_TREE_DIRS]
+                base_shared_bnames.update(fw)
+    repo_bnames_cache: dict[str, set[str]] = {}
+
     for ent, hubs in sorted(entities_projects.items()):
         ent_safe = sanitize_entity_filename(ent)
         strictest_comp = "private"
@@ -4806,9 +4933,13 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
             pb_path = proj_dir / f"{proj}_Playbooks.md"
             hw_path = proj_dir / f"{proj}_Hardware.md"
             sw_path = proj_dir / f"{proj}_Software.md"
+            mfile_texts: dict[Path, str] = {hub: h_text}
             for mfile in (hub, ll_path, arch_path, pb_path, hw_path, sw_path):
-                if mfile.is_file():
-                    m_raw = mfile.read_text(encoding="utf-8", errors="ignore")
+                if mfile == hub or mfile.is_file():
+                    m_raw = mfile_texts.get(mfile)
+                    if m_raw is None:
+                        m_raw = mfile.read_text(encoding="utf-8", errors="ignore")
+                        mfile_texts[mfile] = m_raw
                     _, m_secs, _ = (
                         _parse_lesson_sections(m_raw)
                         if ("Lessons_" in mfile.name or mfile.name.endswith("_Playbooks.md"))
@@ -4821,8 +4952,8 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                     }
 
             invariants_list: list[dict[str, Any]] = []
-            if ll_path.is_file():
-                ll_text = ll_path.read_text(encoding="utf-8", errors="ignore")
+            if ll_path in mfile_texts:
+                ll_text = mfile_texts[ll_path]
                 inv_block = extract_marker_block(ll_text, "SUBSYSTEM-INVARIANTS")
                 for ln in inv_block.splitlines():
                     s = ln.strip()
@@ -4854,13 +4985,15 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
             }
             valid_repo_bnames: set[str] | None = None
             if mounted_repo_dir is not None and mounted_repo_dir.is_dir():
-                valid_repo_bnames = set()
-                for scan_root in (mounted_repo_dir, HOMUNCULUS_ROOT, memory_root):
-                    if scan_root.is_dir():
-                        for r_walk, d_walk, f_walk in os.walk(scan_root):
-                            d_walk[:] = [d for d in d_walk if d not in IGNORED_TREE_DIRS]
-                            for fn_w in f_walk:
-                                valid_repo_bnames.add(fn_w)
+                r_key = str(mounted_repo_dir.resolve())
+                repo_only = repo_bnames_cache.get(r_key)
+                if repo_only is None:
+                    repo_only = set()
+                    for _rw, dw, fw in os.walk(mounted_repo_dir):
+                        dw[:] = [d for d in dw if d not in IGNORED_TREE_DIRS]
+                        repo_only.update(fw)
+                    repo_bnames_cache[r_key] = repo_only
+                valid_repo_bnames = base_shared_bnames | repo_only
 
             lessons_main = _parse_lessons_with_line_spans(
                 ll_path,
@@ -4869,6 +5002,7 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                 location_label="main",
                 valid_file_basenames=valid_repo_bnames,
                 exclude_self_basenames=self_hub_names,
+                preloaded_text=mfile_texts.get(ll_path),
             )
             lessons_arch = _parse_lessons_with_line_spans(
                 arch_path,
@@ -4877,6 +5011,7 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                 location_label="archive",
                 valid_file_basenames=valid_repo_bnames,
                 exclude_self_basenames=self_hub_names,
+                preloaded_text=mfile_texts.get(arch_path),
             )
             lessons_pb = _parse_lessons_with_line_spans(
                 pb_path,
@@ -4885,11 +5020,14 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                 location_label="playbooks",
                 valid_file_basenames=valid_repo_bnames,
                 exclude_self_basenames=self_hub_names,
+                preloaded_text=mfile_texts.get(pb_path),
             )
             all_lessons = lessons_main + lessons_arch + lessons_pb
 
             proj_doc_freq: dict[str, int] = {}
             proj_doc_len = 0
+            slim_lessons: list[dict[str, Any]] = []
+            lesson_vectors: dict[str, dict[str, Any]] = {}
             for l_entry in all_lessons:
                 tf_map = l_entry["bm25_tf"]
                 d_len = sum(tf_map.values())
@@ -4899,6 +5037,20 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                 for tok in tf_map.keys():
                     doc_freq[tok] = doc_freq.get(tok, 0) + 1
                     proj_doc_freq[tok] = proj_doc_freq.get(tok, 0) + 1
+                vkey = f"{l_entry['location']}:{l_entry['id']}:{l_entry['start_line']}"
+                lesson_vectors[vkey] = {
+                    "bm25_tf": tf_map,
+                    "char_ngrams": l_entry["char_ngrams"],
+                }
+                slim_lessons.append({
+                    k: v for k, v in l_entry.items() if k not in ("bm25_tf", "char_ngrams")
+                })
+
+            slim_invariants = [
+                {k: v for k, v in inv.items() if k != "bm25_tf"}
+                for inv in invariants_list
+            ]
+            invariant_bm25_tf = [inv["bm25_tf"] for inv in invariants_list]
 
             projects_payload[proj] = {
                 "project": proj,
@@ -4906,30 +5058,75 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                 "compartment": p_comp,
                 "proj_total_docs": len(all_lessons),
                 "proj_avg_doc_len": round((proj_doc_len / len(all_lessons)) if all_lessons else 1.0, 2),
-                "proj_doc_freq": proj_doc_freq,
-                "invariants": invariants_list,
-                "lessons": all_lessons,
+                "invariants": slim_invariants,
+                "lessons": slim_lessons,
+                "_vectors": {
+                    "proj_doc_freq": proj_doc_freq,
+                    "invariant_bm25_tf": invariant_bm25_tf,
+                    "lesson_vectors": lesson_vectors,
+                },
             }
 
+        vectors_projects_payload: dict[str, Any] = {}
+        slim_projects_payload: dict[str, Any] = {}
+        for p_k, p_v in projects_payload.items():
+            pv_copy = dict(p_v)
+            vectors_projects_payload[p_k] = pv_copy.pop("_vectors", {})
+            slim_projects_payload[p_k] = pv_copy
+
+        vectors_digest = hashlib.sha256(
+            json.dumps({"v": "1.1", "sources": source_sha256_map}, sort_keys=True).encode("utf-8")
+        ).hexdigest()[:16]
+        vectors_cache_rel = f".cache/{ent_safe}_scoring_vectors.json"
         avg_doc_len = (total_doc_len / total_docs) if total_docs > 0 else 1.0
-        index_obj = {
-            "schema_version": "1.0",
-            "entity": ent,
-            "compartment": strictest_comp,
-            "last_synced": today_iso(),
-            "total_docs": total_docs,
-            "avg_doc_len": round(avg_doc_len, 2),
-            "doc_freq": doc_freq,
-            "decision_profile_tier0": profile_summary[:8],
-            "source_sha256_map": source_sha256_map,
-            "projects": projects_payload,
-        }
 
         idx_json_path = dir_root / f"{ent_safe}_memory_index.json"
+        existing_idx_obj: dict[str, Any] = {}
+        if idx_json_path.is_file():
+            try:
+                existing_idx_obj = json.loads(idx_json_path.read_text(encoding="utf-8", errors="ignore"))
+            except Exception:
+                existing_idx_obj = {}
+
+        sync_date = today_iso()
+        index_obj = {
+            "schema_version": "1.1",
+            "entity": ent,
+            "compartment": strictest_comp,
+            "last_synced": sync_date,
+            "total_docs": total_docs,
+            "avg_doc_len": round(avg_doc_len, 2),
+            "vectors_digest": vectors_digest,
+            "vectors_cache_rel": vectors_cache_rel,
+            "decision_profile_tier0": profile_summary[:8],
+            "source_sha256_map": source_sha256_map,
+            "projects": slim_projects_payload,
+        }
+        if existing_idx_obj:
+            cmp_old = {k: v for k, v in existing_idx_obj.items() if k != "last_synced"}
+            cmp_new = {k: v for k, v in index_obj.items() if k != "last_synced"}
+            if cmp_old == cmp_new and "last_synced" in existing_idx_obj:
+                index_obj["last_synced"] = existing_idx_obj["last_synced"]
+
         rendered_json = json.dumps(index_obj, indent=2, sort_keys=True) + "\n"
         if not idx_json_path.is_file() or idx_json_path.read_text(encoding="utf-8", errors="ignore") != rendered_json:
-            idx_json_path.write_text(rendered_json, encoding="utf-8")
+            atomic_write_text(idx_json_path, rendered_json)
         written_indexes.append(str(idx_json_path))
+
+        vectors_obj = {
+            "schema_version": "1.1",
+            "entity": ent,
+            "vectors_digest": vectors_digest,
+            "doc_freq": doc_freq,
+            "projects": vectors_projects_payload,
+        }
+        vec_cache_path = memory_root / ".cache" / f"{ent_safe}_scoring_vectors.json"
+        try:
+            rendered_vecs = json.dumps(vectors_obj, sort_keys=True, separators=(",", ":")) + "\n"
+            if not vec_cache_path.is_file() or vec_cache_path.read_text(encoding="utf-8", errors="ignore") != rendered_vecs:
+                atomic_write_text(vec_cache_path, rendered_vecs)
+        except OSError:
+            pass
 
         # Write Zero-CLI `Directory/<Entity_Safe>_Decision_Router.md`
         router_path = dir_root / f"{ent_safe}_Decision_Router.md"
@@ -4958,7 +5155,7 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
         for p_line in profile_summary[:6]:
             r_lines.append(p_line)
         r_lines.extend(["", "---", "", "## 2. Project Lesson Radar Capsules (`TIER0`–`TIER4`)", ""])
-        for proj_name, pdata in sorted(projects_payload.items()):
+        for proj_name, pdata in sorted(slim_projects_payload.items()):
             r_lines.append(f"### [`{proj_name}`](../Projects/{proj_name}/{proj_name}.md)")
             r_lines.append("")
             r_lines.append("| ID | Tier | Location | Touched Files | 1-Line Radar Capsule |")
@@ -4976,7 +5173,7 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
         rendered_router = "\n".join(r_lines).rstrip() + "\n"
         existing_router = router_path.read_text(encoding="utf-8", errors="ignore") if router_path.is_file() else ""
         if _strip_last_synced_line(existing_router) != _strip_last_synced_line(rendered_router):
-            router_path.write_text(rendered_router, encoding="utf-8")
+            atomic_write_text(router_path, rendered_router)
         written_routers.append(str(router_path))
 
     return {
@@ -5182,9 +5379,9 @@ def query_lesson_by_id(
     pb_path = hub_path.parent / f"{canonical_proj}_Playbooks.md"
 
     all_entries = (
-        _parse_lessons_with_line_spans(ll_path, memory_root, default_tier="TIER2", location_label="main")
-        + _parse_lessons_with_line_spans(arch_path, memory_root, default_tier="TIER3", location_label="archive")
-        + _parse_lessons_with_line_spans(pb_path, memory_root, default_tier="TIER2", location_label="playbooks")
+        _parse_lessons_with_line_spans(ll_path, memory_root, default_tier="TIER2", location_label="main", include_vectors=False)
+        + _parse_lessons_with_line_spans(arch_path, memory_root, default_tier="TIER3", location_label="archive", include_vectors=False)
+        + _parse_lessons_with_line_spans(pb_path, memory_root, default_tier="TIER2", location_label="playbooks", include_vectors=False)
     )
     matched: dict[str, Any] | None = None
     matched_proj = canonical_proj
@@ -5206,9 +5403,9 @@ def query_lesson_by_id(
                     continue
                 s_proj = sib_hub.stem
                 s_entries = (
-                    _parse_lessons_with_line_spans(sib_hub.parent / f"{s_proj}_Lessons_Learned.md", memory_root, default_tier="TIER2", location_label="main")
-                    + _parse_lessons_with_line_spans(sib_hub.parent / "Archive" / f"{s_proj}_Lessons_Archive.md", memory_root, default_tier="TIER3", location_label="archive")
-                    + _parse_lessons_with_line_spans(sib_hub.parent / f"{s_proj}_Playbooks.md", memory_root, default_tier="TIER2", location_label="playbooks")
+                    _parse_lessons_with_line_spans(sib_hub.parent / f"{s_proj}_Lessons_Learned.md", memory_root, default_tier="TIER2", location_label="main", include_vectors=False)
+                    + _parse_lessons_with_line_spans(sib_hub.parent / "Archive" / f"{s_proj}_Lessons_Archive.md", memory_root, default_tier="TIER3", location_label="archive", include_vectors=False)
+                    + _parse_lessons_with_line_spans(sib_hub.parent / f"{s_proj}_Playbooks.md", memory_root, default_tier="TIER2", location_label="playbooks", include_vectors=False)
                 )
                 for s_entry in s_entries:
                     if s_entry["id"].lower() == lid.lower():
@@ -5275,6 +5472,137 @@ def query_lesson_by_id(
     }
 
 
+def _hydrate_entity_vectors_from_markdown(
+    memory_root: Path,
+    ent: str,
+    idx_data: dict[str, Any],
+) -> dict[str, Any]:
+    """
+    Transparently rebuild BM25 & 3-gram scoring vectors in-memory from Markdown dossiers
+    when `.cache/<Entity_Safe>_scoring_vectors.json` is absent, stale, or on an EROFS mount.
+    """
+    ent_safe = sanitize_entity_filename(ent)
+    doc_freq: dict[str, int] = {}
+    vectors_projects_payload: dict[str, Any] = {}
+
+    for proj_name, p_data in idx_data.get("projects", {}).items():
+        proj_dir = memory_root / "Projects" / proj_name
+        ll_path = proj_dir / f"{proj_name}_Lessons_Learned.md"
+        arch_path = proj_dir / "Archive" / f"{proj_name}_Lessons_Archive.md"
+        pb_path = proj_dir / f"{proj_name}_Playbooks.md"
+
+        parsed_all = (
+            _parse_lessons_with_line_spans(ll_path, memory_root, default_tier="TIER2", location_label="main")
+            + _parse_lessons_with_line_spans(arch_path, memory_root, default_tier="TIER3", location_label="archive")
+            + _parse_lessons_with_line_spans(pb_path, memory_root, default_tier="TIER2", location_label="playbooks")
+        )
+        exact_map: dict[str, dict[str, Any]] = {}
+        fallback_map: dict[str, dict[str, Any]] = {}
+        proj_doc_freq: dict[str, int] = {}
+        for p_entry in parsed_all:
+            tf_map = p_entry["bm25_tf"]
+            for tok in tf_map.keys():
+                doc_freq[tok] = doc_freq.get(tok, 0) + 1
+                proj_doc_freq[tok] = proj_doc_freq.get(tok, 0) + 1
+            vec_pair = {"bm25_tf": tf_map, "char_ngrams": p_entry["char_ngrams"]}
+            exact_map[f"{p_entry['location']}:{p_entry['id']}:{p_entry['start_line']}"] = vec_pair
+            fallback_map[f"{p_entry['location']}:{p_entry['id']}"] = vec_pair
+
+        p_data["proj_doc_freq"] = proj_doc_freq
+        lesson_vectors_out: dict[str, dict[str, Any]] = {}
+        for l_item in p_data.get("lessons", []):
+            vkey = f"{l_item.get('location')}:{l_item.get('id')}:{l_item.get('start_line')}"
+            fkey = f"{l_item.get('location')}:{l_item.get('id')}"
+            vec = exact_map.get(vkey) or fallback_map.get(fkey)
+            if vec is None:
+                synth_txt = f"{l_item.get('id', '')} {l_item.get('title', '')} {l_item.get('capsule_1line', '')}"
+                vec = {"bm25_tf": _tokenize_for_bm25(synth_txt), "char_ngrams": _char_ngrams(synth_txt)}
+            l_item["bm25_tf"] = vec["bm25_tf"]
+            l_item["char_ngrams"] = vec["char_ngrams"]
+            lesson_vectors_out[vkey] = vec
+
+        inv_tfs: list[dict[str, int]] = []
+        for inv in p_data.get("invariants", []):
+            gov_str = " ".join(inv.get("governing_lls", []))
+            row_txt = f"{inv.get('subsystem', '')} {inv.get('must_keep', '')} {inv.get('retired_bloat', '')} {gov_str}"
+            itf = _tokenize_for_bm25(row_txt)
+            inv["bm25_tf"] = itf
+            inv_tfs.append(itf)
+
+        vectors_projects_payload[proj_name] = {
+            "proj_doc_freq": proj_doc_freq,
+            "invariant_bm25_tf": inv_tfs,
+            "lesson_vectors": lesson_vectors_out,
+        }
+
+    idx_data["doc_freq"] = doc_freq
+    vectors_digest = str(idx_data.get("vectors_digest", ""))
+    if vectors_digest:
+        vec_cache_path = memory_root / ".cache" / f"{ent_safe}_scoring_vectors.json"
+        vectors_obj = {
+            "schema_version": "1.1",
+            "entity": ent,
+            "vectors_digest": vectors_digest,
+            "doc_freq": doc_freq,
+            "projects": vectors_projects_payload,
+        }
+        try:
+            atomic_write_text(
+                vec_cache_path,
+                json.dumps(vectors_obj, sort_keys=True, separators=(",", ":")) + "\n",
+            )
+        except OSError:
+            pass
+    return idx_data
+
+
+def _load_entity_index_with_vectors(memory_root: Path, ent: str) -> dict[str, Any]:
+    """Load slim `Directory/<Entity_Safe>_memory_index.json` and attach `.cache/` scoring vectors."""
+    ent_safe = sanitize_entity_filename(ent)
+    idx_path = memory_root / "Directory" / f"{ent_safe}_memory_index.json"
+    if not idx_path.is_file():
+        try:
+            build_memory_index(memory_root, entity_filter=ent)
+        except OSError:
+            pass
+    if not idx_path.is_file():
+        return {}
+
+    idx_data = json.loads(idx_path.read_text(encoding="utf-8"))
+    if "doc_freq" in idx_data:
+        return idx_data
+
+    vec_cache_path = memory_root / ".cache" / f"{ent_safe}_scoring_vectors.json"
+    expected_digest = str(idx_data.get("vectors_digest", ""))
+    if vec_cache_path.is_file() and expected_digest:
+        try:
+            vec_obj = json.loads(vec_cache_path.read_text(encoding="utf-8"))
+            if vec_obj.get("vectors_digest") == expected_digest:
+                idx_data["doc_freq"] = vec_obj.get("doc_freq", {})
+                v_projs = vec_obj.get("projects", {})
+                for p_name, p_data in idx_data.get("projects", {}).items():
+                    pv = v_projs.get(p_name, {})
+                    p_data["proj_doc_freq"] = pv.get("proj_doc_freq", {})
+                    inv_tfs = pv.get("invariant_bm25_tf", [])
+                    for i_idx, inv in enumerate(p_data.get("invariants", [])):
+                        if i_idx < len(inv_tfs):
+                            inv["bm25_tf"] = inv_tfs[i_idx]
+                        else:
+                            row_txt = f"{inv.get('subsystem', '')} {inv.get('must_keep', '')} {inv.get('retired_bloat', '')}"
+                            inv["bm25_tf"] = _tokenize_for_bm25(row_txt)
+                    l_vecs = pv.get("lesson_vectors", {})
+                    for l_item in p_data.get("lessons", []):
+                        vkey = f"{l_item.get('location')}:{l_item.get('id')}:{l_item.get('start_line')}"
+                        lv = l_vecs.get(vkey, {})
+                        l_item["bm25_tf"] = lv.get("bm25_tf", {})
+                        l_item["char_ngrams"] = lv.get("char_ngrams", {})
+                return idx_data
+        except Exception:
+            pass
+
+    return _hydrate_entity_vectors_from_markdown(memory_root, ent, idx_data)
+
+
 def recall_project_memory(
     memory_root: Path,
     project_name: str,
@@ -5297,11 +5625,7 @@ def recall_project_memory(
     hub_path, _repo_dir, fm = _resolve_project_repo(memory_root, project_name, repo_override)
     canonical_proj = hub_path.stem
     ent = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
-    ent_safe = sanitize_entity_filename(ent)
-    idx_path = memory_root / "Directory" / f"{ent_safe}_memory_index.json"
-    if not idx_path.is_file():
-        build_memory_index(memory_root, entity_filter=ent)
-    idx_data = json.loads(idx_path.read_text(encoding="utf-8"))
+    idx_data = _load_entity_index_with_vectors(memory_root, ent)
 
     proj_data = idx_data.get("projects", {}).get(canonical_proj, {})
     lessons = proj_data.get("lessons", [])
@@ -5831,16 +6155,26 @@ def kickstart_project(
     subsystem_invariants = ""
     lessons_last_synced = "MISSING"
     lessons_count = 0
+    t0_ids_list: list[str] = []
+    inv_row_count = 0
     if lessons_path.is_file():
         l_text = lessons_path.read_text(encoding="utf-8", errors="ignore")
         l_fm, _ = parse_stdlib_frontmatter(l_text)
         lessons_last_synced = str(l_fm.get("last_synced", "UNSET"))
         raw_inv = extract_marker_block(l_text, "SUBSYSTEM-INVARIANTS")
         subsystem_invariants = _extract_compact_invariant_table(raw_inv)
+        inv_row_count = sum(
+            1
+            for ln in subsystem_invariants.splitlines()
+            if ln.strip().startswith("|")
+            and "---" not in ln
+            and "Subsystem / Script" not in ln
+        )
         arch_p = hub_path.parent / "Archive" / f"{hub_path.stem}_Lessons_Archive.md"
         a_text = arch_p.read_text(encoding="utf-8", errors="ignore") if arch_p.is_file() else ""
         _, m_s_k, _ = _parse_lesson_sections(l_text, default_tier="TIER2")
         _, a_s_k, _ = _parse_lesson_sections(a_text, default_tier="TIER3") if a_text else ("", [], "")
+        t0_ids_list = [s["id"] for s in m_s_k if s["tier"] == "TIER0" and s["id"]]
         active_sec_ids = {s["id"] for s in (m_s_k + a_s_k) if s["tier"] != "TIER5" and s["id"]}
         ll_ids = set(re.findall(r"\bLL-(?:[A-Z0-9]+-)?\d+\b", l_text))
         lessons_count = max(len(active_sec_ids), len(ll_ids))
@@ -5881,6 +6215,13 @@ def kickstart_project(
         status_str = "DRIFT_DETECTED" if drift_detected else "VERIFIED_MATCH"
         repo_path_str = str(mounted_repo)
 
+    t0_str = ", ".join(t0_ids_list) if t0_ids_list else "none"
+    ledger_memory_line = (
+        f"[LEDGER_MEMORY_LINE] {project_name} (--kickstart) -> "
+        f"T0: {t0_str} | T1: {inv_row_count} rows | "
+        f"Checkpoint: {status_str} ({live_head})"
+    )
+
     return {
         "status": status_str,
         "resolution_stage": res_stage,
@@ -5905,6 +6246,7 @@ def kickstart_project(
         "trees_auto_refreshed": trees_refresh.get("status", "SKIPPED"),
         "session_handoff": handoff_block or "(No SESSION-HANDOFF block recorded yet; run --save-handoff)",
         "subsystem_invariants": subsystem_invariants or "(No SUBSYSTEM-INVARIANTS block recorded yet)",
+        "ledger_memory_line": ledger_memory_line,
     }
 
 
@@ -6301,17 +6643,27 @@ def _strip_last_synced_line(text: str) -> str:
     return re.sub(r'^last_synced:\s*"[^"]*"\s*$', 'last_synced: "__KEEP__"', text, flags=re.MULTILINE)
 
 
-def sync_directory_trees(memory_root: Path) -> dict[str, Any]:
+def sync_directory_trees(memory_root: Path, entity_filter: str | None = None) -> dict[str, Any]:
     """
     Maintain `<memory_root>/Directory/` Turn-1 location lookup maps (`Directory_Index.md` +
     entity-isolated `<Entity_Safe>_Directory.md` box trees) using write-if-changed semantics so
     unchanged runs touch 0 disk bytes while resolving exact paths without `ls`/`find`/`os.listdir`.
+    When `entity_filter` is set (single-project syncs) and `Directory_Index.md` already indexes that
+    entity, scopes repository/index refreshes strictly to `entity_filter` instead of walking all entities.
     """
     memory_root = memory_root.resolve()
     dir_root = memory_root / "Directory"
     dir_root.mkdir(parents=True, exist_ok=True)
     projects_dir = memory_root / "Projects"
     today_str = today_iso()
+    index_path = dir_root / "Directory_Index.md"
+
+    scoped_entity: str | None = None
+    if entity_filter and index_path.is_file():
+        ef_clean = entity_filter.strip()
+        existing_idx_txt = index_path.read_text(encoding="utf-8", errors="ignore")
+        if f"| `{ef_clean}` |" in existing_idx_txt:
+            scoped_entity = ef_clean
 
     # Group indexed projects by owning entity
     entities_projects: dict[str, list[dict[str, Any]]] = {}
@@ -6322,6 +6674,8 @@ def sync_directory_trees(memory_root: Path) -> dict[str, Any]:
             proj = hub.stem
             fm, _ = parse_stdlib_frontmatter(hub.read_text(encoding="utf-8", errors="ignore"))
             ent = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+            if scoped_entity is not None and ent.lower() != scoped_entity.lower():
+                continue
             comp = str(fm.get("compartment", "private")).strip() or "private"
             ptype = str(fm.get("project_type", "software")).strip() or "software"
             local_p = str(fm.get("local_path", "")).strip().replace("\\", "/")
@@ -6347,7 +6701,6 @@ def sync_directory_trees(memory_root: Path) -> dict[str, Any]:
             })
 
     written_files: list[str] = []
-    index_path = dir_root / "Directory_Index.md"
     if not index_path.exists():
         index_path.write_text("# Memory & Workspace Directory Index\n", encoding="utf-8")
 
@@ -6444,67 +6797,68 @@ def sync_directory_trees(memory_root: Path) -> dict[str, Any]:
         rendered_ent = "\n".join(sec_lines).rstrip() + "\n"
         existing_ent = ent_path.read_text(encoding="utf-8", errors="ignore") if ent_path.is_file() else ""
         if _strip_last_synced_line(existing_ent) != _strip_last_synced_line(rendered_ent):
-            ent_path.write_text(rendered_ent, encoding="utf-8")
+            atomic_write_text(ent_path, rendered_ent)
             written_files.append(str(ent_path))
         idx_task_link = f"[`{task_fname}`](../Tasks/{task_fname})" if (memory_root / "Tasks" / task_fname).is_file() else "—"
         entity_rows.append(
             f"| `{ent}` | `{strictest_comp}` | `{len(plist)}` | [`{ent_fname}`]({ent_fname}) | {idx_task_link} |"
         )
 
-    # Prune stale entity directory files if an entity no longer exists
+    # Prune stale entity directory files if an entity no longer exists (only on full vault scan)
     pruned_files: list[str] = []
-    for existing_md in sorted(dir_root.glob("*_Directory.md")):
-        if existing_md.name not in expected_entity_files:
-            existing_md.unlink()
-            pruned_files.append(str(existing_md))
+    if scoped_entity is None:
+        for existing_md in sorted(dir_root.glob("*_Directory.md")):
+            if existing_md.name not in expected_entity_files:
+                existing_md.unlink()
+                pruned_files.append(str(existing_md))
 
-    if len(entity_rows) == 2:
-        entity_rows.append("| *(No projects onboarded yet — run `--init-project`)* | — | `0` | — | — |")
+        if len(entity_rows) == 2:
+            entity_rows.append("| *(No projects onboarded yet — run `--init-project`)* | — | `0` | — | — |")
 
-    shared_tree, shared_hash = build_ascii_directory_tree(
-        memory_root,
-        max_depth=3,
-        max_entries=160,
-        allowed_top_dirs={"Directory", "Standards_and_Specs", "Templates", "Diagrams"},
-        allowed_directory_files={"Directory_Index.md"},
-    )
-    idx_lines = [
-        "---",
-        'title: "Memory & Workspace Directory Index"',
-        'type: "directory-index"',
-        f'tree_hash: "{shared_hash}"',
-        f'last_synced: "{today_str}"',
-        "---",
-        "",
-        "# 🗂️ Engineering Memory — Directory Lookup Hub (`Directory/`)",
-        "",
-        "> **Turn-1 Location Lookup (`Zero Shell Recon`)**: Maintained automatically by `sync_memory.py` (`--sync-trees` / `--sync-visuals` at `pre-commit-gate` Stage X). Agents read [`Directory_Index.md`](Directory_Index.md) or the active entity's `<Entity>_Directory.md` map on Turn 1 to locate standards, templates, dossiers, and repository files without `ls`, `find`, or `os.listdir` probes.",
-        "",
-        "- **Memory Hub**: [`README.md`](../README.md) | **Global Standards**: [`Standards_Index.md`](../Standards_and_Specs/Standards_Index.md)",
-        "",
-        "---",
-        "",
-        "## 1. Shared `<memory_root>/` Directory Structure",
-        "",
-        shared_tree,
-        "",
-        "---",
-        "",
-        "## 2. Entity-Isolated Directory Trees (`Multi-Customer Firewall`)",
-        "",
-        "> **Containment Rule**: Only open the `<Entity>_Directory.md` file matching the active task's `entity:` scope.",
-        "",
-        *entity_rows,
-        "",
-    ]
-    rendered_idx = "\n".join(idx_lines)
-    existing_idx = index_path.read_text(encoding="utf-8", errors="ignore") if index_path.is_file() else ""
-    if _strip_last_synced_line(existing_idx) != _strip_last_synced_line(rendered_idx):
-        index_path.write_text(rendered_idx, encoding="utf-8")
-        written_files.insert(0, str(index_path))
+        shared_tree, shared_hash = build_ascii_directory_tree(
+            memory_root,
+            max_depth=3,
+            max_entries=160,
+            allowed_top_dirs={"Directory", "Standards_and_Specs", "Templates", "Diagrams"},
+            allowed_directory_files={"Directory_Index.md"},
+        )
+        idx_lines = [
+            "---",
+            'title: "Memory & Workspace Directory Index"',
+            'type: "directory-index"',
+            f'tree_hash: "{shared_hash}"',
+            f'last_synced: "{today_str}"',
+            "---",
+            "",
+            "# 🗂️ Engineering Memory — Directory Lookup Hub (`Directory/`)",
+            "",
+            "> **Turn-1 Location Lookup (`Zero Shell Recon`)**: Maintained automatically by `sync_memory.py` (`--sync-trees` / `--sync-visuals` at `pre-commit-gate` Stage X). Agents read [`Directory_Index.md`](Directory_Index.md) or the active entity's `<Entity>_Directory.md` map on Turn 1 to locate standards, templates, dossiers, and repository files without `ls`, `find`, or `os.listdir` probes.",
+            "",
+            "- **Memory Hub**: [`README.md`](../README.md) | **Global Standards**: [`Standards_Index.md`](../Standards_and_Specs/Standards_Index.md)",
+            "",
+            "---",
+            "",
+            "## 1. Shared `<memory_root>/` Directory Structure",
+            "",
+            shared_tree,
+            "",
+            "---",
+            "",
+            "## 2. Entity-Isolated Directory Trees (`Multi-Customer Firewall`)",
+            "",
+            "> **Containment Rule**: Only open the `<Entity>_Directory.md` file matching the active task's `entity:` scope.",
+            "",
+            *entity_rows,
+            "",
+        ]
+        rendered_idx = "\n".join(idx_lines)
+        existing_idx = index_path.read_text(encoding="utf-8", errors="ignore") if index_path.is_file() else ""
+        if _strip_last_synced_line(existing_idx) != _strip_last_synced_line(rendered_idx):
+            atomic_write_text(index_path, rendered_idx)
+            written_files.insert(0, str(index_path))
 
     # Build entity-partitioned hybrid memory index & decision routers
-    idx_res = build_memory_index(memory_root)
+    idx_res = build_memory_index(memory_root, entity_filter=scoped_entity)
 
     return {
         "status": "PASS",
@@ -6515,6 +6869,10 @@ def sync_directory_trees(memory_root: Path) -> dict[str, Any]:
         "memory_indexes": idx_res.get("index_files", []),
         "decision_routers": idx_res.get("router_files", []),
     }
+
+
+_INLINE_CODE_SPAN_RE = re.compile(r"`[^`]*`")
+_WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
 
 
 def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[str, Any]:
@@ -6569,6 +6927,12 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
                     "line": 1,
                     "detail": f"Project `{hub.stem}` is missing required companion `{ll_companion.name}`.",
                 })
+
+    other_proj_patterns: list[tuple[str, str, re.Pattern[str]]] = [
+        (p, ent, re.compile(rf"\bProjects/{re.escape(p)}\b"))
+        for p, ent in project_entity_map.items()
+        if ent and ent.lower() != "shared"
+    ]
 
     # Scan all Markdown files in memory_root
     md_files = sorted(memory_root.rglob("*.md"))
@@ -6675,17 +7039,18 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
                 })
 
             # 2. Check Markdown links for existence, forbidden WikiLinks & Cross-Entity Contamination (strip inline code spans first)
-            line_no_code = re.sub(r"`[^`]*`", "", line)
-            for wl_match in re.finditer(r"\[\[([^\]]+)\]\]", line_no_code):
-                violations.append({
-                    "code": "WIKILINK_SYNTAX_FORBIDDEN",
-                    "file": str(md_file),
-                    "line": lineno,
-                    "detail": (
-                        f"Obsidian-only WikiLink `[[{wl_match.group(1)}]]` found in `{md_file.name}#L{lineno}`. "
-                        "Use universal relative POSIX Markdown links `[label](relative/path.md)`."
-                    ),
-                })
+            line_no_code = _INLINE_CODE_SPAN_RE.sub("", line) if "`" in line else line
+            if "[[" in line_no_code:
+                for wl_match in _WIKILINK_RE.finditer(line_no_code):
+                    violations.append({
+                        "code": "WIKILINK_SYNTAX_FORBIDDEN",
+                        "file": str(md_file),
+                        "line": lineno,
+                        "detail": (
+                            f"Obsidian-only WikiLink `[[{wl_match.group(1)}]]` found in `{md_file.name}#L{lineno}`. "
+                            "Use universal relative POSIX Markdown links `[label](relative/path.md)`."
+                        ),
+                    })
             for match in MD_LINK_RE.finditer(line_no_code):
                 raw_target = match.group(1).strip()
                 if not raw_target or raw_target.startswith(("http://", "https://", "mailto:", "#", "file://")):
@@ -6751,13 +7116,16 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
                             })
 
             # 3. Also check for unlinked cross-entity project name references inside project dossiers or entity directories
-            if (owning_project or (len(rel_parts) >= 2 and rel_parts[0] == "Directory")) and file_entity and file_entity.lower() != "shared":
-                for other_proj, other_entity in project_entity_map.items():
-                    if other_proj == owning_project or not other_entity or other_entity == file_entity:
+            if (
+                "Projects/" in line
+                and (owning_project or (len(rel_parts) >= 2 and rel_parts[0] == "Directory"))
+                and file_entity
+                and file_entity.lower() != "shared"
+            ):
+                for other_proj, other_entity, other_rx in other_proj_patterns:
+                    if other_proj == owning_project or other_entity == file_entity:
                         continue
-                    if other_entity.lower() == "shared":
-                        continue
-                    if re.search(rf"\bProjects/{re.escape(other_proj)}\b", line):
+                    if other_rx.search(line):
                         violations.append({
                             "code": "CROSS_ENTITY_CONTAMINATION",
                             "file": str(md_file),
@@ -6812,10 +7180,18 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
             ):
                 if not lf_cand.is_file():
                     continue
-                for sec_item in _parse_lessons_with_line_spans(lf_cand, memory_root, default_tier=def_t, location_label="audit"):
+                raw_lf_txt = lf_cand.read_text(encoding="utf-8", errors="ignore")
+                raw_lines_lf = raw_lf_txt.splitlines()
+                for sec_item in _parse_lessons_with_line_spans(
+                    lf_cand,
+                    memory_root,
+                    default_tier=def_t,
+                    location_label="audit",
+                    include_vectors=False,
+                    preloaded_text=raw_lf_txt,
+                ):
                     if sec_item["tier"] == "TIER5":
                         continue
-                    raw_lines_lf = lf_cand.read_text(encoding="utf-8", errors="ignore").splitlines()
                     slice_txt = "\n".join(raw_lines_lf[sec_item["start_line"] - 1 : sec_item["end_line"]])
                     obs_m = obsolete_re.search(slice_txt)
                     if obs_m:
@@ -6873,7 +7249,11 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
                 hw_raw = hw_f.read_text(encoding="utf-8", errors="ignore")
                 hw_fm, _ = parse_stdlib_frontmatter(hw_raw)
                 rec_hw_sha = str(hw_fm.get("inventory_sha256", "")).strip()
-                is_inspector_manifest = "# 📐 Hardware & CAD Telemetry Manifest:" in hw_raw
+                is_inspector_manifest = (
+                    "# 📐 Hardware & CAD Telemetry Manifest:" in hw_raw
+                    or "step_count" in hw_fm
+                    or len(rec_hw_sha) == 16
+                )
                 if is_inspector_manifest and rec_hw_sha not in ("", "INIT", "UNSYNCED"):
                     # Match inspect_hardware_ecosystem.py inventory_sha256 (`rel_p:size:int(mtime)` 16-hex) OR step/stl/cfg count parity
                     cad_tracked_chk: list[Path] = []
@@ -6988,18 +7368,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--memory-root",
-        "--vault",
         dest="memory_root",
         default=None,
-        help="Path to the memory root directory (`./memory` for Headless or `./vault` for Obsidian). Alias: `--vault`.",
+        help="Path to the memory root directory (`./memory` for Headless or `./vault` for Obsidian).",
     )
+    parser.add_argument("--vault", dest="memory_root", help=argparse.SUPPRESS)
     parser.add_argument(
         "--init-memory",
-        "--init-vault",
         dest="init_memory",
         action="store_true",
-        help="Initialize the Dual-Mode memory root structure. Alias: `--init-vault`.",
+        help="Initialize the Dual-Mode memory root structure.",
     )
+    parser.add_argument("--init-vault", dest="init_memory", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--mode",
         choices=("headless", "obsidian"),
@@ -7019,7 +7399,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--init-project", help="Onboard and scaffold a new project folder under `Projects/<Project>/`.")
     parser.add_argument(
         "--project",
-        help="Target project name for read-only dossier/section queries (`--section`) or `--sync-hardware`, `--sync-software`, `--sync-tree`, `--check-stale`, `--save-handoff`, `--kickstart`.",
+        help="Target project name for read-only dossier/section queries (`--section`) or `--sync-hardware`, `--sync-software`, `--sync-tree`, `--save-handoff`, `--kickstart`.",
     )
     parser.add_argument(
         "--section",
@@ -7160,16 +7540,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--sync-tree",
-        "--sync-trees",
         dest="sync_tree",
         action="store_true",
-        help="Refresh `AUTO-TREE` and `repo_head_sha` in `<Project>.md` (or across all indexed projects when `--project` is omitted / `--sync-trees` is used).",
+        help="Refresh `AUTO-TREE` and `repo_head_sha` in `<Project>.md` (or across all indexed projects when `--project` is omitted).",
     )
-    parser.add_argument(
-        "--check-stale",
-        action="store_true",
-        help="Run fast (<10ms) single-project `git HEAD` staleness check against `<Project>.md`.",
-    )
+    parser.add_argument("--sync-trees", dest="sync_tree", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--check-stale", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--save-handoff",
         action="store_true",
@@ -7215,11 +7591,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--tasks",
-        "--recommend",
         dest="tasks",
         action="store_true",
         help="List all open `- [ ]` tasks across `Tasks/*.md` domain umbrellas (or filtered via `--umbrella`).",
     )
+    parser.add_argument("--recommend", dest="tasks", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--umbrella",
         default=None,
@@ -7342,11 +7718,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--audit",
-        "--check",
         dest="audit",
         action="store_true",
-        help="Audit `<memory_root>` for `CROSS_ENTITY_CONTAMINATION`, broken links, and checkbox leaks. Alias: `--check`.",
+        help="Audit `<memory_root>` for `CROSS_ENTITY_CONTAMINATION`, broken links, and checkbox leaks.",
     )
+    parser.add_argument("--check", dest="audit", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--json", action="store_true", help="Emit JSON output.")
     args = parser.parse_args(argv)
 
@@ -7643,8 +8019,6 @@ def main(argv: list[str] | None = None) -> int:
         if not target_proj:
             print("[FAIL] --section requires --project <Project>.", file=sys.stderr)
             return 2
-        if not args.audit and not args.check_stale and hasattr(homunculus_paths, "ensure_directory_fresh"):
-            homunculus_paths.ensure_directory_fresh(memory_root_override=mem_root)
         sec_choice = args.section or "all"
         q_res = query_project_section(mem_root, target_proj, sec_choice, repo_override)
         results["query_section"] = q_res
@@ -7670,13 +8044,9 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     if args.tasks or (args.umbrella is not None and not args.tbd_ledger):
-        if not args.audit and not args.check_stale and hasattr(homunculus_paths, "ensure_directory_fresh"):
-            homunculus_paths.ensure_directory_fresh(memory_root_override=mem_root)
         results["query_tasks"] = query_open_tasks(mem_root, args.umbrella or "all")
 
     if args.tbd_ledger:
-        if not args.audit and not args.check_stale and hasattr(homunculus_paths, "ensure_directory_fresh"):
-            homunculus_paths.ensure_directory_fresh(memory_root_override=mem_root)
         results["tbd_ledger"] = query_tbd_ledger(
             mem_root,
             umbrella_filter=args.umbrella or "all",
@@ -7813,13 +8183,15 @@ def main(argv: list[str] | None = None) -> int:
                 print("--- SESSION-HANDOFF ---")
                 print(val["session_handoff"])
                 print("-----------------------")
-                if val.get("subsystem_invariants"):
+                if val.get("subsystem_invariants") and "preflight" not in results:
                     print(
                         f"--- SUBSYSTEM REBUILD & INVARIANT MATRIX "
                         f"(lessons={val.get('lessons_count', 0)}, synced={val.get('lessons_last_synced', 'unknown')}) ---"
                     )
                     print(val["subsystem_invariants"])
                     print("------------------------------------------------")
+                if val.get("ledger_memory_line") and "preflight" not in results and "recall" not in results:
+                    print(val["ledger_memory_line"])
             elif isinstance(val, dict):
                 print(f"[{val.get('status', 'OK')}] {key}: {json.dumps(val)}")
     return exit_code

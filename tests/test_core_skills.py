@@ -488,6 +488,123 @@ class TestCoreSkills(unittest.TestCase):
             self.assertNotEqual(proc_bad_sig.returncode, 0, "Expected WRONG_FAULT_SIGNATURE to fail closed")
             self.assertIn("WRONG_FAULT_SIGNATURE", proc_bad_sig.stdout)
 
+    def test_sandbox_runner_erofs_precision_transcript_gate_and_stat_manifest(self) -> None:
+        """Verifies EROFS regex ignores JSON identifiers, catches real RO errors, gates truncated transcripts, and tracks >64KiB mutations."""
+        import os
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            ws = tdir / "ws_s1"
+            ws.mkdir()
+            (ws / "small.txt").write_text("alpha\n", encoding="utf-8")
+            (ws / "large_asset.bin").write_bytes(b"A" * 80000)
+
+            # 1. JSON identifier 'probe_bwrap_erofs' must NOT trigger false-positive erofs_blocked_writes; >64KiB mutation detected
+            p_clean = subprocess.run(
+                [
+                    sys.executable,
+                    str(SANDBOX_RUNNER),
+                    "--mode",
+                    "dry-run",
+                    "--workspace",
+                    str(ws),
+                    "--cwd",
+                    str(ws),
+                    "--cmd",
+                    "printf '{\"probe\": \"probe_bwrap_erofs\", \"erofs_blocked_writes\": []}\\n' && printf 'B' >> large_asset.bin",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(p_clean.returncode, 0, p_clean.stdout + p_clean.stderr)
+            rep_clean = json.loads(p_clean.stdout)
+            self.assertEqual(rep_clean["erofs_blocked_writes"], [])
+            self.assertEqual(rep_clean["live_host_mutations"], 0)
+            self.assertIn("large_asset.bin", rep_clean["overlay_mutations"][str(ws)]["modified"])
+
+            # 2. Genuine read-only filesystem write inside bwrap IS recorded in erofs_blocked_writes
+            p_ro = subprocess.run(
+                [
+                    sys.executable,
+                    str(SANDBOX_RUNNER),
+                    "--mode",
+                    "dry-run",
+                    "--workspace",
+                    str(ws),
+                    "--cwd",
+                    str(ws),
+                    "--cmd",
+                    "touch /usr/homunculus_ro_probe_should_fail 2>&1 || true",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(p_ro.returncode, 0, p_ro.stdout + p_ro.stderr)
+            rep_ro = json.loads(p_ro.stdout)
+            self.assertGreaterEqual(len(rep_ro["erofs_blocked_writes"]), 1)
+
+            # 3. Truncated compact transcript fails closed until transcript_full.jsonl is present
+            conv_uuid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+            brain_root = tdir / "agy_brain"
+            logs_dir = brain_root / conv_uuid / ".system_generated" / "logs"
+            logs_dir.mkdir(parents=True)
+            (logs_dir / "transcript.jsonl").write_text(
+                json.dumps({"step_index": 1, "type": "PLANNER_RESPONSE", "truncated_fields": ["content"]}) + "\n",
+                encoding="utf-8",
+            )
+            env = dict(os.environ, HOMUNCULUS_TRANSCRIPT_DIR=str(brain_root))
+            p_tx_bad = subprocess.run(
+                [
+                    sys.executable,
+                    str(SANDBOX_RUNNER),
+                    "--mode",
+                    "blind-light",
+                    "--workspace",
+                    str(ws),
+                    "--cwd",
+                    str(ws),
+                    "--blind-transcript",
+                    conv_uuid,
+                    "--cmd",
+                    "test -f small.txt",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertNotEqual(p_tx_bad.returncode, 0)
+            rep_tx_bad = json.loads(p_tx_bad.stdout)
+            self.assertIn("TRUNCATED_TRANSCRIPT_FIELD", rep_tx_bad["failure_taxonomy"])
+
+            (logs_dir / "transcript_full.jsonl").write_text(
+                json.dumps({"step_index": 1, "type": "PLANNER_RESPONSE", "content": "complete"}) + "\n",
+                encoding="utf-8",
+            )
+            p_tx_ok = subprocess.run(
+                [
+                    sys.executable,
+                    str(SANDBOX_RUNNER),
+                    "--mode",
+                    "blind-light",
+                    "--workspace",
+                    str(ws),
+                    "--cwd",
+                    str(ws),
+                    "--blind-transcript",
+                    conv_uuid,
+                    "--cmd",
+                    "test -f small.txt",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(p_tx_ok.returncode, 0, p_tx_ok.stdout + p_tx_ok.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

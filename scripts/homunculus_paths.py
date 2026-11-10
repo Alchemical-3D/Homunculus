@@ -14,18 +14,21 @@ in both Zero-Install "Drop-In & Point" mode and Optional Installer mode.
   Contract      : `scripts/script_contracts.json` [`homunculus_paths.py`]
   CLI Flags     : --workspace, --homunculus-root, --memory-root, --init-config, --memory-mode, --memory-dir, --simulate-os, --check, --ensure-fresh, --map, --sync-maps, --lock-core, --unlock-core, --quiet, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def parse_frontmatter_full (#L93-L144)         | def strip_yaml_frontmatter (#L147-L150)
-    - def decode_file_text (#L153-L174)              | def detect_os_tier (#L177-L210)
-    - def resolve_homunculus_root (#L213-L240)       | def _find_git_root (#L243-L248)
-    - def resolve_workspace_config (#L251-L337)      | def probe_runtime_capabilities (#L340-L368)
-    - def write_workspace_config (#L371-L409)        | def _resolve_tree_stamp_cache_dir (#L430-L445)
-    - def _resolve_memory_root_fast (#L448-L475)     | def _read_git_head_signature (#L478-L512)
-    - def read_git_head_sha (#L515-L533)             | def inspect_python_ast_and_map (#L543-L666)
-    - def _format_symbol_index_lines (#L669-L681)    | def load_script_contract (#L684-L698)
-    - def record_preflight_receipt (#L701-L775)      | def sync_script_navigation_map (#L778-L835)
-    - def _compute_structural_stamp (#L838-L899)     | def _load_sync_memory_module (#L902-L915)
-    - def ensure_directory_fresh (#L918-L996)        | def set_core_lock_state (#L999-L1027)
-    - def main (#L1030-L1240)
+    - def parse_frontmatter_full (#L96-L147)         | def parse_frontmatter (#L150-L153)
+    - def strip_yaml_frontmatter (#L156-L159)        | def norm_slash_path (#L162-L189)
+    - def enforce_anti_snoop_gate (#L192-L246)       | def decode_file_text (#L249-L270)
+    - def detect_os_tier (#L273-L306)                | def resolve_homunculus_root (#L309-L336)
+    - def _find_git_root (#L339-L344)                | def resolve_workspace_config (#L347-L433)
+    - def probe_runtime_capabilities (#L436-L464)    | def write_workspace_config (#L467-L505)
+    - def _probe_writable_cache_dir (#L527-L538)     | def _resolve_tree_stamp_cache_dir (#L544-L564)
+    - def _resolve_memory_root_fast (#L567-L594)     | def _read_git_head_signature (#L597-L631)
+    - def read_git_head_sha (#L634-L652)             | def _clone_ast_info (#L665-L685)
+    - def _load_ast_disk_cache (#L688-L709)          | def _save_ast_disk_cache_entry (#L712-L730)
+    - def inspect_python_ast_and_map (#L733-L872)    | def _format_symbol_index_lines (#L875-L887)
+    - def load_script_contract (#L890-L904)          | def record_preflight_receipt (#L907-L982)
+    - def sync_script_navigation_map (#L985-L1042)   | def _compute_structural_stamp (#L1045-L1106)
+    - def _load_sync_memory_module (#L1109-L1122)    | def ensure_directory_fresh (#L1125-L1211)
+    - def set_core_lock_state (#L1214-L1242)         | def main (#L1245-L1455)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -144,10 +147,103 @@ def parse_frontmatter_full(
     return fields, body, end_idx + 2
 
 
+def parse_frontmatter(text: str) -> dict[str, str]:
+    """Parse leading YAML frontmatter into a string-valued dictionary."""
+    fields, _body, _line = parse_frontmatter_full(text)
+    return {k: str(v) for k, v in fields.items()}
+
+
 def strip_yaml_frontmatter(text: str) -> str:
     """Return Markdown body with leading YAML frontmatter stripped."""
     _fields, body, _line = parse_frontmatter_full(text)
     return body.strip()
+
+
+def norm_slash_path(p: str, resolve_links: bool = False) -> str:
+    """Normalize path separators and optionally resolve symlinks via os.readlink (immune to os.path monkey-patches)."""
+    s = p.replace("\\", "/")
+    if not s.startswith("/") and not (len(s) > 2 and s[1:3] == ":/"):
+        s = os.getcwd().replace("\\", "/").rstrip("/") + "/" + s
+    parts: list[str] = []
+    for seg in s.split("/"):
+        if seg in ("", "."):
+            continue
+        if seg == "..":
+            if parts:
+                parts.pop()
+            continue
+        parts.append(seg)
+        if resolve_links:
+            cur = ("/" if s.startswith("/") else "") + "/".join(parts)
+            for _ in range(16):
+                try:
+                    target = os.readlink(cur).replace("\\", "/")
+                except OSError:
+                    break
+                if target.startswith("/") or (len(target) > 2 and target[1:3] == ":/"):
+                    cur = norm_slash_path(target, resolve_links=False)
+                else:
+                    parent = ("/" + "/".join(parts[:-1])) if len(parts) > 1 else "/"
+                    cur = norm_slash_path(parent.rstrip("/") + "/" + target, resolve_links=False)
+                parts = [x for x in cur.split("/") if x]
+    return ("/" if s.startswith("/") else "") + "/".join(parts)
+
+
+def enforce_anti_snoop_gate(
+    script_basename: str,
+    raw_file: str,
+    mod_name: str,
+    hom_root: str = "",
+) -> None:
+    """Block ad-hoc `python3 -c`, `exec()`, `compile(..., fake_path)`, or external script imports of protected oracles."""
+    orig_argv = getattr(sys, "orig_argv", [])
+    if any(a in ("-c", "-") for a in orig_argv[1:4]):
+        raise SystemExit(
+            f"[ANTI-SNOOP GATE — BLOCKED] Executing or importing {script_basename} via `python3 -c` / stdin "
+            f"is prohibited. Run `{script_basename}` directly via CLI."
+        )
+    argv0_base = (sys.argv[0] if sys.argv else "").replace("\\", "/").split("/")[-1]
+    if not raw_file or (mod_name == "__main__" and argv0_base != script_basename):
+        raise SystemExit(
+            f"[ANTI-SNOOP GATE — BLOCKED] Executing {script_basename} via exec()/runpy inside {argv0_base!r} "
+            f"is prohibited. Run `{script_basename}` directly via CLI."
+        )
+    if mod_name == "__main__":
+        return
+    if not hom_root:
+        sdir = "/".join(norm_slash_path(raw_file, resolve_links=True).split("/")[:-1])
+        hom_root = "/".join(sdir.split("/")[:-3])
+    hom_prefix = norm_slash_path(hom_root).rstrip("/") + "/"
+    stdlib_dir = norm_slash_path(os.path.dirname(os.__file__)).rstrip("/") + "/"
+    depth = 1
+    found_hom_caller = False
+    bad_frame = ""
+    while True:
+        try:
+            f = sys._getframe(depth)
+        except ValueError:
+            break
+        fn = f.f_code.co_filename.replace("\\", "/")
+        depth += 1
+        if "importlib" in fn or fn.startswith("<frozen") or fn.endswith("/" + script_basename):
+            continue
+        if fn.startswith("<"):
+            bad_frame = fn
+            break
+        abs_fn = norm_slash_path(fn)
+        if abs_fn.startswith(hom_prefix):
+            found_hom_caller = True
+        elif abs_fn.startswith(stdlib_dir):
+            continue
+        else:
+            bad_frame = fn
+            break
+    if bad_frame or not found_hom_caller:
+        raise SystemExit(
+            f"[ANTI-SNOOP GATE — BLOCKED] Importing {script_basename} from ad-hoc/external scripts "
+            f"(caller={bad_frame or argv0_base!r}) to inspect source/regexes is prohibited. "
+            f"Run `{script_basename}` via CLI and follow the [Fix Hint] on any flagged claim."
+        )
 
 
 def decode_file_text(raw_bytes: bytes) -> str:
@@ -411,6 +507,7 @@ def write_workspace_config(
 
 _STAMP_IGNORE_DIRS = frozenset({
     ".git",
+    ".cache",
     "__pycache__",
     ".pytest_cache",
     ".mypy_cache",
@@ -427,22 +524,44 @@ _STAMP_IGNORE_DIRS = frozenset({
 _LOCAL_PATH_RE = re.compile(r'^local_path:\s*["\']?([^"\'\r\n]+)["\']?\s*$', re.MULTILINE)
 
 
+def _probe_writable_cache_dir(cand: Path) -> bool:
+    """Verify `cand` exists and can actually create files (catching `bwrap` `--ro-bind` `EROFS` mounts)."""
+    try:
+        cand.mkdir(parents=True, exist_ok=True)
+        if not os.access(cand, os.W_OK):
+            return False
+        probe = cand / f".wprobe_{os.getpid()}"
+        probe.write_bytes(b"")
+        probe.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
+
+
+_RESOLVED_STAMP_CACHE_DIR: tuple[str, Path] | None = None
+
+
 def _resolve_tree_stamp_cache_dir() -> Path:
     """Resolve an out-of-repo stamp cache directory so freshness checks never dirty git status."""
+    global _RESOLVED_STAMP_CACHE_DIR
     env_dir = os.environ.get("HOMUNCULUS_TREE_STAMP_CACHE", "").strip()
+    if _RESOLVED_STAMP_CACHE_DIR is not None and _RESOLVED_STAMP_CACHE_DIR[0] == env_dir:
+        cached_cand = _RESOLVED_STAMP_CACHE_DIR[1]
+        if cached_cand.is_dir() and os.access(cached_cand, os.W_OK):
+            return cached_cand
+
     candidates: list[Path] = []
     if env_dir:
         candidates.append(Path(env_dir).expanduser())
     candidates.append(Path.home() / ".cache" / "homunculus_tree_stamp")
     candidates.append(Path(tempfile.gettempdir()) / "homunculus_tree_stamp")
     for cand in candidates:
-        try:
-            cand.mkdir(parents=True, exist_ok=True)
-            if os.access(cand, os.W_OK):
-                return cand
-        except OSError:
-            continue
-    return Path(tempfile.gettempdir())
+        if _probe_writable_cache_dir(cand):
+            _RESOLVED_STAMP_CACHE_DIR = (env_dir, cand)
+            return cand
+    fallback = Path(tempfile.gettempdir())
+    _RESOLVED_STAMP_CACHE_DIR = (env_dir, fallback)
+    return fallback
 
 
 def _resolve_memory_root_fast(workspace_dir: str | Path | None = None) -> Path:
@@ -538,6 +657,77 @@ _RE_NAV_MAP_BLOCK = re.compile(
     r"(=== DEVELOPER & AI NAVIGATION MAP ===\n)(.*?)(\n\s*=== END NAVIGATION MAP ===)",
     re.DOTALL,
 )
+_AST_MEM_CACHE: dict[str, dict[str, Any]] = {}
+_AST_DISK_CACHE: dict[str, dict[str, Any]] | None = None
+_AST_DISK_CACHE_DIR: Path | None = None
+
+
+def _clone_ast_info(
+    entry: dict[str, Any],
+    fpath: Path,
+    allowed_locals: set[str] | frozenset[str],
+) -> dict[str, Any]:
+    raw_imps = entry.get("raw_non_stdlib_imports", [])
+    filtered_imps = [
+        {"module": item["module"], "line": item["line"], "stmt": item["stmt"]}
+        for item in raw_imps
+        if item.get("root") not in allowed_locals
+    ]
+    return {
+        "file": str(fpath),
+        "syntax_error": dict(entry["syntax_error"]) if isinstance(entry.get("syntax_error"), dict) else None,
+        "line_count": int(entry["line_count"]),
+        "cli_flags": list(entry["cli_flags"]),
+        "symbols": list(entry["symbols"]),
+        "non_stdlib_imports": filtered_imps,
+        "map_present": bool(entry["map_present"]),
+        "map_mismatches": list(entry["map_mismatches"]),
+    }
+
+
+def _load_ast_disk_cache() -> dict[str, dict[str, Any]]:
+    global _AST_DISK_CACHE, _AST_DISK_CACHE_DIR
+    cdir = _resolve_tree_stamp_cache_dir()
+    if _AST_DISK_CACHE is not None and _AST_DISK_CACHE_DIR == cdir:
+        return _AST_DISK_CACHE
+    _AST_DISK_CACHE_DIR = cdir
+    cand_files = [cdir / "ast_kernel_cache_v3.json"]
+    if not os.environ.get("HOMUNCULUS_TREE_STAMP_CACHE", "").strip():
+        home_seed = Path.home() / ".cache" / "homunculus_tree_stamp" / "ast_kernel_cache_v3.json"
+        if home_seed != cand_files[0]:
+            cand_files.append(home_seed)
+    for cfile in cand_files:
+        if cfile.is_file():
+            try:
+                raw = json.loads(cfile.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    _AST_DISK_CACHE = raw
+                    return _AST_DISK_CACHE
+            except (OSError, json.JSONDecodeError):
+                continue
+    _AST_DISK_CACHE = {}
+    return _AST_DISK_CACHE
+
+
+def _save_ast_disk_cache_entry(cache_key: str, entry: dict[str, Any]) -> None:
+    disk_map = _load_ast_disk_cache()
+    disk_map[cache_key] = entry
+    if len(disk_map) > 256:
+        keep_keys = list(disk_map.keys())[-192:]
+        trimmed = {k: disk_map[k] for k in keep_keys}
+        disk_map.clear()
+        disk_map.update(trimmed)
+    cdir = _AST_DISK_CACHE_DIR or _resolve_tree_stamp_cache_dir()
+    cfile = cdir / "ast_kernel_cache_v3.json"
+    tmp_file = cdir / f".ast_kernel_cache_v3.{os.getpid()}.tmp"
+    try:
+        tmp_file.write_text(json.dumps(disk_map, separators=(",", ":")), encoding="utf-8")
+        os.replace(tmp_file, cfile)
+    except OSError:
+        try:
+            tmp_file.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def inspect_python_ast_and_map(
@@ -545,7 +735,7 @@ def inspect_python_ast_and_map(
     local_modules: set[str] | frozenset[str] | None = None,
     source_text: str | None = None,
 ) -> dict[str, Any]:
-    """Single-Pass Unified AST Kernel (`Pairing C`).
+    """Single-Pass Unified AST Kernel (`Pairing C`) with content-addressed SHA-256 memoization.
 
     Parses `file_path` once with `ast.parse()` and simultaneously extracts:
       1. Top-level `def`/`async def`/`class` symbols with exact `#Lstart-Lend` coordinates
@@ -568,6 +758,18 @@ def inspect_python_ast_and_map(
                 "map_present": False,
                 "map_mismatches": [f"OSError: {exc}"],
             }
+
+    allowed_locals = set(local_modules or ()) | {"homunculus_paths"}
+    content_sha = hashlib.sha256(source_text.encode("utf-8", errors="surrogateescape")).hexdigest()[:24]
+    cache_key = f"v3:{content_sha}"
+
+    mem_hit = _AST_MEM_CACHE.get(cache_key)
+    if mem_hit is not None:
+        return _clone_ast_info(mem_hit, fpath, allowed_locals)
+    disk_hit = _load_ast_disk_cache().get(cache_key)
+    if isinstance(disk_hit, dict) and "line_count" in disk_hit and "symbols" in disk_hit:
+        _AST_MEM_CACHE[cache_key] = disk_hit
+        return _clone_ast_info(disk_hit, fpath, allowed_locals)
 
     lines = source_text.splitlines()
     line_count = len(lines)
@@ -604,25 +806,24 @@ def inspect_python_ast_and_map(
             )
 
     stdlib_names = getattr(sys, "stdlib_module_names", frozenset())
-    allowed_locals = set(local_modules or ()) | {"homunculus_paths"}
     cli_flags: list[str] = []
     seen_flags: set[str] = set()
-    non_stdlib_imports: list[dict[str, Any]] = []
+    raw_non_stdlib_imports: list[dict[str, Any]] = []
 
     for node in ast.walk(tree):
         lineno = int(getattr(node, "lineno", 1))
         if isinstance(node, ast.Import):
             for alias in node.names:
                 mod_root = alias.name.split(".")[0]
-                if mod_root not in stdlib_names and mod_root not in allowed_locals:
-                    non_stdlib_imports.append(
-                        {"module": alias.name, "line": lineno, "stmt": f"import {alias.name}"}
+                if mod_root not in stdlib_names:
+                    raw_non_stdlib_imports.append(
+                        {"module": alias.name, "root": mod_root, "line": lineno, "stmt": f"import {alias.name}"}
                     )
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             mod_root = node.module.split(".")[0]
-            if mod_root not in stdlib_names and mod_root not in allowed_locals:
-                non_stdlib_imports.append(
-                    {"module": node.module, "line": lineno, "stmt": f"from {node.module}"}
+            if mod_root not in stdlib_names:
+                raw_non_stdlib_imports.append(
+                    {"module": node.module, "root": mod_root, "line": lineno, "stmt": f"from {node.module}"}
                 )
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             if node.func.attr == "add_argument" and node.args:
@@ -633,8 +834,10 @@ def inspect_python_ast_and_map(
                             seen_flags.add(val)
                             cli_flags.append(val)
 
-    doc_head = "\n".join(lines[:75])
-    map_present = "=== DEVELOPER & AI NAVIGATION MAP ===" in doc_head
+    head_window = "\n".join(lines[:220])
+    m_nav = _RE_NAV_MAP_BLOCK.search(head_window)
+    map_present = m_nav is not None
+    doc_head = m_nav.group(2) if m_nav is not None else ""
     map_mismatches: list[str] = []
     if map_present:
         doc_entries = {
@@ -654,16 +857,19 @@ def inspect_python_ast_and_map(
             if doc_sym not in ast_entries:
                 map_mismatches.append(f"Removed symbol still listed in navigation map: {doc_sym}")
 
-    return {
+    result_entry = {
         "file": str(fpath),
         "syntax_error": None,
         "line_count": line_count,
         "cli_flags": cli_flags,
         "symbols": symbols,
-        "non_stdlib_imports": non_stdlib_imports,
+        "raw_non_stdlib_imports": raw_non_stdlib_imports,
         "map_present": map_present,
         "map_mismatches": map_mismatches,
     }
+    _AST_MEM_CACHE[cache_key] = result_entry
+    _save_ast_disk_cache_entry(cache_key, result_entry)
+    return _clone_ast_info(result_entry, fpath, allowed_locals)
 
 
 def _format_symbol_index_lines(symbols: list[dict[str, Any]]) -> list[str]:
@@ -749,6 +955,7 @@ def record_preflight_receipt(
         mem_p = Path(memory_root).expanduser().resolve()
         if mem_p.is_dir():
             cache_dirs.append(mem_p / ".cache")
+        cache_dirs.append(_resolve_tree_stamp_cache_dir())
     else:
         cache_dirs.extend([_resolve_tree_stamp_cache_dir(), root_p / ".cache"])
         auto_mem = _resolve_memory_root_fast()
@@ -948,11 +1155,19 @@ def ensure_directory_fresh(
         stamp_file = cache_dir / f"stamp_{mem_key}.json"
 
         cached_data: dict[str, Any] = {}
-        if stamp_file.is_file():
-            try:
-                cached_data = json.loads(stamp_file.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                cached_data = {}
+        stamp_candidates = [stamp_file]
+        if not os.environ.get("HOMUNCULUS_TREE_STAMP_CACHE", "").strip():
+            home_stamp = Path.home() / ".cache" / "homunculus_tree_stamp" / f"stamp_{mem_key}.json"
+            if home_stamp != stamp_file:
+                stamp_candidates.append(home_stamp)
+        for cand_stamp in stamp_candidates:
+            if cand_stamp.is_file():
+                try:
+                    cached_data = json.loads(cand_stamp.read_text(encoding="utf-8"))
+                    if cached_data:
+                        break
+                except (OSError, json.JSONDecodeError):
+                    cached_data = {}
 
         cur_stamp = _compute_structural_stamp(
             mem_root,

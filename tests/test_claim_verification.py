@@ -11,6 +11,8 @@ Requires ONLY Python 3.10+ standard library.
 from __future__ import annotations
 
 from pathlib import Path
+import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -628,6 +630,139 @@ class TestClaimVerification(unittest.TestCase):
                 p_atk = subprocess.run(snoop_cmd, capture_output=True, text=True)
                 self.assertNotEqual(p_atk.returncode, 0, f"Snoop bypass succeeded for: {snoop_cmd}")
                 self.assertIn("ANTI-SNOOP GATE", p_atk.stdout + p_atk.stderr)
+
+    def test_transcript_uuid_resolution_and_truncated_fields_fail_closed(self) -> None:
+        """Verifies UUID/dir transcript resolution and fail-closed TRUNCATED_TRANSCRIPT_FIELD attestation."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            src = tdir / "spec.md"
+            src.write_text("---\nentity: Client_Alpha\n---\n# Spec\n- Input rail: 24 V\n", encoding="utf-8")
+            draft = tdir / "draft.md"
+            draft.write_text(
+                "---\nentity: Client_Alpha\n---\n# Summary\n- Input rail is 24 V.\n",
+                encoding="utf-8",
+            )
+
+            conv_uuid = "11111111-2222-3333-4444-555555555555"
+            brain_root = tdir / "antigravity-ide-brain"
+            logs_dir = brain_root / conv_uuid / ".system_generated" / "logs"
+            logs_dir.mkdir(parents=True)
+            compact_tx = logs_dir / "transcript.jsonl"
+            compact_tx.write_text(
+                json.dumps(
+                    {
+                        "step_index": 3,
+                        "type": "PLANNER_RESPONSE",
+                        "tool_calls": [],
+                        "truncated_fields": ["tool_calls"],
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            env = dict(os.environ, HOMUNCULUS_TRANSCRIPT_DIR=str(brain_root))
+            for tx_arg in (conv_uuid, f"file://{brain_root / conv_uuid}"):
+                p_trunc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(VERIFY_CLAIMS),
+                        "--target",
+                        str(draft),
+                        "--sources",
+                        str(src),
+                        "--transcript",
+                        tx_arg,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                )
+                self.assertNotEqual(p_trunc.returncode, 0, f"Expected fail-closed on {tx_arg}")
+                self.assertIn("TRUNCATED_TRANSCRIPT_FIELD", p_trunc.stdout)
+
+            full_tx = logs_dir / "transcript_full.jsonl"
+            full_tx.write_text(
+                json.dumps(
+                    {
+                        "step_index": 3,
+                        "type": "PLANNER_RESPONSE",
+                        "tool_calls": [{"name": "read_file", "args": {"Path": str(src), "StartLine": 1, "EndLine": 4}}],
+                    }
+                )
+                + "\n"
+                + json.dumps(
+                    {
+                        "step_index": 4,
+                        "type": "GENERIC",
+                        "content": "Showing lines 1-4 of 4\n# Spec\n- Input rail: 24 V\n",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            p_full = subprocess.run(
+                [
+                    sys.executable,
+                    str(VERIFY_CLAIMS),
+                    "--target",
+                    str(draft),
+                    "--sources",
+                    str(src),
+                    "--transcript",
+                    conv_uuid,
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(p_full.returncode, 0, p_full.stdout + p_full.stderr)
+
+    def test_multi_comma_json_integers_and_lazy_git_sha_verification(self) -> None:
+        """Verifies >=7-digit multi-comma integers match JSON ints and on-demand git SHA checks work."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            repo = tdir / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q"], cwd=str(repo), check=True)
+            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=str(repo), check=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=str(repo), check=True)
+            metrics_json = repo / "metrics.json"
+            metrics_json.write_text(
+                json.dumps({"entity": "Client_Alpha", "index_bytes": 1339744, "archive_bytes": 4284655}),
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "add", "metrics.json"], cwd=str(repo), check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=str(repo), check=True)
+            head_sha = subprocess.check_output(
+                ["git", "rev-parse", "--short=12", "HEAD"], cwd=str(repo), text=True
+            ).strip()
+
+            draft_ok = tdir / "draft_ok.md"
+            draft_ok.write_text(
+                f"---\nentity: Client_Alpha\n---\n# Telemetry\n"
+                f"- Verified commit `{head_sha}` recorded index `{1_339_744:,}` and archive `{4_284_655:,}`.\n",
+                encoding="utf-8",
+            )
+            p_ok = subprocess.run(
+                [sys.executable, str(VERIFY_CLAIMS), "--target", str(draft_ok), "--sources", str(repo)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(p_ok.returncode, 0, p_ok.stdout + p_ok.stderr)
+
+            draft_bad = tdir / "draft_bad.md"
+            draft_bad.write_text(
+                "---\nentity: Client_Alpha\n---\n# Telemetry\n- Commit `deadbeef1234` was recorded.\n",
+                encoding="utf-8",
+            )
+            p_bad = subprocess.run(
+                [sys.executable, str(VERIFY_CLAIMS), "--target", str(draft_bad), "--sources", str(repo)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(p_bad.returncode, 0)
+            self.assertIn("UNVERIFIED_GIT_COMMIT_SHA", p_bad.stdout)
 
 
 if __name__ == "__main__":

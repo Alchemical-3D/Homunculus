@@ -5,11 +5,14 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Local environment & runtime scratch
+# Local environment, derived caches & runtime scratch
 .env
 .env.*
 scratch/
 sandbox_runs/
+**/.cache/*_scoring_vectors.json
+**/.cache/ast_map_cache.json
+**/.cache/homunculus_tree_stamp.json
 
 # User-supplied voice & cadence training archives (never commit personal corpora)
 **/corpus_inbox/*

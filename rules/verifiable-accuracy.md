@@ -8,10 +8,9 @@ Governs factual truth, quantitative accuracy, variable binding, and verification
 
 ---
 
-## 1. Governing Priority Law (`1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed`)
+## 1. Accuracy Authority & Conflict Escalation (`1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed`)
 
-- **Accuracy Is Load-Bearing (`#1`)**: Accuracy of values, units, identifiers, coordinates, states, and component relationships supersedes brevity, token minimization, or speed.
-- **Efficiency Through First-Pass Truth (`#2`)**: Achieve token/turn efficiency via deterministic Truth Oracles (`verify_claims.py`) and pre-cascade halts—never by guessing or skipping verification.
+- **Deterministic Verification Over Speed**: Enforce `#1 Accuracy & Truth` and `#2 Efficiency` via deterministic Truth Oracles (`verify_claims.py`) and pre-cascade halts—never dilute values, units, identifiers, coordinates, or topology for brevity or speed.
 - **Outlier & Conflict Escalation**: If verification uncovers conflicting authoritative sources or requires a destructive scan, **halt, surface the conflict/trade-off to the user, and decide the resolution together**.
 
 ---
@@ -21,7 +20,7 @@ Governs factual truth, quantitative accuracy, variable binding, and verification
 - **Source-Backed Literals Only**: Every quantitative figure, tolerance, rating, count, dimension, coordinate, part key, pin/port assignment, configuration default, and file/symbol identifier must exist in an authoritative workspace source or explicit user input.
 - **Source Provenance & Anti-Circularity (No Self-Referential or Unvetted AI Grounding)**:
   - Never validate a target file against itself, and never silently treat dirty working-tree edits, unverified AI prose, or secondary summaries as authoritative ground truth.
-  - Whenever a candidate source has suspect or mixed provenance, **alert the user immediately** to **(a) skip it** (anchoring strictly on primary telemetry, configs, locked standards, and clean `git HEAD` commits) or **(b) work it in parallel** to separate verified core truth from unbacked claims (`[TBD: ...]`).
+  - On suspect or mixed source provenance, **alert the user immediately** to **(a) skip it** (anchoring strictly on primary telemetry, configs, locked standards, and clean `git HEAD` commits) or **(b) work it in parallel** separating verified truth from `[TBD: ...]`.
 - **Ban Domain-Default Guessing**: Never fill unrecorded specifications from pretraining "industry norms" or rules-of-thumb (e.g., inventing `"roughly X–Y"`, default percentages/ratings/temperatures, or unmeasured lengths/masses).
 - **Ban Deduced Secondary Dimensions, Subtype Narrowing & Cross-Entity Borrowing**:
   - Never deduce an unlisted dimension or electrical/mechanical property from a related nominal spec unless the exact formula/value is verified by the source.
@@ -52,8 +51,8 @@ Governs factual truth, quantitative accuracy, variable binding, and verification
 1. **Tier A — Load-Bearing Engineering & Design (`Halt Early / Pre-Cascade`)**:
    - When a missing variable, unverified constant, or source discrepancy affects **downstream architecture, sizing, calculations, mechanical fit, electrical/thermal safety, takeoff rollups, schemas, or code logic**, **halt immediately before executing dependent steps** and resolve it with the user.
 2. **Tier B — Documentation & Content Authoring (`Tag [TBD] Inline -> Validate at End`)**:
-   - When authoring or auditing documentation (`GitHub`, `Discord`, manuals, specs, audits) where missing values do not corrupt downstream calculations, draft continuously using inline **`[TBD: <specific_missing_variable>]`** tags.
-   - Run post-draft claim verification (`verify_claims.py --target <draft.md> --sources <sources>`—`--dump-whitelist` is never a substitute) across **all** authored technical deliverables *after* `write_file`/`edit_file`, strip unbacked literals or "Recommended" pretraining ranges, and present a consolidated `[TBD]` offender list.
+   - When authoring/auditing docs (`GitHub`, `Discord`, manuals, specs, audits) where missing values do not corrupt downstream math, draft continuously with inline **`[TBD: <specific_missing_variable>]`** tags.
+   - Run post-draft `verify_claims.py --target <draft.md> --sources <sources>` (`--dump-whitelist` is never a substitute) across **all** authored deliverables *after* `write_file`/`edit_file`, strip unbacked literals/"Recommended" ranges, and present a consolidated `[TBD]` list.
 
 ---
 

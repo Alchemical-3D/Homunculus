@@ -9,4 +9,4 @@ Governed by: **`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Spe
    ```bash
    python3 Homunculus/scripts/build_adapters.py --workspace /path/to/project --client antigravity
    ```
-   This populates `.agents/rules/*.md` (`trigger: always_on`), `.agents/skills/*`, `.geminiignore`, and (when `--global-agy-config-dir ~/.gemini/config` is passed) links/copies `rules/*.md`, `skills/*`, and empty `hooks.json` (`{}`) into `~/.gemini/config/`.
+   This populates `.agents/rules/*.md` (`trigger: always_on`), `.agents/skills/*` (or declarative `.agents/skills.json` when `--agy-skills-json` is passed), `.geminiignore`, and (when `--global-agy-config-dir ~/.gemini/config` is passed) links/copies `rules/*.md`, `skills/*`, and non-destructively syncs `hooks.json`.
