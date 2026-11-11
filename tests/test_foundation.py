@@ -118,5 +118,39 @@ class TestFoundation(unittest.TestCase):
             self.assertEqual(len(rechecked["symbols"]), 2)
 
 
+    def test_multilevel_umbrella_fallback_and_new_project_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            # Ancestor config with missing memory_dir pointing via homunculus_rel_path inside an existing umbrella
+            umb = root / "Projects"
+            (umb / "Engineering" / "memory").mkdir(parents=True)
+            (umb / ".homunculus.json").write_text(
+                json.dumps({"memory_dir": "Engineering/memory", "memory_mode": "obsidian"}),
+                encoding="utf-8",
+            )
+            fake_hom = umb / "Alchemical3D" / "Homunculus"
+            fake_hom.mkdir(parents=True)
+            (root / ".homunculus.json").write_text(
+                json.dumps({"homunculus_rel_path": "Projects/Alchemical3D/Homunculus", "memory_dir": "memory", "memory_mode": "headless"}),
+                encoding="utf-8",
+            )
+            scratch_child = root / "scratch_session"
+            scratch_child.mkdir(parents=True)
+            cfg_fb = homunculus_paths.resolve_workspace_config(workspace_dir=scratch_child, homunculus_root=REPO_ROOT)
+            self.assertEqual(cfg_fb["memory_root"], str((umb / "Engineering" / "memory").resolve()))
+            self.assertEqual(cfg_fb["memory_mode"], "obsidian")
+
+            # Explicit local .homunculus.json on a brand-new child workspace MUST NOT be hijacked into parent umbrella
+            new_client = umb / "Isolated_Client_Repo"
+            new_client.mkdir(parents=True)
+            (new_client / ".homunculus.json").write_text(
+                json.dumps({"memory_dir": "client_vault", "memory_mode": "headless"}),
+                encoding="utf-8",
+            )
+            cfg_local = homunculus_paths.resolve_workspace_config(workspace_dir=new_client, homunculus_root=REPO_ROOT)
+            self.assertEqual(cfg_local["memory_root"], str((new_client / "client_vault").resolve()))
+            self.assertEqual(cfg_local["memory_mode"], "headless")
+
+
 if __name__ == "__main__":
     unittest.main()

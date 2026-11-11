@@ -18,17 +18,17 @@ in both Zero-Install "Drop-In & Point" mode and Optional Installer mode.
     - def strip_yaml_frontmatter (#L156-L159)        | def norm_slash_path (#L162-L189)
     - def enforce_anti_snoop_gate (#L192-L246)       | def decode_file_text (#L249-L270)
     - def detect_os_tier (#L273-L306)                | def resolve_homunculus_root (#L309-L336)
-    - def _find_git_root (#L339-L344)                | def resolve_workspace_config (#L347-L433)
-    - def probe_runtime_capabilities (#L436-L464)    | def write_workspace_config (#L467-L505)
-    - def _probe_writable_cache_dir (#L527-L538)     | def _resolve_tree_stamp_cache_dir (#L544-L564)
-    - def _resolve_memory_root_fast (#L567-L594)     | def _read_git_head_signature (#L597-L631)
-    - def read_git_head_sha (#L634-L652)             | def _clone_ast_info (#L665-L685)
-    - def _load_ast_disk_cache (#L688-L709)          | def _save_ast_disk_cache_entry (#L712-L730)
-    - def inspect_python_ast_and_map (#L733-L872)    | def _format_symbol_index_lines (#L875-L887)
-    - def load_script_contract (#L890-L904)          | def record_preflight_receipt (#L907-L982)
-    - def sync_script_navigation_map (#L985-L1042)   | def _compute_structural_stamp (#L1045-L1106)
-    - def _load_sync_memory_module (#L1109-L1122)    | def ensure_directory_fresh (#L1125-L1211)
-    - def set_core_lock_state (#L1214-L1242)         | def main (#L1245-L1455)
+    - def _find_git_root (#L339-L344)                | def resolve_workspace_config (#L347-L467)
+    - def probe_runtime_capabilities (#L470-L498)    | def write_workspace_config (#L501-L539)
+    - def _probe_writable_cache_dir (#L561-L572)     | def _resolve_tree_stamp_cache_dir (#L578-L598)
+    - def _resolve_memory_root_fast (#L601-L628)     | def _read_git_head_signature (#L631-L665)
+    - def read_git_head_sha (#L668-L686)             | def _clone_ast_info (#L699-L719)
+    - def _load_ast_disk_cache (#L722-L743)          | def _save_ast_disk_cache_entry (#L746-L764)
+    - def inspect_python_ast_and_map (#L767-L906)    | def _format_symbol_index_lines (#L909-L921)
+    - def load_script_contract (#L924-L938)          | def record_preflight_receipt (#L941-L1016)
+    - def sync_script_navigation_map (#L1019-L1076)  | def _compute_structural_stamp (#L1079-L1140)
+    - def _load_sync_memory_module (#L1143-L1156)    | def ensure_directory_fresh (#L1159-L1245)
+    - def set_core_lock_state (#L1248-L1276)         | def main (#L1279-L1489)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -352,19 +352,22 @@ def resolve_workspace_config(
     fw_root = homunculus_root or resolve_homunculus_root()
     start = Path(workspace_dir).expanduser().resolve() if workspace_dir else Path.cwd().resolve()
 
-    config_path: Path | None = None
+    found_configs: list[Path] = []
     for directory in (start, *start.parents):
         candidate = directory / CONFIG_FILENAME
         if candidate.is_file():
-            config_path = candidate
-            break
+            found_configs.append(candidate)
+    config_path: Path | None = found_configs[0] if found_configs else None
+
+    def _load_cfg(cpath: Path) -> dict[str, Any]:
+        try:
+            return json.loads(cpath.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(f"Invalid JSON in {cpath}: {exc}") from exc
 
     raw_cfg: dict[str, Any] = {}
     if config_path is not None:
-        try:
-            raw_cfg = json.loads(config_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise ValueError(f"Invalid JSON in {config_path}: {exc}") from exc
+        raw_cfg = _load_cfg(config_path)
         project_root = config_path.parent
     else:
         git_root = _find_git_root(start)
@@ -378,6 +381,37 @@ def resolve_workspace_config(
     else:
         rel_memory = str(raw_cfg.get("memory_dir", "memory")).replace("\\", "/")
         memory_root = (project_root / rel_memory).resolve()
+        # Multi-level umbrella fallback: if an inherited ancestor config (or $HOME/.homunculus.json) points to a
+        # non-existent memory_dir, inspect ancestor or homunculus_rel_path umbrella configs that DO exist on disk,
+        # while NEVER overriding a standalone new project's explicit local <start>/.homunculus.json (start != HOME).
+        home_resolved = Path.home().resolve()
+        if (
+            config_path is not None
+            and not memory_root.is_dir()
+            and (config_path.parent != start or config_path.parent == home_resolved)
+        ):
+            fallback_candidates: list[Path] = list(found_configs[1:])
+            rel_fw = str(raw_cfg.get("homunculus_rel_path", "")).replace("\\", "/").strip()
+            if rel_fw:
+                fw_target = (project_root / rel_fw).resolve()
+                cur_anc = fw_target.parent
+                while cur_anc != project_root and cur_anc != cur_anc.parent:
+                    umb_cand = cur_anc / CONFIG_FILENAME
+                    if umb_cand.is_file() and umb_cand not in fallback_candidates:
+                        fallback_candidates.append(umb_cand)
+                    if project_root not in cur_anc.parents:
+                        break
+                    cur_anc = cur_anc.parent
+            for fb_cfg_path in fallback_candidates:
+                fb_raw = _load_cfg(fb_cfg_path)
+                fb_rel_mem = str(fb_raw.get("memory_dir", "memory")).replace("\\", "/")
+                fb_mem_root = (fb_cfg_path.parent / fb_rel_mem).resolve()
+                if fb_mem_root.is_dir():
+                    config_path = fb_cfg_path
+                    raw_cfg = fb_raw
+                    project_root = fb_cfg_path.parent
+                    memory_root = fb_mem_root
+                    break
 
     # Resolve non-consumed study_briefs directory adjacent to memory_root:
     # explicit HOMUNCULUS_BRIEFS_ROOT env var -> .homunculus.json study_briefs_dir -> <memory_root.parent>/study_briefs

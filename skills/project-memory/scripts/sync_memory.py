@@ -24,61 +24,62 @@ Key Architectural Guarantees:
   Contract      : `scripts/script_contracts.json` [`sync_memory.py`]
   CLI Flags     : --memory-root, --vault, --init-memory, --init-vault, --mode, --convert-mode, --default-entity, --init-project, --project, --section, --invariants, --add-lesson, --reinforce-lesson, --add-playbook, --update-playbook, --playbook-id, --title, --trigger, --steps, --verification-gate, --force-new, --lesson-disposition, --verify-checkpoints, --lesson-id, --symptom, --root-cause, --guardrail, --anchor, --subsystem, --must-keep, --retired-bloat, --repo-path, --type, --entity, --compartment, --sync-hardware, --sync-software, --sync-tree, --sync-trees, --check-stale, --save-handoff, --stopped-at, --receipt, --blockers, --next-steps, --discussion, --handoff-file, --kickstart, --create-project-template, --tasks, --recommend, --umbrella, --tbd-ledger, --sync-tasks, --sync-directory, --sync-visuals, --export-canvas, --canvas-out-dir, --tier, --set-tier, --reason, --user-confirmed, --compact-memory, --keep-tier2, --preflight, --recall, --files, --top-k, --include-tier5, --repair-memory, --lock-memory-rules, --unlock-memory-rules, --seal-governance, --rebind-station, --dry-run, --audit, --check, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def today_iso (#L142-L143)                     | def atomic_write_text (#L146-L169)
-    - def sanitize_entity_filename (#L172-L175)      | def parse_stdlib_frontmatter (#L178-L181)
-    - def update_frontmatter_fields (#L184-L212)     | def replace_marker_block (#L215-L226)
-    - def extract_marker_block (#L229-L238)          | def get_git_worktree_state (#L241-L260)
-    - def _sanitize_handoff_checkboxes (#L263-L283)  | def render_template (#L286-L304)
-    - def get_git_head_sha (#L307-L312)              | def _collect_structural_tree_entries (#L328-L416)
-    - def build_repo_auto_tree (#L419-L441)          | def build_ascii_directory_tree (#L444-L486)
-    - def init_memory_root (#L489-L548)              | def _hex_to_obsidian_rgb (#L551-L552)
-    - def _detect_memory_mode (#L555-L564)           | def sync_obsidian_visual_brain (#L567-L882)
-    - def _write_obsidian_extras (#L885-L888)        | def convert_memory_mode (#L891-L913)
-    - def init_project (#L916-L1055)                 | def resolve_project_repo_state (#L1058-L1138)
-    - def _resolve_project_repo (#L1141-L1148)       | def rebind_station_paths (#L1151-L1249)
-    - def _extract_markdown_sections (#L1283-L1316)  | def _extract_project_tasks_from_umbrella (#L1319-L1345)
-    - def query_project_section (#L1348-L1485)       | def _detect_step_unit_scale (#L1491-L1511)
-    - def _parse_step_metrics (#L1514-L1547)         | def _parse_stl_metrics (#L1550-L1575)
-    - def _sync_clean_bom_into_hardware_note (#L1579-L1621) | def sync_hardware_telemetry (#L1624-L1766)
-    - def _inspect_python_module (#L1772-L1807)      | def sync_software_telemetry (#L1810-L1922)
-    - def sync_project_tree (#L1925-L1964)           | def sync_all_project_trees (#L1967-L2030)
-    - def check_project_staleness (#L2033-L2057)     | def save_session_handoff (#L2060-L2227)
-    - def _extract_compact_invariant_table (#L2230-L2253) | def query_subsystem_invariants (#L2256-L2377)
-    - def _norm_worktree_cat (#L2463-L2469)          | def _truncate_markdown_safe (#L2472-L2490)
-    - def _write_protected_archive (#L2493-L2507)    | def _resolve_preflight_receipts (#L2510-L2542)
-    - def _compute_lessons_digest (#L2545-L2579)     | def _compute_retired_tier5_hashes (#L2582-L2612)
-    - def _scrub_lesson_fluff (#L2615-L2625)         | def _extract_invariant_covered_ll_ids (#L2628-L2642)
-    - def _adjust_relative_links (#L2645-L2683)      | def _format_lesson_heading (#L2686-L2690)
-    - def _parse_lesson_sections (#L2693-L2769)      | def _render_lesson_file (#L2772-L2781)
-    - def _ensure_archive_file (#L2784-L2814)        | def _validate_and_format_lesson_anchor (#L2818-L2985)
-    - def _ensure_playbooks_file (#L2988-L3019)      | def _check_near_duplicate_entry (#L3022-L3059)
-    - def find_bare_numeric_shorthands (#L3117-L3203) | def add_project_lesson (#L3206-L3413)
-    - def reinforce_project_lesson (#L3417-L3510)    | def add_project_playbook (#L3513-L3650)
-    - def update_project_playbook (#L3653-L3775)     | def _sync_quick_lookup_table_tier (#L3778-L3796)
-    - def _collect_protected_governance_files (#L3799-L3814) | def _compute_invariant_row_hashes (#L3817-L3826)
-    - def _compute_governance_state_snapshot (#L3829-L3854) | def _compute_seal_root_digest (#L3857-L3871)
-    - def set_memory_rules_lock_state (#L3874-L3912) | def _append_governance_audit_entry (#L3915-L3988)
-    - def seal_memory_governance (#L3991-L4054)      | def _build_gov_seal_cache_key (#L4060-L4085)
-    - def verify_governance_seal (#L4088-L4292)      | def compact_project_lessons (#L4295-L4420)
-    - def set_lesson_tier (#L4423-L4616)             | def _stem_token (#L4666-L4691)
-    - def _strip_numeric_and_extract_ids (#L4717-L4733) | def _tokenize_for_bm25 (#L4736-L4785)
-    - def _char_ngrams (#L4788-L4810)                | def _extract_word_trigrams (#L4813-L4827)
-    - def _cosine_sim (#L4830-L4845)                 | def _extract_file_tokens (#L4848-L4855)
-    - def _extract_qualified_and_bare_files (#L4858-L4882) | def _split_lesson_fields (#L4885-L4961)
-    - def _build_dynamic_evidence_snippet (#L4964-L4986) | def _build_1line_capsule (#L4989-L5032)
-    - def _load_hit_telemetry (#L5035-L5042)         | def _save_hit_telemetry (#L5045-L5052)
-    - def _compute_activity_modifier (#L5055-L5098)  | def _evaluate_promotion_signals (#L5101-L5127)
-    - def _parse_lessons_with_line_spans (#L5130-L5245) | def _compute_project_scoring_vectors (#L5248-L5343)
-    - def build_memory_index (#L5346-L5667)          | def check_manual_memory_edits (#L5670-L5766)
-    - def repair_project_memory (#L5769-L5841)       | def query_lesson_by_id (#L5844-L5956)
-    - def _hydrate_entity_vectors_from_markdown (#L5959-L6102) | def _load_entity_index_with_vectors (#L6105-L6161)
-    - def _load_lesson_fields_on_demand (#L6164-L6199) | def _select_mmr_candidates (#L6202-L6241)
-    - def recall_project_memory (#L6244-L7043)       | def preflight_script_edit (#L7046-L7147)
-    - def kickstart_project (#L7150-L7278)           | def create_project_template (#L7281-L7321)
-    - def sync_task_rollups (#L7324-L7355)           | def query_open_tasks (#L7358-L7475)
-    - def query_tbd_ledger (#L7481-L7626)            | def sync_root_project_index (#L7629-L7666)
-    - def _strip_last_synced_line (#L7669-L7671)     | def sync_directory_trees (#L7674-L7899)
-    - def audit_memory (#L7906-L8391)                | def main (#L8394-L9235)
+    - def today_iso (#L143-L144)                     | def atomic_write_text (#L147-L170)
+    - def sanitize_entity_filename (#L173-L176)      | def parse_stdlib_frontmatter (#L179-L182)
+    - def update_frontmatter_fields (#L185-L213)     | def replace_marker_block (#L216-L227)
+    - def extract_marker_block (#L230-L239)          | def get_git_worktree_state (#L242-L261)
+    - def _sanitize_handoff_checkboxes (#L264-L284)  | def render_template (#L287-L305)
+    - def get_git_head_sha (#L308-L313)              | def _collect_structural_tree_entries (#L329-L417)
+    - def build_repo_auto_tree (#L420-L442)          | def build_ascii_directory_tree (#L445-L487)
+    - def init_memory_root (#L490-L549)              | def _hex_to_obsidian_rgb (#L552-L553)
+    - def _detect_memory_mode (#L556-L565)           | def sync_obsidian_visual_brain (#L568-L883)
+    - def _write_obsidian_extras (#L886-L889)        | def convert_memory_mode (#L892-L914)
+    - def init_project (#L917-L1056)                 | def resolve_project_repo_state (#L1059-L1139)
+    - def _resolve_project_repo (#L1142-L1149)       | def rebind_station_paths (#L1152-L1250)
+    - def _extract_markdown_sections (#L1284-L1317)  | def _extract_project_tasks_from_umbrella (#L1320-L1346)
+    - def query_project_section (#L1349-L1486)       | def _detect_step_unit_scale (#L1492-L1512)
+    - def _parse_step_metrics (#L1515-L1548)         | def _parse_stl_metrics (#L1551-L1576)
+    - def _sync_clean_bom_into_hardware_note (#L1580-L1622) | def sync_hardware_telemetry (#L1625-L1767)
+    - def _inspect_python_module (#L1773-L1808)      | def sync_software_telemetry (#L1811-L1923)
+    - def sync_project_tree (#L1926-L1965)           | def sync_all_project_trees (#L1968-L2031)
+    - def check_project_staleness (#L2034-L2058)     | def save_session_handoff (#L2061-L2230)
+    - def _extract_compact_invariant_table (#L2233-L2256) | def query_subsystem_invariants (#L2259-L2380)
+    - def _norm_worktree_cat (#L2466-L2472)          | def _truncate_markdown_safe (#L2475-L2493)
+    - def _write_protected_archive (#L2496-L2510)    | def _resolve_preflight_receipts (#L2513-L2545)
+    - def _compute_lessons_digest (#L2548-L2582)     | def _compute_retired_tier5_hashes (#L2585-L2615)
+    - def _scrub_lesson_fluff (#L2618-L2628)         | def _extract_invariant_covered_ll_ids (#L2631-L2645)
+    - def _adjust_relative_links (#L2648-L2686)      | def _format_lesson_heading (#L2689-L2693)
+    - def _parse_lesson_sections (#L2696-L2772)      | def _render_lesson_file (#L2775-L2784)
+    - def _ensure_archive_file (#L2787-L2817)        | def _validate_and_format_lesson_anchor (#L2821-L2988)
+    - def _ensure_playbooks_file (#L2991-L3022)      | def _check_near_duplicate_entry (#L3025-L3062)
+    - def find_bare_numeric_shorthands (#L3120-L3206) | def add_project_lesson (#L3209-L3416)
+    - def reinforce_project_lesson (#L3420-L3513)    | def add_project_playbook (#L3516-L3653)
+    - def update_project_playbook (#L3656-L3778)     | def _sync_quick_lookup_table_tier (#L3781-L3799)
+    - def _collect_protected_governance_files (#L3802-L3817) | def _compute_invariant_row_hashes (#L3820-L3829)
+    - def _compute_governance_state_snapshot (#L3832-L3857) | def _compute_seal_root_digest (#L3860-L3874)
+    - def set_memory_rules_lock_state (#L3877-L3915) | def _append_governance_audit_entry (#L3918-L3991)
+    - def seal_memory_governance (#L3994-L4057)      | def _build_gov_seal_cache_key (#L4063-L4088)
+    - def verify_governance_seal (#L4091-L4295)      | def compact_project_lessons (#L4298-L4423)
+    - def set_lesson_tier (#L4426-L4619)             | def _stem_token (#L4669-L4694)
+    - def _strip_numeric_and_extract_ids (#L4720-L4736) | def _tokenize_for_bm25 (#L4739-L4788)
+    - def _char_ngrams (#L4791-L4813)                | def _extract_word_trigrams (#L4816-L4830)
+    - def _cosine_sim (#L4833-L4848)                 | def _extract_file_tokens (#L4851-L4858)
+    - def _extract_qualified_and_bare_files (#L4861-L4885) | def _split_lesson_fields (#L4888-L4964)
+    - def _build_dynamic_evidence_snippet (#L4967-L4989) | def _build_1line_capsule (#L4992-L5035)
+    - def _load_hit_telemetry (#L5038-L5045)         | def _save_hit_telemetry (#L5048-L5055)
+    - def _compute_activity_modifier (#L5058-L5101)  | def _evaluate_promotion_signals (#L5104-L5130)
+    - def _parse_lessons_with_line_spans (#L5133-L5248) | def _compute_project_scoring_vectors (#L5251-L5346)
+    - def build_memory_index (#L5349-L5670)          | def check_manual_memory_edits (#L5673-L5769)
+    - def repair_project_memory (#L5772-L5844)       | def query_lesson_by_id (#L5847-L5959)
+    - def _hydrate_entity_vectors_from_markdown (#L5962-L6105) | def _load_entity_index_with_vectors (#L6108-L6164)
+    - def _load_lesson_fields_on_demand (#L6167-L6202) | def _select_mmr_candidates (#L6205-L6244)
+    - def recall_project_memory (#L6247-L7046)       | def preflight_script_edit (#L7049-L7150)
+    - def kickstart_project (#L7153-L7281)           | def create_project_template (#L7284-L7324)
+    - def _count_hub_open_tbd_items (#L7327-L7361)   | def _extract_compact_handoff_pulse (#L7364-L7432)
+    - def sync_task_rollups (#L7435-L7562)           | def query_open_tasks (#L7565-L7704)
+    - def query_tbd_ledger (#L7710-L7855)            | def sync_root_project_index (#L7858-L7900)
+    - def _strip_last_synced_line (#L7903-L7905)     | def sync_directory_trees (#L7908-L8133)
+    - def audit_memory (#L8140-L8625)                | def main (#L8628-L9472)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -2203,6 +2204,8 @@ def save_session_handoff(
     _resolve_preflight_receipts(memory_root, canonical_proj)
     ent_ho = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
     sync_directory_trees(memory_root, entity_filter=ent_ho)
+    sync_task_rollups(memory_root, entity_filter=ent_ho)
+    sync_root_project_index(memory_root)
 
     lessons_path = hub_path.parent / f"{hub_path.stem}_Lessons_Learned.md"
     lessons_last_synced = "MISSING"
@@ -7321,36 +7324,240 @@ def create_project_template(memory_root: Path, project_name: str, template_name:
     }
 
 
-def sync_task_rollups(memory_root: Path) -> dict[str, Any]:
-    """Recalculate checkbox completion rollups across all `Tasks/*_Tasks.md` files."""
+def _count_hub_open_tbd_items(hub_text: str) -> int:
+    """Count open `[TBD]` / `[CONFLICT]` items in a single project hub dossier using `query_tbd_ledger` rules."""
+    sections = _extract_markdown_sections(hub_text)
+    seen_lines: set[str] = set()
+
+    def _scan_block(raw_block: str) -> None:
+        in_fence = False
+        for ln in raw_block.splitlines():
+            s = ln.strip()
+            if not s:
+                continue
+            if s.startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence or s.startswith(("#", "<!--", ">")):
+                continue
+            s_no_code = re.sub(r"`\[(?:TBD|CONFLICT)\]`", "", s, flags=re.IGNORECASE)
+            if s.lower() in ("none", "- none", "- none.", "*(none)*"):
+                continue
+            if "placeholder" in s.lower() and "replace `[tbd:" in s.lower():
+                continue
+            if TBD_TOKEN_RE.search(s_no_code):
+                seen_lines.add(s)
+
+    for lvl, raw_h, body in sections:
+        if lvl == 2:
+            h_low = raw_h.lower()
+            if any(k in h_low for k in ("provenance", "open [tbd]", "[conflict] ledger", "quarantine zone")):
+                _scan_block(body)
+            elif "session handoff" not in h_low and "companion notes" not in h_low:
+                _scan_block(body)
+    quar_block = extract_marker_block(hub_text, "QUARANTINE-ZONE")
+    if quar_block:
+        _scan_block(quar_block)
+    return len(seen_lines)
+
+
+def _extract_compact_handoff_pulse(hub_text: str) -> str:
+    """Extract a link-stripped, checkbox-free, single-line handoff/kickstart pulse (`<= 140` chars) for same-entity task rollups."""
+    ho_block = extract_marker_block(hub_text, "SESSION-HANDOFF")
+    if not ho_block:
+        return "*(No session handoff recorded yet)*"
+
+    def _clean_cell(raw_s: str) -> str:
+        no_links = re.sub(r"!?\[([^\]]*)\]\([^)]+\)", r"\1", raw_s)
+        no_wl = no_links.replace("[[", "").replace("]]", "")
+        no_cb = _sanitize_handoff_checkboxes(no_wl)
+        no_cb = re.sub(r"^\s*-\s*\[[ xX]\]\s*", "", no_cb)
+        flat = " ".join(no_cb.replace("|", "·").split()).strip()
+        return flat
+
+    blocker_val = ""
+    next_items: list[str] = []
+    stopped_lines: list[str] = []
+    mode = ""
+    for raw_ln in ho_block.splitlines():
+        s = raw_ln.strip()
+        if not s:
+            continue
+        if s.startswith("- **Where We Stopped"):
+            mode = "stopped"
+            after = s.split(":**", 1)[-1].split("**:", 1)[-1].strip() if ":" in s else ""
+            if after and not after.startswith("- **Where"):
+                stopped_lines.append(after)
+            continue
+        if s.startswith("- **Active Project State Ledger & Blockers**:"):
+            mode = "blockers"
+            blocker_val = s.split(":", 1)[1].strip()
+            continue
+        if s.startswith("- **Next Session Kickstart"):
+            mode = "next"
+            continue
+        if s.startswith("- **Open Discussion"):
+            mode = "discussion"
+            continue
+        if s.startswith("- **"):
+            mode = ""
+            continue
+        if mode == "next":
+            next_items.append(re.sub(r"^\d+\.\s*", "", s))
+        elif mode == "stopped":
+            stopped_lines.append(s)
+
+    parts: list[str] = []
+    b_clean = _clean_cell(blocker_val)
+    if b_clean and b_clean.lower() not in ("none", "none.", "`none`", "*(none)*"):
+        parts.append(f"Blocker: {b_clean}")
+    valid_next = [
+        _clean_cell(x)
+        for x in next_items
+        if x
+        and "[tbd:" not in x.lower()
+        and not ("--kickstart" in x and "verify repository provenance" in x.lower())
+    ]
+    if valid_next:
+        parts.append("Next: " + " · ".join(valid_next[:2]))
+    elif stopped_lines:
+        s_clean = _clean_cell(stopped_lines[0])
+        if s_clean and "[tbd:" not in s_clean.lower():
+            parts.append(s_clean)
+
+    pulse = " | ".join(parts).replace("|", "·").strip() if parts else "Ready (`0` blockers)"
+    if len(pulse) > 140:
+        clipped = pulse[:137].rsplit(" ", 1)[0].rstrip("·,;:")
+        pulse = clipped + "..."
+    return pulse
+
+
+def sync_task_rollups(memory_root: Path, entity_filter: str | None = None) -> dict[str, Any]:
+    """
+    Recalculate checkbox completion rollups AND entity-isolated per-project checkpoint/handoff
+    status tables inside `Tasks/*_Tasks.md` (`<!-- AUTO-ROLLUP:START/END -->`) at write-time.
+    """
     tasks_dir = memory_root / "Tasks"
+    projects_dir = memory_root / "Projects"
     updated: list[str] = []
     if not tasks_dir.is_dir():
         return {"status": "PASS", "updated_task_files": []}
 
+    ef_safe = sanitize_entity_filename(entity_filter.strip()).lower() if entity_filter and entity_filter.strip() else ""
+
+    # Pre-collect project hub metadata grouped strictly by sanitized entity key (0% cross-entity bleed)
+    entity_hubs: dict[str, list[dict[str, Any]]] = {}
+    if projects_dir.is_dir():
+        for hub in sorted(projects_dir.glob("*/*.md")):
+            if hub.stem != hub.parent.name:
+                continue
+            hub_txt = hub.read_text(encoding="utf-8", errors="ignore")
+            h_fm, _ = parse_stdlib_frontmatter(hub_txt)
+            h_ent = str(h_fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+            h_key = sanitize_entity_filename(h_ent).lower()
+            if ef_safe and h_key != ef_safe:
+                continue
+            raw_sha = str(h_fm.get("checkpoint_head_sha") or h_fm.get("repo_head_sha") or "UNTRACKED").strip()
+            short_sha = raw_sha[:7] if len(raw_sha) >= 7 and raw_sha != "UNTRACKED" else raw_sha
+            wt_raw = str(h_fm.get("checkpoint_worktree") or h_fm.get("status") or "clean").strip()
+            wt_short = "clean" if _norm_worktree_cat(wt_raw) == "clean" else wt_raw
+            synced_dt = str(h_fm.get("last_synced") or "").strip()
+            entity_hubs.setdefault(h_key, []).append({
+                "project": hub.stem,
+                "short_sha": short_sha,
+                "worktree": wt_short,
+                "last_synced": synced_dt,
+                "open_tbd": _count_hub_open_tbd_items(hub_txt),
+                "pulse": _extract_compact_handoff_pulse(hub_txt),
+            })
+
     for tfile in sorted(tasks_dir.glob("*.md")):
+        if tfile.name.startswith("."):
+            continue
         text = tfile.read_text(encoding="utf-8")
+        t_fm, _ = parse_stdlib_frontmatter(text)
+        t_ent = str(t_fm.get("entity", "")).strip()
+        t_key = sanitize_entity_filename(t_ent).lower() if t_ent else tfile.stem.replace("_Tasks", "").lower()
+        if ef_safe and t_key != ef_safe:
+            continue
+
+        # Strip existing AUTO-ROLLUP contents before counting active task checkboxes
+        text_without_rollup = replace_marker_block(text, "AUTO-ROLLUP", "")
         total = 0
         done = 0
+        proj_open_counts: dict[str, int] = {}
+        active_proj_heading: str | None = None
+        known_projs = {p["project"]: p["project"] for p in entity_hubs.get(t_key, [])}
+        known_projs_low = {k.lower(): v for k, v in known_projs.items()}
+
         in_fence = False
-        for line in text.splitlines():
-            if line.strip().startswith("```"):
+        for line in text_without_rollup.splitlines():
+            s = line.strip()
+            if s.startswith("```"):
                 in_fence = not in_fence
                 continue
             if in_fence:
                 continue
+            if s.startswith("## ") or s.startswith("### "):
+                h_clean = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s.lstrip("#").strip()).strip("` ")
+                if h_clean.lower() in known_projs_low:
+                    active_proj_heading = known_projs_low[h_clean.lower()]
             m = CHECKBOX_LINE_RE.match(line)
             if m:
                 total += 1
                 if m.group(1).lower() == "x":
                     done += 1
+                elif active_proj_heading:
+                    proj_open_counts[active_proj_heading] = proj_open_counts.get(active_proj_heading, 0) + 1
+
         pct = (done / total * 100.0) if total > 0 else 0.0
         open_cnt = total - done
-        summary = f"**Progress Summary**: `{done} / {total}` Tasks Complete (`{pct:.1f}%`) | Open: `{open_cnt}`"
-        new_text = replace_marker_block(text, "AUTO-ROLLUP", summary)
+        hubs_for_entity = entity_hubs.get(t_key, [])
+
+        def _render_rollup(heading_lines_map: dict[str, int]) -> str:
+            if not hubs_for_entity:
+                return f"**Progress Summary**: `{done} / {total}` Tasks Complete (`{pct:.1f}%`) | Open: `{open_cnt}`"
+            ent_tbd_total = sum(p["open_tbd"] for p in hubs_for_entity)
+            out_lines = [
+                f"**Progress Summary**: `{done} / {total}` Tasks Complete (`{pct:.1f}%`) | Open Tasks: `{open_cnt}` | Open `[TBD]`s: `{ent_tbd_total}`",
+                "",
+                "| Project | Checkpoint (`HEAD` · `Worktree`) | Open Tasks | Open `[TBD]`s | Latest Handoff / Next Kickstart |",
+                "| :--- | :--- | :---: | :---: | :--- |",
+            ]
+            for p in hubs_for_entity:
+                pname = p["project"]
+                p_open = proj_open_counts.get(pname, 0)
+                h_ln = heading_lines_map.get(pname)
+                ln_badge = f" (`#L{h_ln}`)" if h_ln else ""
+                dt_part = f", `{p['last_synced']}`" if p["last_synced"] else ""
+                chk_cell = f"`{p['short_sha']}` (`{p['worktree']}`{dt_part})"
+                out_lines.append(
+                    f"| [`{pname}`](../Projects/{pname}/{pname}.md){ln_badge} | {chk_cell} | `{p_open}` | `{p['open_tbd']}` | {p['pulse']} |"
+                )
+            return "\n".join(out_lines)
+
+        # Pass 1 -> Pass 2 fixed-point heading line computation so `(#L<n>)` matches exact written line numbers
+        pass1_text = replace_marker_block(text, "AUTO-ROLLUP", _render_rollup({}))
+        heading_line_map: dict[str, int] = {}
+        in_fence_p2 = False
+        for lineno, ln in enumerate(pass1_text.splitlines(), start=1):
+            s = ln.strip()
+            if s.startswith("```"):
+                in_fence_p2 = not in_fence_p2
+                continue
+            if in_fence_p2:
+                continue
+            if s.startswith("## ") or s.startswith("### "):
+                h_clean = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s.lstrip("#").strip()).strip("` ")
+                if h_clean.lower() in known_projs_low and known_projs_low[h_clean.lower()] not in heading_line_map:
+                    heading_line_map[known_projs_low[h_clean.lower()]] = lineno
+
+        final_summary = _render_rollup(heading_line_map)
+        new_text = replace_marker_block(text, "AUTO-ROLLUP", final_summary)
         new_text = update_frontmatter_fields(new_text, {"last_synced": today_iso()})
-        tfile.write_text(new_text, encoding="utf-8")
-        updated.append(str(tfile))
+        if _strip_last_synced_line(text) != _strip_last_synced_line(new_text):
+            atomic_write_text(tfile, new_text)
+            updated.append(str(tfile))
 
     return {"status": "PASS", "updated_task_files": updated}
 
@@ -7417,12 +7624,16 @@ def query_open_tasks(memory_root: Path, umbrella: str = "all") -> dict[str, Any]
         entity = str(fm.get("entity", "Default_Entity"))
         compartment = str(fm.get("compartment", "private"))
         cur_h = rel_path
+        heading_lineno: dict[str, int] = {rel_path: 1}
         open_under_h: dict[str, list[str]] = {}
+        entries_under_h: dict[str, list[dict[str, Any]]] = {}
         order_h: list[str] = []
         in_fm = False
         in_fence = False
+        in_rollup = False
 
         for idx, line in enumerate(text.replace("\r\n", "\n").splitlines()):
+            lineno = idx + 1
             s = line.strip()
             if idx == 0 and s == "---":
                 in_fm = True
@@ -7430,6 +7641,14 @@ def query_open_tasks(memory_root: Path, umbrella: str = "all") -> dict[str, Any]
             if in_fm:
                 if s == "---":
                     in_fm = False
+                continue
+            if "<!-- AUTO-ROLLUP:START -->" in s:
+                in_rollup = True
+                continue
+            if "<!-- AUTO-ROLLUP:END -->" in s:
+                in_rollup = False
+                continue
+            if in_rollup:
                 continue
             if s.startswith("```"):
                 in_fence = not in_fence
@@ -7442,19 +7661,29 @@ def query_open_tasks(memory_root: Path, umbrella: str = "all") -> dict[str, Any]
                 cur_h = f"{rel_path} :: {clean_h}"
                 if cur_h not in open_under_h:
                     open_under_h[cur_h] = []
+                    entries_under_h[cur_h] = []
+                    heading_lineno[cur_h] = lineno
                     order_h.append(cur_h)
             else:
                 m = CHECKBOX_LINE_RE.match(line)
                 if m and m.group(1) == " ":
                     if cur_h not in open_under_h:
                         open_under_h[cur_h] = []
+                        entries_under_h[cur_h] = []
+                        heading_lineno.setdefault(cur_h, lineno)
                         order_h.append(cur_h)
                     task_body = re.sub(r"^\s*-\s*\[\s\]\s+", "", line).strip()
                     open_under_h[cur_h].append(task_body)
+                    entries_under_h[cur_h].append({"line": lineno, "text": task_body})
                     total_open += 1
 
         sections_list = [
-            {"heading": h, "open_tasks": open_under_h[h]}
+            {
+                "heading": h,
+                "heading_line": heading_lineno.get(h, 1),
+                "open_tasks": open_under_h[h],
+                "open_task_entries": entries_under_h[h],
+            }
             for h in order_h
             if open_under_h[h]
         ]
@@ -7627,15 +7856,15 @@ def query_tbd_ledger(
 
 
 def sync_root_project_index(memory_root: Path) -> None:
-    """Refresh the `AUTO-PROJECT-INDEX` table inside `<memory_root>/README.md`."""
+    """Refresh the `AUTO-PROJECT-INDEX` table inside `<memory_root>/README.md` (metadata/counts only; zero cross-entity prose)."""
     readme_path = memory_root / "README.md"
     projects_dir = memory_root / "Projects"
     if not readme_path.is_file() or not projects_dir.is_dir():
         return
 
     rows = [
-        "| Project | Entity | Compartment | Archetype | Hub Dossier | Domain Telemetry | Task Umbrella |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| Project | Entity | Compartment | Archetype | Checkpoint | Hub Dossier | Domain Telemetry | Task Umbrella |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
     for hub in sorted(projects_dir.glob("*/*.md")):
         if hub.stem != hub.parent.name:
@@ -7645,6 +7874,10 @@ def sync_root_project_index(memory_root: Path) -> None:
         ent = str(fm.get("entity", "Default_Entity"))
         comp = str(fm.get("compartment", "private"))
         ptype = str(fm.get("project_type", "software"))
+        raw_sha = str(fm.get("checkpoint_head_sha") or fm.get("repo_head_sha") or "UNTRACKED").strip()
+        short_sha = raw_sha[:7] if len(raw_sha) >= 7 and raw_sha != "UNTRACKED" else raw_sha
+        wt_cat = _norm_worktree_cat(str(fm.get("checkpoint_worktree") or fm.get("status") or "clean"))
+        chk_str = f"`{short_sha}` (`{wt_cat}`)"
         ent_safe = sanitize_entity_filename(ent)
 
         telem_links: list[str] = []
@@ -7655,15 +7888,16 @@ def sync_root_project_index(memory_root: Path) -> None:
         telem_str = ", ".join(telem_links) if telem_links else "—"
 
         rows.append(
-            f"| **{proj}** | `{ent}` | `{comp}` | `{ptype}` | "
+            f"| **{proj}** | `{ent}` | `{comp}` | `{ptype}` | {chk_str} | "
             f"[`{proj}.md`](Projects/{proj}/{proj}.md) | {telem_str} | "
             f"[`{ent_safe}_Tasks.md`](Tasks/{ent_safe}_Tasks.md) |"
         )
 
-    text = readme_path.read_text(encoding="utf-8")
-    text = replace_marker_block(text, "AUTO-PROJECT-INDEX", "\n".join(rows))
-    text = update_frontmatter_fields(text, {"last_synced": today_iso()})
-    readme_path.write_text(text, encoding="utf-8")
+    old_text = readme_path.read_text(encoding="utf-8")
+    new_text = replace_marker_block(old_text, "AUTO-PROJECT-INDEX", "\n".join(rows))
+    new_text = update_frontmatter_fields(new_text, {"last_synced": today_iso()})
+    if _strip_last_synced_line(old_text) != _strip_last_synced_line(new_text):
+        atomic_write_text(readme_path, new_text)
 
 
 def _strip_last_synced_line(text: str) -> str:
@@ -9186,9 +9420,12 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  [WARN] {val['warning']}")
                 for umb in val.get("umbrellas", []):
                     for sec in umb.get("sections", []):
-                        print(f"\n[{sec['heading']}]")
-                        for item in sec.get("open_tasks", []):
-                            print(f"  - [ ] {item}")
+                        h_ln_s = f" (#L{sec['heading_line']})" if sec.get("heading_line") else ""
+                        print(f"\n[{sec['heading']}{h_ln_s}]")
+                        entries = sec.get("open_task_entries") or [{"line": None, "text": x} for x in sec.get("open_tasks", [])]
+                        for ent_item in entries:
+                            ln_p = f"(#L{ent_item['line']}) " if ent_item.get("line") else ""
+                            print(f"  - [ ] {ln_p}{ent_item['text']}")
             elif key == "tbd_ledger" and isinstance(val, dict):
                 print(val["header"])
                 if val.get("warning"):

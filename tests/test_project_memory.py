@@ -1943,5 +1943,59 @@ class TestProjectMemory(unittest.TestCase):
             self.assertTrue(any(v["code"] == "HOT_MEMORY_BLOAT_CEILING" for v in aud_over["violations"]))
 
 
+    def test_entity_isolated_task_rollup_handoff_hook_and_line_anchors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            mem_root = Path(tmp) / "memory"
+            sync_memory.init_project(
+                mem_root, project_name="Alpha_Rig", project_type="hardware", entity="Entity_Alpha", compartment="cleanroom"
+            )
+            sync_memory.init_project(
+                mem_root, project_name="Beta_Secret", project_type="software", entity="Entity_Beta", compartment="private"
+            )
+            alpha_tasks = mem_root / "Tasks" / "Entity_Alpha_Tasks.md"
+            a_txt = alpha_tasks.read_text(encoding="utf-8") + "\n## Alpha_Rig\n\n- [ ] Machine gantry plate (`6061-T6`)\n- [x] Order extrusions\n"
+            alpha_tasks.write_text(a_txt, encoding="utf-8")
+
+            sync_memory.save_session_handoff(
+                mem_root,
+                "Beta_Secret",
+                stopped_at="Confidential Beta milestone secret_token_xyz.",
+                next_steps="1. Deploy Beta_Secret internal node",
+                lesson_disposition="NONE:test handoff",
+            )
+            sync_memory.save_session_handoff(
+                mem_root,
+                "Alpha_Rig",
+                stopped_at="Verified gantry plate envelope.",
+                next_steps="1. Cut gantry plate | 2. Tap M5 holes",
+                lesson_disposition="NONE:test handoff",
+            )
+
+            alpha_after = alpha_tasks.read_text(encoding="utf-8")
+            self.assertNotIn("Beta_Secret", alpha_after)
+            self.assertNotIn("secret_token_xyz", alpha_after)
+            self.assertIn("Next: Cut gantry plate · Tap M5 holes", alpha_after)
+
+            # Verify 2-pass `#L<n>` heading anchor points to exact `## Alpha_Rig` line on disk
+            import re as _re
+            m_ln = _re.search(r"\[`Alpha_Rig`\]\(\.\./Projects/Alpha_Rig/Alpha_Rig\.md\) \(`#L(\d+)`\)", alpha_after)
+            self.assertIsNotNone(m_ln)
+            h_line = int(m_ln.group(1))
+            self.assertEqual(alpha_after.splitlines()[h_line - 1].strip(), "## Alpha_Rig")
+
+            # Verify query_open_tasks exposes exact 1-indexed line anchor and ignores AUTO-ROLLUP block
+            # (1 starter onboarding checkbox from init_project + 1 appended gantry plate task = 2 open tasks)
+            q_open = sync_memory.query_open_tasks(mem_root, "Entity_Alpha")
+            self.assertEqual(q_open["total_open"], 2)
+            gantry_entries = [
+                e for sec in q_open["umbrellas"][0]["sections"] for e in sec["open_task_entries"] if "Machine gantry plate" in e["text"]
+            ]
+            self.assertEqual(len(gantry_entries), 1)
+            self.assertTrue(alpha_after.splitlines()[gantry_entries[0]["line"] - 1].startswith("- [ ] Machine gantry plate"))
+
+            aud = sync_memory.audit_memory(mem_root)
+            self.assertEqual(aud["status"], "PASS", msg=str(aud["violations"]))
+
+
 if __name__ == "__main__":
     unittest.main()
