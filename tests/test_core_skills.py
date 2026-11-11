@@ -373,6 +373,52 @@ class TestCoreSkills(unittest.TestCase):
             self.assertIn("Outdated short repo URL", proc_brand.stdout)
             self.assertIn("missing affiliate tag `ref=partner99`", proc_brand.stdout)
 
+            # Check #7c: Non-blocking [BARE_NUMERIC_SHORTHAND_NOUN_MISSING] advisory on hardware docs
+            hw_shorthand_md = tdir / "Assembly_Guide.md"
+            hw_shorthand_md.write_text(
+                "# Assembly Guide\n\n"
+                "1. Bolt the mount to the 2020 and plug in the 5015 before tensioning the 2GT.\n"
+                "2. Lock the file with 0444 before release.\n",
+                encoding="utf-8",
+            )
+            proc_bare = subprocess.run(
+                [
+                    sys.executable,
+                    str(AUDIT_DOCS),
+                    str(hw_shorthand_md),
+                    "--repo-type",
+                    "hardware",
+                    "--skip-image-check",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_bare.returncode, 0, proc_bare.stdout + proc_bare.stderr)
+            self.assertIn("Load-Bearing Issues: 0", proc_bare.stdout)
+            self.assertIn("[BARE_NUMERIC_SHORTHAND_NOUN_MISSING]", proc_bare.stdout)
+
+            hw_qualified_md = tdir / "Assembly_Guide_Clean.md"
+            hw_qualified_md.write_text(
+                "# Assembly Guide\n\n"
+                "1. Bolt the mount to the 20x20 mm aluminum extrusion and plug in the 50x15 mm radial blower fan before tensioning the 2GT toothed belt.\n"
+                "2. Lock the file with chmod 0444 permission mode before release.\n",
+                encoding="utf-8",
+            )
+            proc_qual = subprocess.run(
+                [
+                    sys.executable,
+                    str(AUDIT_DOCS),
+                    str(hw_qualified_md),
+                    "--repo-type",
+                    "hardware",
+                    "--skip-image-check",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_qual.returncode, 0, proc_qual.stdout + proc_qual.stderr)
+            self.assertIn("Isolated Warnings: 0", proc_qual.stdout)
+
     @unittest.skipUnless(
         (REPO_ROOT / "addons" / "author-voice-cadence").is_dir()
         or (REPO_ROOT / "skills" / "author-voice-cadence").is_dir(),

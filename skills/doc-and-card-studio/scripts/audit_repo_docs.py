@@ -39,8 +39,8 @@ Checks:
   CLI Flags     : target, --files, --repo-type, --repo-root, --repo, --fail-on-tbd, --skip-image-check, --brand-config, --no-brand-config
   Symbol Index  (jump directly via read_file StartLine/EndLine):
     - def _open_image_lazy (#L69-L74)                | def load_brand_config (#L77-L136)
-    - def collect_repo_cad_files (#L214-L228)        | def audit_markdown_file (#L231-L570)
-    - def main (#L573-L750)
+    - def collect_repo_cad_files (#L267-L281)        | def audit_markdown_file (#L284-L686)
+    - def main (#L689-L866)
 === END NAVIGATION MAP ===
 """
 
@@ -209,6 +209,59 @@ FASTENER_QTY_RE = re.compile(
     r"|\b(?:an|each)\s+(?:\*+)?FASTENER_TOKEN)",
     re.IGNORECASE,
 )
+EXTRUSION_SHORTHAND_DIMS: Dict[str, str] = {
+    "1515": "15x15",
+    "2020": "20x20",
+    "2040": "20x40",
+    "3030": "30x30",
+    "3060": "30x60",
+    "4040": "40x40",
+    "4080": "40x80",
+}
+FAN_SHORTHAND_DIMS: Dict[str, str] = {
+    "2510": "25x10",
+    "3007": "30x7",
+    "3010": "30x10",
+    "4010": "40x10",
+    "4020": "40x20",
+    "4028": "40x28",
+    "5010": "50x10",
+    "5015": "50x15",
+    "5020": "50x20",
+    "6015": "60x15",
+    "6025": "60x25",
+    "7530": "75x30",
+    "12032": "120x32",
+}
+EXTRUSION_SHORTHAND_RE = re.compile(r"(?<![A-Za-z0-9_./:#-])(1515|2020|2040|3030|3060|4040|4080)(?![A-Za-z0-9_./:-])")
+FAN_SHORTHAND_RE = re.compile(
+    r"(?<![A-Za-z0-9_./:#-])(2510|3007|3010|4010|4020|4028|5010|5015|5020|6015|6025|7530|12032)(?![A-Za-z0-9_./:-])"
+)
+BELT_SHORTHAND_RE = re.compile(r"(?<![A-Za-z0-9_./:#-])(2GT|3GT|5GT)(?![A-Za-z0-9_./:-])", re.IGNORECASE)
+OCTAL_SHORTHAND_RE = re.compile(r"(?<![A-Za-z0-9_./:#xX-])(0444|0644|0600|0700|0755|0777)(?![A-Za-z0-9_./:-])")
+YEAR_OR_STD_PREFIX_RE = re.compile(
+    r"(?:\b(?:copyright|since|year|in|from|until|during|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|"
+    r"january|february|march|april|june|july|august|september|october|november|december|"
+    r"iso|iec|rfc|astm|din|ansi|sae|port|rev|id|line|lines)\s*$|(?:©|\(c\))\s*$)",
+    re.IGNORECASE,
+)
+EXTRUSION_NOUN_RE = re.compile(
+    r"\b(?:extrusion|extrusions|profile|profiles|t-slot|v-slot|makerbeam|misumi|aluminum|aluminium|frame|framing|rail|rails)\b",
+    re.IGNORECASE,
+)
+FAN_NOUN_RE = re.compile(
+    r"\b(?:fan|fans|blower|blowers|impeller|axial|radial|centrifugal|part-cooling|cooling)\b",
+    re.IGNORECASE,
+)
+BELT_NOUN_RE = re.compile(
+    r"\b(?:belt|belts|pulley|pulleys|idler|idlers|tooth|teeth|toothed|pitch|pinion|synchronous|gates)\b",
+    re.IGNORECASE,
+)
+OCTAL_NOUN_RE = re.compile(
+    r"\b(?:chmod|permission|permissions|mode|octal|read-only|readonly|write-protect|write-protected|"
+    r"lock|locked|unlock|unlocked|mask|archive|surface|surfaces)\b",
+    re.IGNORECASE,
+)
 
 
 def collect_repo_cad_files(repo_root: str) -> Tuple[Set[str], Set[str]]:
@@ -267,11 +320,20 @@ def audit_markdown_file(
     full_text = "".join(lines)
     in_alert = False
     in_code_block = False
+    in_frontmatter = False
     in_assembly_step = False
     fence_marker = ""
 
     for idx, line in enumerate(lines, start=1):
         loc = f"{rel_md}:{idx}"
+
+        if idx == 1 and line.strip() == "---":
+            in_frontmatter = True
+            continue
+        if in_frontmatter:
+            if line.strip() in ("---", "..."):
+                in_frontmatter = False
+            continue
 
         # Track fenced code blocks so example snippets are not falsely flagged
         m_fence = FENCE_RE.match(line)
@@ -462,6 +524,60 @@ def audit_markdown_file(
                     errors.append(
                         f"[LOAD-BEARING] {loc}: Missing fastener quantity for `{fast_str}` in assembly step — "
                         "include explicit count `(N)` or tag `[TBD: <fastener_qty_or_conflict>]` (never omit quantity to dodge missing/conflicting specs)."
+                    )
+
+        # 7c. Non-Blocking Bare Numeric Shorthand Review Advisory (Point-2 Human-in-the-Loop Authoring Check)
+        if base_md.upper() not in ("LICENSE.MD", "LICENSE"):
+            shorthand_probe = line_no_code if repo_type == "software" else BACKTICK_CAD_RE.sub("CAD_PART", line)
+            shorthand_probe = re.sub(r"<!--.*?-->", " ", shorthand_probe)
+            shorthand_probe = re.sub(r'!\[[^\]]*\]\([^)]*\)', " ", shorthand_probe)
+            shorthand_probe = re.sub(r'\[([^\]]+)\]\([^)]*\)', r"\1", shorthand_probe)
+            shorthand_probe = re.sub(r"https?://\S+", " ", shorthand_probe)
+            if repo_type != "software":
+                for m_ex in EXTRUSION_SHORTHAND_RE.finditer(shorthand_probe):
+                    tok = m_ex.group(1)
+                    pre = shorthand_probe[max(0, m_ex.start() - 32) : m_ex.start()]
+                    post = shorthand_probe[m_ex.end() : min(len(shorthand_probe), m_ex.end() + 18)]
+                    if YEAR_OR_STD_PREFIX_RE.search(pre) or re.match(
+                        r"^\s*(?:[–-]\s*20\d{2}|s\b|px\b|p\b|hz\b|rpm\b|mm\b)", post, re.IGNORECASE
+                    ):
+                        continue
+                    win = shorthand_probe[max(0, m_ex.start() - 65) : min(len(shorthand_probe), m_ex.end() + 65)]
+                    dim_str = EXTRUSION_SHORTHAND_DIMS[tok]
+                    dim_rx = re.compile(dim_str.replace("x", r"\s*[x×]\s*"), re.IGNORECASE)
+                    if not (EXTRUSION_NOUN_RE.search(win) and dim_rx.search(win)):
+                        warnings.append(
+                            f"[ISOLATED] {loc}: [BARE_NUMERIC_SHORTHAND_NOUN_MISSING] Bare profile shorthand `{tok}` "
+                            f"carries `0.0` non-numeric memory weight and omits explicit cross-section/noun context — "
+                            f"prefer `{dim_str} mm aluminum extrusion`."
+                        )
+                for m_fn in FAN_SHORTHAND_RE.finditer(shorthand_probe):
+                    tok = m_fn.group(1)
+                    pre = shorthand_probe[max(0, m_fn.start() - 28) : m_fn.start()]
+                    if YEAR_OR_STD_PREFIX_RE.search(pre):
+                        continue
+                    win = shorthand_probe[max(0, m_fn.start() - 65) : min(len(shorthand_probe), m_fn.end() + 65)]
+                    if not FAN_NOUN_RE.search(win):
+                        dim_str = FAN_SHORTHAND_DIMS[tok]
+                        warnings.append(
+                            f"[ISOLATED] {loc}: [BARE_NUMERIC_SHORTHAND_NOUN_MISSING] Bare fan/blower shorthand `{tok}` "
+                            f"lacks an adjacent semantic noun — prefer `{dim_str} mm radial blower / axial fan`."
+                        )
+                for m_bt in BELT_SHORTHAND_RE.finditer(shorthand_probe):
+                    tok = m_bt.group(1)
+                    win = shorthand_probe[max(0, m_bt.start() - 65) : min(len(shorthand_probe), m_bt.end() + 65)]
+                    if not BELT_NOUN_RE.search(win):
+                        warnings.append(
+                            f"[ISOLATED] {loc}: [BARE_NUMERIC_SHORTHAND_NOUN_MISSING] Digit-initial shorthand `{tok}` "
+                            "lacks an adjacent semantic noun — include `toothed belt / pulley`."
+                        )
+            for m_oc in OCTAL_SHORTHAND_RE.finditer(shorthand_probe):
+                tok = m_oc.group(1)
+                win = shorthand_probe[max(0, m_oc.start() - 65) : min(len(shorthand_probe), m_oc.end() + 65)]
+                if not OCTAL_NOUN_RE.search(win):
+                    warnings.append(
+                        f"[ISOLATED] {loc}: [BARE_NUMERIC_SHORTHAND_NOUN_MISSING] Octal shorthand `{tok}` "
+                        f"lacks an adjacent semantic noun — include `read-only chmod permission ({tok})`."
                     )
 
     # 8. Optional support block presence in root hardware README.md and Assembly_Guide.md (when configured in .homunculus_brand.json)

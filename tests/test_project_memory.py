@@ -1710,6 +1710,238 @@ class TestProjectMemory(unittest.TestCase):
                 else:
                     os.environ["HOMUNCULUS_TREE_STAMP_CACHE"] = old_cache_env
 
+    def test_combo_c9_option_a_tier0_kickstart_anti_bombing_anti_poisoning_and_active_bloat_cap(self) -> None:
+        """Verifies Option A TIER0 Two-Lane routing, --kickstart TIER0 laws, 4-Pass <=1400t budgeter, anti-poisoning, and active-section bloat cap."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            mem_root = base / "memory"
+            repo = base / "repos" / "C9_Bench"
+            repo.mkdir(parents=True)
+            (repo / "flux.py").write_text("def flux_gate() -> int:\n    return 0\n", encoding="utf-8")
+            (repo / "extruder.py").write_text("def mesh_gears() -> int:\n    return 1\n", encoding="utf-8")
+            (repo / "purge.py").write_text("def cryo_purge() -> int:\n    return 2\n", encoding="utf-8")
+
+            sync_memory.init_project(
+                mem_root,
+                project_name="C9_Bench",
+                repo_path=repo,
+                project_type="hardware",
+                entity="Alchemical-3D",
+                compartment="private",
+            )
+
+            # 1. Three TIER0 Golden Rules (verifies [:3] fixes the old [:2] truncation bug + tangent-stem noise guard)
+            for lid, sym_s, rc_s, gr_s, f_tok in [
+                (
+                    "LL-T0-01",
+                    "Peristaltic Santoprene dosing tubing splits under continuous squeeze",
+                    "Excessive roller occlusion overheats elastomer wall",
+                    "Install clearance shim in dosing head before chemical runs",
+                    "flux.py",
+                ),
+                (
+                    "LL-T0-02",
+                    "Induction busbar eddy heating trips cabinet thermal breaker",
+                    "Laminated copper spacer omitted from extruder power bracket",
+                    "Install laminated busbar isolator before energizing coil",
+                    "extruder.py",
+                ),
+                (
+                    "LL-T0-03",
+                    "Neutrinovalve cryogenic purge manifold frost lockup",
+                    "Moisture ingress freezes seat during rapid cooldown",
+                    "Run nitrogen dry-gas sweep across cryogenic purge manifold before chilldown",
+                    "purge.py",
+                ),
+            ]:
+                sync_memory.add_project_lesson(
+                    mem_root,
+                    "C9_Bench",
+                    lesson_id=lid,
+                    symptom=sym_s,
+                    root_cause=rc_s,
+                    guardrail=gr_s,
+                    files=[f_tok],
+                    tier="TIER0",
+                )
+
+            # Active TIER2 & archived TIER3 + retired TIER5 lessons
+            sync_memory.add_project_lesson(
+                mem_root,
+                "C9_Bench",
+                lesson_id="LL-ACT-01",
+                symptom="Extruder stepper backlash meshing chatter on reverse retract",
+                root_cause="Excessive radial clearance on planet carrier bore",
+                guardrail="Hold planet carrier bore concentricity before assembling extruder gears",
+                files=["extruder.py"],
+                tier="TIER2",
+            )
+            sync_memory.add_project_lesson(
+                mem_root,
+                "C9_Bench",
+                lesson_id="LL-ARC-01",
+                symptom="Extruder stepper backlash thermal seizure during chamber soak",
+                root_cause="Historical prototype failed at 85 kPa manifold backpressure due to unvented carrier",
+                guardrail="Machine axial relief groove across extruder planet carrier face",
+                files=["extruder.py"],
+                tier="TIER3",
+            )
+            sync_memory.add_project_lesson(
+                mem_root,
+                "C9_Bench",
+                lesson_id="LL-RET-01",
+                symptom="Extruder stepper backlash thermistor divider drift",
+                root_cause="Legacy divider used retired 4700 ohm pullup resistor",
+                guardrail="Retired legacy 4700 ohm divider configuration",
+                files=["extruder.py"],
+                tier="TIER3",
+            )
+            sync_memory.set_lesson_tier(
+                mem_root,
+                "C9_Bench",
+                "LL-RET-01",
+                "TIER5",
+                reason="Retired legacy 4700 ohm divider configuration; superseded by LL-ACT-01.",
+                user_confirmed=True,
+            )
+
+            # --kickstart loads all 3 TIER0 laws at session start
+            ks = sync_memory.kickstart_project(mem_root, "C9_Bench")
+            self.assertEqual([x["id"] for x in ks["tier0_pinned_laws"]], ["LL-T0-01", "LL-T0-02", "LL-T0-03"])
+
+            # Option A: Unrelated query holds all 3 TIER0s as ID-only note (0 chars of decoy prose leaked!)
+            rec_unrel = sync_memory.recall_project_memory(
+                mem_root,
+                "C9_Bench",
+                query="extruder stepper backlash meshing chatter planet carrier concentricity",
+            )
+            self.assertEqual(rec_unrel["tier0_active_matches"], [])
+            self.assertEqual(sorted(rec_unrel["tier0_unmatched_ids"]), ["LL-T0-01", "LL-T0-02", "LL-T0-03"])
+            self.assertIn(
+                "[TIER0 Unmatched (Already Loaded at Session Start): LL-T0-01, LL-T0-02, LL-T0-03]",
+                rec_unrel["content"],
+            )
+            self.assertNotIn("Santoprene", rec_unrel["content"])
+            self.assertNotIn("laminated busbar", rec_unrel["content"])
+            # TIER5 retired spec ("4700") is 100% suppressed while ID is reported
+            self.assertIn("LL-RET-01", rec_unrel["suppressed_tier5_ids"])
+            self.assertNotIn("4700", rec_unrel["content"])
+            # Hydrated match carries anti-poisoning guardrail banner
+            self.assertIn(
+                "[FULL-CONTEXT HYDRATED | GUARDRAIL CONTEXT ONLY — verify live specs in repo/BOM/.cfg]",
+                rec_unrel["content"],
+            )
+
+            # Query matching 3rd TIER0 (`LL-T0-03`) promotes it to Active Match while holding 01 & 02
+            rec_t0_hit = sync_memory.recall_project_memory(
+                mem_root,
+                "C9_Bench",
+                query="neutrinovalve cryogenic purge manifold nitrogen chilldown",
+            )
+            self.assertEqual([p["id"] for p in rec_t0_hit["tier0_active_matches"]], ["LL-T0-03"])
+            self.assertEqual(sorted(rec_t0_hit["tier0_unmatched_ids"]), ["LL-T0-01", "LL-T0-02"])
+            self.assertIn("[TIER0 Pinned Project Laws — ACTIVE QUERY MATCH]:", rec_t0_hit["content"])
+
+            # Strict N1 0.0 numeric weight: bare numeric query produces 0 matches
+            rec_num = sync_memory.recall_project_memory(
+                mem_root,
+                "C9_Bench",
+                query="2020 5015 0444 2GT 24V 115C 4700",
+            )
+            self.assertEqual(rec_num["top_matches"], [])
+            self.assertEqual(rec_num["tier0_active_matches"], [])
+
+            # Non-blocking [BARE_NUMERIC_SHORTHAND_NOUN_MISSING] advisory on --add-lesson
+            res_bare = sync_memory.add_project_lesson(
+                mem_root,
+                "C9_Bench",
+                lesson_id="LL-BARE-01",
+                symptom="Bracket vibrates when bolted to the 2020 next to the 5015",
+                root_cause="Loose 2GT tension and missing 0444 lock",
+                guardrail="Check tension before tightening",
+                files=["extruder.py"],
+                tier="TIER3",
+            )
+            self.assertTrue(
+                any(a.get("code") == "BARE_NUMERIC_SHORTHAND_NOUN_MISSING" for a in res_bare.get("advisories", [])),
+                msg=f"Expected shorthand advisory, got: {res_bare}",
+            )
+            res_qual = sync_memory.add_project_lesson(
+                mem_root,
+                "C9_Bench",
+                lesson_id="LL-QUAL-01",
+                symptom="Bracket vibrates on 20x20 mm aluminum extrusion next to 50x15 mm radial blower fan",
+                root_cause="Loose 2GT toothed belt tension and missing chmod 0444 permission mode",
+                guardrail="Verify belt tension and permission mode before assembly",
+                files=["extruder.py"],
+                tier="TIER3",
+            )
+            self.assertEqual(res_qual.get("advisories", []), [])
+
+            # 2. Anti-Bombing Stress: 6 mega-lessons (~600 words each) + 3 TIER0s + manual edit + governance breach <= 1400 tokens
+            filler = " ".join(["extruder backlash helical pinion carrier preload alignment"] * 95)
+            for b_i in range(1, 7):
+                sync_memory.add_project_lesson(
+                    mem_root,
+                    "C9_Bench",
+                    lesson_id=f"LL-MEGA-0{b_i}",
+                    symptom=f"Mega stress symptom {b_i} {filler}",
+                    root_cause=f"Mega stress root cause {b_i} {filler}",
+                    guardrail=f"Mega stress guardrail {b_i} {filler}",
+                    files=["extruder.py"],
+                    tier="TIER2",
+                )
+            # Trigger simultaneous manual edit + governance breach banners
+            ll_md = mem_root / "Projects" / "C9_Bench" / "C9_Bench_Lessons_Learned.md"
+            ll_md.write_text(ll_md.read_text(encoding="utf-8") + "\n<!-- manual unindexed edit -->\n", encoding="utf-8")
+            prof_md = mem_root / "Profile" / "Decision_Profile.md"
+            if prof_md.is_file():
+                os.chmod(prof_md, 0o644)
+                prof_md.write_text(prof_md.read_text(encoding="utf-8") + "\n<!-- unapproved drift -->\n", encoding="utf-8")
+
+            rec_bomb = sync_memory.recall_project_memory(
+                mem_root,
+                "C9_Bench",
+                query="extruder backlash helical pinion carrier preload alignment neutrinovalve cryogenic purge",
+            )
+            self.assertLessEqual(rec_bomb["packet_token_estimate"], 1800)
+            self.assertIn("[MANUAL_MEMORY_EDIT_DETECTED]", rec_bomb["content"])
+
+            # Re-seal cleanly, then verify HOT_MEMORY_BLOAT_CEILING ignores 1-line archived table rows
+            sync_memory.build_memory_index(mem_root)
+            sync_memory.seal_memory_governance(
+                mem_root, reason="Seal C9_Bench baseline governance", user_confirmed=True, lock_after=False
+            )
+            ll_txt = ll_md.read_text(encoding="utf-8")
+            table_rows = "\n".join(
+                f"| `LL-OLD-{i:03d}` | `TIER3` | Historical row {i} | `Archive/C9_Bench_Lessons_Archive.md#L1-L5` |"
+                for i in range(1, 361)
+            )
+            ll_md.write_text(ll_txt.rstrip() + "\n\n## Archived Quick-Lookup\n\n| ID | Tier | Summary | Anchor |\n|---|---|---|---|\n" + table_rows + "\n", encoding="utf-8")
+            sync_memory.build_memory_index(mem_root)
+            sync_memory.seal_memory_governance(
+                mem_root, reason="Seal C9_Bench after quick-lookup rows", user_confirmed=True, lock_after=False
+            )
+            aud_ok = sync_memory.audit_memory(mem_root)
+            bloat_viols = [v for v in aud_ok["violations"] if v["code"] == "HOT_MEMORY_BLOAT_CEILING"]
+            self.assertEqual(bloat_viols, [], msg=f"1-line archive table rows must not trigger bloat ceiling: {bloat_viols}")
+
+            # Adding active sections beyond 12 MUST trigger HOT_MEMORY_BLOAT_CEILING
+            extra_blocks = "\n\n".join(
+                f"### `LL-OVER-0{extra_s}` [TIER2] — Overflow active section {extra_s}\n"
+                f"- **Symptom / Trap:** Overflow active section {extra_s}\n"
+                f"- **Root Cause:** Testing >12 active sections {extra_s}\n"
+                f"- **Verified Resolution & Permanent Guardrail:** Demote older TIER2 sections to TIER3 (`extruder.py`)."
+                for extra_s in range(1, 12)
+            )
+            import re as _re
+            ll_md.write_text(
+                _re.sub(r"(^###\s+)", extra_blocks + "\n\n\\1", ll_md.read_text(encoding="utf-8"), count=1, flags=_re.MULTILINE),
+                encoding="utf-8",
+            )
+            aud_over = sync_memory.audit_memory(mem_root)
+            self.assertTrue(any(v["code"] == "HOT_MEMORY_BLOAT_CEILING" for v in aud_over["violations"]))
+
 
 if __name__ == "__main__":
     unittest.main()

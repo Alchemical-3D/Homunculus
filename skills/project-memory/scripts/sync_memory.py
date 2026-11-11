@@ -24,57 +24,61 @@ Key Architectural Guarantees:
   Contract      : `scripts/script_contracts.json` [`sync_memory.py`]
   CLI Flags     : --memory-root, --vault, --init-memory, --init-vault, --mode, --convert-mode, --default-entity, --init-project, --project, --section, --invariants, --add-lesson, --reinforce-lesson, --add-playbook, --update-playbook, --playbook-id, --title, --trigger, --steps, --verification-gate, --force-new, --lesson-disposition, --verify-checkpoints, --lesson-id, --symptom, --root-cause, --guardrail, --anchor, --subsystem, --must-keep, --retired-bloat, --repo-path, --type, --entity, --compartment, --sync-hardware, --sync-software, --sync-tree, --sync-trees, --check-stale, --save-handoff, --stopped-at, --receipt, --blockers, --next-steps, --discussion, --handoff-file, --kickstart, --create-project-template, --tasks, --recommend, --umbrella, --tbd-ledger, --sync-tasks, --sync-directory, --sync-visuals, --export-canvas, --canvas-out-dir, --tier, --set-tier, --reason, --user-confirmed, --compact-memory, --keep-tier2, --preflight, --recall, --files, --top-k, --include-tier5, --repair-memory, --lock-memory-rules, --unlock-memory-rules, --seal-governance, --rebind-station, --dry-run, --audit, --check, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def today_iso (#L138-L139)                     | def atomic_write_text (#L142-L165)
-    - def sanitize_entity_filename (#L168-L171)      | def parse_stdlib_frontmatter (#L174-L177)
-    - def update_frontmatter_fields (#L180-L208)     | def replace_marker_block (#L211-L222)
-    - def extract_marker_block (#L225-L234)          | def get_git_worktree_state (#L237-L256)
-    - def _sanitize_handoff_checkboxes (#L259-L279)  | def render_template (#L282-L300)
-    - def get_git_head_sha (#L303-L308)              | def _collect_structural_tree_entries (#L324-L412)
-    - def build_repo_auto_tree (#L415-L437)          | def build_ascii_directory_tree (#L440-L482)
-    - def init_memory_root (#L485-L544)              | def _hex_to_obsidian_rgb (#L547-L548)
-    - def _detect_memory_mode (#L551-L560)           | def sync_obsidian_visual_brain (#L563-L878)
-    - def _write_obsidian_extras (#L881-L884)        | def convert_memory_mode (#L887-L909)
-    - def init_project (#L912-L1051)                 | def resolve_project_repo_state (#L1054-L1134)
-    - def _resolve_project_repo (#L1137-L1144)       | def rebind_station_paths (#L1147-L1245)
-    - def _extract_markdown_sections (#L1279-L1312)  | def _extract_project_tasks_from_umbrella (#L1315-L1341)
-    - def query_project_section (#L1344-L1481)       | def _detect_step_unit_scale (#L1487-L1507)
-    - def _parse_step_metrics (#L1510-L1543)         | def _parse_stl_metrics (#L1546-L1571)
-    - def _sync_clean_bom_into_hardware_note (#L1575-L1617) | def sync_hardware_telemetry (#L1620-L1762)
-    - def _inspect_python_module (#L1768-L1803)      | def sync_software_telemetry (#L1806-L1918)
-    - def sync_project_tree (#L1921-L1960)           | def sync_all_project_trees (#L1963-L2026)
-    - def check_project_staleness (#L2029-L2053)     | def save_session_handoff (#L2056-L2223)
-    - def _extract_compact_invariant_table (#L2226-L2249) | def query_subsystem_invariants (#L2252-L2373)
-    - def _norm_worktree_cat (#L2449-L2455)          | def _truncate_markdown_safe (#L2458-L2476)
-    - def _write_protected_archive (#L2479-L2493)    | def _resolve_preflight_receipts (#L2496-L2528)
-    - def _compute_lessons_digest (#L2531-L2565)     | def _compute_retired_tier5_hashes (#L2568-L2598)
-    - def _scrub_lesson_fluff (#L2601-L2611)         | def _extract_invariant_covered_ll_ids (#L2614-L2628)
-    - def _adjust_relative_links (#L2631-L2669)      | def _format_lesson_heading (#L2672-L2676)
-    - def _parse_lesson_sections (#L2679-L2755)      | def _render_lesson_file (#L2758-L2767)
-    - def _ensure_archive_file (#L2770-L2800)        | def _validate_and_format_lesson_anchor (#L2804-L2971)
-    - def _ensure_playbooks_file (#L2974-L3005)      | def _check_near_duplicate_entry (#L3008-L3045)
-    - def add_project_lesson (#L3048-L3250)          | def reinforce_project_lesson (#L3254-L3347)
-    - def add_project_playbook (#L3350-L3482)        | def update_project_playbook (#L3485-L3607)
-    - def _sync_quick_lookup_table_tier (#L3610-L3628) | def _collect_protected_governance_files (#L3631-L3646)
-    - def _compute_invariant_row_hashes (#L3649-L3658) | def _compute_governance_state_snapshot (#L3661-L3686)
-    - def _compute_seal_root_digest (#L3689-L3703)   | def set_memory_rules_lock_state (#L3706-L3744)
-    - def _append_governance_audit_entry (#L3747-L3820) | def seal_memory_governance (#L3823-L3886)
-    - def _build_gov_seal_cache_key (#L3892-L3917)   | def verify_governance_seal (#L3920-L4124)
-    - def compact_project_lessons (#L4127-L4252)     | def set_lesson_tier (#L4255-L4448)
-    - def _stem_token (#L4462-L4477)                 | def _strip_numeric_and_extract_ids (#L4502-L4518)
-    - def _tokenize_for_bm25 (#L4521-L4550)          | def _char_ngrams (#L4553-L4574)
-    - def _cosine_sim (#L4577-L4592)                 | def _extract_file_tokens (#L4595-L4602)
-    - def _build_1line_capsule (#L4605-L4647)        | def _load_hit_telemetry (#L4650-L4657)
-    - def _save_hit_telemetry (#L4660-L4667)         | def _compute_activity_modifier (#L4670-L4713)
-    - def _evaluate_promotion_signals (#L4716-L4742) | def _parse_lessons_with_line_spans (#L4745-L4856)
-    - def build_memory_index (#L4859-L5184)          | def check_manual_memory_edits (#L5187-L5282)
-    - def repair_project_memory (#L5285-L5357)       | def query_lesson_by_id (#L5360-L5472)
-    - def _hydrate_entity_vectors_from_markdown (#L5475-L5556) | def _load_entity_index_with_vectors (#L5559-L5603)
-    - def recall_project_memory (#L5606-L6032)       | def preflight_script_edit (#L6035-L6135)
-    - def kickstart_project (#L6138-L6250)           | def create_project_template (#L6253-L6293)
-    - def sync_task_rollups (#L6296-L6327)           | def query_open_tasks (#L6330-L6447)
-    - def query_tbd_ledger (#L6453-L6598)            | def sync_root_project_index (#L6601-L6638)
-    - def _strip_last_synced_line (#L6641-L6643)     | def sync_directory_trees (#L6646-L6871)
-    - def audit_memory (#L6878-L7362)                | def main (#L7365-L8197)
+    - def today_iso (#L142-L143)                     | def atomic_write_text (#L146-L169)
+    - def sanitize_entity_filename (#L172-L175)      | def parse_stdlib_frontmatter (#L178-L181)
+    - def update_frontmatter_fields (#L184-L212)     | def replace_marker_block (#L215-L226)
+    - def extract_marker_block (#L229-L238)          | def get_git_worktree_state (#L241-L260)
+    - def _sanitize_handoff_checkboxes (#L263-L283)  | def render_template (#L286-L304)
+    - def get_git_head_sha (#L307-L312)              | def _collect_structural_tree_entries (#L328-L416)
+    - def build_repo_auto_tree (#L419-L441)          | def build_ascii_directory_tree (#L444-L486)
+    - def init_memory_root (#L489-L548)              | def _hex_to_obsidian_rgb (#L551-L552)
+    - def _detect_memory_mode (#L555-L564)           | def sync_obsidian_visual_brain (#L567-L882)
+    - def _write_obsidian_extras (#L885-L888)        | def convert_memory_mode (#L891-L913)
+    - def init_project (#L916-L1055)                 | def resolve_project_repo_state (#L1058-L1138)
+    - def _resolve_project_repo (#L1141-L1148)       | def rebind_station_paths (#L1151-L1249)
+    - def _extract_markdown_sections (#L1283-L1316)  | def _extract_project_tasks_from_umbrella (#L1319-L1345)
+    - def query_project_section (#L1348-L1485)       | def _detect_step_unit_scale (#L1491-L1511)
+    - def _parse_step_metrics (#L1514-L1547)         | def _parse_stl_metrics (#L1550-L1575)
+    - def _sync_clean_bom_into_hardware_note (#L1579-L1621) | def sync_hardware_telemetry (#L1624-L1766)
+    - def _inspect_python_module (#L1772-L1807)      | def sync_software_telemetry (#L1810-L1922)
+    - def sync_project_tree (#L1925-L1964)           | def sync_all_project_trees (#L1967-L2030)
+    - def check_project_staleness (#L2033-L2057)     | def save_session_handoff (#L2060-L2227)
+    - def _extract_compact_invariant_table (#L2230-L2253) | def query_subsystem_invariants (#L2256-L2377)
+    - def _norm_worktree_cat (#L2463-L2469)          | def _truncate_markdown_safe (#L2472-L2490)
+    - def _write_protected_archive (#L2493-L2507)    | def _resolve_preflight_receipts (#L2510-L2542)
+    - def _compute_lessons_digest (#L2545-L2579)     | def _compute_retired_tier5_hashes (#L2582-L2612)
+    - def _scrub_lesson_fluff (#L2615-L2625)         | def _extract_invariant_covered_ll_ids (#L2628-L2642)
+    - def _adjust_relative_links (#L2645-L2683)      | def _format_lesson_heading (#L2686-L2690)
+    - def _parse_lesson_sections (#L2693-L2769)      | def _render_lesson_file (#L2772-L2781)
+    - def _ensure_archive_file (#L2784-L2814)        | def _validate_and_format_lesson_anchor (#L2818-L2985)
+    - def _ensure_playbooks_file (#L2988-L3019)      | def _check_near_duplicate_entry (#L3022-L3059)
+    - def find_bare_numeric_shorthands (#L3117-L3203) | def add_project_lesson (#L3206-L3413)
+    - def reinforce_project_lesson (#L3417-L3510)    | def add_project_playbook (#L3513-L3650)
+    - def update_project_playbook (#L3653-L3775)     | def _sync_quick_lookup_table_tier (#L3778-L3796)
+    - def _collect_protected_governance_files (#L3799-L3814) | def _compute_invariant_row_hashes (#L3817-L3826)
+    - def _compute_governance_state_snapshot (#L3829-L3854) | def _compute_seal_root_digest (#L3857-L3871)
+    - def set_memory_rules_lock_state (#L3874-L3912) | def _append_governance_audit_entry (#L3915-L3988)
+    - def seal_memory_governance (#L3991-L4054)      | def _build_gov_seal_cache_key (#L4060-L4085)
+    - def verify_governance_seal (#L4088-L4292)      | def compact_project_lessons (#L4295-L4420)
+    - def set_lesson_tier (#L4423-L4616)             | def _stem_token (#L4666-L4691)
+    - def _strip_numeric_and_extract_ids (#L4717-L4733) | def _tokenize_for_bm25 (#L4736-L4785)
+    - def _char_ngrams (#L4788-L4810)                | def _extract_word_trigrams (#L4813-L4827)
+    - def _cosine_sim (#L4830-L4845)                 | def _extract_file_tokens (#L4848-L4855)
+    - def _extract_qualified_and_bare_files (#L4858-L4882) | def _split_lesson_fields (#L4885-L4961)
+    - def _build_dynamic_evidence_snippet (#L4964-L4986) | def _build_1line_capsule (#L4989-L5032)
+    - def _load_hit_telemetry (#L5035-L5042)         | def _save_hit_telemetry (#L5045-L5052)
+    - def _compute_activity_modifier (#L5055-L5098)  | def _evaluate_promotion_signals (#L5101-L5127)
+    - def _parse_lessons_with_line_spans (#L5130-L5245) | def _compute_project_scoring_vectors (#L5248-L5343)
+    - def build_memory_index (#L5346-L5667)          | def check_manual_memory_edits (#L5670-L5766)
+    - def repair_project_memory (#L5769-L5841)       | def query_lesson_by_id (#L5844-L5956)
+    - def _hydrate_entity_vectors_from_markdown (#L5959-L6102) | def _load_entity_index_with_vectors (#L6105-L6161)
+    - def _load_lesson_fields_on_demand (#L6164-L6199) | def _select_mmr_candidates (#L6202-L6241)
+    - def recall_project_memory (#L6244-L7043)       | def preflight_script_edit (#L7046-L7147)
+    - def kickstart_project (#L7150-L7278)           | def create_project_template (#L7281-L7321)
+    - def sync_task_rollups (#L7324-L7355)           | def query_open_tasks (#L7358-L7475)
+    - def query_tbd_ledger (#L7481-L7626)            | def sync_root_project_index (#L7629-L7666)
+    - def _strip_last_synced_line (#L7669-L7671)     | def sync_directory_trees (#L7674-L7899)
+    - def audit_memory (#L7906-L8391)                | def main (#L8394-L9235)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -2377,11 +2381,12 @@ MEMORY_SCORING_CONFIG: dict[str, Any] = {
     "tier_weights": {
         "TIER0": 4.0,
         "TIER1": 5.0,
-        "TIER2": 2.0,
+        "TIER2": 1.65,
         "TIER3": 1.0,
         "TIER4": 0.5,
         "TIER5": 0.0,
     },
+    "tier4_high_evidence_weight": 0.85,
     "tier5_opt_in_weight": 0.25,
     "project_idf_blend": 0.70,
     "entity_idf_blend": 0.30,
@@ -2393,31 +2398,40 @@ MEMORY_SCORING_CONFIG: dict[str, Any] = {
     "r_base_file_weight": 0.20,
     "r_base_no_file_bm25_weight": 0.625,
     "r_base_no_file_ngram_weight": 0.375,
-    "r_base_floor": 0.08,
-    "sibling_project_weight": 0.65,
+    "r_base_floor": 0.13,
+    "sibling_project_weight": 0.52,
     "sibling_explicit_project_weight": 0.90,
-    "sibling_r_base_floor": 0.22,
+    "sibling_r_base_floor": 0.20,
     "activity_mod_floor": 0.85,
     "activity_mod_ceiling": 1.25,
     "activity_halflife_days": 30.0,
     "near_duplicate_cosine_gate": 0.72,
     "tier0_top3_gate_sat": 0.45,
+    "tier0_active_r_base_gate": 0.24,
     "tier5_suppressed_gate_sat": 0.35,
     "numeric_query_weight": 0.0,
-    "packet_token_ceiling": 600,
+    "adaptive_topk_base": 3,
+    "adaptive_topk_max": 6,
+    "adaptive_topk_r_base_gate": 0.33,
+    "adaptive_topk_rel_gate": 0.45,
+    "s6_hydrate_r_base_gate": 0.48,
+    "s6_hydrate_max_chars": 1350,
+    "s2_evidence_snippet_chars": 155,
+    "packet_token_ceiling": 1800,
     "rank1_tier1_must_keep_chars": 850,
     "rank1_tier1_never_add_chars": 450,
-    "rank2_tier1_must_keep_chars": 420,
-    "rank2_tier1_never_add_chars": 260,
-    "capsule_symptom_chars": 75,
-    "capsule_guardrail_chars": 280,
-    "tier0_pinned_chars": 300,
+    "rank2_tier1_must_keep_chars": 520,
+    "rank2_tier1_never_add_chars": 300,
+    "capsule_symptom_chars": 110,
+    "capsule_guardrail_chars": 340,
+    "capsule_max_chars": 460,
+    "tier0_pinned_chars": 360,
     "lesson_field_max_words": (120, 120, 140),
     "playbook_field_max_words": (100, 180, 120),
     "agents_md_max_words": 180,
     "agents_md_max_bytes": 2200,
-    "lessons_active_max_lines": 420,
-    "lessons_active_max_sections": 10,
+    "lessons_active_max_lines": 320,
+    "lessons_active_max_sections": 12,
 }
 
 VALID_MEMORY_TIERS = ("TIER0", "TIER1", "TIER2", "TIER3", "TIER4", "TIER5")
@@ -3045,6 +3059,150 @@ def _check_near_duplicate_entry(
     return None, best_sim
 
 
+_EXTRUSION_SHORTHAND_DIMS: dict[str, str] = {
+    "1515": "15x15",
+    "2020": "20x20",
+    "2040": "20x40",
+    "3030": "30x30",
+    "3060": "30x60",
+    "4040": "40x40",
+    "4080": "40x80",
+}
+_FAN_SHORTHAND_DIMS: dict[str, str] = {
+    "2510": "25x10",
+    "3007": "30x7",
+    "3010": "30x10",
+    "4010": "40x10",
+    "4020": "40x20",
+    "4028": "40x28",
+    "5010": "50x10",
+    "5015": "50x15",
+    "5020": "50x20",
+    "6015": "60x15",
+    "6025": "60x25",
+    "7530": "75x30",
+    "12032": "120x32",
+}
+_EXTRUSION_SHORTHAND_RE = re.compile(r"(?<![A-Za-z0-9_./:#-])(1515|2020|2040|3030|3060|4040|4080)(?![A-Za-z0-9_./:-])")
+_FAN_SHORTHAND_RE = re.compile(
+    r"(?<![A-Za-z0-9_./:#-])(2510|3007|3010|4010|4020|4028|5010|5015|5020|6015|6025|7530|12032)(?![A-Za-z0-9_./:-])"
+)
+_BELT_SHORTHAND_RE = re.compile(r"(?<![A-Za-z0-9_./:#-])(2GT|3GT|5GT)(?![A-Za-z0-9_./:-])", re.IGNORECASE)
+_OCTAL_SHORTHAND_RE = re.compile(r"(?<![A-Za-z0-9_./:#xX-])(0444|0644|0600|0700|0755|0777)(?![A-Za-z0-9_./:-])")
+_YEAR_OR_STD_PREFIX_RE = re.compile(
+    r"(?:\b(?:copyright|since|year|in|from|until|during|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|"
+    r"january|february|march|april|june|july|august|september|october|november|december|"
+    r"iso|iec|rfc|astm|din|ansi|sae|port|rev|id|line|lines)\s*$|(?:©|\(c\))\s*$)",
+    re.IGNORECASE,
+)
+_EXTRUSION_NOUN_RE = re.compile(
+    r"\b(?:extrusion|extrusions|profile|profiles|t-slot|v-slot|makerbeam|misumi|aluminum|aluminium|frame|framing|rail|rails)\b",
+    re.IGNORECASE,
+)
+_FAN_NOUN_RE = re.compile(
+    r"\b(?:fan|fans|blower|blowers|impeller|axial|radial|centrifugal|part-cooling|cooling)\b",
+    re.IGNORECASE,
+)
+_BELT_NOUN_RE = re.compile(
+    r"\b(?:belt|belts|pulley|pulleys|idler|idlers|tooth|teeth|toothed|pitch|pinion|synchronous|gates)\b",
+    re.IGNORECASE,
+)
+_OCTAL_NOUN_RE = re.compile(
+    r"\b(?:chmod|permission|permissions|mode|octal|read-only|readonly|write-protect|write-protected|"
+    r"lock|locked|unlock|unlocked|mask|archive|surface|surfaces)\b",
+    re.IGNORECASE,
+)
+
+
+def find_bare_numeric_shorthands(text: str, check_hardware_profiles: bool = True) -> list[dict[str, str]]:
+    """
+    Point-2 Non-Blocking Review Advisory (`[BARE_NUMERIC_SHORTHAND_NOUN_MISSING]`):
+    Detects bare digit-initial engineering shorthands (`2020`, `5015`, `2GT`, `0444`, etc.) that carry `0.0`
+    weight under strict non-numeric BM25/trigram scoring when they lack an adjacent semantic noun/dimension.
+    """
+    if not text:
+        return []
+    findings: list[dict[str, str]] = []
+    seen_tokens: set[str] = set()
+    for raw_ln in text.splitlines():
+        s = raw_ln.strip()
+        if not s or s.startswith("```"):
+            continue
+        clean_ln = re.sub(r"https?://\S+", " ", raw_ln)
+        if check_hardware_profiles:
+            for m_ex in _EXTRUSION_SHORTHAND_RE.finditer(clean_ln):
+                tok = m_ex.group(1)
+                if tok in seen_tokens:
+                    continue
+                pre = clean_ln[max(0, m_ex.start() - 32) : m_ex.start()]
+                post = clean_ln[m_ex.end() : min(len(clean_ln), m_ex.end() + 18)]
+                if _YEAR_OR_STD_PREFIX_RE.search(pre) or re.match(r"^\s*(?:[–-]\s*20\d{2}|s\b|px\b|p\b|hz\b|rpm\b|mm\b)", post, re.IGNORECASE):
+                    continue
+                win = clean_ln[max(0, m_ex.start() - 65) : min(len(clean_ln), m_ex.end() + 65)]
+                dim_str = _EXTRUSION_SHORTHAND_DIMS[tok]
+                dim_rx = re.compile(dim_str.replace("x", r"\s*[x×]\s*"), re.IGNORECASE)
+                if not (_EXTRUSION_NOUN_RE.search(win) and dim_rx.search(win)):
+                    seen_tokens.add(tok)
+                    findings.append({
+                        "code": "BARE_NUMERIC_SHORTHAND_NOUN_MISSING",
+                        "token": tok,
+                        "detail": (
+                            f"Bare profile shorthand `{tok}` has `0.0` non-numeric memory weight and omits explicit "
+                            f"cross-section/noun context; spell out `{dim_str} mm aluminum extrusion`."
+                        ),
+                    })
+            for m_fn in _FAN_SHORTHAND_RE.finditer(clean_ln):
+                tok = m_fn.group(1)
+                if tok in seen_tokens:
+                    continue
+                pre = clean_ln[max(0, m_fn.start() - 28) : m_fn.start()]
+                if _YEAR_OR_STD_PREFIX_RE.search(pre):
+                    continue
+                win = clean_ln[max(0, m_fn.start() - 65) : min(len(clean_ln), m_fn.end() + 65)]
+                if not _FAN_NOUN_RE.search(win):
+                    seen_tokens.add(tok)
+                    dim_str = _FAN_SHORTHAND_DIMS[tok]
+                    findings.append({
+                        "code": "BARE_NUMERIC_SHORTHAND_NOUN_MISSING",
+                        "token": tok,
+                        "detail": (
+                            f"Bare fan/blower shorthand `{tok}` has `0.0` non-numeric memory weight without an adjacent "
+                            f"semantic noun; spell out `{dim_str} mm radial blower / axial fan`."
+                        ),
+                    })
+            for m_bt in _BELT_SHORTHAND_RE.finditer(clean_ln):
+                tok = m_bt.group(1)
+                if tok.upper() in seen_tokens:
+                    continue
+                win = clean_ln[max(0, m_bt.start() - 65) : min(len(clean_ln), m_bt.end() + 65)]
+                if not _BELT_NOUN_RE.search(win):
+                    seen_tokens.add(tok.upper())
+                    findings.append({
+                        "code": "BARE_NUMERIC_SHORTHAND_NOUN_MISSING",
+                        "token": tok,
+                        "detail": (
+                            f"Digit-initial shorthand `{tok}` has `0.0` non-numeric memory weight without an adjacent "
+                            "semantic noun; include `toothed belt / pulley`."
+                        ),
+                    })
+        for m_oc in _OCTAL_SHORTHAND_RE.finditer(clean_ln):
+            tok = m_oc.group(1)
+            if tok in seen_tokens:
+                continue
+            win = clean_ln[max(0, m_oc.start() - 65) : min(len(clean_ln), m_oc.end() + 65)]
+            if not _OCTAL_NOUN_RE.search(win):
+                seen_tokens.add(tok)
+                findings.append({
+                    "code": "BARE_NUMERIC_SHORTHAND_NOUN_MISSING",
+                    "token": tok,
+                    "detail": (
+                        f"Octal shorthand `{tok}` has `0.0` non-numeric memory weight without an adjacent semantic noun; "
+                        f"include `read-only chmod permission ({tok})`."
+                    ),
+                })
+    return findings
+
+
 def add_project_lesson(
     memory_root: Path,
     project_name: str,
@@ -3235,6 +3393,10 @@ def add_project_lesson(
     except Exception:
         pass
     _resolve_preflight_receipts(memory_root, canonical_proj, verified_files or None)
+    shorthand_advisories = find_bare_numeric_shorthands(
+        f"{clean_sym}\n{clean_rc}\n{clean_gr}\n{must_keep}\n{retired_bloat}",
+        check_hardware_profiles=True,
+    )
 
     return {
         "status": "PASS",
@@ -3246,6 +3408,7 @@ def add_project_lesson(
         "invariant_updated": invariant_updated,
         "subsystem_updated": invariant_updated,
         "promotion_candidates": promotion_candidates,
+        "advisories": shorthand_advisories,
         "last_synced": timestamp,
     }
 
@@ -3470,6 +3633,10 @@ def add_project_playbook(
         sync_directory_trees(memory_root, entity_filter=ent_pb)
     except Exception:
         pass
+    pb_advisories = find_bare_numeric_shorthands(
+        f"{title}\n{clean_trig}\n{clean_steps}\n{clean_gate}",
+        check_hardware_profiles=True,
+    )
 
     return {
         "status": "PASS",
@@ -3478,6 +3645,7 @@ def add_project_playbook(
         "playbooks_file": str(pb_path),
         "playbook_id": pbid,
         "tier": tier_norm,
+        "advisories": pb_advisories,
         "last_synced": timestamp,
     }
 
@@ -4457,23 +4625,69 @@ _BM25_STOPWORDS = frozenset({
 _FILE_TOKEN_RE = re.compile(
     r"\b([A-Za-z0-9_.-]+\.(?:py|md|cfg|stl|step|stp|json|sh|ps1|svg|toml|yaml|yml))\b"
 )
+# Captures Voron/Alchemical alphabetic accent CAD parts (`[a]_*.stl`) + optional parent directory qualifier (`0` digits in prefix).
+_ACCENT_FILE_TOKEN_RE = re.compile(
+    r"(?:(?<=\s)|(?<=^)|(?<=[`(\"'/,]))(\[[A-Za-z]+\]_[A-Za-z0-9_.-]+\.(?:stl|step|stp)|[A-Za-z0-9_./-]+\.(?:py|md|cfg|stl|step|stp|json|sh|ps1|svg|toml|yaml|yml))\b"
+)
+
+_DECOMPOUND_MAP: dict[str, tuple[str, str]] = {
+    "cleanroom": ("clean", "room"),
+    "worktree": ("work", "tree"),
+    "heatset": ("heat", "set"),
+    "toolhead": ("tool", "head"),
+    "threadlocker": ("thread", "locker"),
+    "frontmatter": ("front", "matter"),
+    "canbus": ("can", "bus"),
+    "pinout": ("pin", "out"),
+    "hotend": ("hot", "end"),
+    "backtick": ("back", "tick"),
+    "subagent": ("sub", "agent"),
+    "allowlist": ("allow", "list"),
+    "whitelist": ("white", "list"),
+    "runbook": ("run", "book"),
+    "codebase": ("code", "base"),
+    "playbooks": ("play", "book"),
+    "playbook": ("play", "book"),
+    "fastpath": ("fast", "path"),
+    "teachme": ("teach", "me"),
+    "trigram": ("tri", "gram"),
+    "readonly": ("read", "only"),
+}
+
+_LOW_SPEC_GENERIC_TOKENS = frozenset({
+    "check", "mode", "config", "schema", "file", "files", "system", "data",
+    "test", "update", "rule", "rules", "code", "path", "state", "run", "pass",
+})
+_AMBIGUOUS_DOC_BNAMES = frozenset({
+    "skill.md", "readme.md", "bom.md", "assembly_guide.md", "print_settings.md", "hooks.json",
+})
 
 
 def _stem_token(w: str) -> str:
-    """Lightweight deterministic English/identifier stemmer for BM25 recall."""
+    """Lightweight deterministic non-numeric English/identifier stemmer unifying silent-e, -ied/-y, and -ation/-tion."""
     w = w.lower().strip("_-")
     if len(w) <= 3:
         return w
     if w.endswith("ies") and len(w) > 4:
-        return w[:-3] + "y"
-    if w.endswith("ing") and len(w) > 5:
-        return w[:-3]
-    if w.endswith("ed") and len(w) > 4:
-        return w[:-2]
-    if w.endswith("es") and len(w) > 4:
-        return w[:-2]
-    if w.endswith("s") and not w.endswith("ss") and len(w) > 4:
-        return w[:-1]
+        w = w[:-3] + "y"
+    elif w.endswith("ied") and len(w) > 4:
+        w = w[:-3] + "y"
+    elif w.endswith("ation") and len(w) > 6:
+        w = w[:-5] + "at"
+    elif w.endswith("tion") and len(w) > 5:
+        w = w[:-3]
+    elif w.endswith("ing") and len(w) > 5:
+        w = w[:-3]
+    elif w.endswith("ed") and len(w) > 4:
+        w = w[:-2]
+    elif w.endswith("es") and len(w) > 4 and not w.endswith(("ches", "shes", "xes", "zes", "ses")):
+        w = w[:-2]
+    elif w.endswith("s") and not w.endswith("ss") and len(w) > 4:
+        w = w[:-1]
+    if len(w) >= 5 and w.endswith("e") and not w.endswith(("ee", "ie", "ye", "oe")):
+        w = w[:-1]
+    if len(w) >= 5 and w.endswith("y") and w[-2] not in "aeiou":
+        w = w[:-1]
     return w
 
 
@@ -4485,7 +4699,8 @@ _BM25_UNIT_STOPWORDS = frozenset({
     "lpm", "tok", "tokens", "word", "words", "char", "chars", "line", "lines", "pct",
 })
 _BM25_ALL_STOPWORDS = _BM25_STOPWORDS | _BM25_UNIT_STOPWORDS
-_BM25_RAW_WORD_RE = re.compile(r"[A-Za-z0-9_%°.-]{2,}")
+_BM25_RAW_WORD_RE = re.compile(r"\[[A-Za-z]+\]_[A-Za-z0-9_.-]+|[A-Za-z0-9_%°.-]{2,}")
+_TRIGRAM_RAW_WORD_RE = re.compile(r"[A-Za-z0-9_%°.-]{3,}")
 _CAMEL_LOWER_UPPER_RE = re.compile(r"([a-z0-9])([A-Z])")
 _CAMEL_ACRONYM_RE = re.compile(r"([A-Z]+)([A-Z][a-z])")
 _NON_ALNUM_SPLIT_RE = re.compile(r"[^A-Za-z0-9]+")
@@ -4502,8 +4717,8 @@ _INLINE_TIER_STRIP_RE = re.compile(r"\s*\[(TIER[0-5])\]\s*")
 def _strip_numeric_and_extract_ids(text: str) -> tuple[list[str], str]:
     """
     Subject 2.1-B + N1 (`100%` Non-Numeric Semantic Recall):
-      1. Extracts intact `LL-*` / `ADR-*` IDs without shredding internal acronyms (`LL-PTC-05` -> `ll-ptc-05` ONLY).
-      2. Strips ISO dates (`2026-11-09`), bare numbers, digit-initial magnitudes (`115C`, `24V`, `10000`, `80%`),
+      1. Extracts intact `LL-*` / `PB-*` / `ADR-*` IDs without shredding internal acronyms (`LL-PTC-05` -> `ll-ptc-05` ONLY).
+      2. Strips ISO dates (`2026-11-09`), bare numbers, digit-initial magnitudes (`115C`, `24V`, `10000`, `2020`, `0444`, `2GT`, `3-gram`),
          and universal bare unit words (`mm`, `ohm`, `kpa`, `ms`) so coincidental unit/number overlap scores `0.0`.
       3. Preserves letter-initial hardware/pin/part designators (`PB11`, `PA1`, `TMC2209`, `M3`, `PC4`) and splits `CamelCase` / `snake_case`.
     """
@@ -4519,7 +4734,7 @@ def _strip_numeric_and_extract_ids(text: str) -> tuple[list[str], str]:
 
 
 def _tokenize_for_bm25(text: str) -> dict[str, int]:
-    """Extract non-numeric stemmed semantic tokens, CamelCase/snake_case sub-tokens, and intact LL-*/ADR-* IDs."""
+    """Extract strict non-numeric stemmed semantic tokens, bidirectional compound terms, and intact LL-*/PB-*/ADR-* IDs."""
     counts: dict[str, int] = {}
     intact_ids, scrubbed = _strip_numeric_and_extract_ids(text)
     for lid_tok in intact_ids:
@@ -4530,6 +4745,7 @@ def _tokenize_for_bm25(text: str) -> dict[str, int]:
         w_clean = raw_word.strip("._-")
         if not w_clean or len(w_clean) < 2:
             continue
+        # Strict Point-2 N1 gate: unconditional rejection of any digit-initial token or numeric magnitude
         if w_clean[0].isdigit() or _DIGIT_INITIAL_MAGNITUDE_RE.match(w_clean):
             continue
         camel_split = _CAMEL_LOWER_UPPER_RE.sub(r"\1 \2", w_clean)
@@ -4540,21 +4756,38 @@ def _tokenize_for_bm25(text: str) -> dict[str, int]:
             st_w = _stem_token(whole_alnum)
             if st_w and not st_w[0].isdigit() and st_w not in all_stops:
                 counts[st_w] = counts.get(st_w, 0) + 1
+            if whole_alnum in _DECOMPOUND_MAP:
+                for sub_p in _DECOMPOUND_MAP[whole_alnum]:
+                    sp_st = _stem_token(sub_p)
+                    counts[sp_st] = counts.get(sp_st, 0) + 1
         if len(parts) > 1:
+            joined = "".join(p for p in parts if not p[0].isdigit())
+            if joined in _DECOMPOUND_MAP:
+                j_st = _stem_token(joined)
+                counts[j_st] = counts.get(j_st, 0) + 1
             for part in parts:
                 if part[0].isdigit() or _DIGIT_INITIAL_MAGNITUDE_RE.match(part) or part in all_stops:
                     continue
                 pst = _stem_token(part)
                 if pst and not pst[0].isdigit() and pst not in all_stops:
                     counts[pst] = counts.get(pst, 0) + 1
+                if part in _DECOMPOUND_MAP:
+                    for sub_p in _DECOMPOUND_MAP[part]:
+                        sp_st = _stem_token(sub_p)
+                        counts[sp_st] = counts.get(sp_st, 0) + 1
+
+    words_seq = [w.lower() for w in re.findall(r"[A-Za-z]{2,}", scrubbed) if w.lower() not in all_stops]
+    for i in range(len(words_seq) - 1):
+        pair_fused = words_seq[i] + words_seq[i + 1]
+        if pair_fused in _DECOMPOUND_MAP:
+            pf_st = _stem_token(pair_fused)
+            counts[pf_st] = counts.get(pf_st, 0) + 1
     return counts
 
 
 def _char_ngrams(text: str, n: int = 3) -> dict[str, int]:
-    """Extract non-numeric character n-gram frequencies across semantic words and letter-initial designators (`N1`)."""
+    """Extract strict non-numeric character n-gram frequencies (rejecting digit-initial hyphenated tokens before splitting)."""
     intact_ids, scrubbed = _strip_numeric_and_extract_ids(text)
-    camel_expanded = _CAMEL_LOWER_UPPER_RE.sub(r"\1 \2", scrubbed)
-    clean = _NON_ALNUM_SPLIT_RE.sub(" ", camel_expanded).lower().strip()
     grams: dict[str, int] = {}
     all_stops = _BM25_ALL_STOPWORDS
     for lid_tok in intact_ids:
@@ -4562,16 +4795,36 @@ def _char_ngrams(text: str, n: int = 3) -> dict[str, int]:
         for i in range(max(1, len(padded_id) - n + 1)):
             g = padded_id[i : i + n]
             grams[g] = grams.get(g, 0) + 1
-    for word in clean.split():
-        if len(word) < 2 or word in all_stops:
+    for raw_w in _TRIGRAM_RAW_WORD_RE.findall(scrubbed):
+        wc = raw_w.strip("._-")
+        if not wc or wc[0].isdigit() or _DIGIT_INITIAL_MAGNITUDE_RE.match(wc):
             continue
-        if word[0].isdigit() or _DIGIT_INITIAL_MAGNITUDE_RE.match(word):
-            continue
-        padded = f"<{word}>"
-        for i in range(max(1, len(padded) - n + 1)):
-            g = padded[i : i + n]
-            grams[g] = grams.get(g, 0) + 1
+        camel_expanded = _CAMEL_LOWER_UPPER_RE.sub(r"\1 \2", wc)
+        for word in _NON_ALNUM_SPLIT_RE.sub(" ", camel_expanded).lower().split():
+            if len(word) < 2 or word[0].isdigit() or _DIGIT_INITIAL_MAGNITUDE_RE.match(word) or word in all_stops:
+                continue
+            padded = f"<{word}>"
+            for i in range(max(1, len(padded) - n + 1)):
+                g = padded[i : i + n]
+                grams[g] = grams.get(g, 0) + 1
     return grams
+
+
+def _extract_word_trigrams(text: str, unique_words: bool = True) -> list[list[str]]:
+    """Extract per-word 3-gram sets (serialized as sorted lists) with strict pre-split digit-initial rejection."""
+    _, scrubbed = _strip_numeric_and_extract_ids(text)
+    all_stops = _BM25_ALL_STOPWORDS
+    words_found: list[str] = []
+    for rw in _TRIGRAM_RAW_WORD_RE.findall(scrubbed):
+        wc = rw.strip("._-")
+        if not wc or wc[0].isdigit() or _DIGIT_INITIAL_MAGNITUDE_RE.match(wc):
+            continue
+        camel_expanded = _CAMEL_LOWER_UPPER_RE.sub(r"\1 \2", wc)
+        for sub_w in re.findall(r"[A-Za-z0-9]{3,}", camel_expanded.lower()):
+            if not sub_w[0].isdigit() and not _DIGIT_INITIAL_MAGNITUDE_RE.match(sub_w) and sub_w not in all_stops:
+                words_found.append(sub_w)
+    seq = sorted(set(words_found)) if unique_words else words_found
+    return [sorted({f"<{w}>"[i : i + 3] for i in range(len(w))}) for w in seq if len(w) >= 3]
 
 
 def _cosine_sim(vec_a: dict[str, int], vec_b: dict[str, int]) -> float:
@@ -4593,17 +4846,149 @@ def _cosine_sim(vec_a: dict[str, int], vec_b: dict[str, int]) -> float:
 
 
 def _extract_file_tokens(text: str) -> list[str]:
-    """Extract sorted unique script/doc/CAD basenames referenced in a text block."""
+    """Extract sorted unique script/doc/CAD basenames (including Voron/Alchemical `[a]_*.stl` accent parts)."""
     found: set[str] = set()
-    for m in _FILE_TOKEN_RE.finditer(text):
-        bname = os.path.basename(m.group(1).strip())
+    for m in _ACCENT_FILE_TOKEN_RE.finditer(text or ""):
+        bname = os.path.basename(m.group(1).strip().strip("./"))
         if bname:
             found.add(bname)
     return sorted(found)
 
 
-def _build_1line_capsule(sec: dict[str, Any], max_chars: int = 360) -> str:
-    """Build a Guardrail-First 1-Line Radar Capsule (`Symptom <= 75c -> Guardrail <= 280c` or `[PLAYBOOK] Trigger -> Procedure | Gate`, no date stamp — Profile B)."""
+def _extract_qualified_and_bare_files(text: str, self_proj: str = "") -> tuple[set[str], set[str]]:
+    """Extract `(parent/basename, basename)` lowercased sets while excluding self companion telemetry notes."""
+    p_low = (self_proj or "").lower()
+    self_ignore = {
+        f"{p_low}.md",
+        f"{p_low}_lessons_learned.md",
+        f"{p_low}_lessons_archive.md",
+        f"{p_low}_playbooks.md",
+        f"{p_low}_software.md",
+        f"{p_low}_hardware.md",
+    }
+    qual: set[str] = set()
+    bare: set[str] = set()
+    for m in _ACCENT_FILE_TOKEN_RE.finditer(text or ""):
+        raw = m.group(1).strip().strip("./")
+        bname = os.path.basename(raw)
+        if not bname or bname.lower() in self_ignore:
+            continue
+        if bname.endswith(("_Lessons_Learned.md", "_Lessons_Archive.md", "_Playbooks.md", "_memory_index.json", "_Decision_Router.md")):
+            continue
+        bare.add(bname.lower())
+        parts = [p for p in raw.replace("\\", "/").split("/") if p]
+        if len(parts) >= 2:
+            qual.add(f"{parts[-2].lower()}/{parts[-1].lower()}")
+    return qual, bare
+
+
+def _split_lesson_fields(
+    title_raw: str,
+    lid: str,
+    raw_body: str,
+    fallback_lines: list[str] | None = None,
+    max_hyd_chars: int | None = None,
+) -> dict[str, str]:
+    """Parse structured lesson/playbook fields (`title`, `symptom`, `root_cause`, `guardrail`, `hydrated_budgeted`)."""
+    title = _CAPSULE_TRAILING_DATE_RE.sub("", title_raw or "").strip()
+    raw_lines = (raw_body or "").splitlines()
+    if raw_lines and raw_lines[0].lstrip().startswith("###"):
+        body_lines = raw_lines[1:]
+    else:
+        body_lines = list(fallback_lines or raw_lines)
+
+    sym_parts: list[str] = []
+    rc_parts: list[str] = []
+    gr_parts: list[str] = []
+    cur_zone: str | None = None
+    for ln in body_lines:
+        s = ln.strip()
+        if not s or s == "---":
+            continue
+        low = s.lower()
+        is_top_bullet = (not ln.startswith("  ")) and s.startswith("- ")
+        if is_top_bullet and any(k in low for k in ("symptom", "trigger / task pattern", "trap:")):
+            cur_zone = "sym"
+            c = _MD_LINK_UNWRAP_RE.sub(r"\1", _BOLD_BULLET_PREFIX_RE.sub("", s)).strip()
+            if c:
+                sym_parts.append(c)
+        elif is_top_bullet and any(k in low for k in ("root cause", "ordered execution procedure", "why:")):
+            cur_zone = "rc"
+            c = _MD_LINK_UNWRAP_RE.sub(r"\1", _BOLD_BULLET_PREFIX_RE.sub("", s)).strip()
+            if c:
+                rc_parts.append(c)
+        elif is_top_bullet and any(k in low for k in ("guardrail", "verified resolution", "hardened solution", "verification gate", "canonical owner", "fix:")):
+            cur_zone = "gr"
+            c = _MD_LINK_UNWRAP_RE.sub(r"\1", _BOLD_BULLET_PREFIX_RE.sub("", s)).strip()
+            if c:
+                gr_parts.append(c)
+        else:
+            c_sub = _MD_LINK_UNWRAP_RE.sub(r"\1", s).strip()
+            if cur_zone == "sym":
+                sym_parts.append(c_sub)
+            elif cur_zone == "rc":
+                rc_parts.append(c_sub)
+            elif cur_zone == "gr":
+                gr_parts.append(c_sub)
+
+    sym = " ".join(sym_parts).strip() or title
+    rc = " ".join(rc_parts).strip()
+    gr = " ".join(gr_parts).strip()
+    if not gr and body_lines:
+        gr = _MD_LINK_UNWRAP_RE.sub(r"\1", body_lines[-1].strip())
+
+    max_hyd = int(max_hyd_chars if max_hyd_chars is not None else MEMORY_SCORING_CONFIG.get("s6_hydrate_max_chars", 1350))
+    full_md = (raw_body or "").strip()
+    if full_md and len(full_md) <= max_hyd:
+        hydrated_budgeted = full_md
+    else:
+        hdr_line = raw_lines[0].strip() if raw_lines else f"### `{lid}` — {title}"
+        s_b = _truncate_markdown_safe(sym, 340)
+        r_b = _truncate_markdown_safe(rc, 380)
+        g_b = _truncate_markdown_safe(gr, 520)
+        hydrated_budgeted = (
+            f"{hdr_line}\n"
+            f"      - **Symptom / Trap:** {s_b}\n"
+            + (f"      - **Root Cause:** {r_b}\n" if r_b else "")
+            + f"      - **Guardrail:** {g_b}"
+        )
+    return {
+        "title": title,
+        "symptom": sym,
+        "root_cause": rc,
+        "guardrail": gr,
+        "hydrated_budgeted": hydrated_budgeted,
+    }
+
+
+def _build_dynamic_evidence_snippet(fields: dict[str, str], missing_q_stems: list[str], max_chars: int = 155) -> str:
+    """S2: Extract a compact window around the highest-IDF query stem missing from the base capsule."""
+    if not missing_q_stems:
+        return ""
+    search_pool = f"{fields.get('root_cause', '')} | {fields.get('symptom', '')} | {fields.get('guardrail', '')}"
+    words = search_pool.split()
+    if not words:
+        return ""
+    best_idx = -1
+    for target_stem in missing_q_stems:
+        for idx, raw_w in enumerate(words):
+            if target_stem in _tokenize_for_bm25(raw_w):
+                best_idx = idx
+                break
+        if best_idx >= 0:
+            break
+    if best_idx < 0:
+        return ""
+    start_w = max(0, best_idx - 7)
+    end_w = min(len(words), best_idx + 14)
+    snippet = " ".join(words[start_w:end_w])
+    prefix = "..." if start_w > 0 else ""
+    return _truncate_markdown_safe(prefix + snippet, max_chars)
+
+
+def _build_1line_capsule(sec: dict[str, Any], max_chars: int | None = None) -> str:
+    """Build a Guardrail-First 1-Line Radar Capsule (`Symptom <= 110c -> Guardrail <= 340c` or `[PLAYBOOK] Trigger -> Procedure | Gate`)."""
+    eff_max = int(max_chars if max_chars is not None else MEMORY_SCORING_CONFIG.get("capsule_max_chars", 460))
     raw_title = _CAPSULE_TRAILING_DATE_RE.sub("", sec.get("title", "")).strip()
     title = _WHITESPACE_RUN_RE.sub(" ", raw_title).strip()
     is_pb = str(sec.get("id", "")).upper().startswith("PB-")
@@ -4644,7 +5029,7 @@ def _build_1line_capsule(sec: dict[str, Any], max_chars: int = 360) -> str:
         sym_short = f"[PLAYBOOK] {sym_short}"
     gr_short = _truncate_markdown_safe(guardrail_snippet, int(MEMORY_SCORING_CONFIG["capsule_guardrail_chars"]))
     combined = f"{sym_short} -> {gr_short}" if (sym_short and gr_short) else (gr_short or sym_short)
-    return _truncate_markdown_safe(combined, max_chars)
+    return _truncate_markdown_safe(combined, eff_max)
 
 
 def _load_hit_telemetry(memory_root: Path) -> dict[str, Any]:
@@ -4751,6 +5136,7 @@ def _parse_lessons_with_line_spans(
     exclude_self_basenames: set[str] | None = None,
     include_vectors: bool = True,
     preloaded_text: str | None = None,
+    retain_body_lines: bool = False,
 ) -> list[dict[str, Any]]:
     """Parse all `### LL-xxx` / `### 1.x` sections in `file_path` with exact `#Lstart-Lend` line numbers."""
     if preloaded_text is None:
@@ -4838,8 +5224,8 @@ def _parse_lessons_with_line_spans(
         else:
             tf_dict = {}
             ng_dict = {}
-            cap_1line = ""
-        out.append({
+            cap_1line = _build_1line_capsule(item) if item["tier"] == "TIER0" else ""
+        rec_out: dict[str, Any] = {
             "id": item["id"],
             "tier": item["tier"],
             "location": item["location"],
@@ -4852,8 +5238,109 @@ def _parse_lessons_with_line_spans(
             "touched_files": filtered_tfiles,
             "bm25_tf": tf_dict,
             "char_ngrams": ng_dict,
-        })
+        }
+        if retain_body_lines:
+            rec_out["_body_lines"] = list(item["body_lines"])
+        out.append(rec_out)
     return out
+
+
+def _compute_project_scoring_vectors(
+    proj_name: str,
+    invariants_list: list[dict[str, Any]],
+    lessons_with_body: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """
+    Single shared vector builder (`S4 BM25F` + `TIER1 -> governing_lls` coupling + `dw_tris`) used by both
+    `build_memory_index()` and `_hydrate_entity_vectors_from_markdown()` so warm `.cache/` and cold hydration
+    always produce bit-for-bit identical scores while keeping `Directory/<Entity>_memory_index.json` slim.
+    """
+    gov_ll_to_sub_tf: dict[str, dict[str, int]] = {}
+    invariant_bm25_tf: list[dict[str, int]] = []
+    invariant_sub_tf: list[dict[str, int]] = []
+    for inv in invariants_list:
+        sub_name = str(inv.get("subsystem", ""))
+        gov_ids = list(inv.get("governing_lls", []))
+        gov_str = " ".join(gov_ids)
+        row_txt = f"{sub_name} {inv.get('must_keep', '')} {inv.get('retired_bloat', '')} {gov_str}"
+        itf = inv.get("bm25_tf") or _tokenize_for_bm25(row_txt)
+        stf = _tokenize_for_bm25(sub_name)
+        inv["bm25_tf"] = itf
+        inv["sub_tf"] = stf
+        invariant_bm25_tf.append(itf)
+        invariant_sub_tf.append(stf)
+        for gid in gov_ids:
+            m_tf = gov_ll_to_sub_tf.setdefault(gid, {})
+            for kt, vt in stf.items():
+                m_tf[kt] = m_tf.get(kt, 0) + vt
+
+    proj_doc_freq: dict[str, int] = {}
+    proj_doc_len = 0
+    proj_bm25f_len = 0.0
+    lesson_vectors: dict[str, dict[str, Any]] = {}
+    fallback_vectors: dict[str, dict[str, Any]] = {}
+
+    for l_entry in lessons_with_body:
+        lid = str(l_entry.get("id", ""))
+        title_s = str(l_entry.get("title", ""))
+        b_lines = l_entry.get("_body_lines", [])
+        raw_body = title_s + ("\n" + "\n".join(b_lines) if b_lines else "")
+        id_and_text = f"{lid} {raw_body}"
+        tf_map = l_entry.get("bm25_tf") or _tokenize_for_bm25(id_and_text)
+        ng_map = l_entry.get("char_ngrams") or _char_ngrams(id_and_text)
+        fq_fc, fb_fc = _extract_qualified_and_bare_files(raw_body, proj_name)
+        for tfile in l_entry.get("touched_files", []):
+            tb = os.path.basename(tfile).lower()
+            if tb:
+                fb_fc.add(tb)
+        fields = _split_lesson_fields(title_s, lid, raw_body, b_lines)
+
+        z_head = _tokenize_for_bm25(f"{lid} {fields['title']} {' '.join(sorted(fb_fc))}")
+        for sk, sv in gov_ll_to_sub_tf.get(lid, {}).items():
+            z_head[sk] = z_head.get(sk, 0) + sv
+        z_sg = _tokenize_for_bm25(f"{fields['symptom']} {fields['guardrail']}")
+        z_rc = _tokenize_for_bm25(fields["root_cause"])
+        bm25f_tf: dict[str, float] = {}
+        for k, v in z_head.items():
+            bm25f_tf[k] = round(bm25f_tf.get(k, 0.0) + 2.5 * v, 3)
+        for k, v in z_sg.items():
+            bm25f_tf[k] = round(bm25f_tf.get(k, 0.0) + 1.5 * v, 3)
+        for k, v in z_rc.items():
+            bm25f_tf[k] = round(bm25f_tf.get(k, 0.0) + 1.0 * v, 3)
+        for k, v in tf_map.items():
+            if k not in bm25f_tf:
+                bm25f_tf[k] = round(0.8 * v, 3)
+
+        dw_tris = _extract_word_trigrams(raw_body, unique_words=True)
+        proj_doc_len += sum(tf_map.values())
+        proj_bm25f_len += sum(bm25f_tf.values())
+        for tok in tf_map.keys():
+            proj_doc_freq[tok] = proj_doc_freq.get(tok, 0) + 1
+
+        vec_rec = {
+            "bm25_tf": tf_map,
+            "bm25f_tf": bm25f_tf,
+            "char_ngrams": ng_map,
+            "dw_tris": dw_tris,
+            "fq_fc": sorted(fq_fc),
+            "fb_fc": sorted(fb_fc),
+        }
+        vkey = f"{l_entry.get('location')}:{lid}:{l_entry.get('start_line')}"
+        fkey = f"{l_entry.get('location')}:{lid}"
+        lesson_vectors[vkey] = vec_rec
+        fallback_vectors[fkey] = vec_rec
+
+    n_docs = len(lessons_with_body)
+    return {
+        "proj_doc_freq": proj_doc_freq,
+        "proj_doc_len": proj_doc_len,
+        "proj_avg_doc_len": round((proj_doc_len / n_docs) if n_docs else 1.0, 2),
+        "proj_avg_bm25f_len": round((proj_bm25f_len / n_docs) if n_docs else 80.0, 2),
+        "invariant_bm25_tf": invariant_bm25_tf,
+        "invariant_sub_tf": invariant_sub_tf,
+        "lesson_vectors": lesson_vectors,
+        "fallback_vectors": fallback_vectors,
+    }
 
 
 def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> dict[str, Any]:
@@ -4974,6 +5461,7 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                             "governing_lls": sorted(_extract_invariant_covered_ll_ids(gov_val)),
                             "touched_files": _extract_file_tokens(row_txt),
                             "bm25_tf": _tokenize_for_bm25(row_txt),
+                            "sub_tf": _tokenize_for_bm25(sub_name),
                         })
 
             _, mounted_repo_dir, _, _ = resolve_project_repo_state(memory_root, proj)
@@ -4982,6 +5470,8 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                 f"{proj}_Lessons_Learned.md",
                 f"{proj}_Lessons_Archive.md",
                 f"{proj}_Playbooks.md",
+                f"{proj}_Software.md",
+                f"{proj}_Hardware.md",
             }
             valid_repo_bnames: set[str] | None = None
             if mounted_repo_dir is not None and mounted_repo_dir.is_dir():
@@ -5003,6 +5493,7 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                 valid_file_basenames=valid_repo_bnames,
                 exclude_self_basenames=self_hub_names,
                 preloaded_text=mfile_texts.get(ll_path),
+                retain_body_lines=True,
             )
             lessons_arch = _parse_lessons_with_line_spans(
                 arch_path,
@@ -5012,6 +5503,7 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                 valid_file_basenames=valid_repo_bnames,
                 exclude_self_basenames=self_hub_names,
                 preloaded_text=mfile_texts.get(arch_path),
+                retain_body_lines=True,
             )
             lessons_pb = _parse_lessons_with_line_spans(
                 pb_path,
@@ -5021,49 +5513,40 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                 valid_file_basenames=valid_repo_bnames,
                 exclude_self_basenames=self_hub_names,
                 preloaded_text=mfile_texts.get(pb_path),
+                retain_body_lines=True,
             )
             all_lessons = lessons_main + lessons_arch + lessons_pb
+            computed_vecs = _compute_project_scoring_vectors(proj, invariants_list, all_lessons)
+            proj_doc_freq = computed_vecs["proj_doc_freq"]
+            proj_doc_len = int(computed_vecs["proj_doc_len"])
+            total_doc_len += proj_doc_len
+            total_docs += len(all_lessons)
+            for tok, df_c in proj_doc_freq.items():
+                doc_freq[tok] = doc_freq.get(tok, 0) + df_c
 
-            proj_doc_freq: dict[str, int] = {}
-            proj_doc_len = 0
-            slim_lessons: list[dict[str, Any]] = []
-            lesson_vectors: dict[str, dict[str, Any]] = {}
-            for l_entry in all_lessons:
-                tf_map = l_entry["bm25_tf"]
-                d_len = sum(tf_map.values())
-                proj_doc_len += d_len
-                total_doc_len += d_len
-                total_docs += 1
-                for tok in tf_map.keys():
-                    doc_freq[tok] = doc_freq.get(tok, 0) + 1
-                    proj_doc_freq[tok] = proj_doc_freq.get(tok, 0) + 1
-                vkey = f"{l_entry['location']}:{l_entry['id']}:{l_entry['start_line']}"
-                lesson_vectors[vkey] = {
-                    "bm25_tf": tf_map,
-                    "char_ngrams": l_entry["char_ngrams"],
-                }
-                slim_lessons.append({
-                    k: v for k, v in l_entry.items() if k not in ("bm25_tf", "char_ngrams")
-                })
-
+            slim_lessons = [
+                {k: v for k, v in l_entry.items() if k not in ("bm25_tf", "char_ngrams", "_body_lines")}
+                for l_entry in all_lessons
+            ]
             slim_invariants = [
-                {k: v for k, v in inv.items() if k != "bm25_tf"}
+                {k: v for k, v in inv.items() if k not in ("bm25_tf", "sub_tf")}
                 for inv in invariants_list
             ]
-            invariant_bm25_tf = [inv["bm25_tf"] for inv in invariants_list]
 
             projects_payload[proj] = {
                 "project": proj,
                 "entity": ent,
                 "compartment": p_comp,
                 "proj_total_docs": len(all_lessons),
-                "proj_avg_doc_len": round((proj_doc_len / len(all_lessons)) if all_lessons else 1.0, 2),
+                "proj_avg_doc_len": computed_vecs["proj_avg_doc_len"],
                 "invariants": slim_invariants,
                 "lessons": slim_lessons,
                 "_vectors": {
                     "proj_doc_freq": proj_doc_freq,
-                    "invariant_bm25_tf": invariant_bm25_tf,
-                    "lesson_vectors": lesson_vectors,
+                    "proj_avg_bm25f_len": computed_vecs["proj_avg_bm25f_len"],
+                    "invariant_bm25_tf": computed_vecs["invariant_bm25_tf"],
+                    "invariant_sub_tf": computed_vecs["invariant_sub_tf"],
+                    "lesson_vectors": computed_vecs["lesson_vectors"],
                 },
             }
 
@@ -5075,7 +5558,7 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
             slim_projects_payload[p_k] = pv_copy
 
         vectors_digest = hashlib.sha256(
-            json.dumps({"v": "1.1", "sources": source_sha256_map}, sort_keys=True).encode("utf-8")
+            json.dumps({"v": "1.2", "sources": source_sha256_map}, sort_keys=True).encode("utf-8")
         ).hexdigest()[:16]
         vectors_cache_rel = f".cache/{ent_safe}_scoring_vectors.json"
         avg_doc_len = (total_doc_len / total_docs) if total_docs > 0 else 1.0
@@ -5114,7 +5597,7 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
         written_indexes.append(str(idx_json_path))
 
         vectors_obj = {
-            "schema_version": "1.1",
+            "schema_version": "1.2",
             "entity": ent,
             "vectors_digest": vectors_digest,
             "doc_freq": doc_freq,
@@ -5259,9 +5742,10 @@ def check_manual_memory_edits(
                     structural_impacts.append(
                         f"`{mfile.name}` contains hand-edited section(s) missing explicit `[TIER0..5]` gravity badges: {', '.join(untagged)}."
                     )
-                if mfile == ll_path and len(live_secs) > 10:
+                max_ll_secs_m = int(MEMORY_SCORING_CONFIG.get("lessons_active_max_sections", 12))
+                if mfile == ll_path and len(live_secs) > max_ll_secs_m:
                     structural_impacts.append(
-                        f"`{mfile.name}` has `{len(live_secs)}` active full-context sections (`> 10` ceiling)."
+                        f"`{mfile.name}` has `{len(live_secs)}` active full-context sections (`> {max_ll_secs_m}` ceiling)."
                     )
             structural_impacts.append(
                 f"`{rel_p}` was modified outside `sync_memory.py` (`line_delta={line_delta:+d}`, `section_delta={sec_delta:+d}`); "
@@ -5478,12 +5962,20 @@ def _hydrate_entity_vectors_from_markdown(
     idx_data: dict[str, Any],
 ) -> dict[str, Any]:
     """
-    Transparently rebuild BM25 & 3-gram scoring vectors in-memory from Markdown dossiers
+    Transparently rebuild BM25F, word-trigram, and 3-gram scoring vectors in-memory from Markdown dossiers
     when `.cache/<Entity_Safe>_scoring_vectors.json` is absent, stale, or on an EROFS mount.
     """
     ent_safe = sanitize_entity_filename(ent)
     doc_freq: dict[str, int] = {}
     vectors_projects_payload: dict[str, Any] = {}
+
+    base_shared_bnames: set[str] = set()
+    for shared_root in (HOMUNCULUS_ROOT, memory_root):
+        if shared_root.is_dir():
+            for _rw, dw, fw in os.walk(shared_root):
+                dw[:] = [d for d in dw if d not in IGNORED_TREE_DIRS]
+                base_shared_bnames.update(fw)
+    repo_bnames_cache: dict[str, set[str]] = {}
 
     for proj_name, p_data in idx_data.get("projects", {}).items():
         proj_dir = memory_root / "Projects" / proj_name
@@ -5491,24 +5983,66 @@ def _hydrate_entity_vectors_from_markdown(
         arch_path = proj_dir / "Archive" / f"{proj_name}_Lessons_Archive.md"
         pb_path = proj_dir / f"{proj_name}_Playbooks.md"
 
+        _, mounted_repo_dir, _, _ = resolve_project_repo_state(memory_root, proj_name)
+        self_hub_names = {
+            f"{proj_name}.md",
+            f"{proj_name}_Lessons_Learned.md",
+            f"{proj_name}_Lessons_Archive.md",
+            f"{proj_name}_Playbooks.md",
+            f"{proj_name}_Software.md",
+            f"{proj_name}_Hardware.md",
+        }
+        valid_repo_bnames: set[str] | None = None
+        if mounted_repo_dir is not None and mounted_repo_dir.is_dir():
+            r_key = str(mounted_repo_dir.resolve())
+            repo_only = repo_bnames_cache.get(r_key)
+            if repo_only is None:
+                repo_only = set()
+                for _rw, dw, fw in os.walk(mounted_repo_dir):
+                    dw[:] = [d for d in dw if d not in IGNORED_TREE_DIRS]
+                    repo_only.update(fw)
+                repo_bnames_cache[r_key] = repo_only
+            valid_repo_bnames = base_shared_bnames | repo_only
+
         parsed_all = (
-            _parse_lessons_with_line_spans(ll_path, memory_root, default_tier="TIER2", location_label="main")
-            + _parse_lessons_with_line_spans(arch_path, memory_root, default_tier="TIER3", location_label="archive")
-            + _parse_lessons_with_line_spans(pb_path, memory_root, default_tier="TIER2", location_label="playbooks")
+            _parse_lessons_with_line_spans(
+                ll_path,
+                memory_root,
+                default_tier="TIER2",
+                location_label="main",
+                valid_file_basenames=valid_repo_bnames,
+                exclude_self_basenames=self_hub_names,
+                retain_body_lines=True,
+            )
+            + _parse_lessons_with_line_spans(
+                arch_path,
+                memory_root,
+                default_tier="TIER3",
+                location_label="archive",
+                valid_file_basenames=valid_repo_bnames,
+                exclude_self_basenames=self_hub_names,
+                retain_body_lines=True,
+            )
+            + _parse_lessons_with_line_spans(
+                pb_path,
+                memory_root,
+                default_tier="TIER2",
+                location_label="playbooks",
+                valid_file_basenames=valid_repo_bnames,
+                exclude_self_basenames=self_hub_names,
+                retain_body_lines=True,
+            )
         )
-        exact_map: dict[str, dict[str, Any]] = {}
-        fallback_map: dict[str, dict[str, Any]] = {}
-        proj_doc_freq: dict[str, int] = {}
-        for p_entry in parsed_all:
-            tf_map = p_entry["bm25_tf"]
-            for tok in tf_map.keys():
-                doc_freq[tok] = doc_freq.get(tok, 0) + 1
-                proj_doc_freq[tok] = proj_doc_freq.get(tok, 0) + 1
-            vec_pair = {"bm25_tf": tf_map, "char_ngrams": p_entry["char_ngrams"]}
-            exact_map[f"{p_entry['location']}:{p_entry['id']}:{p_entry['start_line']}"] = vec_pair
-            fallback_map[f"{p_entry['location']}:{p_entry['id']}"] = vec_pair
+        invariants_ref = p_data.get("invariants", [])
+        computed_vecs = _compute_project_scoring_vectors(proj_name, invariants_ref, parsed_all)
+        proj_doc_freq = computed_vecs["proj_doc_freq"]
+        for tok, df_c in proj_doc_freq.items():
+            doc_freq[tok] = doc_freq.get(tok, 0) + df_c
 
         p_data["proj_doc_freq"] = proj_doc_freq
+        p_data["proj_avg_bm25f_len"] = computed_vecs["proj_avg_bm25f_len"]
+        exact_map = computed_vecs["lesson_vectors"]
+        fallback_map = computed_vecs["fallback_vectors"]
         lesson_vectors_out: dict[str, dict[str, Any]] = {}
         for l_item in p_data.get("lessons", []):
             vkey = f"{l_item.get('location')}:{l_item.get('id')}:{l_item.get('start_line')}"
@@ -5516,22 +6050,34 @@ def _hydrate_entity_vectors_from_markdown(
             vec = exact_map.get(vkey) or fallback_map.get(fkey)
             if vec is None:
                 synth_txt = f"{l_item.get('id', '')} {l_item.get('title', '')} {l_item.get('capsule_1line', '')}"
-                vec = {"bm25_tf": _tokenize_for_bm25(synth_txt), "char_ngrams": _char_ngrams(synth_txt)}
+                tf_s = _tokenize_for_bm25(synth_txt)
+                vec = {
+                    "bm25_tf": tf_s,
+                    "bm25f_tf": {k: float(v) for k, v in tf_s.items()},
+                    "char_ngrams": _char_ngrams(synth_txt),
+                    "dw_tris": _extract_word_trigrams(synth_txt, unique_words=True),
+                    "fq_fc": [],
+                    "fb_fc": list(l_item.get("touched_files", [])),
+                }
             l_item["bm25_tf"] = vec["bm25_tf"]
+            l_item["bm25f_tf"] = vec.get("bm25f_tf") or vec["bm25_tf"]
             l_item["char_ngrams"] = vec["char_ngrams"]
+            l_item["dw_tris"] = vec.get("dw_tris", [])
+            l_item["fq_fc"] = vec.get("fq_fc", [])
+            l_item["fb_fc"] = vec.get("fb_fc", list(l_item.get("touched_files", [])))
             lesson_vectors_out[vkey] = vec
 
-        inv_tfs: list[dict[str, int]] = []
-        for inv in p_data.get("invariants", []):
-            gov_str = " ".join(inv.get("governing_lls", []))
-            row_txt = f"{inv.get('subsystem', '')} {inv.get('must_keep', '')} {inv.get('retired_bloat', '')} {gov_str}"
-            itf = _tokenize_for_bm25(row_txt)
-            inv["bm25_tf"] = itf
-            inv_tfs.append(itf)
+        inv_tfs = computed_vecs["invariant_bm25_tf"]
+        inv_subs = computed_vecs["invariant_sub_tf"]
+        for i_idx, inv in enumerate(invariants_ref):
+            inv["bm25_tf"] = inv_tfs[i_idx] if i_idx < len(inv_tfs) else _tokenize_for_bm25(str(inv.get("subsystem", "")))
+            inv["sub_tf"] = inv_subs[i_idx] if i_idx < len(inv_subs) else _tokenize_for_bm25(str(inv.get("subsystem", "")))
 
         vectors_projects_payload[proj_name] = {
             "proj_doc_freq": proj_doc_freq,
+            "proj_avg_bm25f_len": computed_vecs["proj_avg_bm25f_len"],
             "invariant_bm25_tf": inv_tfs,
+            "invariant_sub_tf": inv_subs,
             "lesson_vectors": lesson_vectors_out,
         }
 
@@ -5540,7 +6086,7 @@ def _hydrate_entity_vectors_from_markdown(
     if vectors_digest:
         vec_cache_path = memory_root / ".cache" / f"{ent_safe}_scoring_vectors.json"
         vectors_obj = {
-            "schema_version": "1.1",
+            "schema_version": "1.2",
             "entity": ent,
             "vectors_digest": vectors_digest,
             "doc_freq": doc_freq,
@@ -5557,7 +6103,7 @@ def _hydrate_entity_vectors_from_markdown(
 
 
 def _load_entity_index_with_vectors(memory_root: Path, ent: str) -> dict[str, Any]:
-    """Load slim `Directory/<Entity_Safe>_memory_index.json` and attach `.cache/` scoring vectors."""
+    """Load slim `Directory/<Entity_Safe>_memory_index.json` and attach `.cache/` `v1.2` scoring vectors."""
     ent_safe = sanitize_entity_filename(ent)
     idx_path = memory_root / "Directory" / f"{ent_safe}_memory_index.json"
     if not idx_path.is_file():
@@ -5577,25 +6123,37 @@ def _load_entity_index_with_vectors(memory_root: Path, ent: str) -> dict[str, An
     if vec_cache_path.is_file() and expected_digest:
         try:
             vec_obj = json.loads(vec_cache_path.read_text(encoding="utf-8"))
-            if vec_obj.get("vectors_digest") == expected_digest:
+            if vec_obj.get("schema_version") == "1.2" and vec_obj.get("vectors_digest") == expected_digest:
                 idx_data["doc_freq"] = vec_obj.get("doc_freq", {})
                 v_projs = vec_obj.get("projects", {})
                 for p_name, p_data in idx_data.get("projects", {}).items():
                     pv = v_projs.get(p_name, {})
                     p_data["proj_doc_freq"] = pv.get("proj_doc_freq", {})
+                    p_data["proj_avg_bm25f_len"] = pv.get("proj_avg_bm25f_len", p_data.get("proj_avg_doc_len", 80.0))
                     inv_tfs = pv.get("invariant_bm25_tf", [])
+                    inv_subs = pv.get("invariant_sub_tf", [])
                     for i_idx, inv in enumerate(p_data.get("invariants", [])):
                         if i_idx < len(inv_tfs):
                             inv["bm25_tf"] = inv_tfs[i_idx]
                         else:
                             row_txt = f"{inv.get('subsystem', '')} {inv.get('must_keep', '')} {inv.get('retired_bloat', '')}"
                             inv["bm25_tf"] = _tokenize_for_bm25(row_txt)
+                        if i_idx < len(inv_subs):
+                            inv["sub_tf"] = inv_subs[i_idx]
+                        else:
+                            inv["sub_tf"] = _tokenize_for_bm25(str(inv.get("subsystem", "")))
                     l_vecs = pv.get("lesson_vectors", {})
                     for l_item in p_data.get("lessons", []):
                         vkey = f"{l_item.get('location')}:{l_item.get('id')}:{l_item.get('start_line')}"
-                        lv = l_vecs.get(vkey, {})
+                        lv = l_vecs.get(vkey)
+                        if lv is None:
+                            raise KeyError(vkey)
                         l_item["bm25_tf"] = lv.get("bm25_tf", {})
+                        l_item["bm25f_tf"] = lv.get("bm25f_tf") or lv.get("bm25_tf", {})
                         l_item["char_ngrams"] = lv.get("char_ngrams", {})
+                        l_item["dw_tris"] = lv.get("dw_tris", [])
+                        l_item["fq_fc"] = lv.get("fq_fc", [])
+                        l_item["fb_fc"] = lv.get("fb_fc", list(l_item.get("touched_files", [])))
                 return idx_data
         except Exception:
             pass
@@ -5603,22 +6161,106 @@ def _load_entity_index_with_vectors(memory_root: Path, ent: str) -> dict[str, An
     return _hydrate_entity_vectors_from_markdown(memory_root, ent, idx_data)
 
 
+def _load_lesson_fields_on_demand(
+    memory_root: Path,
+    l_item: dict[str, Any],
+    max_hyd_chars: int = 1350,
+) -> dict[str, str]:
+    """
+    On-demand slice reader for `S6_Budgeted` & `S2` evidence snippets:
+    Reads strictly `src_lines[start_line - 1 : end_line]` (`<= 30` lines) from `<memory_root>/<file>`
+    without keeping full-body prose in `Directory/<Entity>_memory_index.json`.
+    """
+    rel_f = str(l_item.get("file", "")).strip()
+    s_ln = int(l_item.get("start_line", 0) or 0)
+    e_ln = int(l_item.get("end_line", 0) or 0)
+    if rel_f and s_ln >= 1 and e_ln >= s_ln:
+        src_p = memory_root / rel_f
+        if src_p.is_file():
+            try:
+                raw_lines = src_p.read_text(encoding="utf-8", errors="ignore").splitlines()
+                slice_lines = raw_lines[s_ln - 1 : e_ln]
+                return _split_lesson_fields(
+                    str(l_item.get("title", "")),
+                    str(l_item.get("id", "")),
+                    "\n".join(slice_lines),
+                    slice_lines[1:] if slice_lines else [],
+                    max_hyd_chars=max_hyd_chars,
+                )
+            except OSError:
+                pass
+    cap_fb = str(l_item.get("capsule_1line", ""))
+    return {
+        "title": str(l_item.get("title", "")),
+        "symptom": "",
+        "root_cause": "",
+        "guardrail": cap_fb,
+        "hydrated_budgeted": _truncate_markdown_safe(cap_fb, max_hyd_chars),
+    }
+
+
+def _select_mmr_candidates(cands: list[dict[str, Any]], k: int) -> list[dict[str, Any]]:
+    """`S5` Submodular Query-Facet & Multi-File Maximal Marginal Relevance (`MMR`) selector."""
+    if len(cands) <= 1 or k <= 1:
+        return cands[:k]
+    selected = [cands[0]]
+    covered_toks = set(cands[0].get("matched_q_terms") or ())
+    covered_files = {x.lower() for x in (cands[0].get("_matched_files") or ())} - _AMBIGUOUS_DOC_BNAMES
+    remaining = list(cands[1:])
+    r1_ref = max(0.01, float(cands[0]["score"]))
+    while remaining and len(selected) < k:
+        best_idx = 0
+        best_mmr = -1e9
+        for idx, cand in enumerate(remaining):
+            if cand.get("exact_id_match"):
+                best_idx = idx
+                break
+            q_idfs_c = cand.get("_q_idfs") or {}
+            tot_q_idf_c = max(0.01, float(cand.get("_tot_q_idf") or 1.0))
+            new_tok_idf = sum(float(q_idfs_c.get(t, 0.0)) for t in (cand.get("matched_q_terms") or ()) if t not in covered_toks)
+            new_tok_ratio = new_tok_idf / tot_q_idf_c
+            cand_mfiles = {x.lower() for x in (cand.get("_matched_files") or ())} - _AMBIGUOUS_DOC_BNAMES
+            new_file_bonus = 0.16 if (cand_mfiles - covered_files) else 0.0
+            max_jacc = 0.0
+            c_tf = set((cand.get("_tf_keys") or ()))
+            for sel in selected:
+                s_tf = set((sel.get("_tf_keys") or ()))
+                union_n = len(c_tf | s_tf)
+                if union_n:
+                    jacc = len(c_tf & s_tf) / union_n
+                    if jacc > max_jacc:
+                        max_jacc = jacc
+            mmr = (float(cand["score"]) / r1_ref) + (0.28 * new_tok_ratio) + new_file_bonus - (0.12 * max_jacc)
+            if mmr > best_mmr:
+                best_mmr = mmr
+                best_idx = idx
+        chosen = remaining.pop(best_idx)
+        selected.append(chosen)
+        covered_toks.update(chosen.get("matched_q_terms") or ())
+        covered_files.update({x.lower() for x in (chosen.get("_matched_files") or ())} - _AMBIGUOUS_DOC_BNAMES)
+    return selected
+
+
 def recall_project_memory(
     memory_root: Path,
     project_name: str,
     query: str,
     target_files: list[str] | None = None,
-    top_k: int = 3,
+    top_k: int | None = None,
     include_tier5: bool = False,
     repo_override: Path | None = None,
+    preflight_primary_script: str = "",
 ) -> dict[str, Any]:
     """
-    Front-of-Decision Multiplicative `TIER0`–`TIER5` Memory Recall (`Subjects 1.2-D, 2, Profile B`):
+    Front-of-Decision Multiplicative `TIER0`–`TIER5` Memory Recall (`17_Combo_C9_HeldT0` + Option A):
       - `N1`: `100%` non-numeric semantic & identifier recall (`0.0` weight on numbers/dates/magnitudes).
-      - `2.1-B`: Intact `LL-*`/`ADR-*` ID pin + `70%` project / `30%` entity blended IDF.
-      - `2.2-D`: Saturation curve `bm25_sat = raw / (raw + 1.6)`, `TIER0 = 4.0x` (`Top-3` gate `bm25_sat >= 0.45`),
-        zero empty-query `TIER0` fallback, and ID-only `[TIER5_SUPPRESSED]` (`bm25_sat >= 0.35`).
-      - `Profile B`: `<= 600` token `<MEMORY_DECISION_PACKET>` with Rank #1 `TIER1` `850c/450c` and Guardrail-First capsules.
+      - `BM25F` field-zone weighting (`2.5x` Heading/ID/Files, `1.5x` Symptom+Guardrail+`TIER1`, `1.0x` Root Cause),
+        damped relative BM25 norm, query IDF coverage, and word-level 3-gram fuzzy matching (`Dice >= 0.52`).
+      - Option A Two-Lane `TIER0` Routing: `TIER0` laws sort by relevance (`[:3]`, never cannibalizing `Top-K` slots);
+        active matches (`r_base >= 0.24` or primary file hit) expand, while unmatched `TIER0`s emit ID-only
+        `[TIER0 Unmatched (Already Loaded at Session Start): <IDs>]` (`0` chars of unrelated prose distraction).
+      - `S3` Adaptive `Top-K (3..6)` + `S5` Facet/File MMR + Archive Anti-Amnesia Slot + `S6_Budgeted` (`<= 1,350c`)
+        on-demand disk hydration (stamped `[GUARDRAIL CONTEXT ONLY]`) + `<= 1,400` token 4-pass Anti-Bombing Budgeter.
     """
     memory_root = memory_root.resolve()
     manual_chk = check_manual_memory_edits(memory_root, project_name, repo_override)
@@ -5634,14 +6276,40 @@ def recall_project_memory(
     ent_total_docs = max(1, int(idx_data.get("total_docs", len(lessons) or 1)))
     proj_doc_freq = proj_data.get("proj_doc_freq") or ent_doc_freq
     proj_total_docs = max(1, int(proj_data.get("proj_total_docs", len(lessons) or 1)))
-    avg_dl = float(proj_data.get("proj_avg_doc_len") or idx_data.get("avg_doc_len", 50.0)) or 50.0
+    avg_bm25f_dl = float(
+        proj_data.get("proj_avg_bm25f_len")
+        or proj_data.get("proj_avg_doc_len")
+        or idx_data.get("avg_doc_len", 80.0)
+    ) or 80.0
 
-    file_list = [os.path.basename(f.strip()) for f in (target_files or []) if f.strip()]
-    # Tokenize semantic query cleanly without polluting BM25 when only target_files overlap
+    raw_tf_list = [f.strip().replace("\\", "/").lstrip("./") for f in (target_files or []) if f.strip()]
+    file_list = [os.path.basename(f) for f in raw_tf_list]
+    p_low_self = canonical_proj.lower()
+    self_companion_ignore = {
+        f"{p_low_self}.md",
+        f"{p_low_self}_lessons_learned.md",
+        f"{p_low_self}_lessons_archive.md",
+        f"{p_low_self}_playbooks.md",
+        f"{p_low_self}_software.md",
+        f"{p_low_self}_hardware.md",
+    }
     q_tf = _tokenize_for_bm25(query)
+    q_non_gen = {qt for qt in q_tf if qt not in _LOW_SPEC_GENERIC_TOKENS}
     q_ngrams = _char_ngrams(query)
-    q_files = set(file_list) | set(_extract_file_tokens(f"{query} {' '.join(file_list)}"))
+    qw_tris = _extract_word_trigrams(query or "", unique_words=False)
+    q_qual, q_bare = _extract_qualified_and_bare_files(f"{query or ''} {' '.join(raw_tf_list)}", canonical_proj)
+    for tf_p in raw_tf_list:
+        bn_tf = os.path.basename(tf_p).lower()
+        if not bn_tf or bn_tf in self_companion_ignore:
+            continue
+        if bn_tf.endswith(("_lessons_learned.md", "_lessons_archive.md", "_playbooks.md", "_memory_index.json", "_decision_router.md")):
+            continue
+        q_bare.add(bn_tf)
+        parts_tf = [p for p in tf_p.replace("\\", "/").split("/") if p]
+        if len(parts_tf) >= 2:
+            q_qual.add(f"{parts_tf[-2].lower()}/{parts_tf[-1].lower()}")
     explicit_ids_queried = {m.group(1).lower() for m in _LESSON_ID_WHOLE_RE.finditer(query or "")}
+    pf_primary_base = os.path.basename(preflight_primary_script.strip()).lower() if preflight_primary_script.strip() else ""
 
     k1 = float(MEMORY_SCORING_CONFIG["bm25_k1"])
     b = float(MEMORY_SCORING_CONFIG["bm25_b"])
@@ -5649,34 +6317,139 @@ def recall_project_memory(
     w_p_idf = float(MEMORY_SCORING_CONFIG["project_idf_blend"])
     w_e_idf = float(MEMORY_SCORING_CONFIG["entity_idf_blend"])
 
+    # 1. Score TIER1 Subsystem Invariants first so coupled governing_lls receive bounded +0.075 boost
+    matched_invariants: list[dict[str, Any]] = []
+    inv_boosted_lls: set[str] = set()
+    for inv in invariants:
+        inv_tf = inv.get("bm25_tf", {})
+        inv_sub_tf = inv.get("sub_tf") or _tokenize_for_bm25(str(inv.get("subsystem", "")))
+        inv_files = {x.lower() for x in inv.get("touched_files", [])} - self_companion_ignore
+        file_hit = bool(q_bare & inv_files)
+        sub_hits = sum(2 for k in q_tf if k in inv_sub_tf)
+        non_gen_inv_hits = sum(1 for k in q_tf if k in inv_tf and k not in _LOW_SPEC_GENERIC_TOKENS)
+        tok_hits = sum(1 for k in q_tf if k in inv_tf)
+        if file_hit or sub_hits >= 2 or non_gen_inv_hits >= 2 or (len(q_tf) <= 2 and tok_hits >= 1):
+            ps = (10 if file_hit else 0) + sub_hits + non_gen_inv_hits
+            matched_invariants.append({
+                "subsystem": inv["subsystem"],
+                "must_keep": inv["must_keep"],
+                "retired_bloat": inv["retired_bloat"],
+                "governing_lls": inv["governing_lls"],
+                "priority_score": ps,
+            })
+    matched_invariants.sort(key=lambda x: x["priority_score"], reverse=True)
+    top_invariants = matched_invariants[:2]
+    for tinv in top_invariants:
+        if tinv["priority_score"] >= 4:
+            inv_boosted_lls.update(tinv.get("governing_lls", []))
+
+    def _compute_file_overlap(l_entry: dict[str, Any]) -> tuple[float, list[str]]:
+        d_qual = {x.lower() for x in (l_entry.get("fq_fc") or ())}
+        d_bare = ({x.lower() for x in (l_entry.get("fb_fc") or l_entry.get("touched_files") or ())} - self_companion_ignore)
+        if not q_bare or not d_bare:
+            return 0.0, []
+        matched_b = sorted(q_bare & d_bare)
+        if not matched_b:
+            return 0.0, []
+        eff_num = 0.0
+        for mb_low in matched_b:
+            if mb_low in _AMBIGUOUS_DOC_BNAMES:
+                q_has_q = any(qp.endswith("/" + mb_low) for qp in q_qual if "/" in qp)
+                if q_has_q:
+                    q_ok = any(qp.endswith("/" + mb_low) and qp in d_qual for qp in q_qual)
+                    eff_num += 1.0 if q_ok else 0.15
+                else:
+                    eff_num += 0.30
+            elif pf_primary_base:
+                eff_num += 1.0 if mb_low == pf_primary_base else 0.22
+            else:
+                eff_num += 1.0
+        denom_f = 1.0 if pf_primary_base else float(max(1, min(len(q_bare), len(d_bare))))
+        raw_ov = min(1.0, eff_num / denom_f)
+        b_pen = (1.0 / math.sqrt(len(d_bare) / 4.0)) if len(d_bare) > 4 else 1.0
+        return min(1.0, raw_ov * b_pen), matched_b
+
+    def _word_trigram_signal(dw_list: list[list[str]]) -> tuple[float, int, float]:
+        if not qw_tris or not dw_list:
+            return 0.0, 0, 0.0
+        hits = 0
+        best_d = 0.0
+        wsims_sum = 0.0
+        for qts_l in qw_tris:
+            qts = set(qts_l)
+            local_best = 0.0
+            for dts_l in dw_list:
+                inter = sum(1 for x in qts if x in dts_l)
+                if inter == 0:
+                    continue
+                dice = (2.0 * inter) / (len(qts) + len(dts_l))
+                if dice > local_best:
+                    local_best = dice
+            if local_best > best_d:
+                best_d = local_best
+            if local_best >= 0.52:
+                hits += 1
+                wsims_sum += local_best
+        return wsims_sum / max(1, len(qw_tris)), hits, best_d
+
+    # 2. Score local project lessons with BM25F + IDF coverage + word-trigram Dice + file overlap
+    q_idf_map: dict[str, float] = {}
+    for qt in q_tf:
+        df_p = proj_doc_freq.get(qt, 1)
+        df_e = ent_doc_freq.get(qt, 1)
+        idf_p = math.log(1.0 + (proj_total_docs - df_p + 0.5) / (df_p + 0.5))
+        idf_e = math.log(1.0 + (ent_total_docs - df_e + 0.5) / (df_e + 0.5))
+        q_idf_map[qt] = w_p_idf * idf_p + w_e_idf * idf_e
+    total_q_idf = sum(q_idf_map.values()) or 1.0
+    total_ng_q_idf = sum(v for k, v in q_idf_map.items() if k not in _LOW_SPEC_GENERIC_TOKENS) or 1.0
+
     raw_bm25_scores: list[float] = []
+    q_idf_covs: list[float] = []
+    ng_idf_covs: list[float] = []
+    non_gen_counts: list[int] = []
+    best_ng_idfs: list[float] = []
+    lesson_item_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+
     for l_item in lessons:
-        d_tf = l_item.get("bm25_tf", {})
-        dl = sum(d_tf.values()) or 1
+        lid_s = str(l_item.get("id", ""))
+        lesson_item_by_key[(canonical_proj, lid_s)] = l_item
+        d_tf = l_item.get("bm25f_tf") or l_item.get("bm25_tf") or {}
+        dl = sum(d_tf.values()) or 1.0
         score_b = 0.0
+        matched_idf = 0.0
+        matched_ng_idf = 0.0
+        ng_hits = 0
+        best_ng_i = 0.0
         for q_tok, q_cnt in q_tf.items():
-            tf = d_tf.get(q_tok, 0)
-            if tf <= 0:
+            tf = float(d_tf.get(q_tok, 0.0))
+            if tf <= 0.0:
                 continue
-            df_p = proj_doc_freq.get(q_tok, 1)
-            df_e = ent_doc_freq.get(q_tok, 1)
-            idf_p = math.log(1.0 + (proj_total_docs - df_p + 0.5) / (df_p + 0.5))
-            idf_e = math.log(1.0 + (ent_total_docs - df_e + 0.5) / (df_e + 0.5))
-            idf = w_p_idf * idf_p + w_e_idf * idf_e
-            denom = tf + k1 * (1.0 - b + b * (dl / avg_dl))
+            idf = q_idf_map[q_tok]
+            matched_idf += idf
+            if q_tok not in _LOW_SPEC_GENERIC_TOKENS:
+                ng_hits += 1
+                matched_ng_idf += idf
+                if idf > best_ng_i:
+                    best_ng_i = idf
+            denom = tf + k1 * (1.0 - b + b * (dl / avg_bm25f_dl))
             score_b += idf * ((tf * (k1 + 1.0)) / denom) * min(3, q_cnt)
         raw_bm25_scores.append(score_b)
+        q_idf_covs.append(matched_idf / total_q_idf if q_tf else 0.0)
+        ng_idf_covs.append(matched_ng_idf / total_ng_q_idf if q_non_gen else 0.0)
+        non_gen_counts.append(ng_hits)
+        best_ng_idfs.append(best_ng_i)
 
     active_raw_max = max(
-        (rb for li, rb in zip(lessons, raw_bm25_scores) if li.get("tier") != "TIER5" or include_tier5),
+        (rb for li, rb in zip(lessons, raw_bm25_scores) if li.get("tier") not in ("TIER4", "TIER5") or include_tier5),
         default=0.0,
     )
     max_bm25 = active_raw_max if active_raw_max > 0 else 1.0
+    rel_conf = min(1.0, active_raw_max / 3.2) if active_raw_max > 0 else 0.0
+
     all_hit_telemetry = _load_hit_telemetry(memory_root)
     hit_data = all_hit_telemetry.get(canonical_proj, {})
 
-    # Option #2A: Active-Signal Weight Renormalization when query specifies no filenames
-    if q_files:
+    if q_bare:
         w_bm25_eff = float(MEMORY_SCORING_CONFIG["r_base_bm25_weight"])
         w_ngram_eff = float(MEMORY_SCORING_CONFIG["r_base_ngram_weight"])
         w_file_eff = float(MEMORY_SCORING_CONFIG["r_base_file_weight"])
@@ -5686,58 +6459,101 @@ def recall_project_memory(
         w_file_eff = 0.0
 
     scored_lessons: list[dict[str, Any]] = []
-    pinned_tier0_all: list[dict[str, Any]] = []
+    tier0_candidates_all: list[dict[str, Any]] = []
     suppressed_tier5_ids: list[str] = []
     promotion_alerts: list[str] = []
     gov_breaches = verify_governance_seal(memory_root)
+    t0_active_gate = float(MEMORY_SCORING_CONFIG.get("tier0_active_r_base_gate", 0.24))
 
-    for l_item, raw_b in zip(lessons, raw_bm25_scores):
-        l_tier = l_item.get("tier", "TIER3")
+    for l_item, raw_b, qcov, ng_qcov, ng_hits, best_ng_i in zip(
+        lessons, raw_bm25_scores, q_idf_covs, ng_idf_covs, non_gen_counts, best_ng_idfs
+    ):
+        l_tier = str(l_item.get("tier", "TIER3"))
         lid_str = str(l_item.get("id", ""))
+        is_exact_id = lid_str.lower() in explicit_ids_queried
         bm25_sat = (raw_b / (raw_b + sat_k)) if raw_b > 0 else 0.0
 
-        if l_tier == "TIER0":
-            pinned_tier0_all.append({
-                "id": lid_str,
-                "location": f"{l_item['file']}{l_item['line_range']}",
-                "capsule_1line": l_item["capsule_1line"],
-            })
-
         if l_tier == "TIER5" and not include_tier5:
-            if bm25_sat >= float(MEMORY_SCORING_CONFIG["tier5_suppressed_gate_sat"]) or lid_str.lower() in explicit_ids_queried:
+            if bm25_sat >= float(MEMORY_SCORING_CONFIG["tier5_suppressed_gate_sat"]) or is_exact_id:
                 suppressed_tier5_ids.append(lid_str)
             continue
 
-        w_tier = float(MEMORY_SCORING_CONFIG["tier5_opt_in_weight"]) if (l_tier == "TIER5" and include_tier5) else TIER_GRAVITY_WEIGHTS.get(l_tier, 1.0)
-        bm25_norm = (raw_b / max_bm25) if raw_b > 0 else 0.0
-        bm25_component = 0.65 * bm25_sat + 0.35 * bm25_norm
-        cos_sim = _cosine_sim(q_ngrams, l_item.get("char_ngrams", {}))
-        cos_adj = max(0.0, (cos_sim - 0.22) / 0.78)
-        d_files = set(l_item.get("touched_files", []))
-        if q_files and d_files:
-            raw_ov = len(q_files & d_files) / max(1, min(len(q_files), len(d_files)))
-            broadcast_pen = (1.0 / math.sqrt(len(d_files) / 4.0)) if len(d_files) > 4 else 1.0
-            overlap = raw_ov * broadcast_pen
-        else:
-            overlap = 0.0
+        bm25_norm = ((raw_b / max_bm25) * rel_conf) if raw_b > 0 else 0.0
+        bm25_component = 0.65 * bm25_sat + 0.20 * bm25_norm + 0.15 * (qcov if raw_b > 0 else 0.0)
 
-        is_exact_id = lid_str.lower() in explicit_ids_queried
-        r_base = (
-            w_bm25_eff * bm25_component
-            + w_ngram_eff * cos_adj
-            + w_file_eff * overlap
-        )
+        word_dice_adj, fuzzy_w_hits, _max_dw = _word_trigram_signal(l_item.get("dw_tris", []))
+        if explicit_ids_queried:
+            cos_sim = _cosine_sim(q_ngrams, l_item.get("char_ngrams", {}))
+            cos_adj = max(max(0.0, (cos_sim - 0.22) / 0.78), word_dice_adj)
+        else:
+            cos_adj = word_dice_adj
+        overlap, matched_files_l = _compute_file_overlap(l_item)
+
+        r_base = w_bm25_eff * bm25_component + w_ngram_eff * cos_adj + w_file_eff * overlap
+        if lid_str in inv_boosted_lls and (raw_b > 0 or overlap > 0):
+            r_base = min(1.0, r_base + 0.075)
         if is_exact_id:
             r_base = max(r_base, 0.95)
             bm25_sat = max(bm25_sat, 0.90)
 
         h_entry = hit_data.get(lid_str, {})
         activity_mod = _compute_activity_modifier(l_tier, str(l_item.get("title", "")), h_entry)
+
+        # Option A (`T0-5`) Dedicated Two-Lane `TIER0` Routing:
+        # Local TIER0 laws never cannibalize Top-K slots unless explicitly queried by ID (`is_exact_id`).
+        if l_tier == "TIER0":
+            d_bare_t0 = ({x.lower() for x in (l_item.get("fb_fc") or l_item.get("touched_files") or ())} - self_companion_ignore)
+            non_ambig_q = {f for f in q_bare if f not in _AMBIGUOUS_DOC_BNAMES}
+            is_narrow_t0 = len(d_bare_t0) <= 3
+            if pf_primary_base:
+                primary_f_hit = is_narrow_t0 and (pf_primary_base in d_bare_t0)
+            else:
+                primary_f_hit = is_narrow_t0 and bool(non_ambig_q & d_bare_t0)
+            t0_tangent_noise = (
+                not is_exact_id
+                and not primary_f_hit
+                and len(q_tf) >= 3
+                and (
+                    (len(q_non_gen) >= 1 and ng_hits == 0 and cos_adj < 0.40)
+                    or (len(q_non_gen) >= 3 and ng_hits <= 1 and ng_qcov < 0.34 and best_ng_i < 2.85 and cos_adj < 0.38)
+                )
+            )
+            tier0_candidates_all.append({
+                "id": lid_str,
+                "project": canonical_proj,
+                "tier": "TIER0",
+                "r_base": round(r_base, 3),
+                "bm25_sat": round(bm25_sat, 3),
+                "activity_mod": activity_mod,
+                "primary_file_hit": primary_f_hit,
+                "is_active_match": bool((r_base >= t0_active_gate and not t0_tangent_noise) or primary_f_hit or is_exact_id),
+                "location": f"{l_item['file']}{l_item['line_range']}",
+                "touched_files": l_item.get("touched_files", []),
+                "capsule_1line": l_item["capsule_1line"],
+                "_l_item": l_item,
+            })
+            if not is_exact_id:
+                continue
+
+        # Multi-term specificity noise gate (suppresses pure-noise & single-weak-word false positives)
+        if len(q_tf) >= 3 and not is_exact_id and not (include_tier5 and l_tier == "TIER5"):
+            if len(q_non_gen) >= 1 and ng_hits == 0 and overlap == 0.0 and cos_adj < 0.40:
+                continue
+            if len(q_non_gen) >= 3 and ng_hits <= 1 and ng_qcov < 0.34 and best_ng_i < 2.85 and overlap == 0.0 and cos_adj < 0.38:
+                continue
+
+        if l_tier == "TIER5" and include_tier5:
+            w_tier = float(MEMORY_SCORING_CONFIG["tier5_opt_in_weight"])
+        elif l_tier == "TIER4" and bm25_sat >= 0.78 and (overlap >= 0.5 or cos_adj >= 0.25):
+            w_tier = float(MEMORY_SCORING_CONFIG.get("tier4_high_evidence_weight", 0.85))
+        else:
+            w_tier = TIER_GRAVITY_WEIGHTS.get(l_tier, 1.0)
+
         base_eff_w = (1.0 + (w_tier - 1.0) * min(1.0, bm25_sat / 0.45)) if w_tier > 1.0 else w_tier
         effective_w = base_eff_w * activity_mod
         if is_exact_id:
             effective_w = max(effective_w, 3.0)
-        final_score = (r_base * effective_w) if r_base >= float(MEMORY_SCORING_CONFIG["r_base_floor"]) else 0.0
+        final_score = (r_base * effective_w) if (r_base >= float(MEMORY_SCORING_CONFIG["r_base_floor"]) or is_exact_id) else 0.0
         if final_score <= 0.0:
             continue
 
@@ -5748,33 +6564,40 @@ def recall_project_memory(
                 f"-> `sync_memory.py --project {canonical_proj} --set-tier {lid_str} TIER2`"
             )
 
-        rec_obj = {
+        d_tf_keys = list((l_item.get("bm25_tf") or {}).keys())
+        d_active_tf = l_item.get("bm25f_tf") or l_item.get("bm25_tf") or {}
+        matched_q_terms = sorted(
+            [qt for qt in q_tf if qt in d_active_tf],
+            key=lambda t: q_idf_map.get(t, 0.0),
+            reverse=True,
+        )
+        scored_lessons.append({
             "id": lid_str,
             "project": canonical_proj,
             "is_sibling": False,
             "tier": l_tier,
             "r_base": round(r_base, 3),
             "bm25_sat": round(bm25_sat, 3),
+            "file_overlap": round(overlap, 3),
             "activity_mod": activity_mod,
             "w_tier": round(effective_w, 2),
             "score": round(final_score, 3),
             "exact_id_match": is_exact_id,
             "location": f"{l_item['file']}{l_item['line_range']}",
             "touched_files": l_item.get("touched_files", []),
+            "matched_q_terms": matched_q_terms,
             "capsule_1line": l_item["capsule_1line"],
             "promotion_signals": p_sigs,
-        }
-        if l_tier == "TIER0":
-            if bm25_sat >= float(MEMORY_SCORING_CONFIG["tier0_top3_gate_sat"]) or is_exact_id:
-                scored_lessons.append(rec_obj)
-        else:
-            scored_lessons.append(rec_obj)
+            "_tf_keys": d_tf_keys,
+            "_matched_files": matched_files_l,
+            "_q_idfs": q_idf_map,
+            "_tot_q_idf": total_q_idf,
+        })
 
-    # Option #1: Same-Entity (Same-Ecosystem) Cross-Project Radar Inheritance
-    # Strictly confined to `idx_data["projects"]` inside `<Entity_Safe>_memory_index.json` (0% cross-entity bleed).
+    # 3. Same-Entity (Same-Ecosystem) Cross-Project Radar Inheritance (`0%` cross-entity bleed)
     sibling_candidates: list[dict[str, Any]] = []
     q_low_raw = (query or "").lower()
-    sib_floor = float(MEMORY_SCORING_CONFIG.get("sibling_r_base_floor", 0.22))
+    sib_floor = float(MEMORY_SCORING_CONFIG.get("sibling_r_base_floor", 0.20))
     all_ent_projects = idx_data.get("projects", {})
     any_explicit_sibling = False
     for sib_proj, sib_pdata in sorted(all_ent_projects.items()):
@@ -5785,13 +6608,20 @@ def recall_project_memory(
         sib_lessons = sib_pdata.get("lessons", [])
         if not sib_lessons:
             continue
+        sib_all_words = [t for t in re.split(r"[^a-z0-9]+", sib_proj.lower()) if len(t) >= 3]
         sib_tokens = [
             t
-            for t in re.split(r"[^a-z0-9]+", sib_proj.lower())
-            if len(t) >= 4 and t not in ("remote", "assembly", "toolhead", "rotational", "bowden", "docs", "tools", "profile")
+            for t in sib_all_words
+            if len(t) >= 4
+            and t not in ("alchemical", "remote", "assembly", "toolhead", "rotational", "bowden", "docs", "tools", "profile")
         ]
-        is_explicit_sib = (sib_proj.lower() in q_low_raw) or any(
-            re.search(rf"\b{re.escape(st)}\b", q_low_raw) for st in sib_tokens
+        sib_multi_word_hits = sum(
+            1 for w_s in sib_all_words if w_s != "alchemical" and re.search(rf"\b{re.escape(w_s)}\b", q_low_raw)
+        )
+        is_explicit_sib = (
+            (sib_proj.lower() in q_low_raw)
+            or (sib_multi_word_hits >= 2)
+            or any(re.search(rf"\b{re.escape(st)}\b", q_low_raw) for st in sib_tokens)
         )
         if is_explicit_sib:
             any_explicit_sibling = True
@@ -5802,65 +6632,106 @@ def recall_project_memory(
         )
         sib_df = sib_pdata.get("proj_doc_freq") or ent_doc_freq
         sib_ndocs = max(1, int(sib_pdata.get("proj_total_docs", len(sib_lessons) or 1)))
-        sib_avg_dl = float(sib_pdata.get("proj_avg_doc_len") or avg_dl) or 50.0
+        sib_avg_dl = float(sib_pdata.get("proj_avg_bm25f_len") or sib_pdata.get("proj_avg_doc_len") or avg_bm25f_dl) or 80.0
         sib_hits = all_hit_telemetry.get(sib_proj, {})
 
+        sib_q_idf: dict[str, float] = {}
+        for qt in q_tf:
+            df_p = sib_df.get(qt, 1)
+            df_e = ent_doc_freq.get(qt, 1)
+            idf_p = math.log(1.0 + (sib_ndocs - df_p + 0.5) / (df_p + 0.5))
+            idf_e = math.log(1.0 + (ent_total_docs - df_e + 0.5) / (df_e + 0.5))
+            sib_q_idf[qt] = w_p_idf * idf_p + w_e_idf * idf_e
+        sib_tot_idf = sum(sib_q_idf.values()) or 1.0
+        sib_ng_tot_idf = sum(v for k, v in sib_q_idf.items() if k not in _LOW_SPEC_GENERIC_TOKENS) or 1.0
+
         sib_raw_bm25: list[float] = []
+        sib_qcovs: list[float] = []
+        sib_ng_qcovs: list[float] = []
+        sib_ng_counts: list[int] = []
+        sib_best_ng_idfs: list[float] = []
         for s_item in sib_lessons:
-            sd_tf = s_item.get("bm25_tf", {})
-            sdl = sum(sd_tf.values()) or 1
+            lesson_item_by_key[(sib_proj, str(s_item.get("id", "")))] = s_item
+            sd_tf = s_item.get("bm25f_tf") or s_item.get("bm25_tf") or {}
+            sdl = sum(sd_tf.values()) or 1.0
             s_score_b = 0.0
+            s_m_idf = 0.0
+            s_ng_idf = 0.0
+            s_ngh = 0
+            s_best_ng = 0.0
             for q_tok, q_cnt in q_tf.items():
-                tf = sd_tf.get(q_tok, 0)
-                if tf <= 0:
+                tf = float(sd_tf.get(q_tok, 0.0))
+                if tf <= 0.0:
                     continue
-                df_p = sib_df.get(q_tok, 1)
-                df_e = ent_doc_freq.get(q_tok, 1)
-                idf_p = math.log(1.0 + (sib_ndocs - df_p + 0.5) / (df_p + 0.5))
-                idf_e = math.log(1.0 + (ent_total_docs - df_e + 0.5) / (df_e + 0.5))
-                idf = w_p_idf * idf_p + w_e_idf * idf_e
+                idf = sib_q_idf[q_tok]
+                s_m_idf += idf
+                if q_tok not in _LOW_SPEC_GENERIC_TOKENS:
+                    s_ngh += 1
+                    s_ng_idf += idf
+                    if idf > s_best_ng:
+                        s_best_ng = idf
                 denom = tf + k1 * (1.0 - b + b * (sdl / sib_avg_dl))
                 s_score_b += idf * ((tf * (k1 + 1.0)) / denom) * min(3, q_cnt)
             sib_raw_bm25.append(s_score_b)
+            sib_qcovs.append(s_m_idf / sib_tot_idf if q_tf else 0.0)
+            sib_ng_qcovs.append(s_ng_idf / sib_ng_tot_idf if q_non_gen else 0.0)
+            sib_ng_counts.append(s_ngh)
+            sib_best_ng_idfs.append(s_best_ng)
 
-        sib_max_b = max(
+        sib_active_max = max(
             (rb for li, rb in zip(sib_lessons, sib_raw_bm25) if li.get("tier") not in ("TIER4", "TIER5")),
             default=0.0,
-        ) or 1.0
+        )
+        sib_max_b = sib_active_max if sib_active_max > 0 else 1.0
+        sib_rel_conf = min(1.0, sib_active_max / 3.2) if sib_active_max > 0 else 0.0
 
-        for s_item, s_raw_b in zip(sib_lessons, sib_raw_bm25):
-            s_tier = s_item.get("tier", "TIER3")
+        for s_item, s_raw_b, s_qcov, s_ng_qcov, s_ngh, s_best_ng in zip(
+            sib_lessons, sib_raw_bm25, sib_qcovs, sib_ng_qcovs, sib_ng_counts, sib_best_ng_idfs
+        ):
+            s_tier = str(s_item.get("tier", "TIER3"))
             s_id = str(s_item.get("id", ""))
             s_exact = s_id.lower() in explicit_ids_queried
             if s_tier in ("TIER4", "TIER5") and not s_exact:
                 continue
             s_sat = (s_raw_b / (s_raw_b + sat_k)) if s_raw_b > 0 else 0.0
-            s_norm = (s_raw_b / sib_max_b) if s_raw_b > 0 else 0.0
-            s_bm25_comp = 0.65 * s_sat + 0.35 * s_norm
-            s_cos = _cosine_sim(q_ngrams, s_item.get("char_ngrams", {}))
-            s_cos_adj = max(0.0, (s_cos - 0.22) / 0.78)
-            sd_files = set(s_item.get("touched_files", []))
-            if q_files and sd_files:
-                raw_ov = len(q_files & sd_files) / max(1, min(len(q_files), len(sd_files)))
-                b_pen = (1.0 / math.sqrt(len(sd_files) / 4.0)) if len(sd_files) > 4 else 1.0
-                s_ov = raw_ov * b_pen
+            s_norm = ((s_raw_b / sib_max_b) * sib_rel_conf) if s_raw_b > 0 else 0.0
+            s_bm25_comp = 0.65 * s_sat + 0.20 * s_norm + 0.15 * (s_qcov if s_raw_b > 0 else 0.0)
+            sw_dice_adj, _sw_fuzzy_hits, _sw_max = _word_trigram_signal(s_item.get("dw_tris", []))
+            if explicit_ids_queried:
+                s_cos = _cosine_sim(q_ngrams, s_item.get("char_ngrams", {}))
+                s_cos_adj = max(max(0.0, (s_cos - 0.22) / 0.78), sw_dice_adj)
             else:
-                s_ov = 0.0
+                s_cos_adj = sw_dice_adj
+            s_ov, s_matched_files = _compute_file_overlap(s_item)
+            if len(q_tf) >= 3 and not s_exact:
+                if len(q_non_gen) >= 1 and s_ngh == 0 and s_ov == 0.0 and s_cos_adj < 0.40:
+                    continue
+                if len(q_non_gen) >= 3 and s_ngh <= 1 and s_ng_qcov < 0.34 and s_best_ng < 2.85 and s_ov == 0.0 and s_cos_adj < 0.38:
+                    continue
             s_r_base = w_bm25_eff * s_bm25_comp + w_ngram_eff * s_cos_adj + w_file_eff * s_ov
             if s_exact:
                 s_r_base = max(s_r_base, 0.95)
                 s_sat = max(s_sat, 0.90)
             if s_r_base < sib_floor and not s_exact:
                 continue
-            if s_tier == "TIER0" and s_sat < float(MEMORY_SCORING_CONFIG["tier0_top3_gate_sat"]) and not s_exact:
-                continue
-            sw_tier = TIER_GRAVITY_WEIGHTS.get(s_tier, 1.0)
+            if s_tier == "TIER0":
+                if s_sat < 0.60 and not s_exact:
+                    continue
+                sw_tier = 2.0
+            else:
+                sw_tier = TIER_GRAVITY_WEIGHTS.get(s_tier, 1.0)
             s_act = _compute_activity_modifier(s_tier, str(s_item.get("title", "")), sib_hits.get(s_id, {}))
             s_base_eff_w = (1.0 + (sw_tier - 1.0) * min(1.0, s_sat / 0.45)) if sw_tier > 1.0 else sw_tier
             s_eff_w = s_base_eff_w * s_act * sib_scale
             if s_exact:
                 s_eff_w = max(s_eff_w, 3.0)
             s_final = s_r_base * s_eff_w
+            sd_active_tf = s_item.get("bm25f_tf") or s_item.get("bm25_tf") or {}
+            s_matched_q = sorted(
+                [qt for qt in q_tf if qt in sd_active_tf],
+                key=lambda t: sib_q_idf.get(t, 0.0),
+                reverse=True,
+            )
             sibling_candidates.append({
                 "id": s_id,
                 "project": sib_proj,
@@ -5869,51 +6740,98 @@ def recall_project_memory(
                 "tier": s_tier,
                 "r_base": round(s_r_base, 3),
                 "bm25_sat": round(s_sat, 3),
+                "file_overlap": round(s_ov, 3),
                 "activity_mod": s_act,
                 "w_tier": round(s_eff_w, 2),
                 "score": round(s_final, 3),
                 "exact_id_match": s_exact,
                 "location": f"{s_item['file']}{s_item['line_range']}",
                 "touched_files": s_item.get("touched_files", []),
+                "matched_q_terms": s_matched_q,
                 "capsule_1line": f"[ECOSYSTEM SIBLING: {sib_proj}] {s_item['capsule_1line']}",
                 "promotion_signals": [],
+                "_tf_keys": list((s_item.get("bm25_tf") or {}).keys()),
+                "_matched_files": s_matched_files,
+                "_q_idfs": sib_q_idf,
+                "_tot_q_idf": sib_tot_idf,
             })
 
+    # 4. `S3` Adaptive Top-K (`3..6`) + `S5` Facet/File MMR + Archive Anti-Amnesia Slot
     scored_lessons.sort(key=lambda x: (1 if x.get("exact_id_match") else 0, x["score"], x["r_base"]), reverse=True)
     sibling_candidates.sort(key=lambda x: (1 if x.get("exact_id_match") else 0, x["score"], x["r_base"]), reverse=True)
 
-    eff_k = max(1, top_k)
-    if any_explicit_sibling or any(s.get("exact_id_match") for s in sibling_candidates):
-        combined_pool = scored_lessons + sibling_candidates
-        combined_pool.sort(key=lambda x: (1 if x.get("exact_id_match") else 0, x["score"], x["r_base"]), reverse=True)
-        top_matches = combined_pool[:eff_k]
+    base_k = int(MEMORY_SCORING_CONFIG.get("adaptive_topk_base", 3))
+    max_k_cap = int(MEMORY_SCORING_CONFIG.get("adaptive_topk_max", 6))
+    if top_k is not None:
+        max_pool_k = max(1, int(top_k))
     else:
-        max_implicit_sib = max(1, eff_k - len(scored_lessons)) if len(scored_lessons) < eff_k else 1
+        max_pool_k = max_k_cap
+
+    multi_strong_siblings = (
+        len([s for s in sibling_candidates if s["r_base"] >= 0.30]) >= 2
+        and (not scored_lessons or scored_lessons[0]["r_base"] < 0.30)
+    )
+    if any_explicit_sibling or multi_strong_siblings or any(s.get("exact_id_match") for s in sibling_candidates):
+        combined_pool = scored_lessons + sibling_candidates
+    else:
+        max_implicit_sib = max(1, max_pool_k - len(scored_lessons)) if len(scored_lessons) < max_pool_k else 1
         combined_pool = scored_lessons + sibling_candidates[:max_implicit_sib]
-        combined_pool.sort(key=lambda x: (1 if x.get("exact_id_match") else 0, x["score"], x["r_base"]), reverse=True)
-        top_matches = combined_pool[:eff_k]
+    combined_pool.sort(key=lambda x: (1 if x.get("exact_id_match") else 0, x["score"], x["r_base"]), reverse=True)
 
-    # Match TIER1 Subsystem Invariants (with CamelCase/snake_case tokenized row matching)
-    matched_invariants: list[dict[str, Any]] = []
-    for inv in invariants:
-        inv_tf = inv.get("bm25_tf", {})
-        inv_files = set(inv.get("touched_files", []))
-        file_hit = bool(q_files & inv_files)
-        tok_hits = sum(1 for k in q_tf if k in inv_tf)
-        if file_hit or tok_hits >= 1 or not matched_invariants:
-            matched_invariants.append({
-                "subsystem": inv["subsystem"],
-                "must_keep": inv["must_keep"],
-                "retired_bloat": inv["retired_bloat"],
-                "governing_lls": inv["governing_lls"],
-                "priority_score": (10 if file_hit else 0) + tok_hits,
-            })
-    matched_invariants.sort(key=lambda x: x["priority_score"], reverse=True)
-    top_invariants = matched_invariants[:2]
+    if top_k is not None:
+        eff_k = max(1, int(top_k))
+    else:
+        eff_k = base_k
+        if len(combined_pool) > base_k:
+            s1 = combined_pool[0]["score"]
+            rb_gate = float(MEMORY_SCORING_CONFIG.get("adaptive_topk_r_base_gate", 0.33))
+            rel_gate = float(MEMORY_SCORING_CONFIG.get("adaptive_topk_rel_gate", 0.45))
+            qualifying_cnt = sum(
+                1
+                for idx_c, c_ex in enumerate(combined_pool)
+                if idx_c < base_k or (c_ex["r_base"] >= rb_gate and c_ex["score"] >= rel_gate * s1)
+            )
+            eff_k = min(max_pool_k, max(base_k, qualifying_cnt), len(combined_pool))
 
+    top_matches_raw = _select_mmr_candidates(combined_pool, eff_k)
+
+    # Archive Anti-Amnesia Slot: guarantee 1 slot for high-evidence local TIER3/TIER4 post-mortem when Top-K is all TIER2/Sibling
+    if top_matches_raw and not any(m["tier"] in ("TIER3", "TIER4") and not m.get("is_sibling") for m in top_matches_raw):
+        best_arch = next(
+            (
+                c
+                for c in scored_lessons
+                if c["tier"] in ("TIER3", "TIER4")
+                and (c["r_base"] >= 0.42 or (c["bm25_sat"] >= 0.76 and c.get("file_overlap", 0.0) >= 0.5))
+            ),
+            None,
+        )
+        if best_arch is not None:
+            if top_k is None and len(top_matches_raw) < max_pool_k:
+                top_matches_raw.append(best_arch)
+            elif len(top_matches_raw) >= 2 and best_arch["r_base"] >= top_matches_raw[-1]["r_base"] - 0.04:
+                top_matches_raw[-1] = best_arch
+
+    # Strip internal `_tf_keys` from public `top_matches` dicts
+    top_matches: list[dict[str, Any]] = []
+    for tm in top_matches_raw:
+        tm_clean = {k: v for k, v in tm.items() if not k.startswith("_")}
+        top_matches.append(tm_clean)
+
+    # 5. Option A (`T0-5`) Relevance-Sorted `TIER0` Split (`Active Match` vs `Unmatched Session-Loaded IDs`)
     top_match_ids_all = {m["id"] for m in top_matches}
-    extra_t0_all = [p for p in pinned_tier0_all if p["id"] not in top_match_ids_all][:2]
-    t0_ids_str = ",".join(p["id"] for p in extra_t0_all) if extra_t0_all else "none"
+    tier0_candidates_all.sort(key=lambda x: (x["r_base"], x["bm25_sat"]), reverse=True)
+    extra_t0_sorted = [p for p in tier0_candidates_all if p["id"] not in top_match_ids_all][:3]
+    active_t0 = [p for p in extra_t0_sorted if p["is_active_match"]]
+    unmatched_t0 = sorted([p for p in extra_t0_sorted if not p["is_active_match"]], key=lambda p: p["id"])
+
+    t0_ledger_parts: list[str] = []
+    for p_act in active_t0:
+        t0_ledger_parts.append(f"{p_act['id']}(active)")
+    for p_unm in unmatched_t0:
+        t0_ledger_parts.append(f"{p_unm['id']}(held)")
+    t0_ids_str = ", ".join(t0_ledger_parts) if t0_ledger_parts else "none"
+
     t1_sub_names = (
         ", ".join(inv["subsystem"].split("(")[0].replace("`", "").strip(" *") for inv in top_invariants)
         if top_invariants
@@ -5933,8 +6851,32 @@ def recall_project_memory(
         f"`Hits`: `{hits_str}` | `Suppressed`: `{supp_str}`"
     )
 
-    # Build Profile B <= 600-token <MEMORY_DECISION_PACKET> (omits redundant Decision_Profile #1-#3 echo)
-    def _assemble_packet(r1_mk: int, r1_rb: int, r2_mk: int, r2_rb: int, cap_lim: int) -> str:
+    # Pre-fetch on-demand disk slices only for selected Top-K + active TIER0s (never TIER5 unless include_tier5)
+    hyd_max_cfg = int(MEMORY_SCORING_CONFIG.get("s6_hydrate_max_chars", 1350))
+    hyd_gate_cfg = float(MEMORY_SCORING_CONFIG.get("s6_hydrate_r_base_gate", 0.48))
+    fields_cache: dict[tuple[str, str], dict[str, str]] = {}
+    for m_item in top_matches:
+        m_key = (str(m_item.get("project", canonical_proj)), str(m_item["id"]))
+        src_l = lesson_item_by_key.get(m_key)
+        if src_l is not None and (src_l.get("tier") != "TIER5" or include_tier5):
+            fields_cache[m_key] = _load_lesson_fields_on_demand(memory_root, src_l, max_hyd_chars=hyd_max_cfg)
+    for p0 in active_t0:
+        t0_key = (canonical_proj, str(p0["id"]))
+        if t0_key not in fields_cache:
+            fields_cache[t0_key] = _load_lesson_fields_on_demand(memory_root, p0["_l_item"], max_hyd_chars=hyd_max_cfg)
+
+    # 6. Build `<MEMORY_DECISION_PACKET>` with `S6_Budgeted`, `S2`, `[GUARDRAIL CONTEXT ONLY]`, & 4-Pass Anti-Bombing Budgeter
+    def _assemble_packet(
+        r1_mk: int,
+        r1_rb: int,
+        r2_mk: int,
+        r2_rb: int,
+        cap_lim: int,
+        hydrate_ranks: set[int],
+        hydrate_t0_flag: bool,
+        hyd_char_cap: int,
+        s2_snip_cap: int,
+    ) -> str:
         lines_p = [
             f"<MEMORY_DECISION_PACKET project=\"{canonical_proj}\" entity=\"{ent}\" query=\"{query}\">",
         ]
@@ -5948,13 +6890,25 @@ def recall_project_memory(
                 lines_p.append(f"      - {_truncate_markdown_safe(imp, 180)}")
             lines_p.append(f"      - Repair Command: `{manual_chk['remediation_cmd']}`")
 
-        top_match_ids = {m["id"] for m in top_matches}
-        extra_t0 = [p for p in pinned_tier0_all if p["id"] not in top_match_ids][:2]
-        if extra_t0:
-            lines_p.append("  [TIER0 Pinned Project Laws]:")
-            for p0 in extra_t0:
-                t0_cap = _truncate_markdown_safe(p0["capsule_1line"], min(cap_lim, int(MEMORY_SCORING_CONFIG["tier0_pinned_chars"])))
-                lines_p.append(f"    • [{p0['id']}] ({p0['location']}): {t0_cap}")
+        if active_t0:
+            lines_p.append("  [TIER0 Pinned Project Laws — ACTIVE QUERY MATCH]:")
+            for p0 in active_t0:
+                t0_f = fields_cache.get((canonical_proj, str(p0["id"])), {})
+                if hydrate_t0_flag and p0["r_base"] >= 0.50 and hyd_char_cap > 0 and t0_f.get("hydrated_budgeted"):
+                    hyd_t0 = _truncate_markdown_safe(t0_f["hydrated_budgeted"], hyd_char_cap)
+                    lines_p.append(
+                        f"    • [{p0['id']}] ({p0['location']} | R_base={p0['r_base']:.2f}) "
+                        f"[FULL-CONTEXT HYDRATED | GUARDRAIL CONTEXT ONLY — verify live specs in repo/BOM/.cfg]:\n"
+                        f"      {hyd_t0}"
+                    )
+                else:
+                    t0_cap = _truncate_markdown_safe(
+                        p0["capsule_1line"], min(cap_lim, int(MEMORY_SCORING_CONFIG["tier0_pinned_chars"]))
+                    )
+                    lines_p.append(f"    • [{p0['id']}] ({p0['location']} | R_base={p0['r_base']:.2f}): {t0_cap}")
+        if unmatched_t0:
+            held_csv = ", ".join(p["id"] for p in unmatched_t0)
+            lines_p.append(f"  [TIER0 Unmatched (Already Loaded at Session Start): {held_csv}]")
 
         if top_invariants:
             lines_p.append("  [TIER1 Subsystem Invariants (`SUBSYSTEM-INVARIANTS`)]:")
@@ -5967,19 +6921,66 @@ def recall_project_memory(
                 lines_p.append(f"      - Must-Keep: {mk_s}")
                 lines_p.append(f"      - Never Re-Add: {rb_s}")
 
-        lines_p.append(f"  [Top-{len(top_matches)} Lesson Radar Capsules (Guardrail-First; use `--lesson-id <ID>` for full context)]:")
+        lines_p.append(
+            f"  [Top-{len(top_matches)} Lesson Radar Capsules "
+            f"(Guardrail-First; high-confidence hits auto-hydrated; use `--lesson-id <ID>` for raw section)]:"
+        )
         if top_matches:
             for rank_idx, m_item in enumerate(top_matches, start=1):
                 w_fmt = f"{m_item['w_tier']:.2f}".rstrip("0").rstrip(".")
                 if "." not in w_fmt:
                     w_fmt += ".0"
-                cap_s = _truncate_markdown_safe(m_item["capsule_1line"], cap_lim)
-                lines_p.append(
-                    f"    Rank #{rank_idx}: [{m_item['id']}] [{m_item['tier']}] "
-                    f"(Score: {m_item['score']:.2f} = {m_item['r_base']:.2f} x {w_fmt} | {m_item['location']}) — {cap_s}"
+                m_key = (str(m_item.get("project", canonical_proj)), str(m_item["id"]))
+                mf = fields_cache.get(m_key, {})
+                qualifies_hyd = (
+                    rank_idx in hydrate_ranks
+                    and hyd_char_cap > 0
+                    and bool(mf.get("hydrated_budgeted"))
+                    and (
+                        m_item["r_base"] >= hyd_gate_cfg
+                        or m_item.get("exact_id_match")
+                        or (bool(pf_primary_base) and float(m_item.get("file_overlap", 0.0)) >= 0.75)
+                    )
                 )
+                sib_prefix = (
+                    f"[ECOSYSTEM SIBLING: {m_item['project']}] "
+                    if (m_item.get("is_sibling") and m_item.get("project"))
+                    else ""
+                )
+                if qualifies_hyd:
+                    hyd_body = _truncate_markdown_safe(mf["hydrated_budgeted"], hyd_char_cap)
+                    lines_p.append(
+                        f"    Rank #{rank_idx}: [{m_item['id']}] [{m_item['tier']}] "
+                        f"(Score: {m_item['score']:.2f} = {m_item['r_base']:.2f} x {w_fmt} | {m_item['location']}) "
+                        f"{sib_prefix}[FULL-CONTEXT HYDRATED | GUARDRAIL CONTEXT ONLY — verify live specs in repo/BOM/.cfg]\n"
+                        f"      {hyd_body}"
+                    )
+                else:
+                    cap_s = _truncate_markdown_safe(m_item["capsule_1line"], cap_lim)
+                    prov_str = ""
+                    snip_line = ""
+                    if s2_snip_cap > 0:
+                        f_prov = ",".join(m_item.get("touched_files", [])[:3]) or "—"
+                        t_prov = ",".join(m_item.get("matched_q_terms", [])[:4]) or "—"
+                        prov_str = f" [files={f_prov} | terms={t_prov}]"
+                        cap_stems = set(_tokenize_for_bm25(cap_s).keys())
+                        missing_stems = sorted(
+                            [qt for qt in m_item.get("matched_q_terms", []) if qt not in cap_stems],
+                            key=lambda s: q_idf_map.get(s, 0.0),
+                            reverse=True,
+                        )
+                        ev_snip = _build_dynamic_evidence_snippet(
+                            mf, missing_stems, max_chars=s2_snip_cap
+                        )
+                        if ev_snip:
+                            snip_line = f"\n      ↳ Evidence: {ev_snip}"
+                    lines_p.append(
+                        f"    Rank #{rank_idx}: [{m_item['id']}] [{m_item['tier']}] "
+                        f"(Score: {m_item['score']:.2f} = {m_item['r_base']:.2f} x {w_fmt} | {m_item['location']})"
+                        f"{prov_str} — {cap_s}{snip_line}"
+                    )
         else:
-            lines_p.append("    (No lesson exceeded R_base >= 0.08 semantic threshold for this query.)")
+            lines_p.append("    (No lesson exceeded R_base >= 0.13 semantic threshold for this query.)")
 
         if suppressed_tier5_ids:
             ids_csv = ", ".join(f"`{sid}`" for sid in suppressed_tier5_ids[:3])
@@ -6002,15 +7003,21 @@ def recall_project_memory(
     r1_rb = int(MEMORY_SCORING_CONFIG["rank1_tier1_never_add_chars"])
     r2_mk = int(MEMORY_SCORING_CONFIG["rank2_tier1_must_keep_chars"])
     r2_rb = int(MEMORY_SCORING_CONFIG["rank2_tier1_never_add_chars"])
-    packet_text = _assemble_packet(r1_mk, r1_rb, r2_mk, r2_rb, 360)
-    tok_est = int(len(packet_text.split()) * 1.3)
+    cap_def = int(MEMORY_SCORING_CONFIG.get("capsule_max_chars", 460))
+    s2_def = int(MEMORY_SCORING_CONFIG.get("s2_evidence_snippet_chars", 155))
     tok_ceil = int(MEMORY_SCORING_CONFIG["packet_token_ceiling"])
-    # Hard C3 <= 600-token guard under simultaneous breach/manual/promotion banners: trim Rank #2 & capsules BEFORE Rank #1 Must-Keep!
+
+    # 4-Pass Progressive Anti-Bombing Budgeter: strictly enforces `packet_token_estimate <= 1800` under any mega-lesson/banner load
+    packet_text = _assemble_packet(r1_mk, r1_rb, r2_mk, r2_rb, cap_def, {1, 2}, True, hyd_max_cfg, s2_def)
+    tok_est = int(len(packet_text.split()) * 1.3)
     if tok_est > tok_ceil:
-        packet_text = _assemble_packet(r1_mk, r1_rb, 220, 140, 220)
+        packet_text = _assemble_packet(r1_mk, r1_rb, 460, 260, 420, {1, 2}, False, 1150, 130)
         tok_est = int(len(packet_text.split()) * 1.3)
     if tok_est > tok_ceil:
-        packet_text = _assemble_packet(620, 320, 160, 100, 180)
+        packet_text = _assemble_packet(720, 380, 320, 200, 340, {1}, False, 850, 95)
+        tok_est = int(len(packet_text.split()) * 1.3)
+    if tok_est > tok_ceil:
+        packet_text = _assemble_packet(480, 240, 160, 100, 180, set(), False, 0, 0)
         tok_est = int(len(packet_text.split()) * 1.3)
 
     return {
@@ -6023,6 +7030,10 @@ def recall_project_memory(
         "manual_edit_report": manual_chk,
         "matched_invariants": top_invariants,
         "top_matches": top_matches,
+        "tier0_active_matches": [
+            {k: v for k, v in p.items() if not k.startswith("_")} for p in active_t0
+        ],
+        "tier0_unmatched_ids": [p["id"] for p in unmatched_t0],
         "suppressed_tier5_ids": suppressed_tier5_ids,
         "promotion_alerts": promotion_alerts,
         "ledger_memory_line": ledger_memory_line,
@@ -6096,10 +7107,11 @@ def preflight_script_edit(
     recall_res = recall_project_memory(
         memory_root,
         canonical_proj,
-        query=f"{q_base} {' '.join(coupled_1hop[:3])}",
+        query=f"{q_base} {q_base} {q_base} {' '.join(coupled_1hop[:3])}",
         target_files=recall_files,
-        top_k=3,
+        top_k=None,
         repo_override=repo_override,
+        preflight_primary_script=q_base,
     )
 
     c_lines: list[str] = []
@@ -6142,10 +7154,10 @@ def kickstart_project(
 ) -> dict[str, Any]:
     """
     Turn-1 Cold-Resume Verification Oracle (`--kickstart`):
-    Reads `<Project>.md` and `<Project>_Lessons_Learned.md`, extracts `SESSION-HANDOFF` plus
-    `SUBSYSTEM-INVARIANTS` (`Must-Keep Invariants` vs. `Retired Bloat`), and deterministically
-    compares saved `checkpoint_head_sha` and `checkpoint_tree_hash` against the live repository
-    in `<10ms` so multi-day/multi-week breaks never resume on stale assumptions or regress prior fixes.
+    Reads `<Project>.md` and `<Project>_Lessons_Learned.md`, extracts `SESSION-HANDOFF`, all `TIER0`
+    Pinned Project Laws, and `SUBSYSTEM-INVARIANTS` (`Must-Keep Invariants` vs. `Retired Bloat`), and
+    deterministically compares saved `checkpoint_head_sha` and `checkpoint_tree_hash` against the live
+    repository in `<10ms` so sessions never resume on stale assumptions or lose `TIER0` Golden Rules.
     """
     hub_path, mounted_repo, fm, res_stage = resolve_project_repo_state(memory_root, project_name, repo_override)
     text = hub_path.read_text(encoding="utf-8")
@@ -6156,6 +7168,7 @@ def kickstart_project(
     lessons_last_synced = "MISSING"
     lessons_count = 0
     t0_ids_list: list[str] = []
+    tier0_pinned_laws: list[dict[str, str]] = []
     inv_row_count = 0
     if lessons_path.is_file():
         l_text = lessons_path.read_text(encoding="utf-8", errors="ignore")
@@ -6174,7 +7187,21 @@ def kickstart_project(
         a_text = arch_p.read_text(encoding="utf-8", errors="ignore") if arch_p.is_file() else ""
         _, m_s_k, _ = _parse_lesson_sections(l_text, default_tier="TIER2")
         _, a_s_k, _ = _parse_lesson_sections(a_text, default_tier="TIER3") if a_text else ("", [], "")
-        t0_ids_list = [s["id"] for s in m_s_k if s["tier"] == "TIER0" and s["id"]]
+        t0_cap_lim = int(MEMORY_SCORING_CONFIG.get("tier0_pinned_chars", 360))
+        t0_parsed = [
+            e
+            for e in _parse_lessons_with_line_spans(
+                lessons_path, memory_root, default_tier="TIER2", location_label="main", include_vectors=False, preloaded_text=l_text
+            )
+            if e.get("tier") == "TIER0" and e.get("id")
+        ]
+        for t0_e in t0_parsed:
+            t0_ids_list.append(str(t0_e["id"]))
+            tier0_pinned_laws.append({
+                "id": str(t0_e["id"]),
+                "location": f"{t0_e['file']}{t0_e['line_range']}",
+                "capsule_1line": _truncate_markdown_safe(str(t0_e["capsule_1line"]), t0_cap_lim),
+            })
         active_sec_ids = {s["id"] for s in (m_s_k + a_s_k) if s["tier"] != "TIER5" and s["id"]}
         ll_ids = set(re.findall(r"\bLL-(?:[A-Z0-9]+-)?\d+\b", l_text))
         lessons_count = max(len(active_sec_ids), len(ll_ids))
@@ -6233,6 +7260,7 @@ def kickstart_project(
         "lessons_path": str(lessons_path),
         "lessons_last_synced": lessons_last_synced,
         "lessons_count": lessons_count,
+        "tier0_pinned_laws": tier0_pinned_laws,
         "repo_path": repo_path_str,
         "checkpoint_head_sha": saved_head,
         "live_head_sha": live_head,
@@ -6985,18 +8013,19 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
                     "line": 1,
                     "detail": f"`{md_file.name}` contains unpopulated template stub placeholders.",
                 })
-            # Check Full-Context Dev-Cycle Window Ceiling & Single-Source Archive Dedup
+            # Check Full-Context Dev-Cycle Window Ceiling (active full-context sections ONLY; never count 1-line table rows)
             _m_pref, main_secs, _m_suf = _parse_lesson_sections(text, default_tier="TIER2")
-            total_lines = len(text.splitlines())
+            active_section_lines = sum(1 + len(s["body_lines"]) for s in main_secs)
             max_ll_lines = int(MEMORY_SCORING_CONFIG["lessons_active_max_lines"])
-            if len(main_secs) > 10 or total_lines > max_ll_lines:
+            max_ll_secs = int(MEMORY_SCORING_CONFIG.get("lessons_active_max_sections", 12))
+            if len(main_secs) > max_ll_secs or active_section_lines > max_ll_lines:
                 violations.append({
                     "code": "HOT_MEMORY_BLOAT_CEILING",
                     "file": str(md_file),
                     "line": 1,
                     "detail": (
-                        f"`{md_file.name}` has `{len(main_secs)}` full-context sections (`{total_lines}` lines), "
-                        f"exceeding the active window cap (`<= 10` sections: `3 TIER0 + 7 TIER2` / `<= {max_ll_lines}` lines). "
+                        f"`{md_file.name}` has `{len(main_secs)}` full-context sections (`{active_section_lines}` active section lines), "
+                        f"exceeding the active window cap (`<= {max_ll_secs}` sections: `3 TIER0 + 9 TIER2` / `<= {max_ll_lines}` active lines). "
                         f"Run `sync_memory.py --project {owning_project} --compact-memory`."
                     ),
                 })
@@ -7678,8 +8707,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--top-k",
         type=int,
-        default=3,
-        help="Maximum number of 1-Line Radar Capsules to return in `--recall` (default: 3).",
+        default=None,
+        help="Optional explicit cap on Radar Capsules in `--recall` (defaults to `S3` Adaptive Top-K `3..6`).",
     )
     parser.add_argument(
         "--include-tier5",
@@ -8129,6 +9158,8 @@ def main(argv: list[str] | None = None) -> int:
                         f"[{val.get('status', 'OK')}] Added {val.get('lesson_id')} to {val.get('lessons_file')} "
                         f"(subsystem_updated={val.get('subsystem_updated')})"
                     )
+                    for adv in val.get("advisories", []):
+                        print(f"  [~] [{adv['code']}] {adv['detail']}")
             elif key in ("add_playbook", "update_playbook") and isinstance(val, dict):
                 if val.get("status") != "PASS":
                     print(f"[{val.get('status', 'FAIL')}] {key} ({val.get('code', 'ERROR')}): {val.get('detail', '')}")
@@ -8137,6 +9168,8 @@ def main(argv: list[str] | None = None) -> int:
                         f"[{val.get('status', 'OK')}] {key}: {val.get('playbook_id')} in {val.get('playbooks_file')} "
                         f"(tier={val.get('tier')})"
                     )
+                    for adv in val.get("advisories", []):
+                        print(f"  [~] [{adv['code']}] {adv['detail']}")
             elif key == "save_handoff" and isinstance(val, dict):
                 if val.get("status") != "PASS":
                     print(f"[{val.get('status', 'FAIL')}] save_handoff ({val.get('code', 'ERROR')}): {val.get('detail', '')}")
@@ -8183,6 +9216,11 @@ def main(argv: list[str] | None = None) -> int:
                 print("--- SESSION-HANDOFF ---")
                 print(val["session_handoff"])
                 print("-----------------------")
+                if val.get("tier0_pinned_laws") and "preflight" not in results:
+                    print(f"--- TIER0 PINNED PROJECT LAWS ({len(val['tier0_pinned_laws'])} Active) ---")
+                    for t0_law in val["tier0_pinned_laws"]:
+                        print(f"  • [{t0_law['id']}] ({t0_law['location']}): {t0_law['capsule_1line']}")
+                    print("-------------------------------------------")
                 if val.get("subsystem_invariants") and "preflight" not in results:
                     print(
                         f"--- SUBSYSTEM REBUILD & INVARIANT MATRIX "
