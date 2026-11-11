@@ -35,19 +35,21 @@ Every project gets its own self-contained folder inside `memory/Projects/<Projec
 
 ```text
 memory/
+├── AGENTS.md                                     # Directory-scoped memory operating rules
 ├── README.md                                     # Workspace overview & project index
 ├── Directory/                                    # Turn-1 location lookup trees (Directory_Index.md + <Entity>_Directory.md)
+├── Profile/                                      # TIER0 co-engineering decision profile (Decision_Profile.md)
 ├── Projects/                                     # Self-contained per-project folders
 │   └── <Project>/
 │       ├── <Project>.md                          # Project Hub (File Map, Session Handoff, State Ledger)
 │       ├── <Project>_Hardware.md                 # Hardware/CAD/Firmware summary (for hardware projects)
 │       ├── <Project>_Software.md                 # Software/CLI/Schema summary (for software projects)
 │       ├── <Project>_Lessons_Learned.md          # Key decisions & past bug fixes
-│       ├── Templates/                            # Project-specific document templates (BOMs, quotes, checklists)
+│       ├── <Project>_Playbooks.md                # Reusable multi-step project workflows
 │       └── Quarantine/                           # Rough brainstorm notes & unverified vendor quotes
-├── Tasks/                                        # Active task checklists organized by owner/client
+├── Tasks/                                        # Active task checklists & checkpoint rollups organized by owner/client
 ├── Standards_and_Specs/                          # Shared standards & reference specs
-├── Templates/                                    # Starter templates for new projects
+├── Templates/                                    # Sparse local template overrides & custom color palettes
 └── Diagrams/                                     # Generated .svg and .png architecture diagrams
 ```
 
@@ -76,8 +78,8 @@ Real projects often pause for days or weeks at a time. Instead of losing your pl
 - **Save Your Stopping Point**: At the end of a session, tell your AI: *"Save our stopping point for next time."* Homunculus records a rich summary (`500–800+ words`) of where you stopped, what was verified, any open blockers, and your next discussion points right inside `<Project>.md`—updating cleanly in place so the file never bloats.
 - **Automatic File-Change Check When You Return**: When you come back weeks later and say *"Kickstart our project from memory,"* Homunculus loads your stopping summary and automatically checks if any files in your repository were edited while you were away.
 
-### E. Reusable Project Templates
-Whenever you create a recurring document layout for a project (such as a release checklist, customer quote sheet, or test card), your AI can save it in `Projects/<Project>/Templates/` so future drafts follow the exact same structure automatically.
+### E. Sparse Local Overrides & On-Demand Project Templates
+`Homunculus/templates/` stays the single canonical source of truth so updates are never shadowed by stale copies (`memory/Templates/` stays sparse unless you pass `--eject-templates` to customize a master template locally, or add custom `Color_Palettes/*.md`). Whenever you want a recurring project-specific document layout (such as a release checklist, customer quote sheet, or test card), ask your AI to create it on demand (`--create-project-template <Name>`), and Homunculus will lazily create `Projects/<Project>/Templates/<Name>.md`.
 
 ### F. Station Grounding, `TIER0`–`TIER5` Memory Gravity & Cloud Detached-Cache Mode
 - **Generic Deliverable $\rightarrow$ Grounded Station Parent**: `Homunculus` ships as a clean, generic package. Once initialized on your computer (`--init-memory` / `--init-project`), it binds to your machine's real absolute directory paths (`local_path`), builds your local `Profile/Decision_Profile.md` and `Directory/<Entity>_memory_index.json`, and evolves with your workstation.

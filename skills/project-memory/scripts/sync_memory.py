@@ -15,14 +15,14 @@ Key Architectural Guarantees:
         2. `sync_software_telemetry()` (`--sync-software`) -> `<Project>_Software.md`
     - Multi-Customer / Peer-Entity Containment (`--audit`):
         Detects and blocks `[CROSS_ENTITY_CONTAMINATION]` across projects belonging to different `entity:` scopes.
-    - First-Class Quarantine Zone (`Quarantine/` + `## Quarantine Zone`) and Per-Project `Templates/`.
+    - First-Class Quarantine Zone (`Quarantine/` + `## Quarantine Zone`), Sparse Local `Templates/` Overrides (`--eject-templates`), and On-Demand Per-Project `Templates/` (`--create-project-template`).
 
 === DEVELOPER & AI NAVIGATION MAP ===
   Owning Module : `project-memory` (`skills/project-memory/SKILL.md`)
   Callers       : `homunculus_paths.py` (`ensure_directory_fresh`), `pre-commit.sh`, `post-worktree-sync.sh`, `pre-commit-gate` (Stage X), `test_project_memory.py`, `test_claim_verification.py`
   Callees       : `homunculus_paths.py` (`parse_frontmatter_full`, `ensure_directory_fresh`), `inspect_hardware_ecosystem.py` (`--sync-manifest` subprocess)
   Contract      : `scripts/script_contracts.json` [`sync_memory.py`]
-  CLI Flags     : --memory-root, --vault, --init-memory, --init-vault, --mode, --convert-mode, --default-entity, --init-project, --project, --section, --invariants, --add-lesson, --reinforce-lesson, --add-playbook, --update-playbook, --playbook-id, --title, --trigger, --steps, --verification-gate, --force-new, --lesson-disposition, --verify-checkpoints, --lesson-id, --symptom, --root-cause, --guardrail, --anchor, --subsystem, --must-keep, --retired-bloat, --repo-path, --type, --entity, --compartment, --sync-hardware, --sync-software, --sync-tree, --sync-trees, --check-stale, --save-handoff, --stopped-at, --receipt, --blockers, --next-steps, --discussion, --handoff-file, --kickstart, --create-project-template, --tasks, --recommend, --umbrella, --tbd-ledger, --sync-tasks, --sync-directory, --sync-visuals, --export-canvas, --canvas-out-dir, --tier, --set-tier, --reason, --user-confirmed, --compact-memory, --keep-tier2, --preflight, --recall, --files, --top-k, --include-tier5, --repair-memory, --lock-memory-rules, --unlock-memory-rules, --seal-governance, --rebind-station, --dry-run, --audit, --check, --json
+  CLI Flags     : --memory-root, --vault, --init-memory, --init-vault, --mode, --convert-mode, --default-entity, --eject-templates, --init-project, --project, --section, --invariants, --add-lesson, --reinforce-lesson, --add-playbook, --update-playbook, --playbook-id, --title, --trigger, --steps, --verification-gate, --force-new, --lesson-disposition, --verify-checkpoints, --lesson-id, --symptom, --root-cause, --guardrail, --anchor, --subsystem, --must-keep, --retired-bloat, --repo-path, --type, --entity, --compartment, --sync-hardware, --sync-software, --sync-tree, --sync-trees, --check-stale, --save-handoff, --stopped-at, --receipt, --blockers, --next-steps, --discussion, --handoff-file, --kickstart, --create-project-template, --tasks, --recommend, --umbrella, --tbd-ledger, --sync-tasks, --sync-directory, --sync-visuals, --export-canvas, --canvas-out-dir, --tier, --set-tier, --reason, --user-confirmed, --compact-memory, --keep-tier2, --preflight, --recall, --files, --top-k, --include-tier5, --repair-memory, --lock-memory-rules, --unlock-memory-rules, --seal-governance, --rebind-station, --dry-run, --audit, --check, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
     - def today_iso (#L143-L144)                     | def atomic_write_text (#L147-L170)
     - def sanitize_entity_filename (#L173-L176)      | def parse_stdlib_frontmatter (#L179-L182)
@@ -31,55 +31,55 @@ Key Architectural Guarantees:
     - def _sanitize_handoff_checkboxes (#L264-L284)  | def render_template (#L287-L305)
     - def get_git_head_sha (#L308-L313)              | def _collect_structural_tree_entries (#L329-L417)
     - def build_repo_auto_tree (#L420-L442)          | def build_ascii_directory_tree (#L445-L487)
-    - def init_memory_root (#L490-L549)              | def _hex_to_obsidian_rgb (#L552-L553)
-    - def _detect_memory_mode (#L556-L565)           | def sync_obsidian_visual_brain (#L568-L883)
-    - def _write_obsidian_extras (#L886-L889)        | def convert_memory_mode (#L892-L914)
-    - def init_project (#L917-L1056)                 | def resolve_project_repo_state (#L1059-L1139)
-    - def _resolve_project_repo (#L1142-L1149)       | def rebind_station_paths (#L1152-L1250)
-    - def _extract_markdown_sections (#L1284-L1317)  | def _extract_project_tasks_from_umbrella (#L1320-L1346)
-    - def query_project_section (#L1349-L1486)       | def _detect_step_unit_scale (#L1492-L1512)
-    - def _parse_step_metrics (#L1515-L1548)         | def _parse_stl_metrics (#L1551-L1576)
-    - def _sync_clean_bom_into_hardware_note (#L1580-L1622) | def sync_hardware_telemetry (#L1625-L1767)
-    - def _inspect_python_module (#L1773-L1808)      | def sync_software_telemetry (#L1811-L1923)
-    - def sync_project_tree (#L1926-L1965)           | def sync_all_project_trees (#L1968-L2031)
-    - def check_project_staleness (#L2034-L2058)     | def save_session_handoff (#L2061-L2230)
-    - def _extract_compact_invariant_table (#L2233-L2256) | def query_subsystem_invariants (#L2259-L2380)
-    - def _norm_worktree_cat (#L2466-L2472)          | def _truncate_markdown_safe (#L2475-L2493)
-    - def _write_protected_archive (#L2496-L2510)    | def _resolve_preflight_receipts (#L2513-L2545)
-    - def _compute_lessons_digest (#L2548-L2582)     | def _compute_retired_tier5_hashes (#L2585-L2615)
-    - def _scrub_lesson_fluff (#L2618-L2628)         | def _extract_invariant_covered_ll_ids (#L2631-L2645)
-    - def _adjust_relative_links (#L2648-L2686)      | def _format_lesson_heading (#L2689-L2693)
-    - def _parse_lesson_sections (#L2696-L2772)      | def _render_lesson_file (#L2775-L2784)
-    - def _ensure_archive_file (#L2787-L2817)        | def _validate_and_format_lesson_anchor (#L2821-L2988)
-    - def _ensure_playbooks_file (#L2991-L3022)      | def _check_near_duplicate_entry (#L3025-L3062)
-    - def find_bare_numeric_shorthands (#L3120-L3206) | def add_project_lesson (#L3209-L3416)
-    - def reinforce_project_lesson (#L3420-L3513)    | def add_project_playbook (#L3516-L3653)
-    - def update_project_playbook (#L3656-L3778)     | def _sync_quick_lookup_table_tier (#L3781-L3799)
-    - def _collect_protected_governance_files (#L3802-L3817) | def _compute_invariant_row_hashes (#L3820-L3829)
-    - def _compute_governance_state_snapshot (#L3832-L3857) | def _compute_seal_root_digest (#L3860-L3874)
-    - def set_memory_rules_lock_state (#L3877-L3915) | def _append_governance_audit_entry (#L3918-L3991)
-    - def seal_memory_governance (#L3994-L4057)      | def _build_gov_seal_cache_key (#L4063-L4088)
-    - def verify_governance_seal (#L4091-L4295)      | def compact_project_lessons (#L4298-L4423)
-    - def set_lesson_tier (#L4426-L4619)             | def _stem_token (#L4669-L4694)
-    - def _strip_numeric_and_extract_ids (#L4720-L4736) | def _tokenize_for_bm25 (#L4739-L4788)
-    - def _char_ngrams (#L4791-L4813)                | def _extract_word_trigrams (#L4816-L4830)
-    - def _cosine_sim (#L4833-L4848)                 | def _extract_file_tokens (#L4851-L4858)
-    - def _extract_qualified_and_bare_files (#L4861-L4885) | def _split_lesson_fields (#L4888-L4964)
-    - def _build_dynamic_evidence_snippet (#L4967-L4989) | def _build_1line_capsule (#L4992-L5035)
-    - def _load_hit_telemetry (#L5038-L5045)         | def _save_hit_telemetry (#L5048-L5055)
-    - def _compute_activity_modifier (#L5058-L5101)  | def _evaluate_promotion_signals (#L5104-L5130)
-    - def _parse_lessons_with_line_spans (#L5133-L5248) | def _compute_project_scoring_vectors (#L5251-L5346)
-    - def build_memory_index (#L5349-L5670)          | def check_manual_memory_edits (#L5673-L5769)
-    - def repair_project_memory (#L5772-L5844)       | def query_lesson_by_id (#L5847-L5959)
-    - def _hydrate_entity_vectors_from_markdown (#L5962-L6105) | def _load_entity_index_with_vectors (#L6108-L6164)
-    - def _load_lesson_fields_on_demand (#L6167-L6202) | def _select_mmr_candidates (#L6205-L6244)
-    - def recall_project_memory (#L6247-L7046)       | def preflight_script_edit (#L7049-L7150)
-    - def kickstart_project (#L7153-L7281)           | def create_project_template (#L7284-L7324)
-    - def _count_hub_open_tbd_items (#L7327-L7361)   | def _extract_compact_handoff_pulse (#L7364-L7432)
-    - def sync_task_rollups (#L7435-L7562)           | def query_open_tasks (#L7565-L7704)
-    - def query_tbd_ledger (#L7710-L7855)            | def sync_root_project_index (#L7858-L7900)
-    - def _strip_last_synced_line (#L7903-L7905)     | def sync_directory_trees (#L7908-L8133)
-    - def audit_memory (#L8140-L8625)                | def main (#L8628-L9472)
+    - def init_memory_root (#L490-L551)              | def _hex_to_obsidian_rgb (#L554-L555)
+    - def _detect_memory_mode (#L558-L567)           | def sync_obsidian_visual_brain (#L570-L885)
+    - def _write_obsidian_extras (#L888-L891)        | def convert_memory_mode (#L894-L916)
+    - def init_project (#L919-L1053)                 | def resolve_project_repo_state (#L1056-L1136)
+    - def _resolve_project_repo (#L1139-L1146)       | def rebind_station_paths (#L1149-L1247)
+    - def _extract_markdown_sections (#L1281-L1314)  | def _extract_project_tasks_from_umbrella (#L1317-L1343)
+    - def query_project_section (#L1346-L1483)       | def _detect_step_unit_scale (#L1489-L1509)
+    - def _parse_step_metrics (#L1512-L1545)         | def _parse_stl_metrics (#L1548-L1573)
+    - def _sync_clean_bom_into_hardware_note (#L1577-L1619) | def sync_hardware_telemetry (#L1622-L1764)
+    - def _inspect_python_module (#L1770-L1805)      | def sync_software_telemetry (#L1808-L1920)
+    - def sync_project_tree (#L1923-L1962)           | def sync_all_project_trees (#L1965-L2028)
+    - def check_project_staleness (#L2031-L2055)     | def save_session_handoff (#L2058-L2227)
+    - def _extract_compact_invariant_table (#L2230-L2253) | def query_subsystem_invariants (#L2256-L2377)
+    - def _norm_worktree_cat (#L2463-L2469)          | def _truncate_markdown_safe (#L2472-L2490)
+    - def _write_protected_archive (#L2493-L2507)    | def _resolve_preflight_receipts (#L2510-L2542)
+    - def _compute_lessons_digest (#L2545-L2579)     | def _compute_retired_tier5_hashes (#L2582-L2612)
+    - def _scrub_lesson_fluff (#L2615-L2625)         | def _extract_invariant_covered_ll_ids (#L2628-L2642)
+    - def _adjust_relative_links (#L2645-L2683)      | def _format_lesson_heading (#L2686-L2690)
+    - def _parse_lesson_sections (#L2693-L2769)      | def _render_lesson_file (#L2772-L2781)
+    - def _ensure_archive_file (#L2784-L2814)        | def _validate_and_format_lesson_anchor (#L2818-L2985)
+    - def _ensure_playbooks_file (#L2988-L3019)      | def _check_near_duplicate_entry (#L3022-L3059)
+    - def find_bare_numeric_shorthands (#L3117-L3203) | def add_project_lesson (#L3206-L3413)
+    - def reinforce_project_lesson (#L3417-L3510)    | def add_project_playbook (#L3513-L3650)
+    - def update_project_playbook (#L3653-L3775)     | def _sync_quick_lookup_table_tier (#L3778-L3796)
+    - def _collect_protected_governance_files (#L3799-L3814) | def _compute_invariant_row_hashes (#L3817-L3826)
+    - def _compute_governance_state_snapshot (#L3829-L3854) | def _compute_seal_root_digest (#L3857-L3871)
+    - def set_memory_rules_lock_state (#L3874-L3912) | def _append_governance_audit_entry (#L3915-L3988)
+    - def seal_memory_governance (#L3991-L4054)      | def _build_gov_seal_cache_key (#L4060-L4085)
+    - def verify_governance_seal (#L4088-L4292)      | def compact_project_lessons (#L4295-L4420)
+    - def set_lesson_tier (#L4423-L4616)             | def _stem_token (#L4666-L4691)
+    - def _strip_numeric_and_extract_ids (#L4717-L4733) | def _tokenize_for_bm25 (#L4736-L4785)
+    - def _char_ngrams (#L4788-L4810)                | def _extract_word_trigrams (#L4813-L4827)
+    - def _cosine_sim (#L4830-L4845)                 | def _extract_file_tokens (#L4848-L4855)
+    - def _extract_qualified_and_bare_files (#L4858-L4882) | def _split_lesson_fields (#L4885-L4961)
+    - def _build_dynamic_evidence_snippet (#L4964-L4986) | def _build_1line_capsule (#L4989-L5032)
+    - def _load_hit_telemetry (#L5035-L5042)         | def _save_hit_telemetry (#L5045-L5052)
+    - def _compute_activity_modifier (#L5055-L5098)  | def _evaluate_promotion_signals (#L5101-L5127)
+    - def _parse_lessons_with_line_spans (#L5130-L5245) | def _compute_project_scoring_vectors (#L5248-L5343)
+    - def build_memory_index (#L5346-L5667)          | def check_manual_memory_edits (#L5670-L5766)
+    - def repair_project_memory (#L5769-L5841)       | def query_lesson_by_id (#L5844-L5956)
+    - def _hydrate_entity_vectors_from_markdown (#L5959-L6102) | def _load_entity_index_with_vectors (#L6105-L6161)
+    - def _load_lesson_fields_on_demand (#L6164-L6199) | def _select_mmr_candidates (#L6202-L6241)
+    - def recall_project_memory (#L6244-L7043)       | def preflight_script_edit (#L7046-L7147)
+    - def kickstart_project (#L7150-L7278)           | def create_project_template (#L7281-L7321)
+    - def _count_hub_open_tbd_items (#L7324-L7358)   | def _extract_compact_handoff_pulse (#L7361-L7429)
+    - def sync_task_rollups (#L7432-L7559)           | def query_open_tasks (#L7562-L7701)
+    - def query_tbd_ledger (#L7707-L7852)            | def sync_root_project_index (#L7855-L7897)
+    - def _strip_last_synced_line (#L7900-L7902)     | def sync_directory_trees (#L7905-L8130)
+    - def audit_memory (#L8137-L8622)                | def main (#L8625-L9477)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -492,16 +492,18 @@ def init_memory_root(
     mode: str = "headless",
     default_entity: str = "Default_Entity",
     title: str = "Engineering Memory",
+    eject_templates: bool = False,
 ) -> dict[str, Any]:
-    """Scaffold a Dual-Mode (`headless` or `obsidian`) memory root directory."""
+    """Scaffold a Dual-Mode (`headless` or `obsidian`) memory root directory (`Templates/` stays sparse unless `eject_templates=True`)."""
     memory_root = memory_root.resolve()
     for subdir in ("Directory", "Profile", "Projects", "Tasks", "Standards_and_Specs", "Templates", "Diagrams"):
         (memory_root / subdir).mkdir(parents=True, exist_ok=True)
 
-    # Copy canonical templates from Homunculus/templates/memory/ into <memory_root>/Templates/
+    # Keep `<memory_root>/Templates/` sparse by default so `Homunculus/templates/memory/` upgrades are never shadowed;
+    # copy canonical `.md` templates only when explicitly requested via `--eject-templates`.
     src_templates = HOMUNCULUS_ROOT / "templates" / "memory"
     copied_templates: list[str] = []
-    if src_templates.is_dir():
+    if eject_templates and src_templates.is_dir():
         for tmpl in sorted(src_templates.glob("*.md")):
             dst = memory_root / "Templates" / tmpl.name
             if not dst.exists():
@@ -927,9 +929,8 @@ def init_project(
       - `<Project>.md` (Hub Dossier + `AUTO-TREE` + `Quarantine Zone`)
       - `<Project>_Hardware.md` (if `project_type` in `("hardware", "hybrid")`)
       - `<Project>_Software.md` (if `project_type` in `("software", "hybrid")`)
-      - `<Project>_Lessons_Learned.md`
-      - `Templates/` (Per-project custom deliverable templates folder)
-      - `Quarantine/Quarantine_README.md` (`quarantine: true` unverified holding zone)
+      - `<Project>_Lessons_Learned.md` & `<Project>_Playbooks.md`
+      - `Quarantine/Quarantine_README.md` (`quarantine: true` unverified holding zone; `Templates/` created lazily via `--create-project-template`)
       - Registers project inside `Tasks/<Entity>_Tasks.md` and `<memory_root>/README.md`.
     """
     memory_root = memory_root.resolve()
@@ -938,7 +939,6 @@ def init_project(
 
     proj_dir = memory_root / "Projects" / project_name
     proj_dir.mkdir(parents=True, exist_ok=True)
-    (proj_dir / "Templates").mkdir(parents=True, exist_ok=True)
     (proj_dir / "Quarantine").mkdir(parents=True, exist_ok=True)
 
     resolved_repo = repo_path.resolve() if repo_path else proj_dir
@@ -1028,7 +1028,7 @@ def init_project(
         if proj_heading not in t_text:
             new_sec = (
                 f"{proj_heading} (`entity: {entity}`)\n"
-                f"- [ ] Complete initial domain telemetry sync for `{project_name}` and review `Projects/{project_name}/Templates/`."
+                f"- [ ] Complete initial domain telemetry sync for `{project_name}`."
             )
             if "<!-- AUTO-PROJECT-TASKS:END -->" in t_text:
                 t_text = t_text.replace(
@@ -1050,9 +1050,6 @@ def init_project(
         "compartment": compartment,
         "project_type": project_type,
         "created_files": created_files,
-        "template_prompt_reminder": (
-            f"Ask the user if they want to save any recurring deliverable templates in Projects/{project_name}/Templates/."
-        ),
     }
 
 
@@ -8659,6 +8656,11 @@ def main(argv: list[str] | None = None) -> int:
         default="Default_Entity",
         help="Default owning entity/organization name for `--init-memory`.",
     )
+    parser.add_argument(
+        "--eject-templates",
+        action="store_true",
+        help="Copy canonical `Homunculus/templates/memory/*.md` into `<memory_root>/Templates/` during `--init-memory` for local customization (default keeps `Templates/` sparse).",
+    )
     parser.add_argument("--init-project", help="Onboard and scaffold a new project folder under `Projects/<Project>/`.")
     parser.add_argument(
         "--project",
@@ -9018,7 +9020,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.init_memory:
         results["init_memory"] = init_memory_root(
-            mem_root, mode=args.mode, default_entity=args.default_entity
+            mem_root,
+            mode=args.mode,
+            default_entity=args.default_entity,
+            eject_templates=args.eject_templates,
         )
 
     if args.convert_mode:

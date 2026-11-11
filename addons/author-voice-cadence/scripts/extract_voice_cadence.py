@@ -35,17 +35,17 @@ Deep Pass Stylometrics:
   Callers       : Optional `author-voice-cadence` workflow, `test_core_skills.py`, `test_adapters.py`
   Callees       : 100% standalone Python stdlib (zero core imports so add-on remains movable/deletable)
   Contract      : `scripts/script_contracts.json` [`extract_voice_cadence.py`]
-  CLI Flags     : --inbox, --scope, --author, --min-words, --stitch-minutes, --exemplars-per-cat, --output
+  CLI Flags     : --inbox, --scope, --tier-config, --author, --min-words, --stitch-minutes, --exemplars-per-cat, --output
   Symbol Index  (jump directly via read_file StartLine/EndLine):
     - class PostRecord (#L220-L239)                  | def parse_ts (#L242-L258)
     - def clean_post_text (#L261-L265)               | def strip_code_for_prose_metrics (#L268-L271)
-    - def classify_channel_domain (#L274-L295)       | def tier_included_in_scope (#L298-L318)
-    - def stitch_channel_messages (#L321-L360)       | def load_discord_gdpr_package (#L363-L507)
-    - def load_standalone_file (#L510-L603)          | def compute_deep_stylometrics (#L606-L775)
-    - def extract_stratified_exemplars (#L778-L915)  | def _fmt_dist (#L918-L932)
-    - def _sent_band_pcts (#L935-L943)               | def _para_len_pcts (#L946-L954)
-    - def format_deep_report (#L957-L1282)           | def discover_and_load_inbox (#L1285-L1342)
-    - def main (#L1345-L1427)
+    - def apply_tier_config (#L274-L308)             | def classify_channel_domain (#L311-L335)
+    - def tier_included_in_scope (#L338-L358)        | def stitch_channel_messages (#L361-L400)
+    - def load_discord_gdpr_package (#L403-L547)     | def load_standalone_file (#L550-L643)
+    - def compute_deep_stylometrics (#L646-L815)     | def extract_stratified_exemplars (#L818-L955)
+    - def _fmt_dist (#L958-L972)                     | def _sent_band_pcts (#L975-L983)
+    - def _para_len_pcts (#L986-L994)                | def format_deep_report (#L997-L1322)
+    - def discover_and_load_inbox (#L1325-L1382)     | def main (#L1385-L1483)
 === END NAVIGATION MAP ===
 """
 
@@ -59,7 +59,7 @@ import re
 import statistics
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 sys.dont_write_bytecode = True
 
@@ -271,8 +271,45 @@ def strip_code_for_prose_metrics(text: str) -> str:
     return URL_RE.sub("", no_inline)
 
 
+def apply_tier_config(config_path: str) -> Dict[str, Any]:
+    """Load optional JSON tier configuration for supplier guilds, maker orgs, and channel keywords."""
+    global PRIVATE_ADMIN_CHANNEL_PATTERNS, BLOG_CHANNEL_KEYWORDS, RND_CHANNEL_KEYWORDS
+    global MAKER_SUPPLIER_COMPANIES, OPEN_SOURCE_MAKER_ORGS, MAKER_ORG_SUBSTRINGS
+
+    with open(config_path, "r", encoding="utf-8") as fh:
+        cfg = json.load(fh)
+    if not isinstance(cfg, dict):
+        raise ValueError(f"--tier-config must contain a JSON object: {config_path}")
+
+    def _norm_items(key: str) -> List[str]:
+        raw = cfg.get(key)
+        if not isinstance(raw, list):
+            return []
+        return [str(x).strip().lower() for x in raw if str(x).strip()]
+
+    suppliers = _norm_items("maker_supplier_companies")
+    if suppliers:
+        MAKER_SUPPLIER_COMPANIES = set(suppliers)
+    open_orgs = _norm_items("open_source_maker_orgs")
+    if open_orgs:
+        OPEN_SOURCE_MAKER_ORGS = set(open_orgs)
+    org_subs = _norm_items("maker_org_substrings")
+    if org_subs:
+        MAKER_ORG_SUBSTRINGS = tuple(dict.fromkeys(list(MAKER_ORG_SUBSTRINGS) + org_subs))
+    blog_kws = _norm_items("blog_channel_keywords")
+    if blog_kws:
+        BLOG_CHANNEL_KEYWORDS = set(BLOG_CHANNEL_KEYWORDS) | set(blog_kws)
+    rnd_kws = _norm_items("rnd_channel_keywords")
+    if rnd_kws:
+        RND_CHANNEL_KEYWORDS = set(RND_CHANNEL_KEYWORDS) | set(rnd_kws)
+    priv_pats = _norm_items("private_admin_channel_patterns")
+    if priv_pats:
+        PRIVATE_ADMIN_CHANNEL_PATTERNS = tuple(dict.fromkeys(list(PRIVATE_ADMIN_CHANNEL_PATTERNS) + priv_pats))
+    return cfg
+
+
 def classify_channel_domain(org_name: str, channel: str, ctype: str) -> Tuple[str, float]:
-    """Classifies channels or standalone docs into stylometric register tiers using generic keywords."""
+    """Classifies channels or standalone docs into stylometric register tiers using generic keywords and optional `--tier-config`."""
     ct_upper = (ctype or "").upper()
     o_low = (org_name or "").strip().lower()
     c_low = (channel or "").strip().lower()
@@ -289,7 +326,10 @@ def classify_channel_domain(org_name: str, channel: str, ctype: str) -> Tuple[st
     if any(k in c_low for k in RND_CHANNEL_KEYWORDS):
         return ("TIER_1B_ORG_RND", 1.55)
 
-    if any(sub in o_low for sub in MAKER_ORG_SUBSTRINGS):
+    if o_low and o_low in MAKER_SUPPLIER_COMPANIES:
+        return ("TIER_2A_MAKER_SUPPLIERS", 1.15)
+
+    if o_low and (o_low in OPEN_SOURCE_MAKER_ORGS or any(sub in o_low for sub in MAKER_ORG_SUBSTRINGS)):
         return ("TIER_2B_MAKER_ORGS", 1.0)
 
     return ("TIER_3_TECH_LINUX", 0.85)
@@ -1353,6 +1393,11 @@ def main() -> int:
         default="maker",
         help="Domain scope (default: 'maker' — Primary Author Blog/R&D + Maker Suppliers/Companies + Open-Source Orgs)",
     )
+    parser.add_argument(
+        "--tier-config",
+        default="",
+        help="Optional JSON config path mapping custom supplier guilds (`maker_supplier_companies`), open-source orgs (`open_source_maker_orgs`), or channel keywords",
+    )
     parser.add_argument("--author", default="", help="Optional Discord author handle filter for multi-user exports")
     parser.add_argument("--min-words", type=int, default=60, help="Minimum prose word count for long-form posts (default: 60)")
     parser.add_argument(
@@ -1364,6 +1409,17 @@ def main() -> int:
     parser.add_argument("--exemplars-per-cat", type=int, default=6, help="Candidate exemplars per category (default: 6)")
     parser.add_argument("--output", default=DEFAULT_OUTPUT, help="Output Markdown telemetry report path")
     args = parser.parse_args()
+
+    if args.tier_config:
+        cfg_p = args.tier_config.replace("\\", "/")
+        if not os.path.isfile(cfg_p):
+            print(f"[ERROR] --tier-config file not found: {args.tier_config}", file=sys.stderr)
+            return 1
+        try:
+            apply_tier_config(cfg_p)
+        except Exception as exc:
+            print(f"[ERROR] Invalid --tier-config JSON ({args.tier_config}): {exc}", file=sys.stderr)
+            return 1
 
     if not os.path.isdir(args.inbox):
         print(f"[ERROR] Inbox folder not found: {args.inbox}")

@@ -441,6 +441,21 @@ class TestCoreSkills(unittest.TestCase):
                 "Make sure you bind the interrupt pin directly before enabling the heater loop so thermal faults trip deterministically."
             )
             (inbox / "devlog_samples.md").write_text(sample_post, encoding="utf-8")
+            supplier_pkg = inbox / "Messages" / "c101"
+            supplier_pkg.mkdir(parents=True)
+            (supplier_pkg / "channel.json").write_text(
+                json.dumps({"id": "101", "type": "GUILD_TEXT", "name": "general", "guild": {"name": "FabWorks Components"}}),
+                encoding="utf-8",
+            )
+            (supplier_pkg / "messages.json").write_text(
+                json.dumps([{"ID": 1, "Timestamp": "2026-01-10 12:00:00", "Contents": sample_post}]),
+                encoding="utf-8",
+            )
+            tier_cfg = tdir / "voice_tiers.json"
+            tier_cfg.write_text(
+                json.dumps({"maker_supplier_companies": ["FabWorks Components"]}),
+                encoding="utf-8",
+            )
             out_report = tdir / "Cadence_Report.md"
             proc = subprocess.run(
                 [
@@ -449,7 +464,9 @@ class TestCoreSkills(unittest.TestCase):
                     "--inbox",
                     str(inbox),
                     "--scope",
-                    "all",
+                    "maker",
+                    "--tier-config",
+                    str(tier_cfg),
                     "--min-words",
                     "40",
                     "--output",
@@ -462,6 +479,8 @@ class TestCoreSkills(unittest.TestCase):
             self.assertTrue(out_report.is_file())
             rep_txt = out_report.read_text(encoding="utf-8")
             self.assertIn("Multi-Scale Sentence Cadence", rep_txt)
+            self.assertIn("FabWorks Components", rep_txt)
+            self.assertIn("Maker Supplier / Webstore Company", rep_txt)
 
     def test_sandbox_runner_spec_workspace_and_faults(self) -> None:
         """Tests sandbox_runner.py live execution via --workspace, --spec, and --faults."""

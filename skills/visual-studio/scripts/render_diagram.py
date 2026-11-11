@@ -23,15 +23,15 @@ Supports optional --github-card post-processing via format_image.py.
   Symbol Index  (jump directly via read_file StartLine/EndLine):
     - def _resolve_active_memory_root (#L64-L85)     | def esc (#L163-L164)
     - def extract_frontmatter_aliases (#L167-L180)   | def apply_palette_defaults (#L183-L196)
-    - def normalize_key (#L199-L200)                 | def discover_palettes (#L203-L274)
-    - def discover_blueprints (#L277-L313)           | def load_spec (#L316-L325)
-    - def _best_header_text (#L328-L337)             | def strip_inline_markup (#L340-L341)
-    - def render_inline_markup (#L344-L353)          | def resolve_style_colors (#L356-L390)
-    - class DiagramBuilder (#L393-L627)              | def render_layered_architecture (#L630-L791)
-    - def render_column_dataflow (#L794-L945)        | def render_hardware_pinout_pneumatic (#L948-L1179)
-    - def render_comparison_matrix (#L1182-L1315)    | def _rect_port (#L1318-L1331)
-    - def _segment_hits_rect (#L1334-L1359)          | def render_spatial_topology (#L1362-L1595)
-    - def convert_svg_to_png (#L1598-L1621)          | def main (#L1624-L1783)
+    - def normalize_key (#L199-L200)                 | def discover_palettes (#L203-L278)
+    - def discover_blueprints (#L281-L317)           | def load_spec (#L320-L329)
+    - def _best_header_text (#L332-L341)             | def strip_inline_markup (#L344-L345)
+    - def render_inline_markup (#L348-L357)          | def resolve_style_colors (#L360-L394)
+    - class DiagramBuilder (#L397-L631)              | def render_layered_architecture (#L634-L795)
+    - def render_column_dataflow (#L798-L949)        | def render_hardware_pinout_pneumatic (#L952-L1183)
+    - def render_comparison_matrix (#L1186-L1319)    | def _rect_port (#L1322-L1335)
+    - def _segment_hits_rect (#L1338-L1363)          | def render_spatial_topology (#L1366-L1599)
+    - def convert_svg_to_png (#L1602-L1625)          | def main (#L1628-L1787)
 === END NAVIGATION MAP ===
 """
 
@@ -54,7 +54,7 @@ for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT / "scripts")):
 import homunculus_paths  # noqa: E402
 
 VAULT_TEMPLATES_DIR = _HOM_ROOT / "templates" / "diagrams"
-PALETTES_DIR = VAULT_TEMPLATES_DIR / "Color_Palettes"
+DIAGRAM_PALETTES_JSON = VAULT_TEMPLATES_DIR / "Diagram_Palettes.json"
 BLUEPRINTS_DIR = VAULT_TEMPLATES_DIR / "Diagram_Blueprints"
 FORMAT_IMAGE_SCRIPT = (
     _HOM_ROOT / "skills" / "doc-and-card-studio" / "scripts" / "format_image.py"
@@ -201,7 +201,7 @@ def normalize_key(k: str) -> str:
 
 
 def discover_palettes(
-    palettes_dir: Path = PALETTES_DIR,
+    palettes_dir: Optional[Path] = None,
     memory_root: Optional[Path] = None,
 ) -> Dict[str, Dict[str, Any]]:
     default_dark = dict(DEFAULT_DARK_TOKENS)
@@ -216,7 +216,11 @@ def discover_palettes(
         "default_light": default_light,
         "light": default_light,
     }
-    json_palettes_file = palettes_dir.parent / "Diagram_Palettes.json"
+    json_palettes_file = (
+        palettes_dir.parent / "Diagram_Palettes.json"
+        if palettes_dir is not None
+        else DIAGRAM_PALETTES_JSON
+    )
     if json_palettes_file.is_file():
         try:
             raw_json = json.loads(json_palettes_file.read_text(encoding="utf-8"))
@@ -238,10 +242,10 @@ def discover_palettes(
         except json.JSONDecodeError as exc:
             print(f"[WARNING] Invalid JSON in {json_palettes_file}: {exc}", file=sys.stderr)
 
-    search_dirs: List[Path] = [palettes_dir]
+    search_dirs: List[Path] = [palettes_dir] if palettes_dir is not None else []
     active_mem = (
         _resolve_active_memory_root()
-        if (memory_root is None and palettes_dir == PALETTES_DIR)
+        if (memory_root is None and palettes_dir is None)
         else memory_root
     )
     if active_mem is not None and active_mem.is_dir():

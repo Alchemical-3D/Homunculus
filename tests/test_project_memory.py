@@ -23,9 +23,18 @@ class TestProjectMemory(unittest.TestCase):
             mem_root = Path(tmp) / "memory"
             res = sync_memory.init_memory_root(mem_root, mode="headless", default_entity="Acme_Engineering")
             self.assertEqual(res["status"], "PASS")
+            self.assertEqual(res["templates_seeded"], 0)
             self.assertTrue((mem_root / "README.md").is_file())
-            self.assertTrue((mem_root / "Templates" / "Project_Hub.md").is_file())
+            self.assertTrue((mem_root / "Templates").is_dir())
+            self.assertFalse((mem_root / "Templates" / "Project_Hub.md").exists())
             self.assertFalse((mem_root / "Projects" / "Projects_Directory.base").exists())
+
+            # Optional `--eject-templates` copies canonical master templates for local customization
+            res_ej = sync_memory.init_memory_root(
+                mem_root, mode="headless", default_entity="Acme_Engineering", eject_templates=True
+            )
+            self.assertGreater(res_ej["templates_seeded"], 0)
+            self.assertTrue((mem_root / "Templates" / "Project_Hub.md").is_file())
 
             # Convert to Obsidian mode
             conv_obs = sync_memory.convert_memory_mode(mem_root, "obsidian")
@@ -112,7 +121,7 @@ class TestProjectMemory(unittest.TestCase):
             self.assertTrue((hw_proj_dir / "Mech_Bracket_Hardware.md").is_file())
             self.assertFalse((hw_proj_dir / "Mech_Bracket_Software.md").exists())
             self.assertTrue((hw_proj_dir / "Quarantine" / "Quarantine_README.md").is_file())
-            self.assertTrue((hw_proj_dir / "Templates").is_dir())
+            self.assertFalse((hw_proj_dir / "Templates").exists())
 
             hw_res = sync_memory.sync_hardware_telemetry(mem_root, "Mech_Bracket", hw_repo)
             self.assertEqual(hw_res["cad_files_indexed"], 2)

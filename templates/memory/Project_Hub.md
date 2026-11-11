@@ -28,7 +28,6 @@ last_synced: "{{DATE}}"
 | **Project Hub (`AUTO-TREE`)** | [`{{PROJECT}}.md`]({{PROJECT}}.md) | Canonical architecture overview, `SESSION-HANDOFF` kickstart state, `AUTO-TREE`, and Quarantine Zone. |
 {{TELEMETRY_ROWS}}| **Lessons Learned & ADRs** | [`{{PROJECT}}_Lessons_Learned.md`]({{PROJECT}}_Lessons_Learned.md) | Root-cause post-mortems (`Symptom -> Root Cause -> Permanent Guardrail`). |
 | **Procedural Playbooks (`PB-xx`)** | [`{{PROJECT}}_Playbooks.md`]({{PROJECT}}_Playbooks.md) | Portable multi-step engineering workflows (`Trigger -> Ordered Procedure -> Verification Gate`). |
-| **Project Templates** | [`Templates/`](Templates/) | Project-specific deliverable templates (BOMs, quotes, test cards, checklists). |
 | **Unverified Quarantine Folder** | [`Quarantine/Quarantine_README.md`](Quarantine/Quarantine_README.md) | Holding zone for unverified notes/vendor quotes (`[QUARANTINED — DO NOT CITE AS FACT]`). |
 | **Active Task Umbrella** | [`{{ENTITY_SAFE}}_Tasks.md`](../../Tasks/{{ENTITY_SAFE}}_Tasks.md) | Single-writer task tracker for `{{ENTITY}}` (do not duplicate `- [ ]` checkboxes here). |
 
@@ -61,15 +60,7 @@ last_synced: "{{DATE}}"
 
 ---
 
-## 4. Project Deliverable Templates (`Projects/{{PROJECT}}/Templates/`)
-
-> **AI Co-Engineering Trigger (`Project-Template Prompt`)**: When onboarding `{{PROJECT}}` or whenever a recurring deliverable pattern is identified (e.g., BOM schedule, customer quote sheet, test report, assembly card), ask the user: *"Would you like to save a canonical template for this deliverable in `Projects/{{PROJECT}}/Templates/` (or promote it to global `Templates/`)?"*
-
-- Registered Project Templates: *(None registered yet — place `.md` templates in [`Templates/`](Templates/))*
-
----
-
-## 5. Repository File Tree (`AUTO-TREE`)
+## 4. Repository File Tree (`AUTO-TREE`)
 
 <!-- AUTO-TREE:START -->
 ```text
@@ -81,7 +72,7 @@ HEAD SHA: {{REPO_HEAD_SHA}}
 
 ---
 
-## 6. Quarantine Zone (Unverified Notes, Scratch Specs & Open `[TBD]`s)
+## 5. Quarantine Zone (Unverified Notes, Scratch Specs & Open `[TBD]`s)
 
 > [!WARNING]
 > **`[QUARANTINED — DO NOT CITE AS FACT]`**: Everything inside this section (and inside [`Quarantine/`](Quarantine/Quarantine_README.md)) is explicitly unverified holding data. Downstream documentation, BOMs, calculations, and `verify_claims.py` must **never** treat items in this section as verified ground truth until they are empirically verified and moved to Section 2 or the Domain Telemetry notes.

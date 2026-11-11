@@ -50,6 +50,7 @@ python3 <HOMUNCULUS_ROOT>/addons/author-voice-cadence/scripts/extract_voice_cade
   --inbox ./voice_inbox \
   --scope maker \
   --min-words 60 \
+  [--tier-config ./voice_tiers.json] \
   --output <memory_root>/Standards_and_Specs/Author_Voice_Cadence_Telemetry_Report.md
 ```
 

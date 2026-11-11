@@ -16,7 +16,10 @@ last_synced: "{{DATE}}"
 ---
 
 <!-- AUTO-ROLLUP:START -->
-**Progress Summary**: `0 / 1` Tasks Complete (`0.0%`) | Open: `1`
+**Progress Summary**: `0 / 1` Tasks Complete (`0.0%`) | Open Tasks: `1` | Open `[TBD]`s: `0`
+
+| Project | Checkpoint (`HEAD` · `Worktree`) | Open Tasks | Open `[TBD]`s | Latest Handoff / Next Kickstart |
+| :--- | :--- | :---: | :---: | :--- |
 <!-- AUTO-ROLLUP:END -->
 
 ---
@@ -25,5 +28,5 @@ last_synced: "{{DATE}}"
 
 <!-- AUTO-PROJECT-TASKS:START -->
 ### [`{{PROJECT}}`](../Projects/{{PROJECT}}/{{PROJECT}}.md) (`entity: {{ENTITY}}`)
-- [ ] Complete initial domain telemetry sync (`sync_memory.py --sync-hardware` or `--sync-software --project {{PROJECT}}`) and review `Projects/{{PROJECT}}/Templates/`.
+- [ ] Complete initial domain telemetry sync (`sync_memory.py --sync-hardware` or `--sync-software --project {{PROJECT}}`).
 <!-- AUTO-PROJECT-TASKS:END -->

@@ -82,7 +82,7 @@ Your AI runs `sync_memory.py` automatically when managing project notes, or you 
 | Argument / Flag | Default | What It Does |
 | :--- | :--- | :--- |
 | `--memory-root <PATH>` *(or `--vault`)* | `./memory` | Folder where your project memory notes live. |
-| `--init-memory` *(or `--init-vault`)* | `False` | Creates a fresh memory folder structure (`Projects/`, `Tasks/`, `Standards_and_Specs/`, `Templates/`, `Diagrams/`). |
+| `--init-memory` *(or `--init-vault`)* | `False` | Creates a fresh memory folder structure (`Projects/`, `Tasks/`, `Standards_and_Specs/`, sparse `Templates/`, `Diagrams/`). Pass `--eject-templates` only if you want local copies of master templates in `Templates/`. |
 | `--mode {headless,obsidian}` | `headless` | Sets standard Markdown mode (`headless`, default) or Obsidian Vault mode (`obsidian`). |
 | `--convert-mode {headless,obsidian}` | `None` | Switches an existing memory folder between standard Markdown and Obsidian mode anytime. |
 | `--init-project <NAME>` | `None` | Creates a new project hub folder (`<Name>.md`, hardware/software index, lessons learned, and `Quarantine/`). |
@@ -196,7 +196,7 @@ python3 Homunculus/scripts/audit_portability.py --repo . --forbid-token "interna
 | **`render_diagram.py`** | `--spec <JSON>`, `--blueprint <ID>`, `--palette <ID>`, `-o` / `--output <SVG>`, `--strict`, `--png`, `--preview-png <PNG>`, `--github-card`, `--svg-only`, `--list-palettes`, `--list-blueprints` | Renders clean `.svg` (and optional `300 DPI .png` / showcase card) technical diagrams using built-in or custom brand color palettes. |
 | **`audit_repo_docs.py`** | `<TARGET_PATH> [...]`, `--files <MD...>`, `--repo-type {hardware,software,auto}`, `--repo-root <DIR>`, `--fail-on-tbd`, `--skip-image-check` | Checks Markdown files for broken links, formatting issues, and incomplete assembly steps. |
 | **`format_image.py`** | `<INPUT_PNG...>`, `-o <PNG>`, `--combine`, `--no-divider`, `--inspect`, `--bg-color`, `--radius 28`, `--force` | Inspects, combines, or formats documentation showcase images with rounded corners and soft drop shadows. |
-| **`extract_voice_cadence.py`** | `--inbox <DIR>`, `--scope {all,long-form,micro}`, `--output <MD>`, `--learn-diff`, `--draft <MD>`, `--final <MD>` | *(Optional Add-On)* Analyzes writing samples in `--inbox` (default `./corpus_inbox`) or edit-diffs (`--learn-diff`) to build your personal Author Voice profile. |
+| **`extract_voice_cadence.py`** | `--inbox <DIR>`, `--scope {blog-only,maker,maker+tech,all}`, `--tier-config <JSON>`, `--author <HANDLE>`, `--min-words 60`, `--output <MD>` | *(Optional Add-On)* Analyzes writing samples in `--inbox` (default `./corpus_inbox`) with optional `--tier-config` domain mappings to build your personal Author Voice profile. |
 
 ```bash
 # 1. List available diagram color palettes (including your custom palettes):

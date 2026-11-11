@@ -33,8 +33,9 @@ Before reading or mutating project files or memory notes, verify:
      --entity "<Client_or_Org>" \
      --compartment <private|public|cleanroom>
    ```
-2. **Mandatory Project-Template Prompt Trigger**: Immediately upon onboarding a project—or whenever you detect a recurring deliverable format during a session (e.g., BOM table, customer quote sheet, test report, assembly checklist)—ask the user:
-   > *"Would you like me to create and maintain a canonical template for this deliverable inside `Projects/<Project>/Templates/` (or promote it to `<memory_root>/Templates/`)?"*
+2. **Sparse Local Overrides & Lazy Deliverable Templates (`--eject-templates` / `--create-project-template`)**:
+   - `<memory_root>/Templates/` stays sparse by default (holding only local overrides or `Color_Palettes/*.md`) so canonical `Homunculus/templates/memory/` upgrades are never shadowed; pass `--eject-templates` during `--init-memory` only when intentionally customizing root templates locally.
+   - `Projects/<Project>/Templates/` is created **on demand only** when the user asks to save a recurring project deliverable template (`--project <Project> --create-project-template <Name>`).
 
 ### Workflow B: Separate Domain Telemetry Synchronization (`--sync-hardware` vs. `--sync-software`)
 Never use a monolithic parser for unrelated domains. Invoke the specific telemetry function matching the project's `project_type`:
