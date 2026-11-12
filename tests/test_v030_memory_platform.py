@@ -1051,15 +1051,21 @@ class TestV030Milestone3Ring0Sudo(unittest.TestCase):
                 # 1. Seal Ring 0 (`0444`/`0555`) before any User-Space extension work!
                 homunculus_paths.sudo_seal_kernel(fw, reason="seal Ring 0 prior to extension onboarding")
 
-                # 2. Verify untouched teach_brief.py passes pin, and 1-line edit expires pin immediately
+                # 2. Verify migrated teach_brief.py passes AST gateway compliance natively (without legacy SHA exemption),
+                #    and injecting a direct sync_memory / Projects/ write immediately triggers BYPASSED_MEMORY_GATEWAY
                 teach_py = fw / "skills" / "teach-me" / "scripts" / "teach_brief.py"
                 self.assertEqual(audit_skill_hygiene.audit_ring12_gateway_compliance(fw, teach_py), [])
 
                 homunculus_paths.set_scope_lock_state(fw, "teach-me", lock=False)
                 orig_teach = teach_py.read_bytes()
-                teach_py.write_bytes(orig_teach + b"\n# simulated v0.4.0 edit\n")
+                teach_py.write_bytes(orig_teach + b"\n# simulated v0.4.0 comment edit\n")
+                self.assertEqual(audit_skill_hygiene.audit_ring12_gateway_compliance(fw, teach_py), [])
+                teach_py.write_bytes(
+                    orig_teach
+                    + b"\nimport sync_memory\ndef _illegal_bypass(mem_root):\n    (mem_root / 'Projects' / 'Alpha' / 'Alpha.md').write_text('x', encoding='utf-8')\n"
+                )
                 pin_expired = audit_skill_hygiene.audit_ring12_gateway_compliance(fw, teach_py)
-                self.assertGreaterEqual(len(pin_expired), 3)
+                self.assertGreaterEqual(len(pin_expired), 2)
                 self.assertTrue(all(d["code"] == "BYPASSED_MEMORY_GATEWAY" for d in pin_expired))
                 teach_py.write_bytes(orig_teach)
                 homunculus_paths.set_scope_lock_state(fw, "teach-me", lock=True)
@@ -1200,11 +1206,13 @@ class TestV030Milestone4PlaybookAndEndToEnd(unittest.TestCase):
         self.assertIn("memory_gateway.py", cmd_text)
         self.assertIn("--unlock-scope", cmd_text)
 
-        # Verify teach-me remained 100% untouched across v0.3.0
+        # Verify teach-me migrated onto MEMORY_SDK_V1 (`memory_gateway.py`) and passes AST gateway compliance natively
         import hashlib
 
         teach_sha = hashlib.sha256(teach_py.read_bytes()).hexdigest()
-        self.assertEqual(teach_sha, "9b50b0883e0f49d2a9f618fb49dc2b10d7bf615876ab4c3498386f2adf65f1d6")
+        self.assertNotEqual(teach_sha, "9b50b0883e0f49d2a9f618fb49dc2b10d7bf615876ab4c3498386f2adf65f1d6")
+        self.assertIn("import memory_gateway", teach_py.read_text(encoding="utf-8"))
+        self.assertEqual(audit_skill_hygiene.audit_ring12_gateway_compliance(REPO_ROOT, teach_py), [])
 
         # Verify Playbook passes verify_claims.py (--fail-on-tbd) and audit_repo_docs.py
         vrf_proc = subprocess.run(

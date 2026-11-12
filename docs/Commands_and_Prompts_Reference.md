@@ -12,7 +12,7 @@
 
 > [!TIP]
 > **How Most Users Run Homunculus: Just Ask in Plain English!**
-> **95% of your day-to-day workflow happens automatically through normal chat** (`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`). Once your AI assistant is pointed at Homunculus, it runs the right tools behind the scenes whenever you ask a question, write code, or draft docs.
+> **Most of your day-to-day workflow happens automatically through normal chat** (`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`). Once your AI assistant is pointed at Homunculus, it runs the right tools behind the scenes whenever you ask a question, write code, or draft docs.
 > - **Section 1** gives you copy-pasteable **Plain-English Chat Prompts** for everyday tasks.
 > - **Sections 2–7** provide the **Terminal Command & Argument Reference** for power users who want to invoke tools directly from a terminal or script on **Windows (`python` / `py -3`), macOS, or Linux (`python3`)**.
 
@@ -161,7 +161,7 @@ python3 Homunculus/skills/engineering-sandbox/scripts/sandbox_runner.py \
 | Tool | Key Arguments & Options | What It Does |
 | :--- | :--- | :--- |
 | **`audit_skill_hygiene.py`** | `--check-new "<NAME>: <DESCRIPTION>"`, `--audit`, `--strict-structure`, `--target-skill <NAME>`, `--root <PATH>`, `--json` | **Mode 1 (`--check-new`)**: Checks if a new skill idea overlaps existing rules or skills; **Mode 2 (`--audit`)**: Reviews existing skills and script navigation maps (`#Lstart-Lend`) for duplicate text, broken links, or context waste in non-destructive advisory mode. |
-| **`teach_brief.py`** | `--init-brief`, `--subject "<X>"`, `--impact-on "<Y>"`, `--slug "<SLUG>"`, `--domain {mechanical,electrical,firmware,cabling,software,hybrid}`, `--verify <BRIEF>`, `--auto-slug`, `--sources <PATH...>`, `--rename-clean <BRIEF>`, `--list`, `--promote <BRIEF>`, `--target {standards,project-doc,lessons-learned}` | Scaffolds (or single-call verifies + `--auto-slug` renames with whole-word smart naming), stamps `VRF-<12hex>` + aligned `┏━━ 🎓 TEACH-ME // BRIEF+ ... ━━┓` chat cards, lists, and optionally promotes multi-domain `Brief+` study briefs in `study_briefs/`. |
+| **`teach_brief.py`** | `--init-brief`, `--subject "<X>"`, `--impact-on "<Y>"`, `--query "<PROMPT>"`, `--slug "<SLUG>"`, `--domain {mechanical,electrical,firmware,cabling,software,hybrid}`, `--compartment {private,public,cleanroom}`, `--context-seed`, `--routing-only`, `--thread-context "<QUOTES_OR_FILE>"`, `--redact-query "<QUERY>"`, `--attest-subagent <CONV_OR_JSONL>`, `--brief <BRIEF>`, `--classify-complexity`, `--verify <BRIEF>`, `--auto-slug`, `--require-depth`, `--model-tier {flash,pro}`, `--sources [<PATH...>]`, `--rename-clean <BRIEF>`, `--list`, `--promote <BRIEF>`, `--ack-external-refs`, `--target {project-extension,project-doc,lessons-learned,playbook,standards}`, `--name <STEM>` | Scaffolds, resolves cold-start projects/aliases (`AMBIGUOUS_PROJECT_CANDIDATES` guard), writes `0600` `MEMORY_SDK_V1` seed packs (`0` `hit_telemetry.json` writes), redacts outbound web queries, attests post-wakeup subagent containment across Antigravity & Claude Code transcripts, enforces Anti-Negative-Hallucination & `--ack-external-refs` gates, and verifies/promotes `Brief+` study briefs transactionally via `memory_gateway.py`. |
 
 ```bash
 # 1. Check if a new skill idea overlaps with skills you already have:

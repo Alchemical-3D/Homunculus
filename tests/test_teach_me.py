@@ -121,7 +121,7 @@ class TestTeachMe(unittest.TestCase):
             self.assertEqual(ren_data["status"], "RENAMED")
             self.assertTrue(Path(ren_data["new_path"]).name.endswith("_teach-me_Skill_on_Architecture_Context_Efficiency.md"))
 
-            # 2. Populate valid Brief+ (First-Principles Theory with textbook 120 Ω [CALC] + Closed-World Repo Overlap)
+            # 2. Populate valid Brief+ (First-Principles Theory with textbook 120 Ω [CALC], >=60 theory words, 3 pillars, trade-off table + Closed-World Repo Overlap)
             valid_brief_text = (
                 "---\n"
                 'title: "TMC2209 Sense Resistor Power Dissipation — Impact on NEMA14 Stepper Thermal Margin"\n'
@@ -136,14 +136,22 @@ class TestTeachMe(unittest.TestCase):
                 'vrf_receipt: "UNVERIFIED"\n'
                 'created_at: "2026-11-06"\n'
                 "---\n\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:START -->\n"
                 "# 🧠 Engineering Brief+: TMC2209 Sense Resistor Power Dissipation\n\n"
                 "> [!NOTE]\n"
+                "> **Non-Consumed Study Brief (status: UNPROMOTED_STUDY_BRIEF)**\n"
+                "> Stored in study_briefs/ adjacent to memory/. This brief is quarantined from automatic memory indexing and truth-oracle source whitelists until explicitly promoted.\n"
                 "> - **Verification Receipt**: UNVERIFIED | **Source Hashes**: PENDING\n\n"
-                "<!-- FIRST-PRINCIPLES-THEORY:START -->\n"
                 "## 1. Core Mental Model (What TMC2209 Sense Resistor Power Dissipation Is & Governing Mechanism)\n"
-                "- Standard CAN termination across a differential pair is 120 Ω (`[CALC: 24 V / 120 Ω = 0.2 A]`).\n\n"
+                "- **First-Principles Mechanism**: Chopper stepper drivers sense coil phase current across low-value sense resistors where Joule heating scales quadratically with RMS phase current while standard differential bus termination across twisted pairs is 120 Ω (`[CALC: 24 V / 120 Ω = 0.2 A]`).\n"
+                "- **Governing Scaling / Physics Law**: Sense resistor dissipation follows ohmic scaling so doubling coil current quadruples local PCB copper thermal flux.\n"
+                "- **Key Boundary Condition**: Exceeding thermal pad dissipation limits triggers driver overtemperature flags and motor missed steps.\n\n"
                 "## 2. Relational Impact Vector (How TMC2209 Sense Resistor Power Dissipation Drives or Constrains NEMA14 Stepper Thermal Margin)\n"
-                "- Higher phase current increases PCB sense resistor heat.\n"
+                "- **Causal Coupling Chain**: **Sense Resistor Current** -> *(Quadratic Joule heating)* -> **NEMA14 Stepper Thermal Margin**.\n\n"
+                "| Parameter Shift | Primary Effect | Secondary Bottleneck | Failure Mode |\n"
+                "| :--- | :--- | :--- | :--- |\n"
+                "| **Increase** | Higher holding torque | Elevated driver & winding heat | Thermal shutdown |\n"
+                "| **Decrease** | Cooler continuous operation | Reduced dynamic torque margin | Step loss |\n"
                 "<!-- FIRST-PRINCIPLES-THEORY:END -->\n\n"
                 "## 3. Active Engineering Context Overlaps (Verified Project Examples)\n"
                 "### Overlap Example 1: Direct Touchpoint in Actuator_Rig\n"
@@ -279,8 +287,15 @@ class TestTeachMe(unittest.TestCase):
             self.assertEqual(proc_prom.returncode, 0, proc_prom.stdout + proc_prom.stderr)
             prom_data = json.loads(proc_prom.stdout)
             self.assertEqual(prom_data["status"], "PROMOTED")
+            self.assertEqual(prom_data["sdk_version"], "MEMORY_SDK_V1")
             self.assertTrue(Path(prom_data["promoted_to"]).is_file())
-            self.assertIn('status: "PROMOTED_ENGINEERING_BRIEF"', Path(prom_data["promoted_to"]).read_text(encoding="utf-8"))
+            src_after = brief_path.read_text(encoding="utf-8")
+            dst_after = Path(prom_data["promoted_to"]).read_text(encoding="utf-8")
+            self.assertIn('status: "PROMOTED_ENGINEERING_BRIEF"', src_after)
+            self.assertIn("Promoted Engineering Brief (status: PROMOTED_ENGINEERING_BRIEF)", dst_after)
+            self.assertIn('status: "PROMOTED_STANDARD"', dst_after)
+            self.assertNotIn("UNPROMOTED_STUDY_BRIEF", src_after)
+            self.assertNotIn("UNPROMOTED_STUDY_BRIEF", dst_after)
 
     def test_umbrella_org_entity_alignment_and_cross_project_hallucination_block(self) -> None:
         """Ensures sibling repos under a shared Umbrella-Org never alias together or let cross-project hallucinations slip by."""
@@ -470,8 +485,8 @@ class TestTeachMe(unittest.TestCase):
         """Verify Solutions 1, 2, and 3 (--classify-complexity, --require-depth, --model-tier badge) + 2D/3D token safety."""
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
-            repo_a = tdir / "Alchemical3D" / "A3DP_Gantry_Assembly"
-            repo_b = tdir / "Alchemical3D" / "Homunculus"
+            repo_a = tdir / "Umbrella3D" / "Gantry_Rig_Assembly"
+            repo_b = tdir / "Umbrella3D" / "Core_Toolkit"
             repo_a.mkdir(parents=True)
             repo_b.mkdir(parents=True)
             (repo_a / ".git").mkdir()
@@ -485,8 +500,8 @@ class TestTeachMe(unittest.TestCase):
             lic_b = repo_b / "LICENSE.md"
             lic_b.write_text(
                 "# Apache License, Version 2.0 (`Apache-2.0`)\n"
-                "Copyright (c) 2026 Alchemical-3D\n"
-                "Homunculus is released under `Apache-2.0`.\n",
+                "Copyright (c) 2026 Umbrella-3D\n"
+                "Core_Toolkit is released under `Apache-2.0`.\n",
                 encoding="utf-8",
             )
 
@@ -555,7 +570,7 @@ class TestTeachMe(unittest.TestCase):
                     "--subject",
                     "Dual-Pump Pneumatic Architecture, BOM Fastener/Valve Specs & TPU Shore Hardness",
                     "--impact-on",
-                    "Alchemical-3D Pneuma_Remote_Air & Homunculus Apache-2.0 Distribution",
+                    "Umbrella-3D Remote_Pneumatics & Core_Toolkit Apache-2.0 Distribution",
                     "--json",
                 ],
                 capture_output=True,
@@ -573,17 +588,17 @@ class TestTeachMe(unittest.TestCase):
                 "---\n"
                 'title: "GPL v3"\n'
                 'subject: "GPL v3"\n'
-                'impact_on: "Alchemical-3D"\n'
+                'impact_on: "Umbrella-3D"\n'
                 'domain: "software"\n'
-                'project: "A3DP_Gantry_Assembly"\n'
-                'entity: "Alchemical-3D"\n'
+                'project: "Gantry_Rig_Assembly"\n'
+                'entity: "Umbrella-3D"\n'
                 'type: "study-brief"\n'
                 'status: "UNPROMOTED_STUDY_BRIEF"\n'
                 "consumed_by_memory: false\n"
                 'vrf_receipt: "UNVERIFIED"\n'
                 'created_at: "2026-11-08"\n'
                 "---\n\n"
-                "# 🧠 Engineering Brief+: GPL v3 → Alchemical-3D\n\n"
+                "# 🧠 Engineering Brief+: GPL v3 → Umbrella-3D\n\n"
                 "<!-- FIRST-PRINCIPLES-THEORY:START -->\n"
                 "## 1. Core Mental Model\n"
                 "- Short summary.\n"
@@ -626,25 +641,25 @@ class TestTeachMe(unittest.TestCase):
             self.assertIn("MISSING_TRADEOFF_ENVELOPE_TABLE", err_blob)
             self.assertIn("UNCITED_SEED_SOURCE", err_blob)
 
-            # Solution 3 + 2D/3D non-collision: Deep brief with both sources, Alchemical-3D in headings/prose, and --model-tier pro passes
+            # Solution 3 + 2D/3D non-collision: Deep brief with both sources, Umbrella-3D in headings/prose, and --model-tier pro passes
             deep_brief = tdir / "deep.md"
             deep_brief.write_text(
                 "---\n"
-                'title: "GPL v3 — Impact on Alchemical-3D"\n'
+                'title: "GPL v3 — Impact on Umbrella-3D"\n'
                 'subject: "GPL v3"\n'
-                'impact_on: "Alchemical-3D"\n'
+                'impact_on: "Umbrella-3D"\n'
                 'domain: "mechanical"\n'
-                'project: "A3DP_Gantry_Assembly"\n'
-                'entity: "Alchemical-3D"\n'
+                'project: "Gantry_Rig_Assembly"\n'
+                'entity: "Umbrella-3D"\n'
                 'type: "study-brief"\n'
                 'status: "UNPROMOTED_STUDY_BRIEF"\n'
                 "consumed_by_memory: false\n"
                 'vrf_receipt: "UNVERIFIED"\n'
                 'created_at: "2026-11-08"\n'
                 "---\n\n"
-                "# 🧠 Engineering Brief+: GPL v3 → Alchemical-3D 3D CAD Releases\n\n"
+                "# 🧠 Engineering Brief+: GPL v3 → Umbrella-3D 3D CAD Releases\n\n"
                 "> [!NOTE]\n"
-                "> - **Domain**: mechanical | **Project Context**: A3DP_Gantry_Assembly (entity: Alchemical-3D)\n"
+                "> - **Domain**: mechanical | **Project Context**: Gantry_Rig_Assembly (entity: Umbrella-3D)\n"
                 "> - **Verification Receipt**: UNVERIFIED | **Source Hashes**: PENDING\n\n"
                 "<!-- FIRST-PRINCIPLES-THEORY:START -->\n"
                 "## 1. Core Mental Model\n"
@@ -652,28 +667,28 @@ class TestTeachMe(unittest.TestCase):
                 "- **Governing Scaling / System Law**: Derivative linkage propagates copyleft across combined works, whereas independent outputs generated by a tool remain separate.\n"
                 "- **Key Boundary Condition**: One-way license compatibility permits merging permissive code into copyleft assemblies, never the reverse.\n\n"
                 "## 2. Relational Impact Vector\n"
-                "- **Causal Coupling Chain**: **GPL v3** -> *(Reciprocal source disclosure)* -> **Alchemical-3D**.\n"
+                "- **Causal Coupling Chain**: **GPL v3** -> *(Reciprocal source disclosure)* -> **Umbrella-3D**.\n"
                 "| Parameter Shift | Primary Effect | Secondary Bottleneck | Failure Mode |\n"
                 "| :--- | :--- | :--- | :--- |\n"
                 "| **Increase** | Stronger community sharing | Commercial integration friction | License incompatibility |\n"
                 "| **Decrease** | Permissive adoption | Proprietary forks | Missing attribution |\n"
                 "<!-- FIRST-PRINCIPLES-THEORY:END -->\n\n"
                 "## 3. Active Engineering Context Overlaps\n"
-                "### Overlap Example 1: Copyleft in A3DP_Gantry_Assembly\n"
+                "### Overlap Example 1: Copyleft in Gantry_Rig_Assembly\n"
                 f"- [VERIFIED FACT] The GNU General Public License is a free, copyleft license for software and other kinds of works (Source: `{lic_a}#L1-L1`).\n"
                 "  Anchor:\n"
                 "  ```text\n"
                 "  The GNU General Public License is a free, copyleft license for software and other kinds of works.\n"
                 "  ```\n"
-                "### Overlap Example 2: Permissive Licensing in Homunculus\n"
-                f"- [VERIFIED FACT] Homunculus is released under `Apache-2.0` by Alchemical-3D (Source: `{lic_b}#L2-L3`).\n"
+                "### Overlap Example 2: Permissive Licensing in Core_Toolkit\n"
+                f"- [VERIFIED FACT] Core_Toolkit is released under `Apache-2.0` by Umbrella-3D (Source: `{lic_b}#L2-L3`).\n"
                 "  Anchor:\n"
                 "  ```text\n"
-                "  Copyright (c) 2026 Alchemical-3D\n"
-                "  Homunculus is released under `Apache-2.0`.\n"
+                "  Copyright (c) 2026 Umbrella-3D\n"
+                "  Core_Toolkit is released under `Apache-2.0`.\n"
                 "  ```\n\n"
                 "## 4. Actionable Engineering Guardrails\n"
-                "1. Preserve Alchemical-3D license headers across 2D and 3D engineering deliverables.\n",
+                "1. Preserve Umbrella-3D license headers across 2D and 3D engineering deliverables.\n",
                 encoding="utf-8",
             )
             proc_ok = subprocess.run(
@@ -702,6 +717,1052 @@ class TestTeachMe(unittest.TestCase):
             self.assertIn("[DOMAIN: MECHANICAL] ━━ [TIER: PRO // DEEP] ━━┓", ok_data["chat_rail_top"])
             self.assertEqual(len(ok_data["chat_rail_top"]), len(ok_data["chat_rail_bottom"]))
             self.assertLessEqual(len(ok_data["chat_rail_top"]), 80)
+
+    def test_tm_cond_01_to_11_and_memory_sdk_v1_gateway_lifecycle(self) -> None:
+        """Verify TM-COND-01..11 fixes and transactional MEMORY_SDK_V1 promotion & rollback gates."""
+        sync_mem_py = REPO_ROOT / "skills/project-memory/scripts/sync_memory.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            mem_root = tdir / "memory"
+            briefs_root = tdir / "study_briefs"
+            repo_alpha = tdir / "Alpha_Core"
+            repo_alpha.mkdir(parents=True)
+            (repo_alpha / ".git").mkdir()
+            bom_alpha = repo_alpha / "BOM.md"
+            bom_alpha.write_text(
+                "# Alpha_Core BOM\n"
+                "| Part | Spec | Qty |\n"
+                "| :--- | :--- | :--- |\n"
+                "| Bus_Harness | 22 AWG Twisted Pair | 1 |\n\n"
+                "> [!WARNING]\n"
+                "> Never route unshielded bus leads across high-voltage phase wires.\n",
+                encoding="utf-8",
+            )
+
+            # Initialize Stateful Memory v1.1 vault with Alpha_Core (`Entity_Alpha`, `cleanroom`)
+            subprocess.run(
+                [sys.executable, str(sync_mem_py), "--memory-root", str(mem_root), "--init-memory", "--default-entity", "Entity_Alpha"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(sync_mem_py),
+                    "--memory-root",
+                    str(mem_root),
+                    "--init-project",
+                    "Alpha_Core",
+                    "--repo-path",
+                    str(repo_alpha),
+                    "--type",
+                    "hardware",
+                    "--entity",
+                    "Entity_Alpha",
+                    "--compartment",
+                    "cleanroom",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+            # TM-COND-01: Read-only `--list` must NOT recreate a deleted `Directory/Directory_Index.md`
+            dir_index = mem_root / "Directory" / "Directory_Index.md"
+            if dir_index.exists():
+                dir_index.unlink()
+            proc_list = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--briefs-root",
+                    str(briefs_root),
+                    "--list",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertFalse(dir_index.exists(), "TM-COND-01: Read-only --list must not mutate memory/Directory/")
+            self.assertEqual(json.loads(proc_list.stdout)["count"], 0)
+            # Restore clean directory index via sync_memory
+            subprocess.run(
+                [sys.executable, str(sync_mem_py), "--memory-root", str(mem_root), "--sync-directory"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+            # Staging inside `<memory_root>` must fail closed (`STAGING_INSIDE_MEMORY_ROOT_BLOCKED`)
+            proc_bad_stage = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--briefs-root",
+                    str(mem_root / "Projects" / "Alpha_Core" / "study_briefs"),
+                    "--list",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc_bad_stage.returncode, 0)
+            self.assertIn("STAGING_INSIDE_MEMORY_ROOT_BLOCKED", proc_bad_stage.stdout)
+
+            # TM-COND-02 + TM-COND-03: `--query` forwards inline `[deep]` / trade-offs, and `score >= 2` overrides `--model-tier flash`
+            proc_q = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--classify-complexity",
+                    "--subject",
+                    "Config Overview",
+                    "--impact-on",
+                    "Startup",
+                    "--domain",
+                    "software",
+                    "--query",
+                    "/teach-me [deep] about Config Overview impact on Startup",
+                    "--model-tier",
+                    "flash",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            cls_q = json.loads(proc_q.stdout)
+            self.assertEqual(cls_q["complexity_tier"], "deep")
+            self.assertEqual(cls_q["antigravity_model"], "pro")
+            self.assertIn("TRIGGER_4_EXPLICIT_DEEP_OVERRIDE", cls_q["triggers"])
+            self.assertIn("RETAINED_DEEP_FLOOR_OVER_FAST_TAG", cls_q["triggers"])
+
+            # SDK-MIG-01: `--context-seed` pulls authoritative_sources + entity/compartment via `memory_gateway.py`
+            proc_seed = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--context-seed",
+                    "--project",
+                    "Alpha_Core",
+                    "--subject",
+                    "120 Ω Differential Termination",
+                    "--impact-on",
+                    "Bus Signal Reflection",
+                    "--domain",
+                    "cabling",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            seed_data = json.loads(proc_seed.stdout)
+            self.assertEqual(seed_data["status"], "PASS")
+            self.assertEqual(seed_data["entity"], "Entity_Alpha")
+            self.assertEqual(seed_data["compartment"], "cleanroom")
+            self.assertEqual(seed_data["routing"]["antigravity_model"], "pro")
+
+            # TM-COND-10: Compound-token hyphen snapping when `packed` is non-empty (`Write-Time_Entity_Rollups`)
+            proc_slug = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--briefs-root",
+                    str(briefs_root),
+                    "--memory-root",
+                    str(mem_root),
+                    "--init-brief",
+                    "--subject",
+                    "Write-Time Entity-Partitioned Rollups",
+                    "--impact-on",
+                    "Turn-1 Triage Latency",
+                    "--project",
+                    "Alpha_Core",
+                    "--entity",
+                    "Entity_Alpha",
+                    "--compartment",
+                    "cleanroom",
+                    "--model-tier",
+                    "pro",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            slug_p = Path(json.loads(proc_slug.stdout)["brief_path"])
+            self.assertIn("Write-Time_Entity_Rollups_on_Turn-1_Triage", slug_p.name)
+
+            proc_slug_canary = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--briefs-root",
+                    str(briefs_root),
+                    "--memory-root",
+                    str(mem_root),
+                    "--init-brief",
+                    "--subject",
+                    "Write-Time Entity-Partitioned Rollups",
+                    "--impact-on",
+                    "Turn-1 Triage Latency & Cross-Entity Isolation",
+                    "--project",
+                    "Alpha_Core",
+                    "--entity",
+                    "Entity_Alpha",
+                    "--compartment",
+                    "cleanroom",
+                    "--model-tier",
+                    "pro",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            slug_canary_p = Path(json.loads(proc_slug_canary.stdout)["brief_path"])
+            self.assertIn("Write-Time_Entity_Rollups_on_Turn-1_Triage_Latency", slug_canary_p.name)
+
+            # TM-COND-09 + TM-COND-08 + TM-COND-11: Conceptual `120 Ω` in H1 passes, `model_tier` persists, warning context deduplicates
+            proc_h1_init = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--briefs-root",
+                    str(briefs_root),
+                    "--memory-root",
+                    str(mem_root),
+                    "--init-brief",
+                    "--subject",
+                    "120 Ω Differential Termination",
+                    "--impact-on",
+                    "Bus Signal Reflection",
+                    "--domain",
+                    "cabling",
+                    "--project",
+                    "Alpha_Core",
+                    "--entity",
+                    "Entity_Alpha",
+                    "--compartment",
+                    "cleanroom",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            h1_p = Path(json.loads(proc_h1_init.stdout)["brief_path"])
+            h1_body = (
+                "---\n"
+                'title: "120 Ω Differential Termination — Impact on Bus Signal Reflection"\n'
+                'subject: "120 Ω Differential Termination"\n'
+                'impact_on: "Bus Signal Reflection"\n'
+                'domain: "cabling"\n'
+                'project: "Alpha_Core"\n'
+                'entity: "Entity_Alpha"\n'
+                'compartment: "cleanroom"\n'
+                'type: "study-brief"\n'
+                'status: "UNPROMOTED_STUDY_BRIEF"\n'
+                "consumed_by_memory: false\n"
+                'vrf_receipt: "UNVERIFIED"\n'
+                'created_at: "2026-11-12"\n'
+                "---\n\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:START -->\n"
+                "# 🧠 Engineering Brief+: 120 Ω Differential Termination → Bus Signal Reflection\n\n"
+                "> [!NOTE]\n"
+                "> **Non-Consumed Study Brief (status: UNPROMOTED_STUDY_BRIEF)**\n"
+                "> Stored in study_briefs/ adjacent to memory/. This brief is quarantined from automatic memory indexing and truth-oracle source whitelists until explicitly promoted.\n"
+                "> - **Domain**: cabling | **Project Context**: Alpha_Core (entity: Entity_Alpha)\n"
+                "> - **Verification Receipt**: UNVERIFIED | **Source Hashes**: PENDING\n\n"
+                "## 1. Core Mental Model\n"
+                "- **First-Principles Mechanism**: Matching line termination impedance at 120 Ω absorbs incident wave energy at the receiver end of a differential twisted pair so signal edges do not reflect back onto the bus (`[CALC: 24 V / 120 Ω = 0.2 A]`).\n"
+                "- **Governing Scaling / Physics Law**: Reflection coefficient vanishes when load termination matches characteristic cable impedance across the transmission line.\n"
+                "- **Key Boundary Condition**: Unterminated stubs exceeding a fraction of signal rise distance induce ringing and bit errors.\n\n"
+                "## 2. Relational Impact Vector\n"
+                "- **Causal Coupling Chain**: **120 Ω Termination** -> *(Impedance matching)* -> **Bus Signal Reflection**.\n\n"
+                "| Parameter Shift | Primary Effect | Secondary Bottleneck | Failure Mode |\n"
+                "| :--- | :--- | :--- | :--- |\n"
+                "| **Increase** | Over-damped amplitude | Extra receiver load | Reduced noise margin |\n"
+                "| **Decrease** | Under-damped ringing | EMI radiation | Framing corruption |\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:END -->\n\n"
+                "## 3. Active Engineering Context Overlaps\n"
+                "### Overlap Example 1: Bus_Harness in Alpha_Core\n"
+                f"- [VERIFIED FACT] `Bus_Harness` uses `1` `22 AWG` Twisted Pair and warns never to route unshielded bus leads across high-voltage phase wires (Source: `{bom_alpha}#L4-L7`).\n"
+                "  Anchor:\n"
+                "  ```text\n"
+                "  | Bus_Harness | 22 AWG Twisted Pair | 1 |\n\n"
+                "  > [!WARNING]\n"
+                "  > Never route unshielded bus leads across high-voltage phase wires.\n"
+                "  ```\n\n"
+                "## 4. Actionable Engineering Guardrails\n"
+                "1. Never route `Bus_Harness` `22 AWG` leads across high-voltage phase wires.\n"
+            )
+            h1_p.write_text(h1_body, encoding="utf-8")
+
+            # Verify with `--model-tier pro` -> stamps `model_tier: "pro"` in frontmatter (`TM-COND-08`)
+            proc_v1 = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--verify",
+                    str(h1_p),
+                    "--require-depth",
+                    "--model-tier",
+                    "pro",
+                    "--sources",
+                    str(bom_alpha),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            v1_data = json.loads(proc_v1.stdout)
+            self.assertEqual(v1_data["status"], "PASS")
+            self.assertIn('model_tier: "pro"', h1_p.read_text(encoding="utf-8"))
+
+            # Re-verify WITHOUT `--model-tier` -> rail badge still retains `[TIER: PRO // DEEP]` (`TM-COND-08`)
+            proc_v2 = subprocess.run(
+                [sys.executable, str(TEACH_BRIEF), "--verify", str(h1_p), "--sources", str(bom_alpha), "--json"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            v2_data = json.loads(proc_v2.stdout)
+            self.assertIn("[TIER: PRO // DEEP]", v2_data["chat_rail_top"])
+
+            # TM-COND-06: Shallow `< 60`-word brief MUST be blocked by `--promote`
+            shallow_p = briefs_root / "Alpha_Core" / "2026-11-12_Shallow_Promote.md"
+            shallow_p.write_text(
+                h1_body.replace(
+                    "- **First-Principles Mechanism**: Matching line termination impedance at 120 Ω absorbs incident wave energy at the receiver end of a differential twisted pair so signal edges do not reflect back onto the bus (`[CALC: 24 V / 120 Ω = 0.2 A]`).\n"
+                    "- **Governing Scaling / Physics Law**: Reflection coefficient vanishes when load termination matches characteristic cable impedance across the transmission line.\n"
+                    "- **Key Boundary Condition**: Unterminated stubs exceeding a fraction of signal rise distance induce ringing and bit errors.\n",
+                    "- Short note.\n",
+                ),
+                encoding="utf-8",
+            )
+            proc_sh_prom = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--promote",
+                    str(shallow_p),
+                    "--project",
+                    "Alpha_Core",
+                    "--target",
+                    "project-extension",
+                    "--sources",
+                    str(bom_alpha),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc_sh_prom.returncode, 0)
+            self.assertIn("SHALLOW_THEORY_SYNTHESIS", proc_sh_prom.stdout)
+
+            # TM-COND-05: Cross-entity (`Entity_Beta`) & compartment elevation (`private` -> `cleanroom`) MUST fail closed & roll back `brief_path`!
+            cross_p = briefs_root / "Alpha_Core" / "2026-11-12_Cross_Entity.md"
+            cross_p.write_text(h1_body.replace('entity: "Entity_Alpha"', 'entity: "Entity_Beta"'), encoding="utf-8")
+            proc_cross = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--promote",
+                    str(cross_p),
+                    "--project",
+                    "Alpha_Core",
+                    "--target",
+                    "project-extension",
+                    "--sources",
+                    str(bom_alpha),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc_cross.returncode, 0)
+            self.assertEqual(json.loads(proc_cross.stdout)["code"], "CROSS_ENTITY_CONTAMINATION")
+            self.assertIn('status: "UNPROMOTED_STUDY_BRIEF"', cross_p.read_text(encoding="utf-8"))
+
+            priv_p = briefs_root / "Alpha_Core" / "2026-11-12_Private_Brief.md"
+            priv_p.write_text(h1_body.replace('compartment: "cleanroom"', 'compartment: "private"'), encoding="utf-8")
+            proc_priv = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--promote",
+                    str(priv_p),
+                    "--project",
+                    "Alpha_Core",
+                    "--target",
+                    "project-extension",
+                    "--sources",
+                    str(bom_alpha),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc_priv.returncode, 0)
+            self.assertEqual(json.loads(proc_priv.stdout)["code"], "COMPARTMENT_ELEVATION_BLOCKED")
+            self.assertIn('status: "UNPROMOTED_STUDY_BRIEF"', priv_p.read_text(encoding="utf-8"))
+
+            # TM-COND-04 + TM-COND-07: Promote to `lessons-learned` via `memory_gateway.py` -> valid `LL-01 [TIER2]` & `0` `[MANUAL_MEMORY_EDIT_DETECTED]`!
+            proc_ll_prom = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--promote",
+                    str(h1_p),
+                    "--project",
+                    "Alpha_Core",
+                    "--target",
+                    "lessons-learned",
+                    "--sources",
+                    str(bom_alpha),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            ll_prom = json.loads(proc_ll_prom.stdout)
+            self.assertEqual(ll_prom["status"], "PROMOTED")
+            self.assertIn("[TIER: PRO // DEEP]", ll_prom["chat_rail_top"])
+            self.assertIn("PROMOTED: memory/ (CONSUMED BEDROCK)", ll_prom["chat_rail_bottom"])
+            ll_id = ll_prom["gateway_receipt"]["lesson_id"]
+            ll_file_txt = (mem_root / "Projects" / "Alpha_Core" / "Alpha_Core_Lessons_Learned.md").read_text(encoding="utf-8")
+            self.assertIn(f"`{ll_id}`", ll_file_txt)
+            self.assertIn("[TIER2]", ll_file_txt)
+
+            # Verify `sync_memory.py --audit` and `--recall` report ZERO `[MANUAL_MEMORY_EDIT_DETECTED]`!
+            proc_recall = subprocess.run(
+                [
+                    sys.executable,
+                    str(sync_mem_py),
+                    "--memory-root",
+                    str(mem_root),
+                    "--project",
+                    "Alpha_Core",
+                    "--recall",
+                    "differential termination reflection",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertNotIn("MANUAL_MEMORY_EDIT_DETECTED", proc_recall.stdout + proc_recall.stderr)
+            self.assertIn(ll_id, proc_recall.stdout)
+
+            # Also promote to `project-extension` (`Projects/Alpha_Core/Extensions/`) and verify `sync_memory.py --audit` PASS!
+            proc_ext_prom = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--promote",
+                    str(h1_p),
+                    "--project",
+                    "Alpha_Core",
+                    "--target",
+                    "project-extension",
+                    "--name",
+                    "Termination_Study",
+                    "--sources",
+                    str(bom_alpha),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            ext_prom = json.loads(proc_ext_prom.stdout)
+            self.assertEqual(ext_prom["status"], "PROMOTED")
+            ext_dest = Path(ext_prom["promoted_to"])
+            self.assertTrue(ext_dest.is_file())
+            self.assertNotIn("UNPROMOTED_STUDY_BRIEF", ext_dest.read_text(encoding="utf-8"))
+
+            proc_audit = subprocess.run(
+                [sys.executable, str(sync_mem_py), "--memory-root", str(mem_root), "--audit"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(proc_audit.returncode, 0, proc_audit.stdout + proc_audit.stderr)
+
+    def test_vision_protocols_cold_start_anti_neg_hallucination_and_attestation(self) -> None:
+        """Verify Vision Protocols 1–6 & Locked Decisions D1, D2, D3-C, D4-Rev1, D6, D7-A, D8-A."""
+        sync_mem_py = REPO_ROOT / "skills/project-memory/scripts/sync_memory.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            mem_root = tdir / "memory"
+            briefs_root = tdir / "study_briefs"
+            repo_vortex = tdir / "Vortex_Manifold"
+            repo_alpha1 = tdir / "Alpha_Core"
+            repo_alpha2 = tdir / "Alpha_Drive"
+            repo_beta = tdir / "Beta_Sensor"
+            for rp in (repo_vortex, repo_alpha1, repo_alpha2, repo_beta):
+                (rp / ".git").mkdir(parents=True)
+
+            vortex_bom = repo_vortex / "BOM.md"
+            vortex_bom.write_text(
+                "# Vortex_Manifold BOM\n"
+                "- **Supply Voltage**: 24 V\n"
+                "- **Primary Feed Tube**: 6 mm OD PTFE\n",
+                encoding="utf-8",
+            )
+            (repo_alpha1 / "README.md").write_text("# Alpha_Core\n", encoding="utf-8")
+            (repo_alpha2 / "README.md").write_text("# Alpha_Drive\n", encoding="utf-8")
+            (repo_beta / "README.md").write_text("# Beta_Sensor\n", encoding="utf-8")
+
+            subprocess.run(
+                [sys.executable, str(sync_mem_py), "--memory-root", str(mem_root), "--init-memory", "--default-entity", "Org_One"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            for pname, rpath, ent in (
+                ("Vortex_Manifold", repo_vortex, "Org_One"),
+                ("Alpha_Core", repo_alpha1, "Org_One"),
+                ("Alpha_Drive", repo_alpha2, "Org_One"),
+                ("Beta_Sensor", repo_beta, "Org_Two"),
+            ):
+                subprocess.run(
+                    [
+                        sys.executable,
+                        str(sync_mem_py),
+                        "--memory-root",
+                        str(mem_root),
+                        "--init-project",
+                        pname,
+                        "--repo-path",
+                        str(rpath),
+                        "--type",
+                        "hardware",
+                        "--entity",
+                        ent,
+                        "--compartment",
+                        "cleanroom",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+
+            # Add an explicit `aliases:` entry to Vortex_Manifold.md and record a TIER2 lesson for recall capsule test
+            vortex_hub = mem_root / "Projects" / "Vortex_Manifold" / "Vortex_Manifold.md"
+            vh_txt = vortex_hub.read_text(encoding="utf-8")
+            vortex_hub.write_text(
+                vh_txt.replace('project: "Vortex_Manifold"\n', 'project: "Vortex_Manifold"\naliases: ["Kestrel"]\n'),
+                encoding="utf-8",
+            )
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(sync_mem_py),
+                    "--memory-root",
+                    str(mem_root),
+                    "--project",
+                    "Vortex_Manifold",
+                    "--add-lesson",
+                    "--symptom",
+                    "Undersized pneumatic feed tubing starved peak manifold flow",
+                    "--root-cause",
+                    "Fourth-power internal diameter restriction increased laminar pressure drop across bends",
+                    "--guardrail",
+                    "Verify minimum internal bore before downsizing PTFE manifold feed lines",
+                    "--files",
+                    "BOM.md",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+            hit_tel_p = mem_root / ".cache" / "hit_telemetry.json"
+            pre_tel_bytes = hit_tel_p.read_bytes() if hit_tel_p.is_file() else None
+
+            # 1. D7-A Cold-Start Auto-Bind on >=5-char unique leading stem (`Vortex`) + D6/AUD-08/AUD-11 checks
+            proc_cs = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--context-seed",
+                    "--subject",
+                    "Pneumatic Tube Bore Reduction",
+                    "--impact-on",
+                    "Vortex Flow Margin",
+                    "--query",
+                    "/teach-me what happens if we reduce pneumatic tube bore in Vortex",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            cs_data = json.loads(proc_cs.stdout)
+            self.assertEqual(cs_data["status"], "PASS")
+            self.assertEqual(cs_data["project"], "Vortex_Manifold")
+            self.assertEqual(cs_data["entity"], "Org_One")
+            self.assertEqual(cs_data["compartment"], "cleanroom")
+            self.assertGreaterEqual(len(cs_data["recalled_guardrails"]), 1)
+            self.assertIn("[MEMORY GUARDRAIL:", cs_data["recalled_guardrails"][0]["section3_citation_tag"])
+            # AUD-08: Zero hit_telemetry.json mutation during read-only context-seed!
+            post_tel_bytes = hit_tel_p.read_bytes() if hit_tel_p.is_file() else None
+            self.assertEqual(pre_tel_bytes, post_tel_bytes, "AUD-08: --context-seed must not mutate hit_telemetry.json")
+
+            # 1b. D7-A Alias Auto-Bind (`Kestrel` -> `Vortex_Manifold`) + `--routing-only` `0600` `seed_pack_path` (`D1` / Protocol 3)
+            proc_ro = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--context-seed",
+                    "--routing-only",
+                    "--subject",
+                    "PTFE Bend Radius",
+                    "--query",
+                    "/teach-me how PTFE bend radius affects Kestrel",
+                    "--thread-context",
+                    "[USER_TURN_1]: Supply rail is locked at 24 V with 6 mm PTFE.",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            ro_data = json.loads(proc_ro.stdout)
+            self.assertEqual(ro_data["project"], "Vortex_Manifold")
+            self.assertNotIn("recalled_guardrails", ro_data, "Protocol 3: --routing-only must not dump guardrails to main stdout")
+            seed_pack_p = Path(ro_data["seed_pack_path"])
+            self.assertTrue(seed_pack_p.is_file())
+            pack_loaded = json.loads(seed_pack_p.read_text(encoding="utf-8"))
+            self.assertEqual(pack_loaded["project"], "Vortex_Manifold")
+            self.assertIn("24 V", pack_loaded["thread_context_verbatim"])
+            self.assertGreaterEqual(len(pack_loaded["recalled_guardrails"]), 1)
+
+            # 1c. D7-A Ambiguity Halts: Shared prefix (`Alpha` -> Alpha_Core vs Alpha_Drive), trailing stem (`Manifold`), & cross-entity (`Vortex` + `Beta`)
+            for amb_query in (
+                "/teach-me about Alpha motor wiring",
+                "/teach-me about our Manifold pressure drop",
+                "/teach-me comparing Vortex and Beta_Sensor",
+            ):
+                proc_amb = subprocess.run(
+                    [
+                        sys.executable,
+                        str(TEACH_BRIEF),
+                        "--memory-root",
+                        str(mem_root),
+                        "--context-seed",
+                        "--query",
+                        amb_query,
+                        "--json",
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(proc_amb.returncode, 2, amb_query)
+                self.assertEqual(json.loads(proc_amb.stdout)["status"], "AMBIGUOUS_PROJECT_CANDIDATES")
+
+            # 1d. AUD-06e/f: Pure `General` physics query writes ZERO `Default_Entity_context_fabric.json` & verifies cleanly via zero-literal sentinel
+            proc_gen_seed = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--context-seed",
+                    "--subject",
+                    "Joule-Thomson Expansion",
+                    "--impact-on",
+                    "Compressed Air Nozzle Cooling",
+                    "--query",
+                    "/teach-me how compressed air cools during Joule-Thomson expansion",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            gen_seed = json.loads(proc_gen_seed.stdout)
+            self.assertEqual(gen_seed["project"], "General")
+            self.assertEqual(gen_seed["authoritative_sources"], [])
+            self.assertFalse((mem_root / ".cache" / "Default_Entity_context_fabric.json").exists())
+
+            gen_brief = briefs_root / "General" / "2026-11-12_JT_Cooling.md"
+            gen_brief.parent.mkdir(parents=True, exist_ok=True)
+            gen_brief.write_text(
+                "---\n"
+                'title: "Joule-Thomson Expansion — Impact on Compressed Air Nozzle Cooling"\n'
+                'subject: "Joule-Thomson Expansion"\n'
+                'impact_on: "Compressed Air Nozzle Cooling"\n'
+                'domain: "mechanical"\n'
+                'project: "General"\n'
+                'entity: "Default_Entity"\n'
+                'model_tier: "pro"\n'
+                'type: "study-brief"\n'
+                'status: "UNPROMOTED_STUDY_BRIEF"\n'
+                "consumed_by_memory: false\n"
+                'vrf_receipt: "UNVERIFIED"\n'
+                'created_at: "2026-11-12"\n'
+                "---\n\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:START -->\n"
+                "# 🧠 Engineering Brief+: Joule-Thomson Expansion → Compressed Air Nozzle Cooling\n\n"
+                "> [!NOTE]\n"
+                "> **Non-Consumed Study Brief (status: UNPROMOTED_STUDY_BRIEF)**\n"
+                "> - **Verification Receipt**: UNVERIFIED | **Source Hashes**: PENDING\n\n"
+                "## 1. Core Mental Model\n"
+                "- **First-Principles Mechanism**: Real gases throttled adiabatically across a valve or orifice experience temperature change governed by intermolecular forces below the inversion curve (`[CALC: (6 mm / 3 mm)**4 = 16]`).\n"
+                "- **Governing Scaling / System Law**: Isenthalpic throttling cooling scales with pressure drop across the restriction below the gas inversion temperature.\n"
+                "- **Key Boundary Condition**: Above the inversion temperature, throttling causes heating rather than cooling.\n\n"
+                "## 2. Relational Impact Vector\n"
+                "- **Causal Coupling Chain**: **Throttling Pressure Drop** -> *(Isenthalpic expansion)* -> **Nozzle Cooling**.\n\n"
+                "| Parameter Shift | Primary Effect | Secondary Bottleneck | Failure Mode |\n"
+                "| :--- | :--- | :--- | :--- |\n"
+                "| **Increase** | Larger temperature drop | Moisture condensation | Ice blockage |\n"
+                "| **Decrease** | Minimal thermal shift | Reduced flow velocity | Insufficient cooling |\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:END -->\n\n"
+                "## 3. Active Engineering Context Overlaps\n"
+                "- [CONTEXT ANALOGY] Bind upstream regulator supply pressure (`[TBD: upstream_supply_pressure]`) and orifice bore (`[TBD: nozzle_orifice_diameter]`) before sizing moisture traps.\n\n"
+                "## 4. Actionable Engineering Guardrails\n"
+                "1. Verify dew-point margin before high-drop adiabatic throttling.\n",
+                encoding="utf-8",
+            )
+            proc_gen_ver = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--briefs-root",
+                    str(briefs_root),
+                    "--verify",
+                    str(gen_brief),
+                    "--require-depth",
+                    "--model-tier",
+                    "pro",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(json.loads(proc_gen_ver.stdout)["status"], "PASS")
+
+            # 2. D8-A Anti-Negative-Hallucination (`NEGATIVE_HALLUCINATION_OMISSION` & `FALSE_TBD_KNOWN_IN_SOURCE`) + D3-C `--ack-external-refs`
+            vortex_brief = briefs_root / "Vortex_Manifold" / "2026-11-12_Tube_Sizing.md"
+            vortex_brief.parent.mkdir(parents=True, exist_ok=True)
+            base_vortex_md = (
+                "---\n"
+                'title: "Pneumatic Tube Reduction — Impact on Vortex_Manifold"\n'
+                'subject: "Pneumatic Tube Reduction"\n'
+                'impact_on: "Vortex_Manifold"\n'
+                'domain: "mechanical"\n'
+                'project: "Vortex_Manifold"\n'
+                'entity: "Org_One"\n'
+                'compartment: "cleanroom"\n'
+                'model_tier: "pro"\n'
+                'external_references: ["https://nist.gov/fluid-hagen-poiseuille-reference"]\n'
+                'type: "study-brief"\n'
+                'status: "UNPROMOTED_STUDY_BRIEF"\n'
+                "consumed_by_memory: false\n"
+                'vrf_receipt: "UNVERIFIED"\n'
+                'created_at: "2026-11-12"\n'
+                "---\n\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:START -->\n"
+                "# 🧠 Engineering Brief+: Pneumatic Tube Reduction → Vortex_Manifold\n\n"
+                "> [!NOTE]\n"
+                "> **Non-Consumed Study Brief (status: UNPROMOTED_STUDY_BRIEF)**\n"
+                "> - **Verification Receipt**: UNVERIFIED | **Source Hashes**: PENDING\n\n"
+                "## 1. Core Mental Model\n"
+                "- **First-Principles Mechanism**: Laminar compressible flow resistance rises inversely with the fourth power of internal bore diameter (`[CALC: (6 mm / 3 mm)**4 = 16]`). [EXTERNAL SCIENCE] Adiabatic throttling across narrow PTFE bores introduces minor Joule-Thomson cooling.\n"
+                "- **Governing Scaling / System Law**: Halving internal bore multiplies laminar pressure drop sixteen-fold at constant volumetric flow while solenoid coils run on 24 V.\n"
+                "- **Key Boundary Condition**: Choked sonic flow limits mass flux once downstream pressure falls below the critical ratio.\n\n"
+                "## 2. Relational Impact Vector\n"
+                "- **Causal Coupling Chain**: **6 mm to 4 mm PTFE Tube Shift** -> *(Fourth-power hydraulic resistance)* -> **Manifold Delivery Pressure**.\n\n"
+                "| Parameter Shift | Primary Effect | Secondary Bottleneck | Failure Mode |\n"
+                "| :--- | :--- | :--- | :--- |\n"
+                "| **Increase** | Lower line loss | Higher swept dead-volume | Slower valve response |\n"
+                "| **Decrease** | Faster pressure transient | Severe flow restriction at 4 mm | Actuator starvation |\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:END -->\n\n"
+                "## 3. Active Engineering Context Overlaps\n"
+                "### Overlap Example 1: Vortex_Manifold Feed Line\n"
+                f"- [VERIFIED FACT] `Vortex_Manifold` runs on `24 V` and specifies a `6 mm` OD `PTFE` primary feed tube, while elastomer grommet durometer remains `[TBD: tpu_shore_hardness]` (Source: `{vortex_bom}#L2-L3`).\n"
+                "  Anchor:\n"
+                "  ```text\n"
+                "  - **Supply Voltage**: 24 V\n"
+                "  - **Primary Feed Tube**: 6 mm OD PTFE\n"
+                "  ```\n"
+                "- [MEMORY GUARDRAIL: LL-01] Verify internal bore margin before downsizing PTFE feed lines.\n\n"
+                "## 4. Actionable Engineering Guardrails\n"
+                "1. Measure dynamic pressure drop under load on the `24 V` rig before changing from `6 mm` `PTFE` tubing.\n"
+            )
+            thread_ctx = "[USER_TURN_1]: Solenoid bus is fixed at 24 V. [USER_TURN_2]: What if we reduce 6 mm PTFE to 4 mm?"
+
+            # 2a. Omitting `4 mm` or emitting lazy `[TBD: supply_voltage]` MUST fail closed!
+            bad_neg_md = base_vortex_md.replace("4 mm", "smaller").replace(
+                "`[TBD: tpu_shore_hardness]`",
+                "`[TBD: supply_voltage]`",
+            )
+            vortex_brief.write_text(bad_neg_md, encoding="utf-8")
+            proc_neg_fail = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--briefs-root",
+                    str(briefs_root),
+                    "--verify",
+                    str(vortex_brief),
+                    "--require-depth",
+                    "--model-tier",
+                    "pro",
+                    "--thread-context",
+                    thread_ctx,
+                    "--sources",
+                    str(vortex_bom),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc_neg_fail.returncode, 0)
+            neg_errs = "\n".join(json.loads(proc_neg_fail.stdout)["structural_errors"])
+            self.assertIn("NEGATIVE_HALLUCINATION_OMISSION", neg_errs)
+            self.assertIn("FALSE_TBD_KNOWN_IN_SOURCE", neg_errs)
+
+            # 2b. Complete brief with honest `[TBD: tpu_shore_hardness]` passes!
+            vortex_brief.write_text(base_vortex_md, encoding="utf-8")
+            proc_v_ok = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--briefs-root",
+                    str(briefs_root),
+                    "--verify",
+                    str(vortex_brief),
+                    "--require-depth",
+                    "--model-tier",
+                    "pro",
+                    "--thread-context",
+                    thread_ctx,
+                    "--sources",
+                    str(vortex_bom),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(json.loads(proc_v_ok.stdout)["status"], "PASS")
+
+            # 2c. D3-C: Promoting brief with `external_references` (without `[TBD]`) MUST block without `--ack-external-refs`, then pass WITH `--ack-external-refs`!
+            prom_ready_md = vortex_brief.read_text(encoding="utf-8").replace(
+                ", while elastomer grommet durometer remains `[TBD: tpu_shore_hardness]`", ""
+            )
+            vortex_brief.write_text(prom_ready_md, encoding="utf-8")
+            for surf in ("project-extension", "lessons-learned"):
+                proc_no_ack = subprocess.run(
+                    [
+                        sys.executable,
+                        str(TEACH_BRIEF),
+                        "--memory-root",
+                        str(mem_root),
+                        "--promote",
+                        str(vortex_brief),
+                        "--project",
+                        "Vortex_Manifold",
+                        "--target",
+                        surf,
+                        "--sources",
+                        str(vortex_bom),
+                        "--json",
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(proc_no_ack.returncode, 0, surf)
+                self.assertEqual(json.loads(proc_no_ack.stdout)["code"], "UNACKNOWLEDGED_EXTERNAL_REFERENCES")
+
+            proc_with_ack = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--promote",
+                    str(vortex_brief),
+                    "--project",
+                    "Vortex_Manifold",
+                    "--target",
+                    "lessons-learned",
+                    "--ack-external-refs",
+                    "--sources",
+                    str(vortex_bom),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(json.loads(proc_with_ack.stdout)["status"], "PROMOTED")
+            vortex_ll_txt = (mem_root / "Projects" / "Vortex_Manifold" / "Vortex_Manifold_Lessons_Learned.md").read_text(encoding="utf-8")
+            self.assertNotIn("Joule-Thomson", vortex_ll_txt, "AUD-04: [EXTERNAL SCIENCE] sentence must be stripped when local mechanism clause exists")
+
+            # 3. D2 `--redact-query` & D1/D4-Rev1 `--attest-subagent` (Antigravity + Claude Code + Adversarial Violations)
+            synth_os_path = "/" + "home" + "/sample_acct/secret.cfg"
+            proc_red = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--redact-query",
+                    f"Org_One Vortex_Manifold Kestrel {synth_os_path} LL-01 4bd733d3bd56 PTFE pneumatic Joule-Thomson",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            red_out = json.loads(proc_red.stdout)
+            self.assertEqual(red_out["status"], "PASS")
+            self.assertEqual(red_out["redacted_query"], "PTFE pneumatic Joule-Thomson")
+
+            # Re-verify unpromoted copy in study_briefs for attestation checks
+            att_brief = briefs_root / "Vortex_Manifold" / "2026-11-12_Attested_Brief.md"
+            att_brief.write_text(prom_ready_md.replace('status: "PROMOTED_ENGINEERING_BRIEF"', 'status: "UNPROMOTED_STUDY_BRIEF"'), encoding="utf-8")
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--briefs-root",
+                    str(briefs_root),
+                    "--verify",
+                    str(att_brief),
+                    "--require-depth",
+                    "--model-tier",
+                    "pro",
+                    "--sources",
+                    str(vortex_bom),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+            clean_tx = tdir / "clean_subagent.jsonl"
+            clean_tx.write_text(
+                json.dumps(
+                    {
+                        "type": "PLANNER_RESPONSE",
+                        "tool_calls": [
+                            {"name": "default_api:read_file", "args": {"Path": str(vortex_bom)}},
+                            {
+                                "name": "default_api:run_command",
+                                "args": {
+                                    "CommandLine": f"python3 {TEACH_BRIEF} --redact-query 'PTFE pneumatic Joule-Thomson'"
+                                },
+                            },
+                            {"name": "default_api:search_web", "args": {"query": "PTFE pneumatic Joule-Thomson"}},
+                            {"name": "default_api:write_file", "args": {"Path": str(att_brief)}},
+                            {
+                                "name": "default_api:run_command",
+                                "args": {
+                                    "CommandLine": f"python3 {TEACH_BRIEF} --verify {att_brief} --require-depth --model-tier pro --sources {vortex_bom}"
+                                },
+                            },
+                        ],
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            proc_att_ok = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--briefs-root",
+                    str(briefs_root),
+                    "--attest-subagent",
+                    str(clean_tx),
+                    "--brief",
+                    str(att_brief),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(json.loads(proc_att_ok.stdout)["status"], "PASS")
+
+            # Claude Code transcript with forbidden repo write + unredacted web search + unsolicited promote MUST block!
+            bad_claude_tx = tdir / "bad_claude.jsonl"
+            bad_claude_tx.write_text(
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "message": {
+                            "content": [
+                                {"type": "tool_use", "name": "Edit", "input": {"file_path": str(vortex_bom)}},
+                                {"type": "tool_use", "name": "WebSearch", "input": {"query": "Vortex_Manifold Org_One valve"}},
+                                {
+                                    "type": "tool_use",
+                                    "name": "Bash",
+                                    "input": {"command": f"python3 {TEACH_BRIEF} --promote {att_brief} --sources {vortex_bom}"},
+                                },
+                            ]
+                        },
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            proc_att_bad = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--memory-root",
+                    str(mem_root),
+                    "--briefs-root",
+                    str(briefs_root),
+                    "--attest-subagent",
+                    str(bad_claude_tx),
+                    "--brief",
+                    str(att_brief),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc_att_bad.returncode, 0)
+            viol_codes = {v["code"] for v in json.loads(proc_att_bad.stdout)["violations"]}
+            self.assertIn("FORBIDDEN_WRITE_OUTSIDE_STUDY_BRIEFS", viol_codes)
+            self.assertIn("UNREDACTED_WEB_SEARCH_LEAK", viol_codes)
+            self.assertIn("FORBIDDEN_SUBAGENT_SHELL_COMMAND", viol_codes)
 
 
 if __name__ == "__main__":
