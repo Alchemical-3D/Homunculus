@@ -29,7 +29,7 @@ Linux Bubblewrap (`bwrap`) mount namespace where:
     - def resolve_transcript_path (#L428-L463)       | def parse_transcript_telemetry (#L466-L608)
     - def _resolve_overlay_path (#L611-L619)         | def _collect_md_files (#L622-L630)
     - def _audit_arm_deliverables (#L633-L751)       | def evaluate_ab_comparison (#L754-L983)
-    - def main (#L986-L1761)
+    - def main (#L986-L1763)
 === END NAVIGATION MAP ===
 """
 
@@ -1219,6 +1219,8 @@ def main() -> int:
     if not ok_bwrap:
         print(f"[EXTRACTION BLOCKED — ABORTED] Bubblewrap containment unavailable: {bwrap_msg}", file=sys.stderr)
         return 2
+    if hasattr(homunculus_paths, "enforce_kernel_seal"):
+        homunculus_paths.enforce_kernel_seal()
 
     blind_dir_abs = os.path.abspath(os.path.expanduser(args.blind_dir)) if args.blind_dir else ""
     visible_dir_abs = os.path.abspath(os.path.expanduser(args.visible_dir)) if args.visible_dir else ""

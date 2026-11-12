@@ -43,6 +43,7 @@ Drop the `Homunculus/` folder into your project and paste any of these natural p
 | **Fact-Check a Document, BOM, or Guide** | `"Check this document against our project source files to verify all numbers, units, and file references."` |
 | **Learn How `<X>` Impacts `<Y>` (`Brief+`)** | `"/teach-me about '<Subject X>' impact on '<Subject Y>'"` *(Runs in a throw-away subagent and saves a verified `Brief+` to `study_briefs/` without cluttering your active window.)* |
 | **Create or Audit Custom AI Skills** | `"Use Skill Architect to check if this new workflow overlaps our existing skills, or run a non-destructive hygiene check."` |
+| **Modify Sealed `Ring 0` Core Infrastructure** | `"sudo: Update <core_rule_or_script> after presenting the 3-Part Core Change Advisory."` *(Unlocks explicit `Ring 0` files under an accountable sudo lease and re-seals `kernel_seal.json` on completion.)* |
 | **Generate a Diagram in Your Brand Colors** | `"Render an SVG architecture diagram for this system using our custom color palette."` |
 | **Steer Background Subagent Speed vs. Depth** | Add **`[lite]`** (quick lookup), **`[fast]`** (standard parallel scan), or **`[deep]`** (thorough review) to the end of any prompt. |
 | **Activate Personal Writing Voice Matching** | `"Read Homunculus/addons/author-voice-cadence/SKILL.md and calibrate to my writing samples in corpus_inbox/."` |
@@ -59,8 +60,9 @@ Use these optional commands if you want to check environment readiness or auto-g
 | :--- | :--- | :--- |
 | **`install.ps1` *(Windows)*** | `-Check`, `-Workspace <PATH>`, `-Client <NAME>`, `-MemoryMode {headless,obsidian}`, `-PreferCopy`, `-UseSymlinks`, `-InstallGitHooks`, `-NoAdapters`, `-DryRun` | Checks readiness or configures client startup files in a Windows workspace without requiring Admin rights. |
 | **`install.sh` *(macOS / Linux)*** | `--check`, `--workspace <PATH>`, `--client <NAME>`, `--memory-mode {headless,obsidian}`, `--no-adapters`, `--prefer-copy`, `--install-git-hooks`, `--dry-run` | Checks readiness or configures client startup files and optional Git safety hooks on macOS and Linux. |
-| **`homunculus_paths.py`** | `--check`, `--workspace <PATH>`, `--init-config`, `--memory-mode {headless,obsidian}`, `--ensure-fresh`, `--map <SCRIPT_OR_ALL>`, `--sync-maps`, `--json` | Verifies cross-platform workspace paths, writes `.homunculus.json`, refreshes `Directory/` trees, and prints or auto-heals `#Lstart-Lend` script navigation maps. |
-| **`build_adapters.py`** | `--workspace <PATH>`, `--client {all,agents-md,antigravity,claude-code,claude-cowork,cursor}`, `--prefer-copy` | Generates native rule/skill bindings and context-ignore files for your chosen AI client(s). |
+| **`homunculus_paths.py`** | `--check`, `--workspace <PATH>`, `--init-config`, `--memory-mode {headless,obsidian}`, `--ensure-fresh`, `--map <SCRIPT_OR_ALL>`, `--sync-maps`, `--verify-seal`, `--unlock-scope <MODULE>`, `--lock-scope <MODULE>`, `--sudo-unlock --files <FILES...> --reason "<WHY>"`, `--sudo-seal`, `--set-sudo-policy {scoped_lease,tty_turnkey}`, `--json` | Verifies cross-platform workspace paths, writes `.homunculus.json`, refreshes `Directory/` trees, syncs `#Lstart-Lend` script maps, scopes `Ring 1`/`Ring 2` module locks, and enforces `Ring 0` `kernel_seal.json` privilege leases. |
+| **`memory_gateway.py`** | `context-pack`, `hydrate`, `staging-dir`, `promote-doc`, `upsert-extension-slot`, `upsert-hardware-manifest`, `record-lesson`, `reinforce-lesson`, `record-playbook`, `queue-task`, `--json` | Official `MEMORY_SDK_V1` gateway for `Ring 1` consumer skills and `Ring 2` add-ons to pull multi-lens context (`envelope`, `architecture`, `telemetry`, `standards`, `guardrails`, `companions`), hydrate coordinates in O(1), and write transactionally without touching `Ring 0`. |
+| **`build_adapters.py`** | `--workspace <PATH>`, `--client {all,agents-md,antigravity,claude-code,claude-cowork,cursor}`, `--prefer-copy` | Generates native rule/skill bindings (co-bundling `homunculus_paths.py` + `memory_gateway.py` in `--prefer-copy` / `.zip` mode) and context-ignore files for your chosen AI client(s). |
 
 ```bash
 # Check environment readiness (macOS / Linux):
@@ -121,6 +123,10 @@ python3 Homunculus/skills/project-memory/scripts/sync_memory.py \
 # 3. Kickstart the project when you return days or weeks later:
 python3 Homunculus/skills/project-memory/scripts/sync_memory.py \
   --memory-root ./memory --project "My_Project" --kickstart
+
+# 4. Pull a multi-lens proactive memory context pack via the Add-On Gateway (MEMORY_SDK_V1):
+python3 Homunculus/scripts/memory_gateway.py context-pack \
+  --memory-root ./memory --project "My_Project" --intent "router validation" --lenses auto --json
 ```
 
 ---

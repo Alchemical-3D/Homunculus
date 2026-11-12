@@ -11,8 +11,11 @@ venv/
 scratch/
 sandbox_runs/
 **/.cache/*_scoring_vectors.json
+**/.cache/*_context_fabric.json
 **/.cache/ast_map_cache.json
 **/.cache/homunculus_tree_stamp.json
+**/.cache/preflight_state.json
+**/.cache/sudo_lease.json
 
 # User-supplied voice & cadence training archives (never commit personal corpora)
 **/corpus_inbox/*

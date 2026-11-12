@@ -4,7 +4,7 @@
 
 **Build & Share Custom Drop-In Add-Ons, Domain Skills, and Visual Studio Color Palettes**
 
-[**🏠 Main Cover Page**](../../README.md) • [**🚀 Quick-Start Guide**](../../docs/Quick_Start_and_Setup_Guide.md) • [**🧠 Capabilities Guide**](../../docs/Capabilities_and_Architecture_Guide.md) • [**📟 Command Deck**](../../docs/Commands_and_Prompts_Reference.md) • [**❓ FAQ**](../../docs/FAQ.md)
+[**🏠 Main Cover Page**](../../README.md) • [**🧠 Memory SDK Playbook**](Addon_Memory_Integration_Playbook.md) • [**🚀 Quick-Start Guide**](../../docs/Quick_Start_and_Setup_Guide.md) • [**🧠 Capabilities Guide**](../../docs/Capabilities_and_Architecture_Guide.md) • [**📟 Command Deck**](../../docs/Commands_and_Prompts_Reference.md) • [**❓ FAQ**](../../docs/FAQ.md)
 
 </div>
 
@@ -44,8 +44,8 @@ Copy [`addon_skeleton/SKILL.md`](addon_skeleton/SKILL.md) into `Homunculus/addon
    `1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`
 2. **Delta-Only Instructions (Zero Core Rule Duplication)**:
    Do not copy-paste general anti-sycophancy, `[TBD: <var>]` abstention, or credential-safety boilerplate that already lives in the 3 Always-On Core Rules (`co-engineering-partner.md`, `verifiable-accuracy.md`, `data-and-credential-safety.md`). Keep your `SKILL.md` focused strictly on your domain's unique checks, schemas, and commands.
-3. **Wire Into the Homunculus Backbone**:
-   - **Memory**: Route Turn-1 context from `<memory_root>/Projects/<Project>/<Project>.md` (`AUTO-TREE`) rather than running blind directory searches.
+3. **Wire Into the Homunculus Backbone (`MEMORY_SDK_V1`)**:
+   - **Memory Extension Gateway**: Read multi-lens project context and write extension slots **exclusively** through [`scripts/memory_gateway.py`](../../scripts/memory_gateway.py) (`context-pack --lenses auto`, `hydrate`, `staging-dir`, `promote-doc`, `upsert-extension-slot`)—never import `sync_memory.py` directly or run blind directory scans. Full recipes live in [`Addon_Memory_Integration_Playbook.md`](Addon_Memory_Integration_Playbook.md).
    - **Truth Verification**: Require `verify_claims.py` before marking quantitative deliverables complete.
    - **Deferred Batching**: Defer heavy index or diagram rebuilds to `pre-commit-gate`.
 4. **Verify With `skill-architect` Before Shipping**:

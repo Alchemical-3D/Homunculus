@@ -131,6 +131,20 @@ Never use a monolithic parser for unrelated domains. Invoke the specific telemet
      --memory-root <memory_root> --project <Project> --section <Section>
    ```
 
+### Workflow E: Add-On & Consumer Skill Memory Extension Gateway (`scripts/memory_gateway.py`)
+`Ring 1` consumer skills and `Ring 2` side-loaded add-ons interact with `<memory_root>/` **exclusively** via [`scripts/memory_gateway.py`](../../scripts/memory_gateway.py) (`MEMORY_SDK_V1`; full guide in [`Addon_Memory_Integration_Playbook.md`](../../templates/community_sdk/Addon_Memory_Integration_Playbook.md))—never by importing `sync_memory.py` directly or writing raw files into `Projects/`, `Tasks/`, `Directory/`, or `Standards_and_Specs/` (`[BYPASSED_MEMORY_GATEWAY]`):
+1. **Multi-Lens Proactive Context & O(1) Hydration (`context-pack` & `hydrate`)**:
+   ```bash
+   python3 <HOMUNCULUS_ROOT>/scripts/memory_gateway.py context-pack \
+     --memory-root <memory_root> --project <Project> --intent "<task_or_topic>" \
+     [--domain auto] [--files "<f1,f2>"] [--lenses auto] [--depth radar|standard|deep] [--json]
+   python3 <HOMUNCULUS_ROOT>/scripts/memory_gateway.py hydrate \
+     --memory-root <memory_root> --project <Project> --items "LL-02,Standard:<Stem>,Hub:specs,Hardware:<Part>" [--json]
+   ```
+2. **Validated Transactional Write Primitives (`staging-dir`, `promote-doc`, `upsert-extension-slot`, `queue-task`, `record-lesson`, `record-playbook`)**:
+   - Stage unpromoted drafts in non-consumed sidecars (`memory_gateway.py staging-dir --addon <id>`), promote verified deliverables via subprocess `verify_claims.py` (`promote-doc --doc <file> --target project-extension`), write custom add-on telemetry into `Projects/<Project>/Extensions/<Project>_<Addon>.md` (`upsert-extension-slot`), and queue tasks via `queue-task`.
+   - Modifying locked governance surfaces (`Standards_and_Specs/`, `AGENTS.md`, `Decision_Profile.md`, `Archive/`, or `TIER0`/`TIER5` dispositions) requires escalating via **`sudo:`** per [`ring0_sudo_protocol.md`](../skill-architect/references/ring0_sudo_protocol.md).
+
 ---
 
 ## 3. Step-Level Verification Gates

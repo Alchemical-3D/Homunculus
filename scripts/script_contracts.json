@@ -91,26 +91,31 @@
         "MISNAMED_AGENTS_MD_CASE, INVALID_ADAPTER_FRONTMATTER_POLARITY, and dynamic ADAPTER_STALE_DRIFT verification",
         "DEV_JOURNAL_CROSS_BLEED one-way boundary blocking LL-xxx or Lessons_Learned references in rules/ and skills/",
         "[KEEP \u2014 OPERATIONAL CLI / FLAG ANCHOR] and [KEEP INLINE \u2014 PREVENTS POINTER-HOP TOKEN INVERSION] trim guards",
-        "[UNPREFLIGHTED_CORE_SCRIPT_EDIT] check against .cache/preflight_state.json when core scripts are modified"
+        "[UNPREFLIGHTED_CORE_SCRIPT_EDIT] check against .cache/preflight_state.json when core scripts are modified",
+        "AST [BYPASSED_MEMORY_GATEWAY] enforcement on Ring-1/2 scripts (with SHA-256-pinned pre-v0.3.0 exemption) and [DEPRECATED_UNLOCK_CORE_IN_RULE] check"
       ],
       "retired_anti_patterns": [
         "Authoritarian auto-deletion of user skills without permission",
         "Flagging inline backticked markdown link syntax examples as broken links",
-        "Trimming compact (<140w) cross-skill excerpts when the target skill is >=3x larger"
+        "Trimming compact (<140w) cross-skill excerpts when the target skill is >=3x larger",
+        "Exposing --unlock-core or oracle self-calibration instructions inside User-Space rules/skills"
       ],
       "coupled_functional_1hop": [
         "scripts/build_adapters.py",
         "scripts/audit_portability.py",
+        "scripts/memory_gateway.py",
         "skills/engineering-sandbox/scripts/sandbox_runner.py"
       ],
       "coupled_data_contracts": [
         "adapters/agents_md/AGENTS.md",
         "adapters/claude_code/CLAUDE.md",
-        ".cache/preflight_state.json"
+        ".cache/preflight_state.json",
+        "scripts/kernel_seal.json"
       ],
       "required_tests": [
         "tests/test_adapters.py",
-        "tests/test_orchestration_and_hygiene.py"
+        "tests/test_orchestration_and_hygiene.py",
+        "tests/test_v030_memory_platform.py"
       ]
     },
     "build_adapters.py": {
@@ -120,7 +125,7 @@
       "must_keep_invariants": [
         "2-Tier Single-Source Rule Architecture compiling rules/*.md into frontmatter-free AGENTS.md (<= 22,500B) and CLAUDE.md",
         "Antigravity double-injection guard (.agents/rules/*.md with trigger: always_on vs workspace AGENTS.md)",
-        "Co-bundling homunculus_paths.py into prefer_copy=True skill folders and Cowork .zip archives",
+        "Co-bundling homunculus_paths.py and memory_gateway.py into prefer_copy=True skill folders and Cowork .zip archives",
         ">= 600-byte headroom below 22,500B in adapters/agents_md/AGENTS.md for out-of-tree rel_prefix expansion"
       ],
       "retired_anti_patterns": [
@@ -188,16 +193,18 @@
         "Cross-OS path resolution (Linux, macOS, Windows) using os.path.realpath(__file__) for symlinked skill invocations",
         "Single-pass unified AST kernel (inspect_python_ast_and_map) and two-pass fixed-point sync_script_navigation_map()",
         "Contract pointer injection (Contract : scripts/script_contracts.json [<script.py>]) and preflight receipt recording (.cache/preflight_state.json)",
-        "Fast ~0.06ms direct .git/HEAD SHA reader (read_git_head_sha) and opt-in --lock-core / --unlock-core protection"
+        "Fast ~0.06ms direct .git/HEAD SHA reader (read_git_head_sha), 3-Ring privilege isolation (RING0/RING1/RING2), <1ms os.scandir verify_kernel_seal (scripts/kernel_seal.json), scoped --sudo-unlock / --sudo-seal / --unlock-scope, and POSIX pwd UID workstation tty_turnkey enforcement"
       ],
       "retired_anti_patterns": [
         "Using os.path.abspath(__file__) on symlinked scripts (breaks module discovery)",
-        "Running ensure_directory_fresh() write side-effects inside read-only validators"
+        "Running ensure_directory_fresh() write side-effects inside read-only validators",
+        "Blanket --unlock-core or simultaneous Ring 0 + Ring 1/2 splash-exposure unlocks"
       ],
       "coupled_functional_1hop": [
         "scripts/build_adapters.py",
         "scripts/audit_portability.py",
         "scripts/audit_data_boundary.py",
+        "scripts/memory_gateway.py",
         "skills/claim-verification/scripts/verify_claims.py",
         "skills/project-memory/scripts/sync_memory.py",
         "skills/skill-architect/scripts/audit_skill_hygiene.py",
@@ -211,12 +218,15 @@
       "coupled_data_contracts": [
         ".homunculus.json",
         "scripts/script_contracts.json",
-        ".cache/preflight_state.json"
+        "scripts/kernel_seal.json",
+        ".cache/preflight_state.json",
+        ".cache/sudo_lease.json"
       ],
       "required_tests": [
         "tests/test_foundation.py",
         "tests/test_adapters.py",
-        "tests/test_project_memory.py"
+        "tests/test_project_memory.py",
+        "tests/test_v030_memory_platform.py"
       ]
     },
     "inspect_hardware_ecosystem.py": {
@@ -236,6 +246,7 @@
         "Instructing agents to read multi-hundred-line hw_telemetry.json when _Hardware.md is cached"
       ],
       "coupled_functional_1hop": [
+        "scripts/memory_gateway.py",
         "skills/project-memory/scripts/sync_memory.py",
         "skills/claim-verification/scripts/verify_claims.py"
       ],
@@ -245,6 +256,35 @@
       "required_tests": [
         "tests/test_orchestration_and_hygiene.py",
         "tests/test_project_memory.py"
+      ]
+    },
+    "memory_gateway.py": {
+      "script_rel_path": "scripts/memory_gateway.py",
+      "owning_module": "core-memory-gateway",
+      "tier": "TIER1",
+      "must_keep_invariants": [
+        "100% Python 3.10+ stdlib multi-lens Context Engine (envelope, architecture, telemetry, standards, guardrails, companions) and O(1) coordinate hydrator",
+        "Co-bundled standalone skill resolution (locating sibling project-memory/scripts/sync_memory.py under --prefer-copy without ModuleNotFoundError)",
+        "Strict CROSS_ENTITY_CONTAMINATION, PATH_TRAVERSAL_BLOCKED, and COMPARTMENT_ELEVATION_BLOCKED (shielding private standards from public/cleanroom contexts)",
+        "Subprocess-only verify_claims.py invocation on promote-doc (preserving full-stack enforce_anti_snoop_gate) and non-consumed addon_staging/ isolation"
+      ],
+      "retired_anti_patterns": [
+        "Ring 1/2 skills or add-ons importing sync_memory.py directly or writing raw files into Projects/, Tasks/, Directory/, or Standards_and_Specs/",
+        "In-process import verify_claims from external/copied workspace callers (trips anti-snoop gate)",
+        "Leaking private compartment voice/profile standards into public or cleanroom context packs"
+      ],
+      "coupled_functional_1hop": [
+        "skills/project-memory/scripts/sync_memory.py",
+        "skills/claim-verification/scripts/verify_claims.py",
+        "scripts/build_adapters.py",
+        "addons/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py"
+      ],
+      "coupled_data_contracts": [
+        ".cache/<Entity>_context_fabric.json",
+        "Projects/<Project>/Extensions/<Project>_<Addon>.md"
+      ],
+      "required_tests": [
+        "tests/test_v030_memory_platform.py"
       ]
     },
     "render_diagram.py": {
@@ -308,7 +348,8 @@
         "3.3-Unified-A Lesson File Validation, Portable Dual-Bound Anchors, & [BARE_NUMERIC_SHORTHAND_NOUN_MISSING] non-blocking review advisory (--files <=4 verified against repo/AUTO-TREE, rendered as `file` ([`Proj_Software.md`](Proj_Software.md)) so DETACHED_CACHE audits pass)",
         "Option 4D Commit-Lesson Gate (--save-handoff blocks unlogged repo changes with LESSON_DISPOSITION_REQUIRED and blocks NONE on fix/safety commits with DEFECT_FIX_REQUIRES_LESSON_OR_REINFORCE; --reinforce-lesson updates invariants + regression_near_misses; 4C UNLOGGED_PREFLIGHT_MUTATION)",
         "v1.1 Governance Seal & 0444 Archive Protection (_write_protected_archive 0444 on Archive/*_Lessons_Archive.md, monotonic retired_tier5_hashes in Directory/governance_seal.json, AGENTS.md <=180w/2200B, active-section-only _Lessons_Learned.md <=320 active lines / <=12 sections)",
-        "Separate --sync-hardware (all scalar .cfg keys + clean-provenance AUTO-HARDWARE-BOM) and --sync-software (cli_flags[:25]), plus STALE_DOMAIN_TELEMETRY and UNSYNCED_CHECKPOINT_PROVENANCE (--verify-checkpoints) audits"
+        "Separate --sync-hardware (all scalar .cfg keys + clean-provenance AUTO-HARDWARE-BOM) and --sync-software (cli_flags[:25]), plus STALE_DOMAIN_TELEMETRY and UNSYNCED_CHECKPOINT_PROVENANCE (--verify-checkpoints) audits",
+        "Linearizable (st_mtime_ns, st_size) in-process memoization, O(1) span hydration in query_lesson_by_id, untracked .cache/<Entity>_context_fabric.json sidecar, and Projects/<Project>/Extensions/*.md support"
       ],
       "retired_anti_patterns": [
         "Top-level import yaml or mixing hardware/software telemetry",
@@ -318,18 +359,22 @@
         "Syncing dirty or conflicted BOM.md tables into authoritative _Hardware.md"
       ],
       "coupled_functional_1hop": [
+        "scripts/memory_gateway.py",
         "addons/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py",
         "skills/claim-verification/scripts/verify_claims.py"
       ],
       "coupled_data_contracts": [
         "Directory/<Entity>_memory_index.json",
         "Directory/<Entity>_Decision_Router.md",
+        ".cache/<Entity>_context_fabric.json",
         "Profile/Decision_Profile.md",
         "Projects/<Project>/<Project>_Lessons_Learned.md",
-        "Projects/<Project>/Archive/<Project>_Lessons_Archive.md"
+        "Projects/<Project>/Archive/<Project>_Lessons_Archive.md",
+        "Projects/<Project>/Extensions/<Project>_<Addon>.md"
       ],
       "required_tests": [
-        "tests/test_project_memory.py"
+        "tests/test_project_memory.py",
+        "tests/test_v030_memory_platform.py"
       ]
     },
     "teach_brief.py": {

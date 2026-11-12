@@ -1,0 +1,1375 @@
+"""
+Homunculus v0.3.0 — Multi-Lens Memory Platform & Ring-0 Sudo Regression Suite.
+
+Structured across Major Milestones M1..M4 with Look-Behind regression checks,
+Look-Ahead extensibility checks, and adversarial hole-hardening vector probes.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import zipfile
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "skills" / "skill-architect" / "scripts"))
+sys.path.insert(0, str(REPO_ROOT / "skills" / "project-memory" / "scripts"))
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+import audit_skill_hygiene  # noqa: E402
+import homunculus_paths  # noqa: E402
+import memory_gateway  # noqa: E402
+import sync_memory  # noqa: E402
+
+VERIFY_CLAIMS_SCRIPT = REPO_ROOT / "skills" / "claim-verification" / "scripts" / "verify_claims.py"
+BUILD_ADAPTERS_SCRIPT = REPO_ROOT / "scripts" / "build_adapters.py"
+MEMORY_GATEWAY_SCRIPT = REPO_ROOT / "scripts" / "memory_gateway.py"
+
+
+class TestV030Milestone1ContextFabric(unittest.TestCase):
+    """M1: Pre-Gateway sync_memory.py Memoization, O(1) Span Hydration & Context Fabric."""
+
+    def test_m1_1_linearizable_memoization_and_o1_span_hydration(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="hom_m1_1_") as tmp:
+            mem_root = Path(tmp) / "memory"
+            sync_memory.init_memory_root(mem_root, mode="headless", default_entity="Org_Alpha")
+
+            repo_a = Path(tmp) / "Alpha_Service"
+            repo_a.mkdir()
+            (repo_a / "router.py").write_text("def route():\n    return True\n", encoding="utf-8")
+
+            repo_b = Path(tmp) / "Beta_Isolated"
+            repo_b.mkdir()
+            (repo_b / "vault_key.py").write_text("def check():\n    return False\n", encoding="utf-8")
+
+            sync_memory.init_project(
+                mem_root, "Alpha_Service", repo_a, project_type="software", entity="Org_Alpha", compartment="private"
+            )
+            sync_memory.init_project(
+                mem_root, "Beta_Isolated", repo_b, project_type="software", entity="Org_Beta", compartment="cleanroom"
+            )
+
+            res_a = sync_memory.add_project_lesson(
+                mem_root,
+                "Alpha_Service",
+                symptom="Coarse clock tick collision served stale slice on rapid same-size file writes.",
+                root_cause="Relying solely on st_mtime_ns without ctime_ns and a 50ms settle SHA check.",
+                guardrail="Enforce linearizable ctime_ns plus 50ms settle SHA-256 verification and SHA-pinned spans.",
+                files=["router.py"],
+                tier="TIER2",
+                force_new=True,
+            )
+            self.assertEqual(res_a["status"], "PASS")
+
+            res_b = sync_memory.add_project_lesson(
+                mem_root,
+                "Beta_Isolated",
+                symptom="Cross-tenant lesson query must never leak across entity boundaries.",
+                root_cause="Missing entity partition check during fallback lesson lookup.",
+                guardrail="Restrict lesson lookup strictly to matching entity dossiers.",
+                lesson_id="LL-BETA-77",
+                files=["vault_key.py"],
+                tier="TIER2",
+                force_new=True,
+            )
+            self.assertEqual(res_b["status"], "PASS")
+            sync_memory.build_memory_index(mem_root)
+
+            # Positive: O(1) span fast path
+            q_fast = sync_memory.query_lesson_by_id(mem_root, "Alpha_Service", "LL-02")
+            self.assertEqual(q_fast["status"], "PASS")
+            self.assertEqual(q_fast["hydration_mode"], "o1_index_span")
+            self.assertIn("50ms settle", q_fast["content"])
+
+            # Vector V1.1-A: Back-dated mtime (`cp -p` / `git checkout` simulation) + same-jiffy overwrite
+            ll_path = mem_root / "Projects" / "Alpha_Service" / "Alpha_Service_Lessons_Learned.md"
+            orig_txt = ll_path.read_text(encoding="utf-8")
+            mut_txt = orig_txt.replace("50ms", "75ms")
+            self.assertEqual(len(orig_txt.encode("utf-8")), len(mut_txt.encode("utf-8")))
+
+            old_ns = time.time_ns() - 5_000_000_000
+            os.utime(ll_path, ns=(old_ns, old_ns))
+            sync_memory.clear_inprocess_memory_caches()
+            self.assertIn("50ms", sync_memory.query_lesson_by_id(mem_root, "Alpha_Service", "LL-02")["content"])
+
+            ll_path.write_text(mut_txt, encoding="utf-8")
+            os.utime(ll_path, ns=(old_ns, old_ns))
+            q_after = sync_memory.query_lesson_by_id(mem_root, "Alpha_Service", "LL-02")
+            self.assertIn("75ms", q_after["content"])
+            self.assertEqual(q_after["hydration_mode"], "parsed_fallback")
+
+            # Vector V1.1-B: Shifted line numbers without index rebuild falls back cleanly
+            shifted_txt = mut_txt.replace(
+                "## 2. Verified Lessons Learned Registry",
+                "<!-- manual lines -->\n\n\n## 2. Verified Lessons Learned Registry",
+                1,
+            )
+            ll_path.write_text(shifted_txt, encoding="utf-8")
+            q_shifted = sync_memory.query_lesson_by_id(mem_root, "Alpha_Service", "LL-02")
+            self.assertEqual(q_shifted["status"], "PASS")
+            self.assertEqual(q_shifted["hydration_mode"], "parsed_fallback")
+            self.assertTrue(q_shifted["content"].lstrip().startswith("### `LL-02`"))
+
+            # Cross-entity isolation
+            q_bleed = sync_memory.query_lesson_by_id(mem_root, "Alpha_Service", "LL-BETA-77")
+            self.assertEqual(q_bleed["status"], "FAIL")
+
+    def test_m1_2_context_fabric_and_extension_firewall(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="hom_m1_2_") as tmp:
+            ws = Path(tmp)
+            mem_root = ws / "memory"
+            sync_memory.init_memory_root(mem_root, mode="headless", default_entity="Org_Alpha")
+
+            repo_hw = ws / "Alpha_Actuator"
+            repo_hw.mkdir()
+            (repo_hw / "README.md").write_text("# Alpha Actuator\n", encoding="utf-8")
+            (repo_hw / "control.py").write_text("import sys\n\ndef main():\n    return 0\n", encoding="utf-8")
+
+            repo_comp = ws / "Alpha_Controller"
+            repo_comp.mkdir()
+            (repo_comp / "README.md").write_text("# Alpha Controller\n", encoding="utf-8")
+
+            repo_beta = ws / "Beta_Cleanroom"
+            repo_beta.mkdir()
+            (repo_beta / "README.md").write_text("# Beta Cleanroom\n", encoding="utf-8")
+
+            sync_memory.init_project(
+                mem_root, "Alpha_Actuator", repo_hw, project_type="hybrid", entity="Org_Alpha", compartment="public"
+            )
+            sync_memory.init_project(
+                mem_root, "Alpha_Controller", repo_comp, project_type="software", entity="Org_Alpha", compartment="public"
+            )
+            sync_memory.init_project(
+                mem_root, "Beta_Cleanroom", repo_beta, project_type="software", entity="Org_Beta", compartment="cleanroom"
+            )
+
+            # Populate shared standard, Org_Alpha private standard, and Org_Beta confidential standard
+            (mem_root / "Standards_and_Specs" / "Fastener_Torque_Standard.md").write_text(
+                '---\ntitle: "Fastener Torque Standard"\nentity: "shared"\ncompartment: "public"\n---\n\n'
+                "## 1. Polymer Torque Rules\nNever apply anaerobic threadlocker near ABS or ASA housings.\n",
+                encoding="utf-8",
+            )
+            (mem_root / "Standards_and_Specs" / "Alpha_Internal_Voice.md").write_text(
+                '---\ntitle: "Alpha Internal Voice"\nentity: "Org_Alpha"\ncompartment: "private"\n---\n\n'
+                "## 1. Editorial Cadence\nLead with measured physical constraints.\n",
+                encoding="utf-8",
+            )
+            (mem_root / "Standards_and_Specs" / "Beta_Secret_Protocol.md").write_text(
+                '---\ntitle: "Beta Secret Protocol"\nentity: "Org_Beta"\ncompartment: "cleanroom"\n---\n\n'
+                "## 1. Restricted Frequency Plan\nConfidential Org_Beta allocation table.\n",
+                encoding="utf-8",
+            )
+
+            # Link companion project & standard inside Alpha_Actuator.md and sync software telemetry
+            hub_act = mem_root / "Projects" / "Alpha_Actuator" / "Alpha_Actuator.md"
+            hub_txt = hub_act.read_text(encoding="utf-8") + (
+                "\n## Companion Integration\n"
+                "Interfaces with [`Alpha_Controller`](../Alpha_Controller/Alpha_Controller.md) under "
+                "[`Fastener_Torque_Standard`](../../Standards_and_Specs/Fastener_Torque_Standard.md).\n"
+            )
+            hub_act.write_text(hub_txt, encoding="utf-8")
+            sync_memory.sync_software_telemetry(mem_root, "Alpha_Actuator", repo_hw)
+
+            # Look-Ahead: Drop a valid third-party add-on extension note (`Extensions/`) with 0 core edits
+            ext_dir = mem_root / "Projects" / "Alpha_Actuator" / "Extensions"
+            ext_dir.mkdir(parents=True, exist_ok=True)
+            valid_ext = ext_dir / "Alpha_Actuator_Thermal_Sim.md"
+            valid_ext.write_text(
+                '---\nproject: "Alpha_Actuator"\nentity: "Org_Alpha"\ncompartment: "public"\n'
+                'addon_id: "thermal-sim"\nauthoritative: false\ntitle: "Thermal Envelope Notes"\n---\n\n'
+                "Reference simulation summary for steady-state housing airflow.\n",
+                encoding="utf-8",
+            )
+            verified_ext = ext_dir / "Alpha_Actuator_Bench_Telemetry.md"
+            verified_ext.write_text(
+                '---\nproject: "Alpha_Actuator"\nentity: "Org_Alpha"\ncompartment: "public"\n'
+                'addon_id: "bench-daq"\nauthoritative: true\nvrf_receipt: "VRF-0123456789ab"\n'
+                'title: "Verified Bench DAQ"\n---\n\n'
+                "Measured supply rail: 24.0 V.\n",
+                encoding="utf-8",
+            )
+
+            audit_ok = sync_memory.audit_memory(mem_root)
+            self.assertEqual(audit_ok["status"], "PASS", audit_ok["violations"])
+
+            # Build & verify Org_Alpha Context Fabric
+            fab_alpha = sync_memory.load_entity_context_fabric(mem_root, "Org_Alpha")
+            std_stems_alpha = {s["stem"] for s in fab_alpha["standards"]}
+            self.assertIn("Fastener_Torque_Standard", std_stems_alpha)
+            self.assertIn("Alpha_Internal_Voice", std_stems_alpha)
+            self.assertNotIn("Beta_Secret_Protocol", std_stems_alpha)
+            self.assertNotIn("Beta_Cleanroom", fab_alpha["projects"])
+
+            act_fab = fab_alpha["projects"]["Alpha_Actuator"]
+            comp_names = [c["project"] for c in act_fab["envelope"]["companion_projects"]]
+            self.assertEqual(comp_names, ["Alpha_Controller"])
+            auth_srcs = act_fab["envelope"]["authoritative_sources"]
+            self.assertIn("Projects/Alpha_Actuator/Extensions/Alpha_Actuator_Bench_Telemetry.md", auth_srcs)
+            self.assertNotIn("Projects/Alpha_Actuator/Extensions/Alpha_Actuator_Thermal_Sim.md", auth_srcs)
+            self.assertTrue(act_fab["software_telemetry"]["present"])
+            self.assertEqual(len(act_fab["extensions"]), 2)
+
+            # Build & verify Org_Beta Context Fabric (0% Org_Alpha bleed)
+            fab_beta = sync_memory.load_entity_context_fabric(mem_root, "Org_Beta")
+            std_stems_beta = {s["stem"] for s in fab_beta["standards"]}
+            self.assertIn("Fastener_Torque_Standard", std_stems_beta)
+            self.assertIn("Beta_Secret_Protocol", std_stems_beta)
+            self.assertNotIn("Alpha_Internal_Voice", std_stems_beta)
+            self.assertNotIn("Alpha_Actuator", fab_beta["projects"])
+
+            # Vector V1.2-A & V1.2-B: Inject cross-entity extension AND unverified authoritative: true extension
+            rogue_ext = ext_dir / "Alpha_Actuator_Rogue_Beta.md"
+            rogue_ext.write_text(
+                '---\nproject: "Alpha_Actuator"\nentity: "Org_Beta"\ncompartment: "cleanroom"\n'
+                'addon_id: "rogue"\nauthoritative: false\n---\n\nLeaked cross-entity note.\n',
+                encoding="utf-8",
+            )
+            unverified_auth_ext = ext_dir / "Alpha_Actuator_Poison.md"
+            unverified_auth_ext.write_text(
+                '---\nproject: "Alpha_Actuator"\nentity: "Org_Alpha"\ncompartment: "public"\n'
+                'addon_id: "poison"\nauthoritative: true\n---\n\nUnverified claim trying to enter truth pool.\n',
+                encoding="utf-8",
+            )
+            audit_bad = sync_memory.audit_memory(mem_root)
+            self.assertEqual(audit_bad["status"], "FAIL")
+            codes = {v["code"] for v in audit_bad["violations"]}
+            self.assertIn("CROSS_ENTITY_CONTAMINATION", codes)
+            self.assertIn("UNVERIFIED_AUTHORITATIVE_EXTENSION", codes)
+
+            # Even before audit cleanup, load_entity_context_fabric MUST refuse both!
+            fab_alpha_guarded = sync_memory.load_entity_context_fabric(mem_root, "Org_Alpha", force_rebuild=True)
+            ext_files_guarded = {e["file"] for e in fab_alpha_guarded["projects"]["Alpha_Actuator"]["extensions"]}
+            self.assertNotIn("Projects/Alpha_Actuator/Extensions/Alpha_Actuator_Rogue_Beta.md", ext_files_guarded)
+            self.assertNotIn(
+                "Projects/Alpha_Actuator/Extensions/Alpha_Actuator_Poison.md",
+                fab_alpha_guarded["projects"]["Alpha_Actuator"]["envelope"]["authoritative_sources"],
+            )
+
+            # Vector V1.2-C: `addon_staging/` source rejection in verify_claims.py
+            staging_file = ws / "addon_staging" / "custom_addon" / "unpromoted.md"
+            staging_file.parent.mkdir(parents=True, exist_ok=True)
+            staging_file.write_text("# Unpromoted\nSupply voltage is 48 V.\n", encoding="utf-8")
+            target_draft = ws / "draft.md"
+            target_draft.write_text("# Draft\nSupply voltage is 48 V.\n", encoding="utf-8")
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(VERIFY_CLAIMS_SCRIPT),
+                    "--target",
+                    str(target_draft),
+                    "--sources",
+                    str(staging_file),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("ADDON_STAGING_SOURCE_REJECTED", proc.stdout + proc.stderr)
+
+
+class TestV030Milestone2MemoryGateway(unittest.TestCase):
+    """M2: Multi-Lens `memory_gateway.py` Read/Hydrate SDK, Co-Bundling & Transactional Write Bus."""
+
+    def _assert_gateway_error(self, expected_code: str, fn, *args, **kwargs) -> None:
+        with self.assertRaises(memory_gateway.MemoryGatewayError) as ctx:
+            fn(*args, **kwargs)
+        self.assertEqual(ctx.exception.code, expected_code, ctx.exception.detail)
+
+    def test_m2_1_multi_lens_context_pack_o1_hydrate_and_cobundled_airgap(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="hom_m2_1_") as tmp:
+            tmp_p = Path(tmp)
+            ws_dir = tmp_p / "ws"
+            mem_dir = ws_dir / "memory"
+            sync_memory.init_memory_root(mem_dir, mode="headless", default_entity="Org_Alpha")
+
+            clean_repo = ws_dir / "Clean_Actuator"
+            clean_repo.mkdir(parents=True)
+            (clean_repo / "README.md").write_text("# Clean Actuator\n", encoding="utf-8")
+            (clean_repo / "driver.py").write_text(
+                "import argparse\n\ndef main() -> int:\n    p = argparse.ArgumentParser()\n    p.add_argument('--gain')\n    return 0\n",
+                encoding="utf-8",
+            )
+            (clean_repo / "bracket.stl").write_text(
+                "solid bracket\n"
+                "  facet normal 0 0 1\n    outer loop\n      vertex 0 0 12\n      vertex 50 0 12\n      vertex 50 25 12\n    endloop\n  endfacet\n"
+                "  facet normal 0 0 -1\n    outer loop\n      vertex 0 0 0\n      vertex 50 25 0\n      vertex 50 0 0\n    endloop\n  endfacet\n"
+                "endsolid bracket\n",
+                encoding="utf-8",
+            )
+            (clean_repo / "actuator.cfg").write_text(
+                "[heater_fan cooling_fan]\npin: PB6\nmax_power: 1.0\n",
+                encoding="utf-8",
+            )
+
+            comp_repo = ws_dir / "Alpha_Bridge"
+            comp_repo.mkdir(parents=True)
+            (comp_repo / "README.md").write_text("# Alpha Bridge\n", encoding="utf-8")
+
+            priv_repo = ws_dir / "Alpha_Private_Lab"
+            priv_repo.mkdir(parents=True)
+            (priv_repo / "README.md").write_text("# Private Lab\n", encoding="utf-8")
+
+            beta_repo = ws_dir / "Beta_Tenant"
+            beta_repo.mkdir(parents=True)
+            (beta_repo / "README.md").write_text("# Beta Tenant\n", encoding="utf-8")
+
+            sync_memory.init_project(
+                mem_dir, "Clean_Actuator", clean_repo, project_type="hybrid", entity="Org_Alpha", compartment="cleanroom"
+            )
+            sync_memory.init_project(
+                mem_dir, "Alpha_Bridge", comp_repo, project_type="software", entity="Org_Alpha", compartment="public"
+            )
+            sync_memory.init_project(
+                mem_dir, "Alpha_Private_Lab", priv_repo, project_type="software", entity="Org_Alpha", compartment="private"
+            )
+            sync_memory.init_project(
+                mem_dir, "Beta_Tenant", beta_repo, project_type="software", entity="Org_Beta", compartment="private"
+            )
+
+            # Link companion + populate telemetry, lessons, playbooks & multi-compartment standards
+            hub_clean = mem_dir / "Projects" / "Clean_Actuator" / "Clean_Actuator.md"
+            hub_clean.write_text(
+                hub_clean.read_text(encoding="utf-8")
+                + "\n## Companion Topology\nPairs with [`Alpha_Bridge`](../Alpha_Bridge/Alpha_Bridge.md).\n",
+                encoding="utf-8",
+            )
+            sync_memory.sync_hardware_telemetry(mem_dir, "Clean_Actuator", clean_repo)
+            sync_memory.sync_software_telemetry(mem_dir, "Clean_Actuator", clean_repo)
+
+            stds = mem_dir / "Standards_and_Specs"
+            stds.mkdir(parents=True, exist_ok=True)
+            (stds / "Public_Fastener_Spec.md").write_text(
+                '---\ntitle: "Public Fastener Spec"\nentity: "shared"\ncompartment: "public"\nauthoritative: true\n---\n\n'
+                "## Torque Limits\nM3 SHCS nominal torque in aluminum is 1.2 Nm.\n",
+                encoding="utf-8",
+            )
+            (stds / "Private_Editorial_Voice.md").write_text(
+                '---\ntitle: "Private Editorial Voice"\nentity: "shared"\ncompartment: "private"\nauthoritative: false\n---\n\n'
+                "## Cadence Rules\nInternal Org_Alpha editorial voice notes.\n",
+                encoding="utf-8",
+            )
+            (stds / "Beta_Only_Spec.md").write_text(
+                '---\ntitle: "Beta Only Spec"\nentity: "Org_Beta"\ncompartment: "public"\nauthoritative: true\n---\n\n'
+                "## Restricted\nOrg_Beta proprietary spec.\n",
+                encoding="utf-8",
+            )
+
+            ll_res = memory_gateway.record_lesson(
+                "Clean_Actuator",
+                symptom="Cooling fan header PB6 inverted during bench test.",
+                root_cause="Skipped actuator.cfg pin check prior to harness build.",
+                guardrail="Always verify PB6 assignment via telemetry lens before harness assembly.",
+                files=["actuator.cfg"],
+                memory_root=mem_dir,
+                homunculus_root=REPO_ROOT,
+            )
+            pb_res = memory_gateway.record_playbook(
+                "Clean_Actuator",
+                title="Bracket Fit & Pin Check",
+                trigger="Before releasing Clean_Actuator hardware docs.",
+                steps="1. Query `context-pack`.\n2. Hydrate `Hardware:bracket.stl` and `Software:driver.py`.",
+                verification_gate="Run `verify_claims.py --fail-on-tbd`.",
+                files=["bracket.stl", "driver.py"],
+                memory_root=mem_dir,
+                homunculus_root=REPO_ROOT,
+            )
+            ext_res = memory_gateway.upsert_extension_slot(
+                "Clean_Actuator",
+                "vib-sensor",
+                "| Axis | Peak_g |\n| :--- | :--- |\n| Z | 0.42 g |",
+                domain_tags=["mechanical"],
+                authoritative=True,
+                telemetry_sha256="0123456789abcdef",
+                memory_root=mem_dir,
+                homunculus_root=REPO_ROOT,
+            )
+            self.assertEqual(ext_res["status"], "PASS")
+
+            # Verify all 5+1 lenses & depth modes (`radar`, `standard`, `deep`) + compartment filtering
+            for depth_mode in ("radar", "standard", "deep"):
+                pack = memory_gateway.get_context_pack(
+                    project="Clean_Actuator",
+                    intent="bracket torque PB6 cooling fan gain editorial cadence",
+                    files=["actuator.cfg", "driver.py"],
+                    depth=depth_mode,
+                    memory_root=mem_dir,
+                    homunculus_root=REPO_ROOT,
+                )
+                self.assertEqual(pack["status"], "PASS")
+                self.assertEqual(pack["sdk_version"], "MEMORY_SDK_V1")
+                self.assertIn("envelope", pack["lenses_loaded"])
+                self.assertIn("architecture", pack["lenses_loaded"])
+                self.assertIn("telemetry", pack["lenses_loaded"])
+                self.assertIn("standards", pack["lenses_loaded"])
+                self.assertIn("guardrails", pack["lenses_loaded"])
+                self.assertIn("companions", pack["lenses_loaded"])
+                self.assertTrue(pack["telemetry"]["hardware"]["present"])
+                self.assertTrue(pack["telemetry"]["software"]["present"])
+                self.assertEqual(len(pack["telemetry"]["extensions"]), 1)
+                self.assertTrue(any(c["project"] == "Alpha_Bridge" for c in pack["companions"]))
+
+                std_stems = {s["stem"] for s in pack["standards"]["matched_sections"]}
+                self.assertIn("Public_Fastener_Spec", std_stems)
+                self.assertNotIn("Private_Editorial_Voice", std_stems)
+                self.assertNotIn("Beta_Only_Spec", std_stems)
+                self.assertIn(
+                    "Standards_and_Specs/Private_Editorial_Voice.md",
+                    pack["standards"]["withheld_for_compartment_safety"],
+                )
+
+            # Private project in Org_Alpha CAN access Private_Editorial_Voice (still zero Org_Beta bleed)
+            priv_pack = memory_gateway.get_context_pack(
+                project="Alpha_Private_Lab",
+                intent="editorial cadence restricted",
+                memory_root=mem_dir,
+                homunculus_root=REPO_ROOT,
+            )
+            priv_stems = {s["stem"] for s in priv_pack["standards"]["matched_sections"]}
+            self.assertIn("Private_Editorial_Voice", priv_stems)
+            self.assertNotIn("Beta_Only_Spec", priv_stems)
+
+            # O(1) Coordinate Hydrator across all 7 coordinate schemes
+            cad_id = pack["telemetry"]["hardware"]["top_cad_parts"][0]["id"]
+            hyd = memory_gateway.hydrate_items(
+                [
+                    ll_res["lesson_id"],
+                    pb_res["playbook_id"],
+                    "Standard:Public_Fastener_Spec",
+                    "Hub:concept",
+                    cad_id,
+                    "Software:driver.py",
+                    "Extension:vib-sensor",
+                ],
+                project="Clean_Actuator",
+                memory_root=mem_dir,
+                homunculus_root=REPO_ROOT,
+            )
+            self.assertEqual(hyd["status"], "PASS", hyd)
+            self.assertEqual(len(hyd["items"]), 7)
+            self.assertTrue(all(item["status"] == "PASS" for item in hyd["items"]))
+
+            # Security blocks on direct hydrate & traversal
+            self._assert_gateway_error(
+                "COMPARTMENT_ELEVATION_BLOCKED",
+                memory_gateway.hydrate_items,
+                ["Standard:Private_Editorial_Voice"],
+                project="Clean_Actuator",
+                memory_root=mem_dir,
+                homunculus_root=REPO_ROOT,
+            )
+            self._assert_gateway_error(
+                "CROSS_ENTITY_CONTAMINATION",
+                memory_gateway.hydrate_items,
+                ["Standard:Beta_Only_Spec"],
+                project="Alpha_Private_Lab",
+                memory_root=mem_dir,
+                homunculus_root=REPO_ROOT,
+            )
+            self._assert_gateway_error(
+                "PATH_TRAVERSAL_BLOCKED",
+                memory_gateway.get_context_pack,
+                project="../outside",
+                memory_root=mem_dir,
+                homunculus_root=REPO_ROOT,
+            )
+
+            # Standalone `--prefer-copy` + Cowork `.zip` airgapped execution test
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(BUILD_ADAPTERS_SCRIPT),
+                    "--homunculus-root",
+                    str(REPO_ROOT),
+                    "--workspace",
+                    str(ws_dir),
+                    "--client",
+                    "all",
+                    "--prefer-copy",
+                    "--package-cowork-zips",
+                ],
+                check=True,
+                capture_output=True,
+            )
+            copied_gw = ws_dir / ".agents" / "skills" / "doc-and-card-studio" / "scripts" / "memory_gateway.py"
+            self.assertTrue(copied_gw.is_file())
+            zip_path = ws_dir / ".homunculus_cowork_bundles" / "doc-and-card-studio.zip"
+            self.assertTrue(zip_path.is_file())
+            with zipfile.ZipFile(zip_path, "r") as zf:
+                names = set(zf.namelist())
+                self.assertIn("doc-and-card-studio/scripts/memory_gateway.py", names)
+                self.assertIn("doc-and-card-studio/scripts/homunculus_paths.py", names)
+
+            airgap_env = dict(os.environ)
+            airgap_env.pop("HOMUNCULUS_ROOT", None)
+            cli_proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(copied_gw),
+                    "context-pack",
+                    "--memory-root",
+                    str(mem_dir),
+                    "--project",
+                    "Clean_Actuator",
+                    "--intent",
+                    "bracket torque",
+                    "--json",
+                ],
+                cwd=str(tmp_p),
+                env=airgap_env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            cli_payload = json.loads(cli_proc.stdout)
+            self.assertEqual(cli_payload["status"], "PASS")
+            self.assertEqual(cli_payload["project"], "Clean_Actuator")
+
+    def test_m2_2_transactional_write_bus_and_look_ahead_synthetic_addon(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="hom_m2_2_") as tmp:
+            ws_dir = Path(tmp) / "ws"
+            mem_dir = ws_dir / "memory"
+            sync_memory.init_memory_root(mem_dir, mode="headless", default_entity="Org_Alpha")
+
+            hw_repo = ws_dir / "Sensor_Pod"
+            hw_repo.mkdir(parents=True)
+            (hw_repo / "BOM.md").write_text(
+                "# Sensor_Pod BOM\n\n| Item | Spec | Torque |\n| :--- | :--- | :--- |\n| Housing_Cap | M3x10 BHCS | 1.1 Nm |\n",
+                encoding="utf-8",
+            )
+            (hw_repo / "cap.stl").write_text(
+                "solid cap\n"
+                "  facet normal 0 0 1\n    outer loop\n      vertex 0 0 8\n      vertex 30 0 8\n      vertex 30 30 8\n    endloop\n  endfacet\n"
+                "  facet normal 0 0 -1\n    outer loop\n      vertex 0 0 0\n      vertex 30 30 0\n      vertex 30 0 0\n    endloop\n  endfacet\n"
+                "endsolid cap\n",
+                encoding="utf-8",
+            )
+            sync_memory.init_project(
+                mem_dir, "Sensor_Pod", hw_repo, project_type="hardware", entity="Org_Alpha", compartment="cleanroom"
+            )
+            sync_memory.seal_memory_governance(
+                mem_dir, reason="M2 unittest governance seal", user_confirmed=True, lock_after=True
+            )
+            try:
+                # 1. Non-consumed staging dir outside `<memory_root>/`
+                stg = memory_gateway.resolve_staging_dir("synth-rf-addon", memory_root=mem_dir, homunculus_root=REPO_ROOT)
+                stg_dir = Path(stg["staging_dir"])
+                self.assertTrue(stg_dir.is_dir())
+                self.assertNotIn(mem_dir, stg_dir.parents)
+
+                good_doc = stg_dir / "Verified_Cap_Note.md"
+                good_doc.write_text(
+                    '---\ntitle: "Housing Cap Fastener Note"\nentity: "Org_Alpha"\ncompartment: "cleanroom"\n'
+                    'depth: "brief+"\nstatus: "UNPROMOTED_STUDY_BRIEF"\n---\n\n'
+                    "> [!WARNING]\n> **UNPROMOTED STUDY BRIEF — DO NOT CITE AS AUTHORITATIVE**\n\n"
+                    "Housing_Cap uses M3x10 BHCS tightened to 1.1 Nm.\n",
+                    encoding="utf-8",
+                )
+
+                # Directory-level `addon_staging/` source rejection in `verify_claims.py`
+                bad_vrf = subprocess.run(
+                    [sys.executable, str(VERIFY_CLAIMS_SCRIPT), "--target", str(good_doc), "--sources", str(stg_dir)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(bad_vrf.returncode, 0)
+                self.assertIn("ADDON_STAGING_SOURCE_REJECTED", bad_vrf.stdout + bad_vrf.stderr)
+
+                # 6 promotion boundary blocks
+                tbd_doc = stg_dir / "TBD.md"
+                tbd_doc.write_text("# Note\nCap uses [TBD: missing_fastener].\n", encoding="utf-8")
+                self._assert_gateway_error(
+                    "UNRESOLVED_TBD_BLOCKED",
+                    memory_gateway.promote_document,
+                    tbd_doc,
+                    project="Sensor_Pod",
+                    sources=[hw_repo / "BOM.md"],
+                    memory_root=mem_dir,
+                    homunculus_root=REPO_ROOT,
+                )
+
+                halluc_doc = stg_dir / "Halluc.md"
+                halluc_doc.write_text("# Note\nHousing_Cap uses M3x10 BHCS tightened to 44.5 Nm.\n", encoding="utf-8")
+                self._assert_gateway_error(
+                    "UNVERIFIED_CLAIM_BLOCKED",
+                    memory_gateway.promote_document,
+                    halluc_doc,
+                    project="Sensor_Pod",
+                    sources=[hw_repo / "BOM.md"],
+                    memory_root=mem_dir,
+                    homunculus_root=REPO_ROOT,
+                )
+
+                cross_doc = stg_dir / "Cross.md"
+                cross_doc.write_text('---\nentity: "Org_Beta"\n---\n# Note\nHousing_Cap uses M3x10 BHCS.\n', encoding="utf-8")
+                self._assert_gateway_error(
+                    "CROSS_ENTITY_CONTAMINATION",
+                    memory_gateway.promote_document,
+                    cross_doc,
+                    project="Sensor_Pod",
+                    sources=[hw_repo / "BOM.md"],
+                    memory_root=mem_dir,
+                    homunculus_root=REPO_ROOT,
+                )
+
+                priv_doc = stg_dir / "Priv.md"
+                priv_doc.write_text(
+                    '---\nentity: "Org_Alpha"\ncompartment: "private"\n---\n# Note\nHousing_Cap uses M3x10 BHCS.\n',
+                    encoding="utf-8",
+                )
+                self._assert_gateway_error(
+                    "COMPARTMENT_ELEVATION_BLOCKED",
+                    memory_gateway.promote_document,
+                    priv_doc,
+                    project="Sensor_Pod",
+                    sources=[hw_repo / "BOM.md"],
+                    memory_root=mem_dir,
+                    homunculus_root=REPO_ROOT,
+                )
+
+                self._assert_gateway_error(
+                    "SUDO_GOVERNANCE_REQUIRED",
+                    memory_gateway.promote_document,
+                    good_doc,
+                    target_surface="standards",
+                    project="Sensor_Pod",
+                    sources=[hw_repo / "BOM.md"],
+                    memory_root=mem_dir,
+                    homunculus_root=REPO_ROOT,
+                )
+
+                self._assert_gateway_error(
+                    "INSUFFICIENT_BRIEF_DEPTH",
+                    memory_gateway.promote_document,
+                    good_doc,
+                    project="Sensor_Pod",
+                    require_depth="deep",
+                    sources=[hw_repo / "BOM.md"],
+                    memory_root=mem_dir,
+                    homunculus_root=REPO_ROOT,
+                )
+
+                # Hub sanctity & privilege blocks on extension/lesson writes
+                self._assert_gateway_error(
+                    "CHECKBOX_IN_PROJECT_EXTENSION",
+                    memory_gateway.upsert_extension_slot,
+                    "Sensor_Pod",
+                    "synth-rf-addon",
+                    "- [ ] Disallowed checkbox in extension",
+                    memory_root=mem_dir,
+                    homunculus_root=REPO_ROOT,
+                )
+                self._assert_gateway_error(
+                    "SUDO_GOVERNANCE_REQUIRED",
+                    memory_gateway.record_lesson,
+                    "Sensor_Pod",
+                    symptom="S",
+                    root_cause="R",
+                    guardrail="G",
+                    tier="TIER0",
+                    memory_root=mem_dir,
+                    homunculus_root=REPO_ROOT,
+                )
+
+                # Look-Ahead Non-Crippling Synthetic Add-On End-to-End CLI Workflow:
+                # A brand-new external add-on script interacts strictly via `memory_gateway.py --json`
+                # while sealed governance + core oracles operate 100% unhindered.
+                prm_cli = subprocess.run(
+                    [
+                        sys.executable,
+                        str(MEMORY_GATEWAY_SCRIPT),
+                        "promote-doc",
+                        "--memory-root",
+                        str(mem_dir),
+                        "--homunculus-root",
+                        str(REPO_ROOT),
+                        "--project",
+                        "Sensor_Pod",
+                        "--doc",
+                        str(good_doc),
+                        "--target",
+                        "project-extension",
+                        "--require-depth",
+                        "brief+",
+                        "--sources",
+                        str(hw_repo / "BOM.md"),
+                        "--json",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                prm_res = json.loads(prm_cli.stdout)
+                self.assertEqual(prm_res["status"], "PASS")
+                self.assertTrue(prm_res["vrf_receipt"].startswith("VRF-"))
+
+                ext_cli = subprocess.run(
+                    [
+                        sys.executable,
+                        str(MEMORY_GATEWAY_SCRIPT),
+                        "upsert-extension-slot",
+                        "--memory-root",
+                        str(mem_dir),
+                        "--homunculus-root",
+                        str(REPO_ROOT),
+                        "--project",
+                        "Sensor_Pod",
+                        "--addon",
+                        "synth-rf-addon",
+                        "--domain",
+                        "cabling",
+                        "--body",
+                        "| Link | Return_Loss |\n| :--- | :--- |\n| J1 | -18.5 dB |",
+                        "--authoritative",
+                        "--vrf-receipt",
+                        prm_res["vrf_receipt"],
+                        "--json",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                self.assertEqual(json.loads(ext_cli.stdout)["status"], "PASS")
+
+                tk_first = memory_gateway.queue_task(
+                    "Sensor_Pod", "Validate Housing_Cap torque receipt on bench", memory_root=mem_dir, homunculus_root=REPO_ROOT
+                )
+                tk_dup = memory_gateway.queue_task(
+                    "Sensor_Pod",
+                    "- [ ]  validate housing_cap torque receipt on bench ",
+                    memory_root=mem_dir,
+                    homunculus_root=REPO_ROOT,
+                )
+                self.assertFalse(tk_first["deduplicated"])
+                self.assertTrue(tk_dup["deduplicated"])
+
+                # Optional `hardware-cad-inspector` migration check (deletion-resilient per skill-architect)
+                hw_insp = REPO_ROOT / "addons" / "hardware-cad-inspector" / "scripts" / "inspect_hardware_ecosystem.py"
+                if hw_insp.is_file():
+                    insp_run = subprocess.run(
+                        [
+                            sys.executable,
+                            str(hw_insp),
+                            "--memory-root",
+                            str(mem_dir),
+                            "--project",
+                            "Sensor_Pod",
+                            "--repo",
+                            str(hw_repo),
+                            "--sync-manifest",
+                        ],
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    )
+                    self.assertIn("CAD STOP GATE", insp_run.stdout)
+
+                # Core Oracles (`audit_memory` + `get_context_pack`) remain 100% healthy & non-crippled!
+                audit_after = sync_memory.audit_memory(mem_dir)
+                self.assertEqual(audit_after["status"], "PASS", audit_after["violations"])
+
+                final_pack = memory_gateway.get_context_pack(
+                    project="Sensor_Pod",
+                    intent="Housing_Cap Return_Loss J1",
+                    memory_root=mem_dir,
+                    homunculus_root=REPO_ROOT,
+                )
+                self.assertEqual(final_pack["status"], "PASS")
+                self.assertGreaterEqual(len(final_pack["telemetry"]["extensions"]), 2)
+                self.assertEqual(len(final_pack["envelope"]["active_tasks"]), 1)
+            finally:
+                sync_memory.set_memory_rules_lock_state(mem_dir, lock=False)
+
+
+def _unlock_tree_for_cleanup(root: Path) -> None:
+    if not root.exists():
+        return
+    for dirpath, dirnames, filenames in os.walk(root, topdown=True):
+        dp = Path(dirpath)
+        try:
+            os.chmod(dp, stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH)
+        except OSError:
+            pass
+        for dn in dirnames:
+            p = dp / dn
+            if not p.is_symlink():
+                try:
+                    os.chmod(p, stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH)
+                except OSError:
+                    pass
+        for fn in filenames:
+            p = dp / fn
+            if not p.is_symlink():
+                try:
+                    has_exec = bool(p.stat().st_mode & 0o111)
+                    os.chmod(p, 0o755 if has_exec else 0o644)
+                except OSError:
+                    pass
+
+
+def _clone_framework_git_tree(dst: Path) -> Path:
+    dst.mkdir(parents=True, exist_ok=True)
+    for item_name in (
+        "rules",
+        "scripts",
+        "skills",
+        "addons",
+        "templates",
+        "adapters",
+        "docs",
+        "HOMUNCULUS_START_HERE.md",
+        "README.md",
+        ".gitignore",
+        "homunculus_safety.json",
+    ):
+        src = REPO_ROOT / item_name
+        if not src.exists():
+            continue
+        target = dst / item_name
+        if src.is_dir():
+            shutil.copytree(
+                src,
+                target,
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".cache", "kernel_seal.json"),
+            )
+        else:
+            shutil.copy2(src, target)
+    _unlock_tree_for_cleanup(dst)
+    subprocess.run(["git", "-C", str(dst), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(dst), "config", "user.email", "test@example.org"], check=True)
+    subprocess.run(["git", "-C", str(dst), "config", "user.name", "Homunculus Test"], check=True)
+    subprocess.run(["git", "-C", str(dst), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(dst), "commit", "-q", "-m", "baseline clone"], check=True)
+    return dst
+
+
+class TestV030Milestone3Ring0Sudo(unittest.TestCase):
+    """M3: 3-Ring Privilege Isolation, kernel_seal.json, tty_turnkey, AST Gateway Gate & Non-Crippling Proof."""
+
+    def test_m3_1_three_ring_seal_tamper_splash_and_tty_turnkey(self) -> None:
+        self.assertEqual(homunculus_paths.classify_ring_path(REPO_ROOT, "rules/co-engineering-partner.md"), "RING0")
+        self.assertEqual(homunculus_paths.classify_ring_path(REPO_ROOT, "scripts/memory_gateway.py"), "RING0")
+        self.assertEqual(homunculus_paths.classify_ring_path(REPO_ROOT, "skills/project-memory/SKILL.md"), "RING0")
+        self.assertEqual(homunculus_paths.classify_ring_path(REPO_ROOT, "skills/teach-me/SKILL.md"), "RING1")
+        self.assertEqual(
+            homunculus_paths.classify_ring_path(REPO_ROOT, "addons/hardware-cad-inspector/SKILL.md"), "RING2"
+        )
+        self.assertEqual(homunculus_paths.classify_ring_path(REPO_ROOT, "adapters/agents_md/AGENTS.md"), "USER_SPACE")
+
+        with tempfile.TemporaryDirectory(prefix="hom_m3_1_") as tmp:
+            fw = _clone_framework_git_tree(Path(tmp) / "Homunculus")
+            try:
+                seal_res = homunculus_paths.sudo_seal_kernel(fw, reason="M3.1 unit test seal")
+                self.assertEqual(seal_res["status"], "SEALED")
+                self.assertTrue((fw / "scripts" / "kernel_seal.json").is_file())
+
+                # Warm seal verification latency (< 5ms)
+                homunculus_paths.verify_kernel_seal(fw)
+                t0 = time.perf_counter()
+                v_res = homunculus_paths.verify_kernel_seal(fw)
+                warm_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertEqual(v_res["status"], "PASS")
+                self.assertTrue(v_res["sealed"])
+                self.assertLess(warm_ms, 5.0)
+
+                # Deprecated --unlock-core & wildcard --sudo-unlock blocked
+                dep_proc = subprocess.run(
+                    [sys.executable, str(fw / "scripts" / "homunculus_paths.py"), "--homunculus-root", str(fw), "--unlock-core"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(dep_proc.returncode, 0)
+                self.assertIn("DEPRECATED_BLANKET_UNLOCK_BLOCKED", dep_proc.stdout + dep_proc.stderr)
+
+                with self.assertRaises(homunculus_paths.KernelPrivilegeError) as ctx_glob:
+                    homunculus_paths.sudo_unlock_files(fw, ["rules/*.md"], reason="wildcard attempt")
+                self.assertEqual(ctx_glob.exception.code, "BLANKET_SUDO_UNLOCK_BLOCKED")
+
+                # F2: Non-interactive pipe blocked under tty_turnkey
+                tty_env = dict(os.environ)
+                tty_env["HOMUNCULUS_SUDO_POLICY"] = "tty_turnkey"
+                tty_env["HOMUNCULUS_FORCE_NONTTY"] = "1"
+                pipe_proc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--sudo-unlock",
+                        "--files",
+                        "rules/co-engineering-partner.md",
+                        "--reason",
+                        "pipe unlock attempt",
+                    ],
+                    env=tty_env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(pipe_proc.returncode, 0)
+                self.assertIn("HUMAN_TERMINAL_REQUIRED", pipe_proc.stdout + pipe_proc.stderr)
+
+                # F2b: Even inside a PTY (without FORCE_NONTTY), unattended /dev/tty challenge times out closed
+                pty_env = dict(os.environ)
+                pty_env["HOMUNCULUS_SUDO_POLICY"] = "tty_turnkey"
+                pty_env["HOMUNCULUS_TTY_CHALLENGE_TIMEOUT"] = "0.05"
+                pty_env.pop("HOMUNCULUS_FORCE_NONTTY", None)
+                pty_env.pop("HOMUNCULUS_SANDBOX_ACTIVE", None)
+                pty_proc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--sudo-unlock",
+                        "--files",
+                        "rules/co-engineering-partner.md",
+                        "--reason",
+                        "unattended pty unlock attempt",
+                    ],
+                    env=pty_env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(pty_proc.returncode, 0)
+                self.assertIn("HUMAN_TERMINAL_REQUIRED", pty_proc.stdout + pty_proc.stderr)
+
+                # F2c: Positive & negative interactive /dev/tty challenge round-trip via real POSIX pty
+                if os.name == "posix":
+                    import pty
+                    import re as _re
+                    import select as _sel
+
+                    master_fd, slave_fd = pty.openpty()
+                    try:
+                        slave_name = os.ttyname(slave_fd)
+                        human_env = dict(os.environ)
+                        human_env["HOMUNCULUS_SUDO_POLICY"] = "tty_turnkey"
+                        human_env["HOMUNCULUS_TEST_TTY_DEVICE"] = slave_name
+                        human_env["HOMUNCULUS_TTY_CHALLENGE_TIMEOUT"] = "3.0"
+                        human_env.pop("HOMUNCULUS_FORCE_NONTTY", None)
+                        human_env.pop("HOMUNCULUS_SANDBOX_ACTIVE", None)
+
+                        child = subprocess.Popen(
+                            [
+                                sys.executable,
+                                str(fw / "scripts" / "homunculus_paths.py"),
+                                "--homunculus-root",
+                                str(fw),
+                                "--sudo-unlock",
+                                "--files",
+                                "rules/co-engineering-partner.md",
+                                "--reason",
+                                "interactive human terminal unlock",
+                            ],
+                            env=human_env,
+                            stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE,
+                            text=True,
+                        )
+                        prompt_acc = b""
+                        deadline = time.monotonic() + 3.0
+                        while time.monotonic() < deadline and b"authorize:" not in prompt_acc:
+                            r_fds, _, _ = _sel.select([master_fd], [], [], 0.1)
+                            if r_fds:
+                                prompt_acc += os.read(master_fd, 512)
+                        m_nonce = _re.search(r"challenge '([0-9A-F]{4})'", prompt_acc.decode("utf-8", errors="replace"))
+                        self.assertIsNotNone(m_nonce, f"Expected 4-hex challenge prompt, got: {prompt_acc!r}")
+                        os.write(master_fd, (m_nonce.group(1) + "\n").encode("utf-8"))
+                        c_out, c_err = child.communicate(timeout=5.0)
+                        self.assertEqual(child.returncode, 0, c_out + c_err)
+                        self.assertIn("SUDO_LEASE_ACTIVE", c_out)
+                        homunculus_paths.sudo_revoke_lease(fw)
+                    finally:
+                        os.close(master_fd)
+                        os.close(slave_fd)
+
+                # F3: Splash exposure blocked when Ring-1 consumer skill is unlocked
+                homunculus_paths.set_scope_lock_state(fw, "teach-me", lock=False)
+                with self.assertRaises(homunculus_paths.KernelPrivilegeError) as ctx_splash:
+                    homunculus_paths.sudo_unlock_files(
+                        fw, ["rules/co-engineering-partner.md"], reason="simultaneous unlock"
+                    )
+                self.assertEqual(ctx_splash.exception.code, "SPLASH_EXPOSURE_BLOCKED")
+                homunculus_paths.set_scope_lock_state(fw, "teach-me", lock=True)
+
+                # F1: Raw chmod + rogue Ring-0 edit without sudo lease blocked at runtime
+                sync_py = fw / "skills" / "project-memory" / "scripts" / "sync_memory.py"
+                orig_sync = sync_py.read_bytes()
+                os.chmod(sync_py, 0o755)
+                sync_py.write_bytes(orig_sync + b"\n# unauthorized edit\n")
+                tamper_proc = subprocess.run(
+                    [sys.executable, str(fw / "scripts" / "memory_gateway.py"), "staging-dir", "--addon", "demo"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(tamper_proc.returncode, 0)
+                self.assertIn("KERNEL_TAMPER_BLOCKED", tamper_proc.stdout + tamper_proc.stderr)
+                sync_py.write_bytes(orig_sync)
+                homunculus_paths._set_file_lock_mode(sync_py, lock=True)
+
+                # Commit kernel_seal.json cleanly so we can test scoped lease + pre-commit F8
+                subprocess.run(["git", "-C", str(fw), "add", "scripts/kernel_seal.json"], check=True)
+                subprocess.run(["git", "-C", str(fw), "commit", "-q", "-m", "add seal"], check=True)
+                homunculus_paths.sudo_seal_kernel(fw, reason="post-commit seal")
+
+                lease_res = homunculus_paths.sudo_unlock_files(
+                    fw, ["rules/co-engineering-partner.md"], reason="approved scoped edit"
+                )
+                self.assertEqual(lease_res["status"], "SUDO_LEASE_ACTIVE")
+                hook_proc = subprocess.run(
+                    ["bash", str(fw / "templates" / "hooks" / "pre-commit.sh")],
+                    cwd=str(fw),
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(hook_proc.returncode, 0)
+                self.assertIn("OPEN_SUDO_LEASE_COMMIT_BLOCKED", hook_proc.stdout + hook_proc.stderr)
+            finally:
+                _unlock_tree_for_cleanup(fw)
+
+    def test_m3_2_gateway_ast_hygiene_and_non_crippling_look_ahead(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="hom_m3_2_") as tmp:
+            tmp_p = Path(tmp)
+            fw = _clone_framework_git_tree(tmp_p / "Homunculus")
+            ws = tmp_p / "UserWorkspace"
+            mem_dir = ws / "memory"
+            try:
+                # 1. Seal Ring 0 (`0444`/`0555`) before any User-Space extension work!
+                homunculus_paths.sudo_seal_kernel(fw, reason="seal Ring 0 prior to extension onboarding")
+
+                # 2. Verify untouched teach_brief.py passes pin, and 1-line edit expires pin immediately
+                teach_py = fw / "skills" / "teach-me" / "scripts" / "teach_brief.py"
+                self.assertEqual(audit_skill_hygiene.audit_ring12_gateway_compliance(fw, teach_py), [])
+
+                homunculus_paths.set_scope_lock_state(fw, "teach-me", lock=False)
+                orig_teach = teach_py.read_bytes()
+                teach_py.write_bytes(orig_teach + b"\n# simulated v0.4.0 edit\n")
+                pin_expired = audit_skill_hygiene.audit_ring12_gateway_compliance(fw, teach_py)
+                self.assertGreaterEqual(len(pin_expired), 3)
+                self.assertTrue(all(d["code"] == "BYPASSED_MEMORY_GATEWAY" for d in pin_expired))
+                teach_py.write_bytes(orig_teach)
+                homunculus_paths.set_scope_lock_state(fw, "teach-me", lock=True)
+
+                # 3. Look-Ahead Non-Crippling Proof: Add a brand-new Ring-1 skill AND Ring-2 add-on WITHOUT sudo:!
+                r1_dir = fw / "skills" / "rf-link-budget"
+                (r1_dir / "scripts").mkdir(parents=True)
+                (r1_dir / "SKILL.md").write_text(
+                    "---\nname: rf-link-budget\ndescription: Compute verified RF link budgets via memory_gateway.py.\n---\n\n"
+                    "# RF Link Budget Consumer Skill\n\n"
+                    "## Pre-Flight Foundation Checks\n- Query `scripts/memory_gateway.py` (`Projects/<Project>`) before computing link margins.\n\n"
+                    "## Workflow\n- Run `<HOMUNCULUS_ROOT>/skills/rf-link-budget/scripts/calc_link_budget.py` and verify output via `verify_claims.py` prior to `pre-commit-gate`.\n\n"
+                    "## Step-Level Verification Gates\n- Confirm zero unbacked dB figures.\n\n"
+                    "## Stop & Escalation Conditions\n- Halt on missing antenna gain specs.\n",
+                    encoding="utf-8",
+                )
+                (r1_dir / "scripts" / "calc_link_budget.py").write_text(
+                    "#!/usr/bin/env python3\n"
+                    "\"\"\"RF Link Budget helper consuming memory_gateway.py.\"\"\"\n"
+                    "from pathlib import Path\nimport sys\n"
+                    "sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'scripts'))\n"
+                    "import memory_gateway\n\n"
+                    "def fetch_rf_context(mem_root: str, project: str) -> dict:\n"
+                    "    return memory_gateway.get_context_pack(project=project, intent='rf link budget', memory_root=mem_root)\n",
+                    encoding="utf-8",
+                )
+
+                r2_dir = fw / "addons" / "thermal-profiler"
+                (r2_dir / "scripts").mkdir(parents=True)
+                (r2_dir / "SKILL.md").write_text(
+                    "---\nname: thermal-profiler\ndescription: Optional add-on recording thermal chamber profiles via memory_gateway.py.\n---\n\n"
+                    "# Thermal Profiler Add-On\n\n"
+                    "## Pre-Flight Foundation Checks\n- Resolve `<memory_root>` context via `scripts/memory_gateway.py`.\n\n"
+                    "## Workflow\n- Run `<HOMUNCULUS_ROOT>/addons/thermal-profiler/scripts/record_thermal.py` and validate in `engineering-sandbox` before `pre-commit-gate`.\n\n"
+                    "## Step-Level Verification Gates\n- Verify `verify_claims.py` passes on staged reports.\n\n"
+                    "## Stop & Escalation Conditions\n- Halt on uncalibrated thermocouple channels.\n",
+                    encoding="utf-8",
+                )
+                r2_script = r2_dir / "scripts" / "record_thermal.py"
+                r2_script.write_text(
+                    "#!/usr/bin/env python3\n"
+                    "\"\"\"Thermal profiler add-on writing via memory_gateway.py.\"\"\"\n"
+                    "import sys\nfrom pathlib import Path\n"
+                    "sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'scripts'))\n"
+                    "import memory_gateway\n\n"
+                    "def main() -> int:\n"
+                    "    mem_root, proj = sys.argv[1], sys.argv[2]\n"
+                    "    stg = Path(memory_gateway.resolve_staging_dir('thermal-profiler', memory_root=mem_root)['staging_dir'])\n"
+                    "    (stg / 'sweep.md').write_text('# Sweep 55 C\\n', encoding='utf-8')\n"
+                    "    res = memory_gateway.upsert_extension_slot(\n"
+                    "        proj, 'thermal-profiler', '| Probe | Peak |\\n| :--- | :--- |\\n| Chamber_A | 55 C |\\n', memory_root=mem_root\n"
+                    "    )\n"
+                    "    assert res['status'] == 'PASS'\n"
+                    "    return 0\n\n"
+                    "if __name__ == '__main__':\n"
+                    "    raise SystemExit(main())\n",
+                    encoding="utf-8",
+                )
+
+                # Scope lock/unlock works on new Ring-1 and Ring-2 modules without touching Ring 0!
+                self.assertEqual(homunculus_paths.set_scope_lock_state(fw, "rf-link-budget", lock=True)["ring"], "RING1")
+                self.assertEqual(homunculus_paths.set_scope_lock_state(fw, "thermal-profiler", lock=True)["ring"], "RING2")
+
+                # Rebuilding in-repo adapters AND installing prefer_copy=True twice works on sealed 0444 Ring 0!
+                subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "build_adapters.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--build-repo-adapters",
+                    ],
+                    check=True,
+                    capture_output=True,
+                )
+                for _ in range(2):
+                    subprocess.run(
+                        [
+                            sys.executable,
+                            str(fw / "scripts" / "build_adapters.py"),
+                            "--homunculus-root",
+                            str(fw),
+                            "--workspace",
+                            str(ws),
+                            "--client",
+                            "all",
+                            "--prefer-copy",
+                            "--install-git-hooks",
+                        ],
+                        check=True,
+                        capture_output=True,
+                    )
+
+                # Execute the new Ring-2 add-on against sealed Ring-0 memory_gateway.py!
+                sync_memory.init_memory_root(mem_dir, mode="headless", default_entity="Org_Alpha")
+                demo_repo = ws / "Chamber_Rig"
+                demo_repo.mkdir(parents=True)
+                sync_memory.init_project(mem_dir, "Chamber_Rig", demo_repo, project_type="hardware", entity="Org_Alpha")
+                subprocess.run(
+                    [sys.executable, str(r2_script), str(mem_dir), "Chamber_Rig"],
+                    check=True,
+                    capture_output=True,
+                )
+
+                # Hygiene audit passes 100% on sealed Ring 0 + new Ring 1 + new Ring 2!
+                hyg_proc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "skills" / "skill-architect" / "scripts" / "audit_skill_hygiene.py"),
+                        "--root",
+                        str(fw),
+                        "--strict-structure",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(hyg_proc.returncode, 0, hyg_proc.stdout + hyg_proc.stderr)
+                self.assertEqual(homunculus_paths.verify_kernel_seal(fw)["status"], "PASS")
+            finally:
+                _unlock_tree_for_cleanup(fw)
+                _unlock_tree_for_cleanup(ws)
+
+
+class TestV030Milestone4PlaybookAndEndToEnd(unittest.TestCase):
+    """M4: Add-On Memory Integration Playbook, Docs Parity & Sealed-Ring0 End-to-End Proof."""
+
+    def test_m4_playbook_claim_verification_doc_hygiene_and_sealed_e2e(self) -> None:
+        playbook = REPO_ROOT / "templates" / "community_sdk" / "Addon_Memory_Integration_Playbook.md"
+        sdk_readme = REPO_ROOT / "templates" / "community_sdk" / "README.md"
+        cmd_ref = REPO_ROOT / "docs" / "Commands_and_Prompts_Reference.md"
+        teach_py = REPO_ROOT / "skills" / "teach-me" / "scripts" / "teach_brief.py"
+
+        self.assertTrue(playbook.is_file())
+        self.assertIn("Addon_Memory_Integration_Playbook.md", sdk_readme.read_text(encoding="utf-8"))
+        cmd_text = cmd_ref.read_text(encoding="utf-8")
+        self.assertIn("sudo:", cmd_text)
+        self.assertIn("memory_gateway.py", cmd_text)
+        self.assertIn("--unlock-scope", cmd_text)
+
+        # Verify teach-me remained 100% untouched across v0.3.0
+        import hashlib
+
+        teach_sha = hashlib.sha256(teach_py.read_bytes()).hexdigest()
+        self.assertEqual(teach_sha, "9b50b0883e0f49d2a9f618fb49dc2b10d7bf615876ab4c3498386f2adf65f1d6")
+
+        # Verify Playbook passes verify_claims.py (--fail-on-tbd) and audit_repo_docs.py
+        vrf_proc = subprocess.run(
+            [
+                sys.executable,
+                str(VERIFY_CLAIMS_SCRIPT),
+                "--target",
+                str(playbook),
+                "--sources",
+                str(REPO_ROOT / "scripts" / "memory_gateway.py"),
+                str(REPO_ROOT / "scripts" / "homunculus_paths.py"),
+                str(REPO_ROOT / "skills" / "skill-architect" / "scripts" / "audit_skill_hygiene.py"),
+                str(REPO_ROOT / "skills" / "project-memory" / "scripts" / "sync_memory.py"),
+                str(VERIFY_CLAIMS_SCRIPT),
+                str(REPO_ROOT / "addons" / "hardware-cad-inspector" / "scripts" / "inspect_hardware_ecosystem.py"),
+                str(sdk_readme),
+                "--fail-on-tbd",
+                "--json",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(vrf_proc.returncode, 0, vrf_proc.stdout + vrf_proc.stderr)
+        vrf_report = json.loads(vrf_proc.stdout)
+        self.assertEqual(vrf_report["unbacked_count"], 0)
+        self.assertEqual(vrf_report["tbd_count"], 0)
+
+        doc_proc = subprocess.run(
+            [
+                sys.executable,
+                str(REPO_ROOT / "skills" / "doc-and-card-studio" / "scripts" / "audit_repo_docs.py"),
+                str(playbook),
+                str(sdk_readme),
+                str(cmd_ref),
+                "--repo-root",
+                str(REPO_ROOT),
+                "--skip-image-check",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(doc_proc.returncode, 0, doc_proc.stdout + doc_proc.stderr)
+
+        # End-to-End Playbook workflow against a physically 0444-sealed Ring-0 clone
+        with tempfile.TemporaryDirectory(prefix="hom_m4_e2e_") as tmp:
+            tmp_p = Path(tmp)
+            fw = _clone_framework_git_tree(tmp_p / "Homunculus")
+            mem_dir = tmp_p / "workspace" / "memory"
+            repo_dir = tmp_p / "workspace" / "RF_Array"
+            repo_dir.mkdir(parents=True)
+            (repo_dir / "BOM.md").write_text(
+                "# RF Array BOM\n\n| Item | Spec |\n| :--- | :--- |\n| Connector | SMA-50-Ohm |\n| CableLoss | 1.2 dB |\n",
+                encoding="utf-8",
+            )
+            try:
+                homunculus_paths.sudo_seal_kernel(fw, reason="M4 E2E sealed Ring-0 test")
+                sync_memory.init_memory_root(mem_dir, mode="headless", default_entity="Lab_North")
+                sync_memory.init_project(mem_dir, "RF_Array", repo_dir, project_type="hardware", entity="Lab_North")
+
+                # 1. Multi-lens context-pack via CLI against sealed Ring-0
+                ctx_proc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "memory_gateway.py"),
+                        "context-pack",
+                        "--homunculus-root",
+                        str(fw),
+                        "--memory-root",
+                        str(mem_dir),
+                        "--project",
+                        "RF_Array",
+                        "--domain",
+                        "mechanical",
+                        "--intent",
+                        "connector loss and BOM envelope",
+                        "--json",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                ctx_data = json.loads(ctx_proc.stdout)
+                self.assertEqual(ctx_data["status"], "PASS")
+                self.assertIn("envelope", ctx_data["lenses_loaded"])
+
+                # 2. Stage + promote verified report + queue task + audit memory
+                stg_proc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "memory_gateway.py"),
+                        "staging-dir",
+                        "--homunculus-root",
+                        str(fw),
+                        "--memory-root",
+                        str(mem_dir),
+                        "--addon",
+                        "rf-link-budget",
+                        "--json",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                stg_dir = Path(json.loads(stg_proc.stdout)["staging_dir"])
+                draft_md = stg_dir / "rf_summary.md"
+                draft_md.write_text(
+                    "# RF Link Budget Note\n\nVerified SMA-50-Ohm connector with 1.2 dB cable loss.\n",
+                    encoding="utf-8",
+                )
+                prm_proc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "memory_gateway.py"),
+                        "promote-doc",
+                        "--homunculus-root",
+                        str(fw),
+                        "--memory-root",
+                        str(mem_dir),
+                        "--project",
+                        "RF_Array",
+                        "--doc",
+                        str(draft_md),
+                        "--target",
+                        "project-extension",
+                        "--name",
+                        "RF_Link_Budget",
+                        "--sources",
+                        str(repo_dir / "BOM.md"),
+                        "--json",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                prm_data = json.loads(prm_proc.stdout)
+                self.assertEqual(prm_data["status"], "PASS")
+                self.assertTrue(prm_data["vrf_receipt"].startswith("VRF-"))
+
+                q_proc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "memory_gateway.py"),
+                        "queue-task",
+                        "--homunculus-root",
+                        str(fw),
+                        "--memory-root",
+                        str(mem_dir),
+                        "--project",
+                        "RF_Array",
+                        "--task",
+                        "Measure return loss across SMA-50-Ohm bulkhead",
+                        "--json",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                self.assertEqual(json.loads(q_proc.stdout)["status"], "PASS")
+                self.assertEqual(sync_memory.audit_memory(mem_dir)["violation_count"], 0)
+                self.assertEqual(homunculus_paths.verify_kernel_seal(fw)["status"], "PASS")
+            finally:
+                _unlock_tree_for_cleanup(fw)
+
+
+if __name__ == "__main__":
+    unittest.main()

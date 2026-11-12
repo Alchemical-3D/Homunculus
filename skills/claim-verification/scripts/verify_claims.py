@@ -33,21 +33,21 @@ Exit codes:
   Contract      : `scripts/script_contracts.json` [`verify_claims.py`]
   CLI Flags     : --target, --draft, --sources, --dump-whitelist, --fail-on-tbd, --strict-provenance, --require-anchors, --require-git-clean-sources, --memory-root, --project-dir, --entity, --transcript, --skip-freshness-check, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _installed_homunculus_script_basenames (#L109-L122) | def normalize_counted_noun (#L437-L455)
-    - def canonicalize_unit (#L458-L485)             | def parse_num (#L488-L489)
-    - def strip_non_claim_regions (#L492-L555)       | def normalize_fastener (#L558-L562)
-    - def normalize_designator (#L565-L566)          | def normalize_source_relpath (#L607-L619)
-    - def _blank_preserving_newlines (#L636-L637)    | def quarantine_unverified_source_zones (#L640-L670)
-    - class GitWorktreeCache (#L673-L751)            | def inspect_source_provenance (#L754-L837)
-    - def _is_sibling_derivative_of_target (#L844-L857) | def _is_lessons_learned_source (#L860-L885)
-    - def collect_source_files (#L888-L965)          | def map_qualifier_group (#L968-L973)
-    - class SourceFileInfo (#L976-L1198)             | def _canonicalize_entity_token (#L1240-L1250)
-    - def detect_entities_in_text (#L1253-L1275)     | class SourceIndex (#L1278-L1919)
-    - def _safe_eval_arith_with_dim (#L1922-L2018)   | def verify_calc_marker (#L2021-L2108)
-    - def _candidate_agy_brain_roots (#L2114-L2127)  | def resolve_subagent_transcript_path (#L2130-L2166)
-    - def attest_subagent_transcript (#L2169-L2392)  | def audit_target (#L2415-L3412)
-    - def format_whitelist_summary (#L3415-L3433)    | def verify_target_inprocess (#L3436-L3458)
-    - def verify_multiple_targets_inprocess (#L3461-L3490) | def main (#L3493-L3722)
+    - def _installed_homunculus_script_basenames (#L109-L122) | def normalize_counted_noun (#L438-L456)
+    - def canonicalize_unit (#L459-L486)             | def parse_num (#L489-L490)
+    - def strip_non_claim_regions (#L493-L556)       | def normalize_fastener (#L559-L563)
+    - def normalize_designator (#L566-L567)          | def normalize_source_relpath (#L608-L620)
+    - def _blank_preserving_newlines (#L637-L638)    | def quarantine_unverified_source_zones (#L641-L671)
+    - class GitWorktreeCache (#L674-L752)            | def inspect_source_provenance (#L755-L838)
+    - def _is_sibling_derivative_of_target (#L845-L858) | def _is_lessons_learned_source (#L861-L886)
+    - def collect_source_files (#L889-L988)          | def map_qualifier_group (#L991-L996)
+    - class SourceFileInfo (#L999-L1221)             | def _canonicalize_entity_token (#L1263-L1273)
+    - def detect_entities_in_text (#L1276-L1298)     | class SourceIndex (#L1301-L1942)
+    - def _safe_eval_arith_with_dim (#L1945-L2041)   | def verify_calc_marker (#L2044-L2131)
+    - def _candidate_agy_brain_roots (#L2137-L2150)  | def resolve_subagent_transcript_path (#L2153-L2189)
+    - def attest_subagent_transcript (#L2192-L2415)  | def audit_target (#L2438-L3435)
+    - def format_whitelist_summary (#L3438-L3456)    | def verify_target_inprocess (#L3459-L3481)
+    - def verify_multiple_targets_inprocess (#L3484-L3513) | def main (#L3516-L3747)
 === END NAVIGATION MAP ===
 """
 
@@ -130,6 +130,7 @@ TEXT_EXTENSIONS = {
 BULK_EXCLUDE_DIRS = {
     "corpus_inbox",
     "study_briefs",
+    "addon_staging",
     "node_modules",
     "venv",
     ".venv",
@@ -861,7 +862,7 @@ def _is_lessons_learned_source(fp: str) -> bool:
     """Return True if the file is a historical Lessons Learned ledger (`*_Lessons_Learned.md`), explicitly `authoritative: false`, inside `Quarantine/`, or inside `study_briefs/`."""
     bname_low = os.path.basename(fp).lower()
     parts_low = [seg.lower() for seg in os.path.abspath(fp).split(os.sep)]
-    if "quarantine" in parts_low or "study_briefs" in parts_low:
+    if "quarantine" in parts_low or "study_briefs" in parts_low or "addon_staging" in parts_low:
         return True
     if (
         bname_low.endswith("_lessons_learned.md")
@@ -920,6 +921,11 @@ def collect_source_files(
                     f"STUDY_BRIEF_SOURCE_REJECTED: Source file '{p}' resides inside an unpromoted study_briefs/ "
                     f"directory and cannot be used as authoritative ground truth until promoted to memory/."
                 )
+            if "addon_staging" in rp_parts_low:
+                raise ValueError(
+                    f"ADDON_STAGING_SOURCE_REJECTED: Source file '{p}' resides inside an unpromoted addon_staging/ "
+                    f"directory and cannot be used as authoritative ground truth until promoted via memory_gateway.py."
+                )
             if target_rp and (
                 rp == target_rp
                 or _is_sibling_derivative_of_target(rp, target_rp, target_dir_stem)
@@ -934,6 +940,23 @@ def collect_source_files(
                 seen.add(rp)
                 collected.append(p)
         elif os.path.isdir(p):
+            rp_dir = os.path.realpath(p)
+            rp_dir_parts_low = [seg.lower() for seg in rp_dir.split(os.sep)]
+            if "quarantine" in rp_dir_parts_low:
+                raise ValueError(
+                    f"QUARANTINE_SOURCE_REJECTED: Source directory '{p}' resides inside a Quarantine/ "
+                    f"directory and cannot be used as authoritative ground truth."
+                )
+            if "study_briefs" in rp_dir_parts_low:
+                raise ValueError(
+                    f"STUDY_BRIEF_SOURCE_REJECTED: Source directory '{p}' resides inside an unpromoted study_briefs/ "
+                    f"directory and cannot be used as authoritative ground truth until promoted to memory/."
+                )
+            if "addon_staging" in rp_dir_parts_low:
+                raise ValueError(
+                    f"ADDON_STAGING_SOURCE_REJECTED: Source directory '{p}' resides inside an unpromoted addon_staging/ "
+                    f"directory and cannot be used as authoritative ground truth until promoted via memory_gateway.py."
+                )
             for root, dirs, files in os.walk(p):
                 kept_dirs = []
                 for d in dirs:
@@ -3551,6 +3574,8 @@ def main() -> int:
         "--json", action="store_true", help="Emit JSON output."
     )
     args = parser.parse_args()
+    if hasattr(homunculus_paths, "enforce_kernel_seal"):
+        homunculus_paths.enforce_kernel_seal()
     if args.memory_root:
         os.environ["HOMUNCULUS_MEMORY_ROOT"] = os.path.abspath(os.path.expanduser(args.memory_root.replace("\\", "/")))
 

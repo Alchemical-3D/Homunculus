@@ -15,18 +15,18 @@ coordinate matrices that encourage multi-turn CAD reverse-engineering rabbit hol
 === DEVELOPER & AI NAVIGATION MAP ===
   Owning Module : `hardware-cad-inspector` (`addons/hardware-cad-inspector/SKILL.md`)
   Callers       : `sync_memory.py` (`--sync-hardware`), `subagent-orchestrator`, `teach-me`, `test_core_skills.py`, `test_claim_verification.py`
-  Callees       : `homunculus_paths.py` (`parse_frontmatter_full`)
+  Callees       : `homunculus_paths.py` (`parse_frontmatter_full`), `memory_gateway.py` (`upsert_hardware_manifest`)
   Contract      : `scripts/script_contracts.json` [`inspect_hardware_ecosystem.py`]
   CLI Flags     : --vault, --memory-root, --project, --repo, --json-out, --all, --check-cache, --sync-manifest, --force-rescan
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def normalize_part_stem (#L114-L123)           | def _vec_dot (#L126-L127)
-    - def _vec_cross (#L130-L137)                    | def _vec_norm (#L140-L141)
-    - def _bbox_from_points (#L144-L151)             | def detect_step_unit_scale (#L154-L173)
-    - def inspect_step_file (#L176-L379)             | def inspect_stl_file (#L382-L485)
-    - def inspect_cfg_file (#L488-L528)              | def scan_repo_hardware (#L531-L663)
-    - def _upsert_frontmatter_keys (#L666-L687)      | def _replace_html_marker_block (#L690-L697)
-    - def render_manifest_markdown (#L700-L893)      | def resolve_projects (#L896-L964)
-    - def main (#L967-L1227)
+    - def normalize_part_stem (#L115-L124)           | def _vec_dot (#L127-L128)
+    - def _vec_cross (#L131-L138)                    | def _vec_norm (#L141-L142)
+    - def _bbox_from_points (#L145-L152)             | def detect_step_unit_scale (#L155-L174)
+    - def inspect_step_file (#L177-L380)             | def inspect_stl_file (#L383-L486)
+    - def inspect_cfg_file (#L489-L529)              | def scan_repo_hardware (#L532-L664)
+    - def _upsert_frontmatter_keys (#L667-L688)      | def _replace_html_marker_block (#L691-L698)
+    - def render_manifest_markdown (#L701-L894)      | def resolve_projects (#L897-L965)
+    - def main (#L968-L1214)
 === END NAVIGATION MAP ===
 """
 
@@ -39,8 +39,8 @@ import math
 import os
 import re
 import struct
+import subprocess
 import sys
-import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -52,6 +52,7 @@ for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT / "scripts")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 import homunculus_paths  # noqa: E402
+import memory_gateway  # noqa: E402
 
 DEFAULT_VAULT = "./memory"
 DEFAULT_REPOS_ROOT = "."
@@ -1064,8 +1065,6 @@ def main() -> int:
         elif os.path.isdir(legacy_manifests_dir):
             manifest_path = os.path.join(legacy_manifests_dir, manifest_name)
         else:
-            if args.sync_manifest:
-                os.makedirs(proj_subdir, exist_ok=True)
             manifest_path = os.path.join(proj_subdir, manifest_name)
         cached_mtime_str = "none"
         cached_inv_sha = ""
@@ -1151,26 +1150,14 @@ def main() -> int:
             md_content = render_manifest_markdown(
                 proj, note_stem, full_scan, existing_meta=m_meta, existing_text=existing_hw_text
             )
-            try:
-                target_mode = os.stat(manifest_path).st_mode & 0o777
-            except OSError:
-                target_mode = 0o644
-            fd, tmp_p = tempfile.mkstemp(
-                prefix=f".{manifest_name}.",
-                suffix=".tmp",
-                dir=os.path.dirname(manifest_path),
+            gw_res = memory_gateway.upsert_hardware_manifest(
+                note_stem,
+                md_content,
+                allow_uninitialized_project=True,
+                memory_root=args.vault,
+                homunculus_root=_HOM_ROOT,
             )
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    f.write(md_content)
-                os.chmod(tmp_p, target_mode)
-                os.replace(tmp_p, manifest_path)
-            except Exception:
-                try:
-                    os.unlink(tmp_p)
-                except OSError:
-                    pass
-                raise
+            manifest_path = str(gw_res["manifest_path"])
             print(f"  -> Synced Hardware Manifest: {manifest_path} [CAD STOP GATE — ONE-PASS TELEMETRY COMPLETE]")
         elif not args.check_cache:
             if not is_stale and os.path.isfile(manifest_path) and not args.force_rescan:

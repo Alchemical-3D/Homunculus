@@ -28,8 +28,8 @@ Also provisions:
     - def _compact_trigger_summary (#L113-L123)      | def _render_skill_index_markdown (#L126-L173)
     - def render_agents_md (#L176-L201)              | def render_claude_md (#L204-L229)
     - def render_cursor_mdc_files (#L232-L263)       | def build_reference_adapters_in_repo (#L266-L378)
-    - def _link_or_copy (#L381-L402)                 | def _sync_hooks_json_non_destructive (#L405-L417)
-    - def apply_workspace_adapters (#L420-L653)      | def main (#L656-L744)
+    - def _link_or_copy (#L381-L412)                 | def _sync_hooks_json_non_destructive (#L415-L427)
+    - def apply_workspace_adapters (#L430-L690)      | def main (#L693-L781)
 === END NAVIGATION MAP ===
 """
 
@@ -397,8 +397,18 @@ def _link_or_copy(src: Path, dst: Path, prefer_copy: bool = False) -> str:
 
     if src.is_dir():
         shutil.copytree(src, dst)
+        for copied_p in dst.rglob("*"):
+            if copied_p.is_file() and not copied_p.is_symlink():
+                try:
+                    copied_p.chmod(copied_p.stat().st_mode | stat.S_IWUSR)
+                except OSError:
+                    pass
     else:
         shutil.copy2(src, dst)
+        try:
+            dst.chmod(dst.stat().st_mode | stat.S_IWUSR)
+        except OSError:
+            pass
     return "copy"
 
 
@@ -462,6 +472,10 @@ def apply_workspace_adapters(
             dst_ig = workspace_dir / ig_name
             if not dst_ig.exists():
                 shutil.copy2(src_ig, dst_ig)
+                try:
+                    dst_ig.chmod(dst_ig.stat().st_mode | stat.S_IWUSR)
+                except OSError:
+                    pass
                 installed_files.append(str(dst_ig))
             else:
                 dst_text = dst_ig.read_text(encoding="utf-8")
@@ -542,6 +556,8 @@ def apply_workspace_adapters(
             a_dir.name for a_dir in (fw_root / "addons").glob("*") if a_dir.is_dir()
         } if (fw_root / "addons").is_dir() else set()
         shared_paths_py = fw_root / "scripts" / "homunculus_paths.py"
+        shared_gateway_py = fw_root / "scripts" / "memory_gateway.py"
+        shared_support_pys = [p for p in (shared_paths_py, shared_gateway_py) if p.is_file()]
 
         if agy_skills_json:
             skills_rel = f"{rel_fw.rstrip('/')}/skills" if rel_fw != "." else "skills"
@@ -583,8 +599,16 @@ def apply_workspace_adapters(
                 if (skill_dir / "SKILL.md").is_file():
                     dst = ws_agents_skills / skill_dir.name
                     mode = _link_or_copy(skill_dir, dst, prefer_copy=prefer_copy)
-                    if mode == "copy" and (dst / "scripts").is_dir() and shared_paths_py.is_file():
-                        shutil.copy2(shared_paths_py, dst / "scripts" / "homunculus_paths.py")
+                    if mode == "copy" and (dst / "scripts").is_dir():
+                        for sup_py in shared_support_pys:
+                            dst_sup = dst / "scripts" / sup_py.name
+                            if dst_sup.exists() or dst_sup.is_symlink():
+                                dst_sup.unlink()
+                            shutil.copy2(sup_py, dst_sup)
+                            try:
+                                dst_sup.chmod(dst_sup.stat().st_mode | stat.S_IWUSR)
+                            except OSError:
+                                pass
                     installed_files.append(str(dst))
 
         if global_agy_config_dir is not None:
@@ -599,8 +623,16 @@ def apply_workspace_adapters(
                 if (s_dir / "SKILL.md").is_file():
                     dst_s = g_cfg / "skills" / s_dir.name
                     mode_s = _link_or_copy(s_dir, dst_s, prefer_copy=prefer_copy)
-                    if mode_s == "copy" and (dst_s / "scripts").is_dir() and shared_paths_py.is_file():
-                        shutil.copy2(shared_paths_py, dst_s / "scripts" / "homunculus_paths.py")
+                    if mode_s == "copy" and (dst_s / "scripts").is_dir():
+                        for sup_py in shared_support_pys:
+                            dst_sup_g = dst_s / "scripts" / sup_py.name
+                            if dst_sup_g.exists() or dst_sup_g.is_symlink():
+                                dst_sup_g.unlink()
+                            shutil.copy2(sup_py, dst_sup_g)
+                            try:
+                                dst_sup_g.chmod(dst_sup_g.stat().st_mode | stat.S_IWUSR)
+                            except OSError:
+                                pass
                     installed_files.append(str(dst_s))
             if (fw_root / "hooks" / "hooks.json").is_file():
                 dst_h = g_cfg / "hooks.json"
@@ -611,6 +643,8 @@ def apply_workspace_adapters(
         zip_out_dir = workspace_dir / ".homunculus_cowork_bundles"
         zip_out_dir.mkdir(parents=True, exist_ok=True)
         shared_paths_py = fw_root / "scripts" / "homunculus_paths.py"
+        shared_gateway_py = fw_root / "scripts" / "memory_gateway.py"
+        shared_support_pys = [p for p in (shared_paths_py, shared_gateway_py) if p.is_file()]
         for s_dir in sorted((fw_root / "skills").glob("*")):
             if not (s_dir / "SKILL.md").is_file():
                 continue
@@ -620,8 +654,9 @@ def apply_workspace_adapters(
                     if f.is_file() and "__pycache__" not in f.parts:
                         arcname = f"{s_dir.name}/{f.relative_to(s_dir).as_posix()}"
                         zf.write(f, arcname=arcname)
-                if (s_dir / "scripts").is_dir() and shared_paths_py.is_file():
-                    zf.write(shared_paths_py, arcname=f"{s_dir.name}/scripts/homunculus_paths.py")
+                if (s_dir / "scripts").is_dir():
+                    for sup_py in shared_support_pys:
+                        zf.write(sup_py, arcname=f"{s_dir.name}/scripts/{sup_py.name}")
             installed_files.append(str(z_path))
 
     if install_git_hooks and (workspace_dir / ".git" / "hooks").is_dir():
@@ -637,8 +672,10 @@ def apply_workspace_adapters(
             src_h = fw_root / "templates" / "hooks" / hook_src_name
             if src_h.is_file():
                 dst_h = hooks_dst / hook_dst_name
+                if dst_h.exists() or dst_h.is_symlink():
+                    dst_h.unlink()
                 shutil.copy2(src_h, dst_h)
-                dst_h.chmod(dst_h.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+                dst_h.chmod(dst_h.stat().st_mode | stat.S_IWUSR | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
                 installed_files.append(str(dst_h))
 
     if hasattr(homunculus_paths, "ensure_directory_fresh"):

@@ -12,23 +12,34 @@ in both Zero-Install "Drop-In & Point" mode and Optional Installer mode.
   Callers       : All 12 core/skill Python scripts, `install.sh`, `install.ps1`, `post-worktree-sync.sh`, `test_foundation.py`, `test_project_memory.py`, `test_adapters.py`
   Callees       : Stdlib only; lazy-loads `sync_memory.py` inside `ensure_directory_fresh()`
   Contract      : `scripts/script_contracts.json` [`homunculus_paths.py`]
-  CLI Flags     : --workspace, --homunculus-root, --memory-root, --init-config, --memory-mode, --memory-dir, --simulate-os, --check, --ensure-fresh, --map, --sync-maps, --lock-core, --unlock-core, --quiet, --json
+  CLI Flags     : --workspace, --homunculus-root, --memory-root, --init-config, --memory-mode, --memory-dir, --simulate-os, --check, --ensure-fresh, --map, --sync-maps, --lock-core, --unlock-core, --verify-seal, --sudo-unlock, --files, --reason, --sudo-seal, --sudo-revoke, --unlock-scope, --lock-scope, --set-sudo-policy, --enforced-roots, --quiet, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def parse_frontmatter_full (#L96-L147)         | def parse_frontmatter (#L150-L153)
-    - def strip_yaml_frontmatter (#L156-L159)        | def norm_slash_path (#L162-L189)
-    - def enforce_anti_snoop_gate (#L192-L246)       | def decode_file_text (#L249-L270)
-    - def detect_os_tier (#L273-L306)                | def resolve_homunculus_root (#L309-L336)
-    - def _find_git_root (#L339-L344)                | def resolve_workspace_config (#L347-L467)
-    - def probe_runtime_capabilities (#L470-L498)    | def write_workspace_config (#L501-L539)
-    - def _probe_writable_cache_dir (#L561-L572)     | def _resolve_tree_stamp_cache_dir (#L578-L598)
-    - def _resolve_memory_root_fast (#L601-L628)     | def _read_git_head_signature (#L631-L665)
-    - def read_git_head_sha (#L668-L686)             | def _clone_ast_info (#L699-L719)
-    - def _load_ast_disk_cache (#L722-L743)          | def _save_ast_disk_cache_entry (#L746-L764)
-    - def inspect_python_ast_and_map (#L767-L906)    | def _format_symbol_index_lines (#L909-L921)
-    - def load_script_contract (#L924-L938)          | def record_preflight_receipt (#L941-L1016)
-    - def sync_script_navigation_map (#L1019-L1076)  | def _compute_structural_stamp (#L1079-L1140)
-    - def _load_sync_memory_module (#L1143-L1156)    | def ensure_directory_fresh (#L1159-L1245)
-    - def set_core_lock_state (#L1248-L1276)         | def main (#L1279-L1489)
+    - def parse_frontmatter_full (#L135-L186)        | def parse_frontmatter (#L189-L192)
+    - def strip_yaml_frontmatter (#L195-L198)        | def norm_slash_path (#L201-L228)
+    - def enforce_anti_snoop_gate (#L231-L285)       | def decode_file_text (#L288-L309)
+    - def detect_os_tier (#L312-L345)                | def resolve_homunculus_root (#L348-L375)
+    - def _find_git_root (#L378-L383)                | def resolve_workspace_config (#L386-L506)
+    - def probe_runtime_capabilities (#L509-L537)    | def write_workspace_config (#L540-L578)
+    - def _probe_writable_cache_dir (#L600-L611)     | def _resolve_tree_stamp_cache_dir (#L617-L637)
+    - def _resolve_memory_root_fast (#L640-L667)     | def _read_git_head_signature (#L670-L704)
+    - def read_git_head_sha (#L707-L725)             | def _clone_ast_info (#L738-L758)
+    - def _load_ast_disk_cache (#L761-L782)          | def _save_ast_disk_cache_entry (#L785-L803)
+    - def inspect_python_ast_and_map (#L806-L945)    | def _format_symbol_index_lines (#L948-L960)
+    - def load_script_contract (#L963-L977)          | def record_preflight_receipt (#L980-L1055)
+    - def sync_script_navigation_map (#L1058-L1115)  | def _compute_structural_stamp (#L1118-L1179)
+    - def _load_sync_memory_module (#L1182-L1195)    | def ensure_directory_fresh (#L1198-L1284)
+    - class KernelPrivilegeError (#L1287-L1293)      | def _is_ignored_ring_artifact (#L1296-L1301)
+    - def classify_ring_path (#L1304-L1329)          | def iter_ring_files (#L1332-L1375)
+    - def _set_file_lock_mode (#L1378-L1381)         | def _hash_ring0_file_linearizable (#L1384-L1406)
+    - def _compute_kernel_seal_digest (#L1409-L1411) | def _read_sudo_lease (#L1414-L1422)
+    - def _cleanup_empty_fw_cache_dir (#L1425-L1432) | def resolve_sudo_policy (#L1435-L1516)
+    - def _require_interactive_tty_if_needed (#L1519-L1626) | def _scandir_ring0_entries (#L1629-L1658)
+    - def verify_kernel_seal (#L1661-L1798)          | def enforce_kernel_seal (#L1801-L1818)
+    - def _detect_ring12_splash_hazards (#L1821-L1857) | def sudo_unlock_files (#L1860-L1956)
+    - def sudo_seal_kernel (#L1959-L2021)            | def sudo_revoke_lease (#L2024-L2043)
+    - def _resolve_user_scope_dir (#L2046-L2079)     | def set_scope_lock_state (#L2082-L2107)
+    - def set_workstation_sudo_policy (#L2110-L2154) | def set_core_lock_state (#L2157-L2182)
+    - def main (#L2185-L2536)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -36,23 +47,51 @@ from __future__ import annotations
 import argparse
 import ast
 import codecs
+from datetime import datetime, timezone
 import hashlib
 import importlib.util
 import json
 import os
 import platform
 import re
+import secrets
+import select
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
+
+try:
+    import pwd
+except ImportError:  # pragma: no cover - Windows compatibility
+    pwd = None  # type: ignore[assignment]
 
 CONFIG_FILENAME = ".homunculus.json"
 START_HERE_FILENAME = "HOMUNCULUS_START_HERE.md"
 VALID_MEMORY_MODES = ("headless", "obsidian")
 VALID_CLIENTS = ("all", "agents_md", "antigravity", "claude_code", "claude_cowork", "cursor")
+
+# 3-Ring Privilege & Kernel Seal Architecture (v0.3.0)
+RING0_TOP_DIRS: tuple[str, ...] = ("rules", "scripts", "templates/hooks", "templates/memory")
+RING0_SKILLS: frozenset[str] = frozenset(
+    {
+        "project-memory",
+        "claim-verification",
+        "engineering-sandbox",
+        "pre-commit-gate",
+        "skill-architect",
+        "subagent-orchestrator",
+    }
+)
+RING2_TOP_DIRS: tuple[str, ...] = ("addons", "templates/community_sdk", "templates/diagrams")
+KERNEL_SEAL_REL = "scripts/kernel_seal.json"
+SUDO_LEASE_REL = ".cache/sudo_lease.json"
+VALID_SUDO_POLICIES: tuple[str, ...] = ("scoped_lease", "tty_turnkey")
+_KERNEL_FILE_HASH_MEMO: dict[str, tuple[tuple[int, int, int, int, int], str]] = {}
+_KERNEL_SEAL_JSON_MEMO: dict[str, tuple[tuple[int, int, int, int, int], dict[str, Any]]] = {}
 
 # Shared Clean-Room SHA-256 lowercase digests (zero plaintext storage in source)
 CLEANROOM_FORBIDDEN_SHA256: frozenset[str] = frozenset(
@@ -1245,10 +1284,880 @@ def ensure_directory_fresh(
         return {"status": "SKIPPED_OS_ERROR", "synced": False, "reason": str(exc)}
 
 
+class KernelPrivilegeError(RuntimeError):
+    """Structured fail-closed privilege, splash-exposure, or kernel-tamper error."""
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(f"[{code}] {detail}")
+        self.code = code
+        self.detail = detail
+
+
+def _is_ignored_ring_artifact(p: Path) -> bool:
+    if "__pycache__" in p.parts or ".cache" in p.parts:
+        return True
+    if p.name in (".DS_Store", "Thumbs.db") or p.suffix in (".pyc", ".pyo", ".swp"):
+        return True
+    return False
+
+
+def classify_ring_path(homunculus_root: str | Path, rel_or_abs: str | Path) -> str:
+    """Classify a framework path into `'RING0'`, `'RING1'`, `'RING2'`, or `'USER_SPACE'`."""
+    fw_root = Path(homunculus_root).resolve()
+    raw = str(rel_or_abs).strip().replace("\\", "/")
+    cand = Path(raw)
+    if cand.is_absolute():
+        try:
+            rel_posix = cand.resolve().relative_to(fw_root).as_posix()
+        except ValueError:
+            return "EXTERNAL"
+    else:
+        rel_posix = raw.lstrip("./")
+
+    if not rel_posix:
+        return "USER_SPACE"
+    for r0_prefix in RING0_TOP_DIRS:
+        if rel_posix == r0_prefix or rel_posix.startswith(r0_prefix + "/"):
+            return "RING0"
+    if rel_posix.startswith("skills/"):
+        parts = rel_posix.split("/")
+        if len(parts) >= 2 and parts[1]:
+            return "RING0" if parts[1] in RING0_SKILLS else "RING1"
+    for r2_prefix in RING2_TOP_DIRS:
+        if rel_posix == r2_prefix or rel_posix.startswith(r2_prefix + "/"):
+            return "RING2"
+    return "USER_SPACE"
+
+
+def iter_ring_files(homunculus_root: str | Path, ring: str) -> list[Path]:
+    """Deterministically enumerate regular files belonging to `RING0`, `RING1`, or `RING2`."""
+    fw_root = Path(homunculus_root).resolve()
+    ring_u = ring.strip().upper()
+    out: list[Path] = []
+    if ring_u == "RING0":
+        for sub in RING0_TOP_DIRS:
+            sdir = fw_root / sub
+            if sdir.is_dir():
+                for p in sorted(sdir.rglob("*")):
+                    if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p):
+                        if p.relative_to(fw_root).as_posix() == KERNEL_SEAL_REL:
+                            continue
+                        out.append(p)
+        skills_dir = fw_root / "skills"
+        if skills_dir.is_dir():
+            for sk in sorted(RING0_SKILLS):
+                sk_dir = skills_dir / sk
+                if sk_dir.is_dir():
+                    for p in sorted(sk_dir.rglob("*")):
+                        if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p):
+                            out.append(p)
+        return sorted(out)
+
+    if ring_u == "RING1":
+        skills_dir = fw_root / "skills"
+        if skills_dir.is_dir():
+            for sk_dir in sorted(skills_dir.iterdir()):
+                if sk_dir.is_dir() and sk_dir.name not in RING0_SKILLS and not sk_dir.name.startswith("."):
+                    for p in sorted(sk_dir.rglob("*")):
+                        if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p):
+                            out.append(p)
+        return sorted(out)
+
+    if ring_u == "RING2":
+        for sub in RING2_TOP_DIRS:
+            sdir = fw_root / sub
+            if sdir.is_dir():
+                for p in sorted(sdir.rglob("*")):
+                    if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p):
+                        out.append(p)
+        return sorted(out)
+
+    raise ValueError(f"Unknown ring `{ring}` (expected RING0, RING1, or RING2).")
+
+
+def _set_file_lock_mode(p: Path, *, lock: bool) -> None:
+    has_exec = bool(p.stat().st_mode & 0o111)
+    target_mode = (0o555 if has_exec else 0o444) if lock else (0o755 if has_exec else 0o644)
+    p.chmod(target_mode)
+
+
+def _hash_ring0_file_linearizable(p: Path, st: os.stat_result | None = None) -> str:
+    st_use = st if st is not None else p.stat()
+    key = os.fspath(p)
+    sig = (st_use.st_dev, st_use.st_ino, st_use.st_size, st_use.st_mtime_ns, st_use.st_ctime_ns)
+    now_ns = time.time_ns()
+    recent_tick = (
+        abs(now_ns - st_use.st_mtime_ns) < 50_000_000
+        or abs(now_ns - st_use.st_ctime_ns) < 50_000_000
+    )
+    if not recent_tick:
+        cached = _KERNEL_FILE_HASH_MEMO.get(key)
+        if cached is not None and cached[0] == sig:
+            return cached[1]
+    h = hashlib.sha256()
+    with p.open("rb") as fh:
+        while True:
+            chunk = fh.read(131072)
+            if not chunk:
+                break
+            h.update(chunk)
+    digest = h.hexdigest()
+    _KERNEL_FILE_HASH_MEMO[key] = (sig, digest)
+    return digest
+
+
+def _compute_kernel_seal_digest(entries: dict[str, dict[str, Any]]) -> str:
+    canonical = json.dumps(entries, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def _read_sudo_lease(fw_root: Path) -> dict[str, Any] | None:
+    lease_path = fw_root / SUDO_LEASE_REL
+    if not lease_path.is_file():
+        return None
+    try:
+        payload = json.loads(lease_path.read_text(encoding="utf-8"))
+        return payload if isinstance(payload, dict) else None
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _cleanup_empty_fw_cache_dir(fw_root: Path) -> None:
+    cdir = fw_root / ".cache"
+    if cdir.is_dir():
+        try:
+            if not any(cdir.iterdir()):
+                cdir.rmdir()
+        except OSError:
+            pass
+
+
+def resolve_sudo_policy(homunculus_root: str | Path | None = None) -> dict[str, Any]:
+    """
+    Resolve active Ring-0 sudo privilege policy (`'scoped_lease'` vs `'tty_turnkey'`).
+
+    Security Invariant:
+      1. On POSIX, inspects real kernel UID home (`pwd.getpwuid(os.getuid()).pw_dir`) first so
+         `HOME=/tmp/fake` environment spoofing CANNOT bypass a workstation `tty_turnkey` lock
+         for any root covered by `enforced_roots` (or all non-temp roots when `enforced_roots` is omitted).
+      2. `HOMUNCULUS_SUDO_POLICY` can only ELEVATE (`scoped_lease -> tty_turnkey`), never downgrade.
+    """
+    fw_root = resolve_homunculus_root(homunculus_root) if homunculus_root else Path(__file__).resolve().parent.parent
+    fw_resolved = fw_root.resolve()
+    temp_root = Path(tempfile.gettempdir()).resolve()
+    is_temp_fw = (fw_resolved == temp_root) or (temp_root in fw_resolved.parents)
+
+    # 1. Unspoofable kernel UID workstation policy check (POSIX)
+    if pwd is not None and hasattr(os, "getuid"):
+        try:
+            real_home = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
+            uid_pol_file = real_home / ".config" / "homunculus" / "sudo_policy.json"
+            if uid_pol_file.is_file():
+                data = json.loads(uid_pol_file.read_text(encoding="utf-8"))
+                pol = str(data.get("sudo_policy", "")).strip().lower()
+                if pol in VALID_SUDO_POLICIES:
+                    enf_raw = data.get("enforced_roots")
+                    applies = False
+                    if isinstance(enf_raw, list) and enf_raw:
+                        for er in enf_raw:
+                            er_p = Path(str(er)).expanduser().resolve()
+                            if fw_resolved == er_p or er_p in fw_resolved.parents:
+                                applies = True
+                                break
+                    elif not is_temp_fw:
+                        applies = True
+                    if applies:
+                        if os.environ.get("HOMUNCULUS_SUDO_POLICY", "").strip().lower() == "tty_turnkey":
+                            pol = "tty_turnkey"
+                        return {
+                            "policy": pol,
+                            "source": str(uid_pol_file),
+                            "uid_enforced": True,
+                        }
+        except (KeyError, OSError, json.JSONDecodeError):
+            pass
+
+    # 2. Configurable / test-isolated policy check (`HOMUNCULUS_SUDO_CONFIG_DIR` or `Path.home()`)
+    cfg_dir_override = os.environ.get("HOMUNCULUS_SUDO_CONFIG_DIR", "").strip()
+    cfg_dir = Path(cfg_dir_override).expanduser().resolve() if cfg_dir_override else (Path.home() / ".config" / "homunculus")
+    pol_path = cfg_dir / "sudo_policy.json"
+    policy = "scoped_lease"
+    source = "cleanroom_default"
+    if pol_path.is_file():
+        try:
+            data2 = json.loads(pol_path.read_text(encoding="utf-8"))
+            p2 = str(data2.get("sudo_policy", "")).strip().lower()
+            if p2 in VALID_SUDO_POLICIES:
+                enf_raw2 = data2.get("enforced_roots")
+                applies2 = False
+                if isinstance(enf_raw2, list) and enf_raw2:
+                    for er2 in enf_raw2:
+                        er2_p = Path(str(er2)).expanduser().resolve()
+                        if fw_resolved == er2_p or er2_p in fw_resolved.parents:
+                            applies2 = True
+                            break
+                elif bool(cfg_dir_override) or not is_temp_fw:
+                    applies2 = True
+                if applies2:
+                    policy = p2
+                    source = str(pol_path)
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    env_pol = os.environ.get("HOMUNCULUS_SUDO_POLICY", "").strip().lower()
+    if env_pol == "tty_turnkey" and policy != "tty_turnkey":
+        policy = "tty_turnkey"
+        source = "env:HOMUNCULUS_SUDO_POLICY"
+
+    return {
+        "policy": policy,
+        "source": source,
+        "uid_enforced": False,
+    }
+
+
+def _require_interactive_tty_if_needed(
+    fw_root: Path,
+    policy_info: dict[str, Any],
+    action_label: str,
+) -> None:
+    if policy_info.get("policy") != "tty_turnkey":
+        return
+    if (
+        os.environ.get("HOMUNCULUS_FORCE_NONTTY", "").strip() == "1"
+        or os.environ.get("HOMUNCULUS_SANDBOX_ACTIVE", "").strip() == "1"
+    ):
+        raise KernelPrivilegeError(
+            "HUMAN_TERMINAL_REQUIRED",
+            f"`{action_label}` blocked under `tty_turnkey` policy (`{policy_info.get('source')}`): "
+            "AI pipes / non-interactive subshells cannot mutate Ring-0 privilege state. "
+            "Run `h-sudo` directly from an interactive human terminal.",
+        )
+
+    temp_root = Path(tempfile.gettempdir()).resolve()
+    fw_res = fw_root.resolve()
+    is_unprotected_tmp = not policy_info.get("uid_enforced") and (fw_res == temp_root or temp_root in fw_res.parents)
+    if is_unprotected_tmp and os.environ.get("HOMUNCULUS_SIMULATE_TTY_FOR_TMP_TEST", "").strip() == "1":
+        return
+
+    tty_dev_path = "/dev/tty"
+    test_tty_override = os.environ.get("HOMUNCULUS_TEST_TTY_DEVICE", "").strip()
+    if is_unprotected_tmp and test_tty_override:
+        tty_dev_path = test_tty_override
+
+    stdin_ok = bool(sys.stdin is not None and sys.stdin.isatty())
+    stdout_ok = bool(sys.stdout is not None and sys.stdout.isatty())
+    fd_ok = True
+    tty_dev_ok = True
+    if os.name == "posix":
+        if is_unprotected_tmp and test_tty_override:
+            stdin_ok = True
+            stdout_ok = True
+            fd_ok = True
+        else:
+            try:
+                fd_ok = bool(os.isatty(0) and os.isatty(1))
+            except OSError:
+                fd_ok = False
+        try:
+            probe_fd = os.open(tty_dev_path, os.O_RDONLY | getattr(os, "O_NOCTTY", 0))
+            os.close(probe_fd)
+            tty_dev_ok = True
+        except OSError:
+            tty_dev_ok = False
+
+    if not (stdin_ok and stdout_ok and fd_ok and tty_dev_ok):
+        raise KernelPrivilegeError(
+            "HUMAN_TERMINAL_REQUIRED",
+            f"`{action_label}` blocked under `tty_turnkey` policy (`{policy_info.get('source')}`): "
+            "interactive controlling TTY required (`stdin/stdout/dev/tty`). "
+            "Open a separate human terminal and run `h-sudo`.",
+        )
+
+    # Defeat PTY-allocated AI agent shells: require live random 4-hex human challenge via raw /dev/tty fd
+    if os.name == "posix" and action_label in ("--sudo-unlock", "--sudo-seal", "--set-sudo-policy"):
+        raw_to = os.environ.get("HOMUNCULUS_TTY_CHALLENGE_TIMEOUT", "25.0").strip()
+        try:
+            timeout_sec = max(0.05, min(60.0, float(raw_to)))
+        except ValueError:
+            timeout_sec = 25.0
+        nonce = secrets.token_hex(2).upper()
+        prompt_bytes = (
+            f"[TTY_TURNKEY] `{action_label}` requested on `{fw_res}`.\n"
+            f"[TTY_TURNKEY] Enter 4-char challenge '{nonce}' + Enter to authorize: "
+        ).encode("utf-8")
+        tty_fd = -1
+        try:
+            tty_fd = os.open(tty_dev_path, os.O_RDWR | getattr(os, "O_NOCTTY", 0))
+            os.write(tty_fd, prompt_bytes)
+            ready, _, _ = select.select([tty_fd], [], [], timeout_sec)
+            if not ready:
+                os.write(tty_fd, b"\n")
+                raise KernelPrivilegeError(
+                    "HUMAN_TERMINAL_REQUIRED",
+                    f"`{action_label}` timed out waiting for human `/dev/tty` challenge (`{nonce}`). "
+                    "Unattended AI PTY shells cannot mutate Ring-0; run `h-sudo` interactively in a human terminal.",
+                )
+            buf = bytearray()
+            while len(buf) < 64:
+                r2, _, _ = select.select([tty_fd], [], [], timeout_sec)
+                if not r2:
+                    break
+                chunk = os.read(tty_fd, 1)
+                if not chunk or chunk in (b"\n", b"\r"):
+                    break
+                buf.extend(chunk)
+            typed = buf.decode("utf-8", errors="replace").strip().upper()
+        except OSError as exc:
+            raise KernelPrivilegeError(
+                "HUMAN_TERMINAL_REQUIRED",
+                f"`{action_label}` could not read interactive `/dev/tty` challenge (`{exc}`).",
+            ) from exc
+        finally:
+            if tty_fd >= 0:
+                try:
+                    os.close(tty_fd)
+                except OSError:
+                    pass
+        if typed != nonce:
+            raise KernelPrivilegeError(
+                "HUMAN_TERMINAL_REQUIRED",
+                f"`{action_label}` rejected: `/dev/tty` challenge mismatch (expected `{nonce}`).",
+            )
+
+
+def _scandir_ring0_entries(fw_root_str: str) -> list[tuple[str, str, os.stat_result]]:
+    """Fast C-level `os.scandir` Ring-0 enumerator returning `(rel_posix, full_path, stat_result)`."""
+    results: list[tuple[str, str, os.stat_result]] = []
+    roots: list[tuple[str, str]] = []
+    for sub in RING0_TOP_DIRS:
+        roots.append((sub, os.path.join(fw_root_str, *sub.split("/"))))
+    for sk in RING0_SKILLS:
+        roots.append((f"skills/{sk}", os.path.join(fw_root_str, "skills", sk)))
+
+    stack = roots
+    while stack:
+        rel_prefix, abs_dir = stack.pop()
+        try:
+            with os.scandir(abs_dir) as it:
+                for dent in it:
+                    nm = dent.name
+                    if nm in ("__pycache__", ".cache", ".DS_Store", "Thumbs.db"):
+                        continue
+                    if dent.is_symlink():
+                        continue
+                    rel_child = f"{rel_prefix}/{nm}"
+                    if dent.is_dir(follow_symlinks=False):
+                        stack.append((rel_child, dent.path))
+                    elif dent.is_file(follow_symlinks=False):
+                        if nm.endswith((".pyc", ".pyo", ".swp")) or rel_child == KERNEL_SEAL_REL:
+                            continue
+                        results.append((rel_child, dent.path, dent.stat(follow_symlinks=False)))
+        except OSError:
+            continue
+    return results
+
+
+def verify_kernel_seal(homunculus_root: str | Path | None = None) -> dict[str, Any]:
+    """
+    Sub-millisecond Ring-0 cryptographic & OS permission seal verifier (`scripts/kernel_seal.json`).
+
+    - Returns `status == 'UNSEALED_DEV_OR_STANDALONE'` when `scripts/kernel_seal.json` is absent
+      (e.g. standalone `--prefer-copy`/`.zip` skill copies or unsealed fresh clones).
+    - Honors `.cache/sudo_lease.json` strictly for explicitly leased Ring-0 relative paths.
+    - Never inspects `Ring 1` consumer skills or `Ring 2` add-ons, so adding/editing skills or
+      add-ons in User Space NEVER cripples or false-locks core execution.
+    """
+    if homunculus_root is not None:
+        fw_root = Path(homunculus_root).expanduser().resolve()
+    else:
+        # Anchor directly to physical `homunculus_paths.py` location so `HOMUNCULUS_ROOT=/tmp/empty`
+        # env spoofing can NEVER redirect a sealed framework's self-integrity check!
+        fw_root = Path(os.path.realpath(__file__)).resolve().parent.parent
+
+    fw_str = os.fspath(fw_root)
+    seal_full = os.path.join(fw_str, "scripts", "kernel_seal.json")
+    try:
+        seal_st = os.stat(seal_full)
+    except OSError:
+        return {
+            "status": "UNSEALED_DEV_OR_STANDALONE",
+            "sealed": False,
+            "homunculus_root": fw_str,
+            "leased_files": [],
+            "violations": [],
+        }
+
+    violations: list[str] = []
+    lease_data = _read_sudo_lease(fw_root)
+    leased_set: set[str] = set()
+    if lease_data and isinstance(lease_data.get("leased_files"), list):
+        leased_set = {str(x).strip().replace("\\", "/") for x in lease_data["leased_files"] if str(x).strip()}
+
+    if os.name == "posix" and (seal_st.st_mode & 0o222) != 0 and KERNEL_SEAL_REL not in leased_set:
+        violations.append(f"{KERNEL_SEAL_REL}: seal manifest is writable ({oct(seal_st.st_mode & 0o777)}) outside sudo lease")
+
+    now_ns = time.time_ns()
+    seal_sig = (seal_st.st_dev, seal_st.st_ino, seal_st.st_size, seal_st.st_mtime_ns, seal_st.st_ctime_ns)
+    seal_recent = abs(now_ns - seal_st.st_mtime_ns) < 50_000_000 or abs(now_ns - seal_st.st_ctime_ns) < 50_000_000
+    cached_seal = None if seal_recent else _KERNEL_SEAL_JSON_MEMO.get(seal_full)
+
+    if cached_seal is not None and cached_seal[0] == seal_sig:
+        entries = cached_seal[1]
+    else:
+        try:
+            with open(seal_full, "r", encoding="utf-8") as sfh:
+                seal_obj = json.load(sfh)
+        except (OSError, json.JSONDecodeError) as exc:
+            return {
+                "status": "FAIL",
+                "code": "KERNEL_TAMPER_BLOCKED",
+                "sealed": True,
+                "homunculus_root": fw_str,
+                "leased_files": sorted(leased_set),
+                "violations": [f"{KERNEL_SEAL_REL}: unreadable or corrupt JSON ({exc})"],
+            }
+        entries = seal_obj.get("entries")
+        expected_seal_digest = str(seal_obj.get("seal_digest", "")).strip()
+        if not isinstance(entries, dict) or not entries or not expected_seal_digest:
+            return {
+                "status": "FAIL",
+                "code": "KERNEL_TAMPER_BLOCKED",
+                "sealed": True,
+                "homunculus_root": fw_str,
+                "leased_files": sorted(leased_set),
+                "violations": [f"{KERNEL_SEAL_REL}: missing `entries` or `seal_digest`"],
+            }
+        computed_seal_digest = _compute_kernel_seal_digest(entries)
+        if computed_seal_digest != expected_seal_digest:
+            violations.append(
+                f"{KERNEL_SEAL_REL}: seal_digest mismatch (expected {expected_seal_digest[:12]}, got {computed_seal_digest[:12]})"
+            )
+        else:
+            _KERNEL_SEAL_JSON_MEMO[seal_full] = (seal_sig, entries)
+
+    # Single-pass C-level scandir across Ring-0 checking mode, size, SHA-256, missing files & unsealed injections
+    seen_rels: set[str] = set()
+    is_posix = os.name == "posix"
+    for rel_p, full_p, st in _scandir_ring0_entries(fw_str):
+        seen_rels.add(rel_p)
+        if rel_p in leased_set:
+            continue
+        meta = entries.get(rel_p)
+        if meta is None:
+            violations.append(f"{rel_p}: unsealed file injected into Ring-0 directory")
+            continue
+        if is_posix and (st.st_mode & 0o222) != 0:
+            violations.append(
+                f"{rel_p}: unauthorized chmod write bit detected ({oct(st.st_mode & 0o777)}); Ring-0 requires --sudo-unlock"
+            )
+            continue
+        exp_size = int(meta.get("size", -1))
+        if st.st_size != exp_size:
+            violations.append(f"{rel_p}: byte-size drift ({st.st_size} != sealed {exp_size})")
+            continue
+        sig = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+        recent = abs(now_ns - st.st_mtime_ns) < 50_000_000 or abs(now_ns - st.st_ctime_ns) < 50_000_000
+        cached_h = None if recent else _KERNEL_FILE_HASH_MEMO.get(full_p)
+        if cached_h is not None and cached_h[0] == sig:
+            actual_sha = cached_h[1]
+        else:
+            h = hashlib.sha256()
+            with open(full_p, "rb") as bfh:
+                while True:
+                    chunk = bfh.read(131072)
+                    if not chunk:
+                        break
+                    h.update(chunk)
+            actual_sha = h.hexdigest()
+            _KERNEL_FILE_HASH_MEMO[full_p] = (sig, actual_sha)
+        exp_sha = str(meta.get("sha256", ""))
+        if actual_sha != exp_sha:
+            violations.append(f"{rel_p}: SHA-256 content tamper ({actual_sha[:12]} != sealed {exp_sha[:12]})")
+
+    for rel_p in entries:
+        if rel_p not in seen_rels and rel_p not in leased_set:
+            violations.append(f"{rel_p}: sealed Ring-0 file missing from disk")
+
+    if violations:
+        return {
+            "status": "FAIL",
+            "code": "KERNEL_TAMPER_BLOCKED",
+            "sealed": True,
+            "homunculus_root": fw_str,
+            "leased_files": sorted(leased_set),
+            "violations": violations,
+        }
+    return {
+        "status": "PASS",
+        "sealed": True,
+        "homunculus_root": fw_str,
+        "entry_count": len(entries),
+        "leased_files": sorted(leased_set),
+        "violations": [],
+    }
+
+
+def enforce_kernel_seal(
+    homunculus_root: str | Path | None = None,
+    *,
+    raise_on_error: bool = False,
+) -> dict[str, Any]:
+    """Fail-closed Ring-0 seal guard invoked by core oracles and CLI entrypoints."""
+    res = verify_kernel_seal(homunculus_root)
+    if res.get("status") == "FAIL":
+        joined = "; ".join(res.get("violations", [])[:5])
+        msg = (
+            f"Ring-0 kernel integrity check failed in `{res.get('homunculus_root')}`: {joined}. "
+            "Restore tampered files or escalate cleanly via `sudo:` + `--sudo-unlock`."
+        )
+        if raise_on_error:
+            raise KernelPrivilegeError("KERNEL_TAMPER_BLOCKED", msg)
+        print(f"[KERNEL_TAMPER_BLOCKED] {msg}", file=sys.stderr)
+        raise SystemExit(2)
+    return res
+
+
+def _detect_ring12_splash_hazards(fw_root: Path) -> list[str]:
+    """Check whether any Ring-1 file is unlocked or any Ring-1/2 file is dirty in git."""
+    hazards: list[str] = []
+    if os.name == "posix" and (fw_root / KERNEL_SEAL_REL).is_file():
+        unlocked_r1: list[str] = []
+        for p in iter_ring_files(fw_root, "RING1"):
+            try:
+                if (p.stat().st_mode & 0o222) != 0:
+                    unlocked_r1.append(p.relative_to(fw_root).as_posix())
+            except OSError:
+                pass
+        if unlocked_r1:
+            sample = ", ".join(unlocked_r1[:3])
+            hazards.append(f"Unlocked Ring-1 consumer skill files ({len(unlocked_r1)}: {sample})")
+
+    if (fw_root / ".git").exists() and shutil.which("git"):
+        proc = subprocess.run(
+            ["git", "-C", str(fw_root), "-c", "core.quotePath=false", "status", "--porcelain", "--", "skills", "addons", "templates/community_sdk", "templates/diagrams"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode == 0:
+            dirty_r12: list[str] = []
+            for raw_ln in proc.stdout.splitlines():
+                if len(raw_ln) < 4:
+                    continue
+                path_part = raw_ln[3:].strip()
+                if " -> " in path_part:
+                    path_part = path_part.split(" -> ", 1)[1].strip()
+                ring_cls = classify_ring_path(fw_root, path_part)
+                if ring_cls in ("RING1", "RING2"):
+                    dirty_r12.append(f"{ring_cls}:{path_part}")
+            if dirty_r12:
+                sample_d = ", ".join(dirty_r12[:4])
+                hazards.append(f"Dirty User-Space Ring-1/2 git worktree ({len(dirty_r12)}: {sample_d})")
+    return hazards
+
+
+def sudo_unlock_files(
+    homunculus_root: str | Path,
+    files: list[str],
+    reason: str,
+) -> dict[str, Any]:
+    """Grant a scoped, auditable Ring-0 write lease (`.cache/sudo_lease.json`) for explicit files."""
+    fw_root = resolve_homunculus_root(homunculus_root)
+    pol_info = resolve_sudo_policy(fw_root)
+    _require_interactive_tty_if_needed(fw_root, pol_info, "--sudo-unlock")
+
+    clean_reason = (reason or "").strip()
+    if len(clean_reason) < 6:
+        raise KernelPrivilegeError("SUDO_REASON_REQUIRED", "`--sudo-unlock` requires a meaningful `--reason` (>= 6 chars).")
+    if not files:
+        raise KernelPrivilegeError("SUDO_FILES_REQUIRED", "`--sudo-unlock` requires at least one explicit Ring-0 file in `--files`.")
+
+    # Verify kernel is untampered BEFORE expanding/creating a lease
+    enforce_kernel_seal(fw_root, raise_on_error=True)
+
+    # Enforce strict cross-ring splash isolation
+    splash = _detect_ring12_splash_hazards(fw_root)
+    if splash:
+        raise KernelPrivilegeError(
+            "SPLASH_EXPOSURE_BLOCKED",
+            "Cannot unlock Ring-0 while User-Space Ring-1/2 work is unlocked or dirty: "
+            + " | ".join(splash)
+            + ". Lock/commit/stash Ring-1/2 changes before escalating to Ring-0 `sudo:`.",
+        )
+
+    normalized_targets: list[str] = []
+    for raw_f in files:
+        cleaned = raw_f.strip().replace("\\", "/")
+        if not cleaned or "*" in cleaned or "?" in cleaned or cleaned in (".", "/"):
+            raise KernelPrivilegeError(
+                "BLANKET_SUDO_UNLOCK_BLOCKED",
+                f"Wildcard or directory-wide unlock `{raw_f}` is forbidden; pass explicit Ring-0 file paths.",
+            )
+        cand = Path(cleaned)
+        if cand.is_absolute():
+            try:
+                rel_p = cand.resolve().relative_to(fw_root).as_posix()
+            except ValueError as exc:
+                raise KernelPrivilegeError("OUTSIDE_FRAMEWORK_ROOT", f"Path `{raw_f}` is outside `{fw_root}`.") from exc
+        else:
+            rel_p = cleaned.lstrip("./")
+        abs_target = (fw_root / rel_p).resolve()
+        try:
+            rel_p = abs_target.relative_to(fw_root).as_posix()
+        except ValueError as exc:
+            raise KernelPrivilegeError("PATH_TRAVERSAL_BLOCKED", f"Unsafe path `{raw_f}`.") from exc
+
+        if abs_target.is_dir():
+            raise KernelPrivilegeError(
+                "BLANKET_SUDO_UNLOCK_BLOCKED",
+                f"`{rel_p}` is a directory; `--sudo-unlock` requires explicit file paths.",
+            )
+        ring_cls = classify_ring_path(fw_root, rel_p)
+        if ring_cls != "RING0":
+            raise KernelPrivilegeError(
+                "SPLASH_EXPOSURE_BLOCKED",
+                f"`{rel_p}` belongs to `{ring_cls}` (not `RING0`). Use `--unlock-scope` in User Space instead of `--sudo-unlock`.",
+            )
+        if rel_p == KERNEL_SEAL_REL:
+            raise KernelPrivilegeError(
+                "DIRECT_SEAL_EDIT_BLOCKED",
+                f"`{KERNEL_SEAL_REL}` is managed exclusively by `--sudo-seal`.",
+            )
+        normalized_targets.append(rel_p)
+
+    existing_lease = _read_sudo_lease(fw_root) or {}
+    merged_files = sorted(set(existing_lease.get("leased_files", [])) | set(normalized_targets))
+    lease_payload = {
+        "schema_version": "1.0",
+        "granted_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "policy": pol_info["policy"],
+        "reason": clean_reason,
+        "leased_files": merged_files,
+    }
+    lease_path = fw_root / SUDO_LEASE_REL
+    lease_path.parent.mkdir(parents=True, exist_ok=True)
+    lease_path.write_text(json.dumps(lease_payload, indent=2) + "\n", encoding="utf-8")
+
+    unlocked_existing = 0
+    for rel_p in normalized_targets:
+        abs_t = fw_root / rel_p
+        if abs_t.is_file():
+            _set_file_lock_mode(abs_t, lock=False)
+            unlocked_existing += 1
+
+    return {
+        "status": "SUDO_LEASE_ACTIVE",
+        "homunculus_root": str(fw_root),
+        "policy": pol_info["policy"],
+        "leased_files": merged_files,
+        "unlocked_existing_count": unlocked_existing,
+        "reason": clean_reason,
+    }
+
+
+def sudo_seal_kernel(homunculus_root: str | Path, reason: str) -> dict[str, Any]:
+    """
+    Re-lock all Ring-0 & Ring-1 files (`0444`/`0555`), compute `scripts/kernel_seal.json` (`0444`),
+    and close any active `.cache/sudo_lease.json`.
+    """
+    fw_root = resolve_homunculus_root(homunculus_root)
+    pol_info = resolve_sudo_policy(fw_root)
+    _require_interactive_tty_if_needed(fw_root, pol_info, "--sudo-seal")
+
+    clean_reason = (reason or "").strip()
+    if len(clean_reason) < 6:
+        raise KernelPrivilegeError("SUDO_REASON_REQUIRED", "`--sudo-seal` requires a meaningful `--reason` (>= 6 chars).")
+
+    entries: dict[str, dict[str, Any]] = {}
+    locked_r0 = 0
+    for p in iter_ring_files(fw_root, "RING0"):
+        _set_file_lock_mode(p, lock=True)
+        st = p.stat()
+        rel_p = p.relative_to(fw_root).as_posix()
+        entries[rel_p] = {
+            "size": st.st_size,
+            "sha256": _hash_ring0_file_linearizable(p, st),
+        }
+        locked_r0 += 1
+
+    locked_r1 = 0
+    for p1 in iter_ring_files(fw_root, "RING1"):
+        _set_file_lock_mode(p1, lock=True)
+        locked_r1 += 1
+
+    seal_digest = _compute_kernel_seal_digest(entries)
+    seal_payload = {
+        "schema_version": "1.0",
+        "ring": "RING0",
+        "sealed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "reason": clean_reason,
+        "entry_count": len(entries),
+        "seal_digest": seal_digest,
+        "entries": entries,
+    }
+    seal_path = fw_root / KERNEL_SEAL_REL
+    if seal_path.exists():
+        try:
+            seal_path.chmod(0o644)
+        except OSError:
+            pass
+    seal_path.write_text(json.dumps(seal_payload, indent=2, sort_keys=False) + "\n", encoding="utf-8")
+    seal_path.chmod(0o444)
+
+    lease_path = fw_root / SUDO_LEASE_REL
+    if lease_path.is_file():
+        lease_path.unlink()
+    _cleanup_empty_fw_cache_dir(fw_root)
+
+    return {
+        "status": "SEALED",
+        "homunculus_root": str(fw_root),
+        "seal_file": str(seal_path),
+        "seal_digest": seal_digest,
+        "ring0_files_sealed": locked_r0,
+        "ring1_files_locked": locked_r1,
+        "reason": clean_reason,
+    }
+
+
+def sudo_revoke_lease(homunculus_root: str | Path) -> dict[str, Any]:
+    """Close `.cache/sudo_lease.json` and re-lock leased Ring-0 files WITHOUT updating `kernel_seal.json`."""
+    fw_root = resolve_homunculus_root(homunculus_root)
+    lease_data = _read_sudo_lease(fw_root)
+    leased_files = list(lease_data.get("leased_files", [])) if lease_data else []
+    relocked = 0
+    for rel_p in leased_files:
+        abs_p = fw_root / str(rel_p)
+        if abs_p.is_file():
+            _set_file_lock_mode(abs_p, lock=True)
+            relocked += 1
+    lease_path = fw_root / SUDO_LEASE_REL
+    if lease_path.is_file():
+        lease_path.unlink()
+    _cleanup_empty_fw_cache_dir(fw_root)
+    return {
+        "status": "REVOKED",
+        "homunculus_root": str(fw_root),
+        "relocked_files": relocked,
+    }
+
+
+def _resolve_user_scope_dir(fw_root: Path, scope: str) -> tuple[Path, str]:
+    cleaned = (scope or "").strip().replace("\\", "/").strip("/")
+    if not cleaned or ".." in cleaned.split("/"):
+        raise KernelPrivilegeError("INVALID_SCOPE", f"Invalid module scope `{scope}`.")
+
+    candidates: list[Path] = []
+    if cleaned.startswith(("skills/", "addons/", "templates/")):
+        candidates.append(fw_root / cleaned)
+    else:
+        if cleaned in RING0_SKILLS or cleaned in ("rules", "scripts", "kernel"):
+            raise KernelPrivilegeError(
+                "RING0_SUDO_REQUIRED",
+                f"`{cleaned}` is a sealed Ring-0 module. Escalate via `sudo:` and `--sudo-unlock --files ...`.",
+            )
+        candidates.append(fw_root / "skills" / cleaned)
+        candidates.append(fw_root / "addons" / cleaned)
+
+    for cand in candidates:
+        if cand.is_dir():
+            rel_c = cand.resolve().relative_to(fw_root).as_posix()
+            ring_cls = classify_ring_path(fw_root, rel_c)
+            if ring_cls == "RING0":
+                raise KernelPrivilegeError(
+                    "RING0_SUDO_REQUIRED",
+                    f"`{rel_c}` belongs to sealed `RING0`. Escalate via `sudo:` and `--sudo-unlock --files ...`.",
+                )
+            if ring_cls not in ("RING1", "RING2"):
+                raise KernelPrivilegeError(
+                    "INVALID_SCOPE",
+                    f"`{rel_c}` is `{ring_cls}`; `--unlock-scope`/`--lock-scope` applies to Ring-1 skills or Ring-2 add-ons.",
+                )
+            return cand.resolve(), ring_cls
+
+    raise KernelPrivilegeError("SCOPE_NOT_FOUND", f"No Ring-1 skill or Ring-2 add-on matching `{scope}` under `{fw_root}`.")
+
+
+def set_scope_lock_state(homunculus_root: str | Path, scope: str, *, lock: bool) -> dict[str, Any]:
+    """User-Space scoped lock/unlock for a single Ring-1 consumer skill or Ring-2 add-on."""
+    fw_root = resolve_homunculus_root(homunculus_root)
+    enforce_kernel_seal(fw_root, raise_on_error=True)
+
+    if not lock and _read_sudo_lease(fw_root) is not None:
+        raise KernelPrivilegeError(
+            "SPLASH_EXPOSURE_BLOCKED",
+            "Cannot `--unlock-scope` a User-Space Ring-1/2 module while a Ring-0 `.cache/sudo_lease.json` is active. "
+            "Run `--sudo-seal` or `--sudo-revoke` first.",
+        )
+
+    scope_dir, ring_cls = _resolve_user_scope_dir(fw_root, scope)
+    touched = 0
+    for p in sorted(scope_dir.rglob("*")):
+        if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p):
+            _set_file_lock_mode(p, lock=lock)
+            touched += 1
+
+    return {
+        "status": "SCOPE_LOCKED" if lock else "SCOPE_UNLOCKED",
+        "ring": ring_cls,
+        "scope": scope_dir.relative_to(fw_root).as_posix(),
+        "files_updated": touched,
+        "homunculus_root": str(fw_root),
+    }
+
+
+def set_workstation_sudo_policy(
+    policy: str,
+    *,
+    homunculus_root: str | Path | None = None,
+    enforced_roots: list[str] | None = None,
+    config_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Configure out-of-tree workstation `~/.config/homunculus/sudo_policy.json` and lock it `0444`."""
+    pol_norm = (policy or "").strip().lower()
+    if pol_norm not in VALID_SUDO_POLICIES:
+        raise KernelPrivilegeError("INVALID_SUDO_POLICY", f"Unsupported sudo policy `{policy}` (expected {VALID_SUDO_POLICIES}).")
+
+    fw_root = resolve_homunculus_root(homunculus_root) if homunculus_root else Path(__file__).resolve().parent.parent
+    cur_pol = resolve_sudo_policy(fw_root)
+    if cur_pol.get("policy") == "tty_turnkey":
+        _require_interactive_tty_if_needed(fw_root, cur_pol, "--set-sudo-policy")
+
+    if config_dir is not None:
+        target_dir = Path(config_dir).expanduser().resolve()
+    else:
+        cfg_override = os.environ.get("HOMUNCULUS_SUDO_CONFIG_DIR", "").strip()
+        target_dir = Path(cfg_override).expanduser().resolve() if cfg_override else (Path.home() / ".config" / "homunculus")
+    target_dir.mkdir(parents=True, exist_ok=True)
+    pol_file = target_dir / "sudo_policy.json"
+    if pol_file.exists():
+        try:
+            pol_file.chmod(0o644)
+        except OSError:
+            pass
+
+    payload: dict[str, Any] = {
+        "schema_version": "1.0",
+        "sudo_policy": pol_norm,
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    if enforced_roots is not None:
+        payload["enforced_roots"] = [str(Path(r).expanduser().resolve()) for r in enforced_roots]
+    pol_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    pol_file.chmod(0o444)
+    return {
+        "status": "POLICY_LOCKED",
+        "sudo_policy": pol_norm,
+        "policy_file": str(pol_file),
+        "enforced_roots": payload.get("enforced_roots", []),
+    }
+
+
 def set_core_lock_state(homunculus_root: str | Path, lock: bool) -> dict[str, Any]:
     """Toggle physical OS read-only (0444/0555) vs writable (0644/0755) permissions across Homunculus core files."""
     fw_root = resolve_homunculus_root(homunculus_root)
-    target_dirs = ("rules", "skills", "addons", "scripts")
+    target_dirs = ("rules", "skills", "addons", "scripts", "templates/hooks", "templates/memory")
     touched = 0
     errors: list[str] = []
     for sub in target_dirs:
@@ -1256,15 +2165,12 @@ def set_core_lock_state(homunculus_root: str | Path, lock: bool) -> dict[str, An
         if not sdir.is_dir():
             continue
         for p in sorted(sdir.rglob("*")):
-            if not p.is_file() or "__pycache__" in p.parts:
+            if not p.is_file() or p.is_symlink() or _is_ignored_ring_artifact(p):
+                continue
+            if not lock and p.relative_to(fw_root).as_posix() == KERNEL_SEAL_REL:
                 continue
             try:
-                is_exec = p.suffix in (".py", ".sh")
-                if lock:
-                    new_mode = 0o555 if is_exec else 0o444
-                else:
-                    new_mode = 0o755 if is_exec else 0o644
-                p.chmod(new_mode)
+                _set_file_lock_mode(p, lock=lock)
                 touched += 1
             except OSError as exc:
                 errors.append(f"{p}: {exc}")
@@ -1328,9 +2234,61 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--unlock-core",
         action="store_true",
-        help="Restore writable permissions (0644/0755) on Homunculus core files for intentional upgrades.",
+        help="Deprecated blanket unlock (blocked in v0.3.0; use --sudo-unlock --files ... or --unlock-scope <module>).",
     )
-    parser.add_argument("--quiet", action="store_true", help="Suppress stdout banner when running --ensure-fresh.")
+    parser.add_argument(
+        "--verify-seal",
+        action="store_true",
+        help="Verify Ring-0 `scripts/kernel_seal.json` cryptographic & OS mode integrity (<1ms).",
+    )
+    parser.add_argument(
+        "--sudo-unlock",
+        action="store_true",
+        help="Grant a scoped Ring-0 write lease for explicit `--files` (enforces sudo_policy & splash isolation).",
+    )
+    parser.add_argument(
+        "--files",
+        nargs="+",
+        default=None,
+        help="Explicit Ring-0 file paths for `--sudo-unlock`.",
+    )
+    parser.add_argument(
+        "--reason",
+        default="",
+        help="Audit reason for `--sudo-unlock` or `--sudo-seal`.",
+    )
+    parser.add_argument(
+        "--sudo-seal",
+        action="store_true",
+        help="Re-lock Ring-0/1 (`0444`/`0555`), write `scripts/kernel_seal.json` (`0444`), and close active lease.",
+    )
+    parser.add_argument(
+        "--sudo-revoke",
+        action="store_true",
+        help="Revoke active `.cache/sudo_lease.json` and re-lock leased Ring-0 files without re-sealing.",
+    )
+    parser.add_argument(
+        "--unlock-scope",
+        metavar="MODULE",
+        help="Unlock a single User-Space Ring-1 consumer skill or Ring-2 add-on without touching Ring-0.",
+    )
+    parser.add_argument(
+        "--lock-scope",
+        metavar="MODULE",
+        help="Lock a single User-Space Ring-1 consumer skill or Ring-2 add-on (`0444`/`0555`).",
+    )
+    parser.add_argument(
+        "--set-sudo-policy",
+        choices=VALID_SUDO_POLICIES,
+        help="Configure out-of-tree workstation `~/.config/homunculus/sudo_policy.json` (`0444`).",
+    )
+    parser.add_argument(
+        "--enforced-roots",
+        nargs="*",
+        default=None,
+        help="Optional explicit repository/umbrella roots enforced by `--set-sudo-policy`.",
+    )
+    parser.add_argument("--quiet", action="store_true", help="Suppress stdout banner when running --ensure-fresh or --verify-seal.")
     parser.add_argument("--json", action="store_true", help="Emit resolved configuration as JSON.")
     args = parser.parse_args(argv)
 
@@ -1341,8 +2299,20 @@ def main(argv: list[str] | None = None) -> int:
     )
     target_ws = Path(args.workspace).expanduser().resolve() if args.workspace else Path.cwd().resolve()
 
-    if args.lock_core or args.unlock_core:
-        lock_res = set_core_lock_state(fw_root, lock=bool(args.lock_core and not args.unlock_core))
+    if args.unlock_core:
+        err_msg = (
+            "[DEPRECATED_BLANKET_UNLOCK_BLOCKED] Blanket `--unlock-core` is retired in Homunculus v0.3.0. "
+            "For Ring-0 kernel changes, escalate via `sudo:` and run `--sudo-unlock --files <ring0_file> --reason '...'` "
+            "(or `h-sudo unlock` under `tty_turnkey`). For Ring-1/2 skills or add-ons, run `--unlock-scope <module>`."
+        )
+        if args.json:
+            print(json.dumps({"status": "FAIL", "code": "DEPRECATED_BLANKET_UNLOCK_BLOCKED", "detail": err_msg}, indent=2))
+        else:
+            print(err_msg, file=sys.stderr)
+        return 2
+
+    if args.lock_core:
+        lock_res = set_core_lock_state(fw_root, lock=True)
         if args.json:
             print(json.dumps(lock_res, indent=2))
         else:
@@ -1351,6 +2321,83 @@ def main(argv: list[str] | None = None) -> int:
                 f"Files Updated: {lock_res['files_updated']} | Root: {lock_res['homunculus_root']}"
             )
         return 0 if not lock_res["errors"] else 1
+
+    if (
+        args.verify_seal
+        or args.sudo_unlock
+        or args.sudo_seal
+        or args.sudo_revoke
+        or args.unlock_scope
+        or args.lock_scope
+        or args.set_sudo_policy
+    ):
+        try:
+            if args.verify_seal:
+                v_res = verify_kernel_seal(fw_root)
+                if v_res["status"] == "FAIL":
+                    enforce_kernel_seal(fw_root, raise_on_error=True)
+                if args.json:
+                    print(json.dumps(v_res, indent=2))
+                elif not args.quiet:
+                    print(
+                        f"[{v_res['status']}] Kernel Seal Check | Sealed: {v_res.get('sealed')} | "
+                        f"Leased: {len(v_res.get('leased_files', []))} | Root: {v_res['homunculus_root']}"
+                    )
+                return 0
+
+            if args.set_sudo_policy:
+                p_res = set_workstation_sudo_policy(
+                    args.set_sudo_policy,
+                    homunculus_root=fw_root,
+                    enforced_roots=args.enforced_roots,
+                )
+                print(json.dumps(p_res, indent=2) if args.json else f"[POLICY_LOCKED] {p_res['sudo_policy']} -> {p_res['policy_file']}")
+                return 0
+
+            if args.sudo_unlock:
+                u_res = sudo_unlock_files(fw_root, args.files or [], args.reason)
+                if args.json:
+                    print(json.dumps(u_res, indent=2))
+                else:
+                    print(
+                        f"[SUDO_LEASE_ACTIVE] Policy: {u_res['policy']} | "
+                        f"Leased Ring-0 Files ({len(u_res['leased_files'])}): {', '.join(u_res['leased_files'])}"
+                    )
+                return 0
+
+            if args.sudo_seal:
+                s_res = sudo_seal_kernel(fw_root, args.reason)
+                if args.json:
+                    print(json.dumps(s_res, indent=2))
+                else:
+                    print(
+                        f"[SEALED] Ring-0 Kernel Seal (`{s_res['seal_digest'][:12]}`) | "
+                        f"Ring-0 Sealed: {s_res['ring0_files_sealed']} | Ring-1 Locked: {s_res['ring1_files_locked']}"
+                    )
+                return 0
+
+            if args.sudo_revoke:
+                r_res = sudo_revoke_lease(fw_root)
+                print(json.dumps(r_res, indent=2) if args.json else f"[REVOKED] Re-locked {r_res['relocked_files']} Ring-0 file(s).")
+                return 0
+
+            if args.unlock_scope or args.lock_scope:
+                mod = str(args.unlock_scope or args.lock_scope)
+                sc_res = set_scope_lock_state(fw_root, mod, lock=bool(args.lock_scope))
+                if args.json:
+                    print(json.dumps(sc_res, indent=2))
+                else:
+                    print(
+                        f"[{sc_res['status']}] {sc_res['ring']} `{sc_res['scope']}` | "
+                        f"Files Updated: {sc_res['files_updated']}"
+                    )
+                return 0
+        except KernelPrivilegeError as exc:
+            if args.json:
+                print(json.dumps({"status": "FAIL", "code": exc.code, "detail": exc.detail}, indent=2))
+            else:
+                print(f"[{exc.code}] {exc.detail}", file=sys.stderr)
+            return 2
 
     if args.sync_maps or args.map:
         py_files: list[Path] = []

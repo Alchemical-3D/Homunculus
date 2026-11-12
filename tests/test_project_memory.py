@@ -794,7 +794,14 @@ class TestProjectMemory(unittest.TestCase):
         self.assertTrue(contracts_path.is_file())
         contracts_data = json.loads(contracts_path.read_text(encoding="utf-8"))
         scripts_map = contracts_data.get("scripts", {})
-        self.assertEqual(len(scripts_map), 14)
+        expected_scripts = {
+            p.name
+            for sub in ("scripts", "skills", "addons")
+            if (REPO_ROOT / sub).is_dir()
+            for p in (REPO_ROOT / sub).rglob("*.py")
+        }
+        self.assertEqual(set(scripts_map.keys()), expected_scripts)
+        self.assertGreaterEqual(len(scripts_map), 13)
 
         # Verify hub-filtered 1-hop coupling: homunculus_paths.py is excluded from verify_claims.py 1-hop list
         vc_contract = scripts_map["verify_claims.py"]

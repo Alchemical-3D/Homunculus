@@ -20,21 +20,26 @@ Modes:
   Contract      : `scripts/script_contracts.json` [`audit_skill_hygiene.py`]
   CLI Flags     : --audit, --check-new, --target-skill, --root, --repo, --repo-root, --strict-structure, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def resolve_default_root (#L75-L81)            | def parse_frontmatter (#L84-L87)
-    - def strip_markdown_formatting (#L90-L93)       | def stem_token (#L96-L105)
-    - def tokenize_words (#L108-L123)                | def word_shingles (#L126-L131)
-    - def extract_blocks (#L134-L192)                | def _resolve_root_placeholder (#L195-L202)
-    - def check_local_links_and_scripts (#L205-L300) | def audit_script_stdlib_compliance (#L303-L382)
-    - def scan_turn_waste_and_accuracy_hazards (#L385-L517) | def load_rules (#L520-L549)
-    - def load_skills (#L552-L600)                   | def run_audit (#L603-L1236)
-    - def run_check_new (#L1239-L1350)               | def print_human_audit (#L1353-L1446)
-    - def main (#L1449-L1509)
+    - def resolve_default_root (#L102-L108)          | def parse_frontmatter (#L111-L114)
+    - def strip_markdown_formatting (#L117-L120)     | def stem_token (#L123-L132)
+    - def tokenize_words (#L135-L150)                | def word_shingles (#L153-L158)
+    - def extract_blocks (#L161-L219)                | def _resolve_root_placeholder (#L222-L229)
+    - def check_local_links_and_scripts (#L232-L331) | def audit_script_stdlib_compliance (#L334-L413)
+    - def _ast_call_name (#L416-L421)                | def _ast_full_call_path (#L424-L430)
+    - def _extract_ast_strings (#L433-L444)          | def _classify_mem_expr (#L447-L502)
+    - def _is_open_write_mode (#L505-L519)           | def audit_ring12_gateway_compliance (#L522-L683)
+    - def scan_turn_waste_and_accuracy_hazards (#L686-L832) | def load_rules (#L835-L864)
+    - def load_skills (#L867-L915)                   | def run_audit (#L918-L1556)
+    - def run_check_new (#L1559-L1670)               | def print_human_audit (#L1673-L1766)
+    - def main (#L1769-L1831)
 === END NAVIGATION MAP ===
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
+import hashlib
 import importlib.util
 import json
 import os
@@ -69,6 +74,28 @@ MAX_RULE_FILE_BYTES = 24_000
 TARGET_AGENTS_MD_BYTES = 22_500
 MISNAMED_RULE_FILENAMES: frozenset[str] = frozenset(
     {"Agent.md", "Agents.md", "agents.md", "Gemini.md", "gemini.md"}
+)
+LEGACY_PRE_V030_GATEWAY_EXEMPT: dict[str, str] = {
+    "skills/teach-me/scripts/teach_brief.py": "9b50b0883e0f49d2a9f618fb49dc2b10d7bf615876ab4c3498386f2adf65f1d6",
+}
+_UNAMBIGUOUS_MEM_SURFACE_TOKENS: tuple[str, ...] = (
+    "_Lessons_Learned.md",
+    "_Lessons_Archive.md",
+    "_Playbooks.md",
+    "_Tasks.md",
+    "_Hardware.md",
+    "_Software.md",
+    "_Directory.md",
+    "_Decision_Router.md",
+    "Directory_Index.md",
+    "Standards_Index.md",
+    "Decision_Profile.md",
+    "governance_seal.json",
+    "governance_audit_log.jsonl",
+    "_memory_index.json",
+    "_context_fabric.json",
+    "Standards_and_Specs",
+    "Hardware_Manifests",
 )
 
 
@@ -278,7 +305,11 @@ def check_local_links_and_scripts(
             if expanded_p.startswith("/"):
                 p = Path(expanded_p)
             else:
-                p = (skill_dir / expanded_p).resolve()
+                p = (doc_path.parent / expanded_p).resolve()
+                if not p.exists():
+                    skill_p = (skill_dir / expanded_p).resolve()
+                    if skill_p.exists():
+                        p = skill_p
                 if not p.exists():
                     root_p = (root / expanded_p).resolve()
                     if root_p.exists():
@@ -379,6 +410,276 @@ def audit_script_stdlib_compliance(py_script: Path, local_modules: set[str]) -> 
                     f"({first_mismatch}; run `python3 scripts/homunculus_paths.py --sync-maps` to heal)."
                 ),
             })
+    return defects
+
+
+def _ast_call_name(func_node: ast.AST) -> str:
+    if isinstance(func_node, ast.Name):
+        return func_node.id
+    if isinstance(func_node, ast.Attribute):
+        return func_node.attr
+    return ""
+
+
+def _ast_full_call_path(func_node: ast.AST) -> str:
+    if isinstance(func_node, ast.Name):
+        return func_node.id
+    if isinstance(func_node, ast.Attribute):
+        prefix = _ast_full_call_path(func_node.value)
+        return f"{prefix}.{func_node.attr}" if prefix else func_node.attr
+    return ""
+
+
+def _extract_ast_strings(node: ast.AST) -> list[str]:
+    out: list[str] = []
+    if isinstance(node, ast.JoinedStr):
+        joined = "".join(
+            v.value if isinstance(v, ast.Constant) and isinstance(v.value, str) else "*"
+            for v in node.values
+        )
+        out.append(joined)
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+            out.append(sub.value)
+    return out
+
+
+def _classify_mem_expr(
+    node: ast.AST, mem_root_vars: set[str], surface_vars: set[str]
+) -> str:
+    if isinstance(node, ast.Name):
+        if node.id in surface_vars:
+            return "PROTECTED_SURFACE"
+        if node.id in mem_root_vars:
+            return "MEM_ROOT"
+        return "NONE"
+    if isinstance(node, ast.Attribute):
+        base_cls = _classify_mem_expr(node.value, mem_root_vars, surface_vars)
+        if node.attr == "parent" and base_cls == "MEM_ROOT":
+            return "EXTERNAL_PARENT"
+        return base_cls
+    if isinstance(node, (ast.Constant, ast.JoinedStr)):
+        for s in _extract_ast_strings(node):
+            if any(side in s for side in ("addon_staging", "study_briefs", "corpus_inbox")):
+                continue
+            if any(tok in s for tok in _UNAMBIGUOUS_MEM_SURFACE_TOKENS):
+                return "PROTECTED_SURFACE"
+            if re.search(
+                r"(?:^|/)(?:memory/)?(?:Projects|Tasks|Directory|Standards_and_Specs|Hardware_Manifests|Quarantine)/",
+                s.replace("\\", "/"),
+            ):
+                return "PROTECTED_SURFACE"
+        return "NONE"
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        l_cls = _classify_mem_expr(node.left, mem_root_vars, surface_vars)
+        r_cls = _classify_mem_expr(node.right, mem_root_vars, surface_vars)
+        if l_cls == "EXTERNAL_PARENT":
+            r_strs = _extract_ast_strings(node.right)
+            if any(rs.strip("/\\") == "memory" for rs in r_strs):
+                return "MEM_ROOT"
+            return "EXTERNAL_PARENT"
+        if "PROTECTED_SURFACE" in (l_cls, r_cls) or l_cls == "MEM_ROOT":
+            return "PROTECTED_SURFACE"
+        return "NONE"
+    if isinstance(node, ast.Call):
+        fname = _ast_call_name(node.func)
+        fpath = _ast_full_call_path(node.func)
+        if fname in ("resolve_memory_root", "_resolve_memory_root_fast", "_resolve_active_memory_root"):
+            return "MEM_ROOT"
+        if fname in ("Path", "PurePath", "PosixPath", "WindowsPath", "abspath", "expanduser", "realpath", "resolve", "str"):
+            for arg in node.args:
+                acls = _classify_mem_expr(arg, mem_root_vars, surface_vars)
+                if acls != "NONE":
+                    return acls
+        if fname == "join" or fpath in ("os.path.join", "posixpath.join"):
+            arg_classes = [_classify_mem_expr(a, mem_root_vars, surface_vars) for a in node.args]
+            if arg_classes and arg_classes[0] == "EXTERNAL_PARENT":
+                if len(node.args) >= 2 and any(rs.strip("/\\") == "memory" for rs in _extract_ast_strings(node.args[1])):
+                    return "PROTECTED_SURFACE" if len(node.args) > 2 else "MEM_ROOT"
+                return "EXTERNAL_PARENT"
+            if "PROTECTED_SURFACE" in arg_classes or (arg_classes and arg_classes[0] == "MEM_ROOT"):
+                return "PROTECTED_SURFACE"
+    return "NONE"
+
+
+def _is_open_write_mode(call_node: ast.Call, is_method: bool) -> bool:
+    mode_arg: ast.AST | None = None
+    pos_idx = 0 if is_method else 1
+    if len(call_node.args) > pos_idx:
+        mode_arg = call_node.args[pos_idx]
+    for kw in call_node.keywords:
+        if kw.arg == "mode":
+            mode_arg = kw.value
+            break
+    if mode_arg is None:
+        return False
+    for s in _extract_ast_strings(mode_arg):
+        if any(ch in s for ch in ("w", "a", "x", "+")):
+            return True
+    return False
+
+
+def audit_ring12_gateway_compliance(
+    root: Path, py_script: Path, source_text: str | None = None
+) -> list[dict[str, Any]]:
+    """
+    Enforce the Homunculus v0.3.0 Memory Gateway boundary on Ring-1 consumer skills and Ring-2 add-ons:
+      1. Block direct `sync_memory` imports, dynamic loaders, or subprocess calls (`BYPASSED_MEMORY_GATEWAY`).
+      2. Block direct file writes/copies/renames/appends targeting `<memory_root>` protected surfaces (`BYPASSED_MEMORY_GATEWAY`).
+    """
+    try:
+        rel_posix = py_script.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        rel_posix = ""
+
+    if rel_posix in LEGACY_PRE_V030_GATEWAY_EXEMPT:
+        try:
+            live_sha = hashlib.sha256(py_script.read_bytes()).hexdigest()
+            if live_sha == LEGACY_PRE_V030_GATEWAY_EXEMPT[rel_posix]:
+                return []
+        except OSError:
+            pass
+
+    if source_text is None:
+        try:
+            source_text = py_script.read_text(encoding="utf-8")
+        except OSError:
+            return []
+
+    try:
+        tree = ast.parse(source_text, filename=str(py_script))
+    except SyntaxError:
+        return []
+
+    defects: list[dict[str, Any]] = []
+    seen_lines: set[int] = set()
+
+    def _record_bypass(lineno: int, detail: str) -> None:
+        if lineno in seen_lines:
+            return
+        seen_lines.add(lineno)
+        defects.append({
+            "category": "[LOAD-BEARING DEFECT]",
+            "code": "BYPASSED_MEMORY_GATEWAY",
+            "location": f"{py_script}#L{lineno}-L{lineno}",
+            "summary": (
+                f"`{py_script.name}` {detail} "
+                "(Ring-1/2 skills and add-ons must route all `<memory_root>` interactions through `scripts/memory_gateway.py`)."
+            ),
+        })
+
+    # Pass 1: Direct sync_memory imports, dynamic loaders, and subprocess invocations
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "sync_memory" or alias.name.endswith(".sync_memory"):
+                    _record_bypass(node.lineno, f"imports Ring-0 kernel `{alias.name}` directly")
+        elif isinstance(node, ast.ImportFrom):
+            mod_name = node.module or ""
+            if (
+                mod_name == "sync_memory"
+                or mod_name.endswith(".sync_memory")
+                or any(a.name == "sync_memory" for a in node.names)
+            ):
+                _record_bypass(node.lineno, f"imports from Ring-0 kernel `{mod_name or 'sync_memory'}` directly")
+        elif isinstance(node, ast.Call):
+            fname = _ast_call_name(node.func)
+            fpath = _ast_full_call_path(node.func)
+            call_strs = [s for arg in node.args for s in _extract_ast_strings(arg)] + [
+                s for kw in node.keywords if kw.value is not None for s in _extract_ast_strings(kw.value)
+            ]
+            if fname in ("import_module", "spec_from_file_location", "__import__"):
+                if any("sync_memory" in s for s in call_strs):
+                    _record_bypass(node.lineno, f"dynamically loads Ring-0 kernel `sync_memory` via `{fpath or fname}`")
+            elif fpath in (
+                "subprocess.run",
+                "subprocess.Popen",
+                "subprocess.call",
+                "subprocess.check_output",
+                "subprocess.check_call",
+                "os.system",
+                "os.popen",
+            ) or fname in ("Popen", "check_output", "check_call"):
+                if any("sync_memory.py" in s for s in call_strs):
+                    _record_bypass(node.lineno, f"invokes Ring-0 `sync_memory.py` directly via `{fpath or fname}`")
+
+    # Pass 2: Scope-aware dataflow tracking for direct writes into <memory_root> surfaces
+    scopes: list[tuple[list[ast.stmt], set[str]]] = [
+        (tree.body, {"mem_root", "memory_root", "memory_dir"})
+    ]
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            seed_mem_vars = {"mem_root", "memory_root", "memory_dir"}
+            for arg in node.args.args + node.args.kwonlyargs:
+                if arg.arg in ("mem_root", "memory_root", "memory_dir", "vault_root"):
+                    seed_mem_vars.add(arg.arg)
+            scopes.append((node.body, seed_mem_vars))
+
+    for stmts, seed_vars in scopes:
+        mem_root_vars = set(seed_vars)
+        surface_vars: set[str] = set()
+
+        def _visit_scope_node(cur: ast.AST) -> None:
+            if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                return
+            if isinstance(cur, ast.Assign) and cur.value is not None:
+                val_cls = _classify_mem_expr(cur.value, mem_root_vars, surface_vars)
+                for tgt in cur.targets:
+                    if isinstance(tgt, ast.Name):
+                        if val_cls == "MEM_ROOT":
+                            mem_root_vars.add(tgt.id)
+                            surface_vars.discard(tgt.id)
+                        elif val_cls == "PROTECTED_SURFACE":
+                            surface_vars.add(tgt.id)
+                        elif val_cls == "EXTERNAL_PARENT":
+                            mem_root_vars.discard(tgt.id)
+                            surface_vars.discard(tgt.id)
+            elif isinstance(cur, ast.AnnAssign) and cur.value is not None and isinstance(cur.target, ast.Name):
+                val_cls = _classify_mem_expr(cur.value, mem_root_vars, surface_vars)
+                if val_cls == "MEM_ROOT":
+                    mem_root_vars.add(cur.target.id)
+                    surface_vars.discard(cur.target.id)
+                elif val_cls == "PROTECTED_SURFACE":
+                    surface_vars.add(cur.target.id)
+                elif val_cls == "EXTERNAL_PARENT":
+                    mem_root_vars.discard(cur.target.id)
+                    surface_vars.discard(cur.target.id)
+
+            if isinstance(cur, ast.Call):
+                fname = _ast_call_name(cur.func)
+                fpath = _ast_full_call_path(cur.func)
+                if fpath in ("open", "io.open", "builtins.open") and cur.args:
+                    if _is_open_write_mode(cur, is_method=False):
+                        if _classify_mem_expr(cur.args[0], mem_root_vars, surface_vars) == "PROTECTED_SURFACE":
+                            _record_bypass(cur.lineno, "opens a `<memory_root>` file directly in write/append mode")
+                elif isinstance(cur.func, ast.Attribute) and fname == "open":
+                    if _is_open_write_mode(cur, is_method=True):
+                        if _classify_mem_expr(cur.func.value, mem_root_vars, surface_vars) == "PROTECTED_SURFACE":
+                            _record_bypass(cur.lineno, "calls `.open()` in write/append mode on a `<memory_root>` path")
+                elif isinstance(cur.func, ast.Attribute) and fname in ("write_text", "write_bytes"):
+                    if _classify_mem_expr(cur.func.value, mem_root_vars, surface_vars) == "PROTECTED_SURFACE":
+                        _record_bypass(cur.lineno, f"calls `.{fname}()` directly on a `<memory_root>` path")
+                elif fpath in (
+                    "shutil.copy",
+                    "shutil.copy2",
+                    "shutil.copyfile",
+                    "shutil.move",
+                    "os.replace",
+                    "os.rename",
+                ) and len(cur.args) >= 2:
+                    if _classify_mem_expr(cur.args[1], mem_root_vars, surface_vars) == "PROTECTED_SURFACE":
+                        _record_bypass(cur.lineno, f"mutates `<memory_root>` directly via `{fpath}()`")
+                elif isinstance(cur.func, ast.Attribute) and fname in ("replace", "rename") and len(cur.args) == 1 and not cur.keywords:
+                    if _classify_mem_expr(cur.args[0], mem_root_vars, surface_vars) == "PROTECTED_SURFACE":
+                        _record_bypass(cur.lineno, f"mutates `<memory_root>` directly via `Path.{fname}()`")
+
+            for sub in ast.iter_child_nodes(cur):
+                if not isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    _visit_scope_node(sub)
+
+        for top_stmt in stmts:
+            _visit_scope_node(top_stmt)
+
     return defects
 
 
@@ -513,6 +814,20 @@ def scan_turn_waste_and_accuracy_hazards(
                         "(fails when agent `cwd` is a target repo, burning extra recovery turns)."
                     ),
                 })
+
+        # 5. Check: Deprecated `--unlock-core` blanket unlock exposed inside always-on User-Space rules
+        if "--unlock-core" in line and (
+            doc_path.parent.name == "rules" or doc_path.parent.parent.name == "rules"
+        ):
+            defects.append({
+                "category": "[LOAD-BEARING DEFECT]",
+                "code": "DEPRECATED_UNLOCK_CORE_IN_RULE",
+                "location": f"{doc_path}#L{line_no}-L{line_no}",
+                "summary": (
+                    f"Always-on rule `{doc_path.name}` exposes deprecated `--unlock-core` in User Space "
+                    "(Ring-0 unlock mechanics must reside exclusively in `ring0_sudo_protocol.md` behind `sudo:`)."
+                ),
+            })
 
     return defects, turn_hazards
 
@@ -960,8 +1275,13 @@ def run_audit(
                 "summary": broken.split(": ", 1)[1],
             })
 
+        is_ring12_extension = (
+            s["tier"] == "addon" or s["dir"].name not in homunculus_paths.RING0_SKILLS
+        )
         for py_script in s["disk_scripts"]:
             load_bearing_defects.extend(audit_script_stdlib_compliance(py_script, local_py_modules))
+            if is_ring12_extension or homunculus_paths.classify_ring_path(root, py_script) in ("RING1", "RING2"):
+                load_bearing_defects.extend(audit_ring12_gateway_compliance(root, py_script))
             if py_script.resolve() not in s["referenced_scripts"]:
                 orphan_candidates.append({
                     "category": "[ORPHAN CANDIDATE — CONFIRM EXTERNAL USAGE]",
@@ -1465,6 +1785,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     root = Path(args.root).resolve() if args.root else resolve_default_root()
+    if hasattr(homunculus_paths, "enforce_kernel_seal"):
+        homunculus_paths.enforce_kernel_seal(root)
     rules_dir = root / "rules"
     skills_dir = root / "skills"
 
