@@ -26,20 +26,20 @@ Provides the official `MEMORY_SDK_V1` syscall boundary between User-Space skills
   Callers       : Ring 1 consumer skills, Ring 2 side-loaded add-ons, `inspect_hardware_ecosystem.py`, `test_v030_memory_platform.py`
   Callees       : `homunculus_paths.py`, `sync_memory.py` (lazy Ring-0 loader), `verify_claims.py` (subprocess promotion gate)
   Contract      : `scripts/script_contracts.json` [`memory_gateway.py`]
-  CLI Flags     : --intent, --domain, --files, --lenses, --depth, --items, --addon, --no-create, --doc, --target, --sources, --name, --require-depth, --symptom, --root-cause, --guardrail, --trigger, --steps, --verification-gate, --lesson-id, --anchor, --receipt, --subsystem, --must-keep, --retired-bloat, --tier, --force-new, --playbook-id, --title, --task, --slot, --body, --body-file, --authoritative, --vrf-receipt, --telemetry-sha256, --manifest-file, --allow-uninitialized, --workspace, --homunculus-root, --memory-root, --project, --entity, --json
+  CLI Flags     : --intent, --domain, --files, --lenses, --depth, --record-telemetry, --items, --no-telemetry, --addon, --no-create, --doc, --target, --sources, --name, --require-depth, --symptom, --root-cause, --guardrail, --trigger, --steps, --verification-gate, --lesson-id, --anchor, --receipt, --subsystem, --must-keep, --retired-bloat, --tier, --force-new, --playbook-id, --title, --task, --slot, --body, --body-file, --authoritative, --vrf-receipt, --telemetry-sha256, --manifest-file, --allow-uninitialized, --workspace, --homunculus-root, --memory-root, --project, --entity, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
     - class MemoryGatewayError (#L91-L97)            | def _validate_safe_identifier (#L100-L117)
     - def _enforce_gateway_kernel_seal (#L120-L139)  | def _load_sync_memory (#L142-L190)
     - def resolve_memory_root (#L193-L245)           | def _infer_active_domains (#L248-L290)
     - def _compartment_allows_source (#L293-L304)    | def _score_fabric_entry (#L307-L334)
-    - def _resolve_Fabric_project (#L337-L387)       | def get_context_pack (#L390-L715)
-    - def hydrate_items (#L718-L964)                 | def _format_context_pack_human (#L967-L1004)
-    - def _locate_verify_claims_script (#L1017-L1038) | def resolve_staging_dir (#L1041-L1099)
-    - def _strip_unpromoted_banners (#L1102-L1110)   | def promote_document (#L1113-L1392)
-    - def record_lesson (#L1395-L1448)               | def reinforce_lesson (#L1451-L1487)
-    - def record_playbook (#L1490-L1536)             | def queue_task (#L1539-L1649)
-    - def upsert_extension_slot (#L1652-L1775)       | def upsert_hardware_manifest (#L1778-L1846)
-    - def main (#L1849-L2164)
+    - def _parse_alias_list (#L337-L345)             | def _resolve_Fabric_project (#L348-L481)
+    - def get_context_pack (#L484-L812)              | def hydrate_items (#L815-L1062)
+    - def _format_context_pack_human (#L1065-L1102)  | def _locate_verify_claims_script (#L1115-L1136)
+    - def resolve_staging_dir (#L1139-L1197)         | def _strip_unpromoted_banners (#L1200-L1208)
+    - def promote_document (#L1211-L1499)            | def record_lesson (#L1502-L1555)
+    - def reinforce_lesson (#L1558-L1594)            | def record_playbook (#L1597-L1643)
+    - def queue_task (#L1646-L1756)                  | def upsert_extension_slot (#L1759-L1882)
+    - def upsert_hardware_manifest (#L1885-L1953)    | def main (#L1956-L2275)
 === END NAVIGATION MAP ===
 """
 
@@ -219,9 +219,9 @@ def resolve_memory_root(
             return cand_e
 
     ws_arg = str(workspace).replace("\\", "/") if workspace else None
-    fw_arg = str(homunculus_root).replace("\\", "/") if homunculus_root else None
+    fw_arg = Path(str(homunculus_root).replace("\\", "/")).expanduser().resolve() if homunculus_root else None
     try:
-        cfg = homunculus_paths.resolve_workspace_config(workspace=ws_arg, homunculus_root=fw_arg)
+        cfg = homunculus_paths.resolve_workspace_config(workspace_dir=ws_arg, homunculus_root=fw_arg)
         cfg_mem = str(cfg.get("memory_dir") or "").strip()
         if cfg_mem:
             cand_c = Path(cfg_mem).expanduser().resolve()
@@ -334,6 +334,17 @@ def _score_fabric_entry(
     return round(score, 4)
 
 
+def _parse_alias_list(raw_aliases: Any) -> list[str]:
+    if isinstance(raw_aliases, list):
+        return [str(x).strip() for x in raw_aliases if str(x).strip()]
+    s = str(raw_aliases or "").strip()
+    if not s:
+        return []
+    if s.startswith("[") and s.endswith("]"):
+        s = s[1:-1]
+    return [tok.strip().strip("'\"") for tok in s.split(",") if tok.strip().strip("'\"")]
+
+
 def _resolve_Fabric_project(
     sm_mod: Any,
     mem_root: Path,
@@ -341,28 +352,97 @@ def _resolve_Fabric_project(
     entity_expect: str = "",
 ) -> tuple[str, str, dict[str, Any]]:
     """
-    Resolve `(canonical_project, entity, fabric_dict)` with strict path-traversal and
-    `CROSS_ENTITY_CONTAMINATION` enforcement. Supports `project="general"` / `""` when `entity` is provided.
+    Resolve `(canonical_project, entity, fabric_dict)` using deterministic `D7-A` ranking
+    (`exact stem` > `aliases:` > `unique >=5-char leading segment`), `AMBIGUOUS_PROJECT_CANDIDATES` /
+    `AMBIGUOUS_ENTITY` fail-closed halts, and `CROSS_ENTITY_CONTAMINATION` isolation.
     """
     proj_clean = (project or "").strip()
+    projects_dir = mem_root / "Projects"
+    catalog: list[dict[str, Any]] = []
+    known_entities: set[str] = set()
+    if projects_dir.is_dir():
+        for pdir in sorted(projects_dir.iterdir()):
+            if not pdir.is_dir():
+                continue
+            hub_f = pdir / f"{pdir.name}.md"
+            if not hub_f.is_file():
+                continue
+            _ht, _hl, hsha, hfm = sm_mod._get_cached_file_snapshot(hub_f)
+            if not hsha:
+                continue
+            ent_c = str(hfm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+            known_entities.add(ent_c)
+            catalog.append(
+                {
+                    "stem": pdir.name,
+                    "hub": hub_f,
+                    "fm": hfm,
+                    "entity": ent_c,
+                    "project_field": str(hfm.get("project", pdir.name)).strip(),
+                    "aliases": _parse_alias_list(hfm.get("aliases", "")),
+                }
+            )
+
     if proj_clean and proj_clean.lower() != "general":
         if _UNSAFE_PATH_RE.search(proj_clean):
             raise MemoryGatewayError("PATH_TRAVERSAL_BLOCKED", f"Unsafe project reference: `{proj_clean}`")
-        # Allow either safe project identifier or existing local repo directory path
         cand_repo_p = Path(proj_clean.replace("\\", "/")).expanduser()
         if "/" in proj_clean or "\\" in proj_clean:
             if not cand_repo_p.is_dir():
                 raise MemoryGatewayError("PATH_TRAVERSAL_BLOCKED", f"Project identifier cannot contain path separators: `{proj_clean}`")
             hub_path, _rdir, fm = sm_mod._resolve_project_repo(mem_root, cand_repo_p.name, cand_repo_p.resolve())
+            canonical_proj = hub_path.stem
+            actual_ent = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
         else:
             _validate_safe_identifier(proj_clean, "project")
-            try:
-                hub_path, _rdir, fm = sm_mod._resolve_project_repo(mem_root, proj_clean, None)
-            except FileNotFoundError as exc:
-                raise MemoryGatewayError("PROJECT_NOT_FOUND", str(exc)) from exc
+            q_low = proj_clean.lower()
+            exact_hits = [
+                c for c in catalog
+                if c["stem"].lower() == q_low or c["project_field"].lower() == q_low
+            ]
+            alias_hits = [
+                c for c in catalog
+                if any(a.lower() == q_low for a in c["aliases"])
+            ]
+            lead_hits: list[dict[str, Any]] = []
+            weak_hits: list[dict[str, Any]] = []
+            for c in catalog:
+                segs = [seg.lower() for seg in re.split(r"[_\s-]+", c["stem"]) if seg]
+                if segs and segs[0] == q_low and len(q_low) >= 5:
+                    lead_hits.append(c)
+                elif q_low in segs or q_low in c["stem"].lower():
+                    weak_hits.append(c)
 
-        canonical_proj = hub_path.stem
-        actual_ent = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
+            chosen_tier = exact_hits or alias_hits
+            if not chosen_tier and lead_hits:
+                lead_ents = {c["entity"].lower() for c in lead_hits}
+                if len(lead_hits) == 1 and len(lead_ents) == 1:
+                    chosen_tier = lead_hits
+                else:
+                    cands_str = ", ".join(f"{c['entity']}/{c['stem']}" for c in lead_hits)
+                    raise MemoryGatewayError(
+                        "AMBIGUOUS_PROJECT_CANDIDATES",
+                        f"Leading token `{proj_clean}` matches multiple projects/entities ({cands_str}); clarify exact project stem.",
+                    )
+
+            if len(chosen_tier) > 1:
+                cands_str = ", ".join(f"{c['entity']}/{c['stem']}" for c in chosen_tier)
+                raise MemoryGatewayError(
+                    "AMBIGUOUS_PROJECT_CANDIDATES",
+                    f"Project identifier `{proj_clean}` is ambiguous across ({cands_str}); pass `--entity` and exact stem.",
+                )
+            if not chosen_tier:
+                if weak_hits:
+                    cands_str = ", ".join(f"{c['entity']}/{c['stem']}" for c in weak_hits)
+                    raise MemoryGatewayError(
+                        "AMBIGUOUS_PROJECT_CANDIDATES",
+                        f"Partial/trailing token `{proj_clean}` cannot auto-bind under Ask-Before-Heuristics (`D7-A`); candidates: {cands_str}.",
+                    )
+                raise MemoryGatewayError("PROJECT_NOT_FOUND", f"Project hub dossier not found for `{proj_clean}` in `{mem_root}`.")
+
+            canonical_proj = chosen_tier[0]["stem"]
+            actual_ent = chosen_tier[0]["entity"]
+
         if entity_expect.strip() and entity_expect.strip().lower() != actual_ent.lower():
             raise MemoryGatewayError(
                 "CROSS_ENTITY_CONTAMINATION",
@@ -371,20 +451,34 @@ def _resolve_Fabric_project(
         fabric = sm_mod.load_entity_context_fabric(mem_root, actual_ent)
         return canonical_proj, actual_ent, fabric
 
-    # General (project-less) entity context query
-    ent_use = _validate_safe_identifier(entity_expect or "Default_Entity", "entity")
-    # If Default_Entity wasn't explicitly set and only one entity exists in Directory/, discover safely
-    if not entity_expect.strip():
-        dir_root = mem_root / "Directory"
-        if dir_root.is_dir():
-            idx_files = sorted(dir_root.glob("*_memory_index.json"))
-            if len(idx_files) == 1:
-                try:
-                    ent_use = str(json.loads(idx_files[0].read_text(encoding="utf-8")).get("entity") or ent_use)
-                except Exception:
-                    pass
-    fabric = sm_mod.load_entity_context_fabric(mem_root, ent_use)
-    return "", ent_use, fabric
+    # General (project-less) entity context query (R0-TM-01 + R0-TM-09)
+    if entity_expect.strip():
+        ent_use = _validate_safe_identifier(entity_expect, "entity")
+        fabric = sm_mod.load_entity_context_fabric(mem_root, ent_use)
+        return "", ent_use, fabric
+
+    dir_root = mem_root / "Directory"
+    if dir_root.is_dir():
+        for idx_f in sorted(dir_root.glob("*_memory_index.json")):
+            try:
+                ent_idx = str(json.loads(idx_f.read_text(encoding="utf-8")).get("entity") or "").strip()
+                if ent_idx:
+                    known_entities.add(ent_idx)
+            except Exception:
+                pass
+
+    if len(known_entities) > 1:
+        raise MemoryGatewayError(
+            "AMBIGUOUS_ENTITY",
+            f"General query without `--entity` is ambiguous across multiple entities {sorted(known_entities)}; specify `--entity`.",
+        )
+    if len(known_entities) == 1:
+        ent_only = next(iter(known_entities))
+        fabric = sm_mod.load_entity_context_fabric(mem_root, ent_only)
+        return "", ent_only, fabric
+
+    fabric = sm_mod.load_entity_context_fabric(mem_root, "Default_Entity")
+    return "", "Default_Entity", fabric
 
 
 def get_context_pack(
@@ -396,13 +490,16 @@ def get_context_pack(
     lenses: str | list[str] = "auto",
     depth: str = "standard",
     entity: str = "",
+    record_telemetry: bool = False,
     memory_root: str | Path | None = None,
     workspace: str | Path | None = None,
     homunculus_root: str | Path | None = None,
 ) -> dict[str, Any]:
     """
     `MEMORY_SDK_V1` Multi-Lens Proactive Context Engine (`context-pack`):
-    Assembles a rich, compartment- & entity-safe context bundle in `< 5 ms` warm in-process across:
+    Speed-First Inside the Verified Boundary (`D6` / `R0-TM-10`): skips redundant read-time claim re-verification
+    while enforcing mandatory `Quarantine/`, `SESSION-HANDOFF`, `authoritative: false`, `entity:`, and `compartment:`
+    filters in `< 5 ms` warm in-process across:
       1. `envelope`     — Project identity, entity, compartment, repo HEAD/stage, active tasks, & `authoritative_sources`
       2. `architecture` — Verified Hub specs/concept/hazards + separated `[QUARANTINED]` `[TBD]`/handoff awareness
       3. `telemetry`    — Matched CAD envelopes/volumes, `.cfg` pinouts, clean BOM rows, CLI/symbol/schema rows, & `Extensions/`
@@ -679,7 +776,7 @@ def get_context_pack(
                 "epistemic_tag": "[GUARDRAIL CONTEXT ONLY — verify quantitative specs in authoritative_sources]",
             }
             if depth_norm == "deep" and tm["tier"] != "TIER5":
-                hyd_l = sm.query_lesson_by_id(mem_root, canonical_proj, tm["id"])
+                hyd_l = sm.query_lesson_by_id(mem_root, canonical_proj, tm["id"], record_telemetry=record_telemetry)
                 if hyd_l.get("status") == "PASS":
                     tm_entry["hydrated_markdown"] = sm._truncate_markdown_safe(hyd_l["content"], 1350)
             top_matches_out.append(tm_entry)
@@ -720,6 +817,7 @@ def hydrate_items(
     *,
     project: str = "",
     entity: str = "",
+    record_telemetry: bool = True,
     memory_root: str | Path | None = None,
     workspace: str | Path | None = None,
     homunculus_root: str | Path | None = None,
@@ -760,7 +858,7 @@ def hydrate_items(
             if not canonical_proj:
                 results.append({"id": token, "status": "FAIL", "code": "PROJECT_REQUIRED", "detail": "Lesson/Playbook hydration requires `--project`."})
                 continue
-            l_res = sm.query_lesson_by_id(mem_root, canonical_proj, token)
+            l_res = sm.query_lesson_by_id(mem_root, canonical_proj, token, record_telemetry=record_telemetry)
             if l_res.get("status") != "PASS":
                 results.append({"id": token, "status": "FAIL", "code": "NOT_FOUND", "detail": l_res.get("header", "")})
             else:
@@ -1053,16 +1151,16 @@ def resolve_staging_dir(
     safe_addon = _validate_safe_identifier(addon_id, "addon")
     mem_root = resolve_memory_root(memory_root=memory_root, workspace=workspace, homunculus_root=homunculus_root)
     ws_arg = str(workspace).replace("\\", "/") if workspace else str(mem_root.parent)
-    fw_arg = str(homunculus_root).replace("\\", "/") if homunculus_root else None
+    fw_arg = Path(str(homunculus_root).replace("\\", "/")).expanduser().resolve() if homunculus_root else None
     ws_cfg: dict[str, Any] = {}
     try:
-        ws_cfg = homunculus_paths.resolve_workspace_config(workspace=ws_arg, homunculus_root=fw_arg)
+        ws_cfg = homunculus_paths.resolve_workspace_config(workspace_dir=ws_arg, homunculus_root=fw_arg)
     except Exception:
         ws_cfg = {}
 
     low_addon = safe_addon.lower()
     if low_addon in ("teach-me", "teach_me"):
-        cfg_sb = str(ws_cfg.get("study_briefs_dir") or "").strip()
+        cfg_sb = str(ws_cfg.get("study_briefs_root") or ws_cfg.get("study_briefs_dir") or "").strip()
         staging_p = Path(cfg_sb).expanduser().resolve() if cfg_sb else (mem_root.parent / "study_briefs").resolve()
     elif low_addon in ("author-voice-cadence", "author_voice_cadence"):
         cfg_ci = str(ws_cfg.get("corpus_inbox_dir") or "").strip()
@@ -1102,7 +1200,7 @@ def resolve_staging_dir(
 def _strip_unpromoted_banners(markdown_text: str) -> str:
     """Strip non-authoritative `UNPROMOTED_STUDY_BRIEF` / staging banners during verified promotion."""
     cleaned = re.sub(
-        r"^>\s*\[!(?:WARNING|CAUTION|IMPORTANT)\]\n(?:>\s*.*(?:UNPROMOTED|NON-AUTHORITATIVE|DO NOT CITE).*?\n)+\n?",
+        r"^>\s*\[!(?:NOTE|WARNING|CAUTION|IMPORTANT)\]\n(?:>\s*.*(?:UNPROMOTED|NON-AUTHORITATIVE|DO NOT CITE).*?\n)+\n?",
         "",
         markdown_text,
         flags=re.IGNORECASE | re.MULTILINE,
@@ -1282,7 +1380,8 @@ def promote_document(
     if surf == "lessons-learned":
         eff_sym = symptom.strip() or str(doc_fm.get("title") or doc_p.stem)
         eff_rc = root_cause.strip() or f"Verified study/extension root-cause analysis promoted from `{doc_p.name}`."
-        eff_gr = guardrail.strip() or sm._truncate_markdown_safe(" ".join(doc_body.split()), 320)
+        body_no_banner = _strip_unpromoted_banners(doc_body)
+        eff_gr = guardrail.strip() or sm._truncate_markdown_safe(" ".join(body_no_banner.split()), 320)
         l_res = record_lesson(
             canonical_proj,
             symptom=eff_sym,
@@ -1298,7 +1397,8 @@ def promote_document(
 
     if surf == "playbook":
         eff_trig = trigger.strip() or str(doc_fm.get("title") or doc_p.stem)
-        eff_steps = steps.strip() or sm._truncate_markdown_safe(" ".join(doc_body.split()), 400)
+        body_no_banner = _strip_unpromoted_banners(doc_body)
+        eff_steps = steps.strip() or sm._truncate_markdown_safe(" ".join(body_no_banner.split()), 400)
         eff_gate = verification_gate.strip() or f"Verified via `verify_claims.py` (`{vrf_token}`)."
         pb_res = record_playbook(
             canonical_proj,
@@ -1374,6 +1474,13 @@ def promote_document(
         final_md = "\n".join(fm_lines) + cleaned_body.rstrip() + "\n"
 
     sm.atomic_write_text(dest_p, final_md)
+    if surf == "standards":
+        std_idx = mem_root / "Standards_and_Specs" / "Standards_Index.md"
+        if std_idx.is_file():
+            idx_txt = std_idx.read_text(encoding="utf-8", errors="ignore")
+            if dest_p.name not in idx_txt:
+                row = f"- [`{safe_stem}`](./{dest_p.name}) — {out_fm_updates['title']} (`{vrf_token}`)\n"
+                sm.atomic_write_text(std_idx, idx_txt.rstrip() + "\n" + row)
     sm.sync_directory_trees(mem_root, entity_filter=resolved_ent)
     sm.load_entity_context_fabric(mem_root, resolved_ent, force_rebuild=True)
 
@@ -1877,10 +1984,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Comma-separated lenses (`auto` or subset of `envelope,architecture,telemetry,standards,guardrails,companions`).",
     )
     p_ctx.add_argument("--depth", default="standard", choices=VALID_DEPTHS, help="Context detail budget (`radar`, `standard`, `deep`).")
+    p_ctx.add_argument("--record-telemetry", action="store_true", help="Opt-in to recording drill-down telemetry on deep packs.")
 
     p_hyd = sub.add_parser("hydrate", help="O(1) deep hydration for LL-*, PB-*, Standard:*, Hub:*, Hardware:*, Software:*, or Extension:*.")
     _add_common(p_hyd)
     p_hyd.add_argument("--items", required=True, help="Comma-separated coordinate IDs to hydrate.")
+    p_hyd.add_argument("--no-telemetry", action="store_true", help="Read-only hydration (`0` writes to `.cache/hit_telemetry.json`).")
 
     p_stg = sub.add_parser("staging-dir", help="Resolve an isolated non-consumed add-on staging directory outside `<memory_root>/`.")
     _add_common(p_stg)
@@ -1972,6 +2081,7 @@ def main(argv: list[str] | None = None) -> int:
                 lenses=args.lenses,
                 depth=args.depth,
                 entity=args.entity,
+                record_telemetry=bool(args.record_telemetry),
                 memory_root=args.memory_root,
                 workspace=args.workspace,
                 homunculus_root=args.homunculus_root,
@@ -1988,6 +2098,7 @@ def main(argv: list[str] | None = None) -> int:
                 i_list,
                 project=args.project,
                 entity=args.entity,
+                record_telemetry=not bool(args.no_telemetry),
                 memory_root=args.memory_root,
                 workspace=args.workspace,
                 homunculus_root=args.homunculus_root,

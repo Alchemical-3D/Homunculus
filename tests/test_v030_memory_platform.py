@@ -1379,5 +1379,380 @@ class TestV030Milestone4PlaybookAndEndToEnd(unittest.TestCase):
                 _unlock_tree_for_cleanup(fw)
 
 
+
+class TestV031Ring0TeachMeAndTurnkeyUpgrades(unittest.TestCase):
+    """Verifies R0-TM-01 through R0-TM-10 (remote turnkeys, protect_builtin_ring1, exponent-vector CALC, D7-A, R0-TM-07/08/09)."""
+
+    def test_r0_tm_04_and_03_burn_on_use_turnkeys_and_protect_builtin_ring1(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="hom_v031_tk_") as tmp:
+            t_root = Path(tmp)
+            cfg_dir = t_root / "sudo_cfg"
+            fw = t_root / "Homunculus"
+            shutil.copytree(
+                REPO_ROOT,
+                fw,
+                ignore=shutil.ignore_patterns(".git", "__pycache__", ".cache", "*.pyc"),
+            )
+            env = dict(os.environ)
+            env["HOMUNCULUS_SUDO_CONFIG_DIR"] = str(cfg_dir)
+            env.pop("HOMUNCULUS_SANDBOX_ACTIVE", None)
+            env.pop("HOMUNCULUS_FORCE_NONTTY", None)
+
+            try:
+                # 1. R0-TM-04 FIRST: Enroll 3 single-use turnkeys (and test PBKDF2 fallback too)
+                tk_proc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--enroll-remote-turnkeys",
+                        "3",
+                        "--turnkey-ttl-minutes",
+                        "30",
+                        "--json",
+                    ],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                tk_data = json.loads(tk_proc.stdout)
+                self.assertEqual(tk_data["status"], "TURNKEYS_ENROLLED")
+                codes = tk_data["plaintext_codes"]
+                self.assertEqual(len(codes), 3)
+                store_p = Path(tk_data["store_file"])
+                self.assertEqual(store_p.stat().st_mode & 0o777, 0o600)
+                self.assertNotIn(codes[0], store_p.read_text(encoding="utf-8"))
+
+                # 2. Seal clone + enable tty_turnkey WITH protect_builtin_ring1 (R0-TM-03 AFTER R0-TM-04)
+                subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--sudo-seal",
+                        "--reason",
+                        "Initial v0.3.1 test seal",
+                    ],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+                subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--set-sudo-policy",
+                        "tty_turnkey",
+                        "--protect-builtin-ring1",
+                        "--enforced-roots",
+                        str(fw),
+                    ],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+
+                # 3. Built-in Ring-1 unlock WITHOUT turnkey must fail closed; custom skill unlock succeeds!
+                custom_sk = fw / "skills" / "custom-user-probe"
+                custom_sk.mkdir(parents=True)
+                (custom_sk / "SKILL.md").write_text("---\nname: custom-user-probe\ndescription: probe\n---\n", encoding="utf-8")
+                (custom_sk / "SKILL.md").chmod(0o444)
+
+                blocked_r1 = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--unlock-scope",
+                        "teach-me",
+                    ],
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(blocked_r1.returncode, 0)
+                self.assertIn("HUMAN_TERMINAL_REQUIRED", blocked_r1.stderr)
+
+                ok_custom = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--unlock-scope",
+                        "custom-user-probe",
+                    ],
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(ok_custom.returncode, 0, ok_custom.stderr)
+                subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--lock-scope",
+                        "custom-user-probe",
+                    ],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+
+                # 4. Redeem TK-01 for Ring-0 unlock -> succeeds ONCE; replay of TK-01 MUST FAIL CLOSED!
+                ok_tk1 = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--sudo-unlock",
+                        "--files",
+                        "scripts/script_contracts.json",
+                        "--reason",
+                        "Remote turnkey test lease",
+                        "--remote-turnkey",
+                        codes[0],
+                    ],
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(ok_tk1.returncode, 0, ok_tk1.stderr)
+
+                replay_tk1 = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--sudo-seal",
+                        "--reason",
+                        "Replay attempt",
+                        "--remote-turnkey",
+                        codes[0],
+                    ],
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(replay_tk1.returncode, 0)
+                self.assertIn("REMOTE_TURNKEY_INVALID_OR_SPENT", replay_tk1.stderr)
+
+                # Sandbox block on TK-02 must fail closed WITHOUT burning TK-02
+                sbx_env = dict(env, HOMUNCULUS_SANDBOX_ACTIVE="1")
+                sbx_try = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--sudo-seal",
+                        "--reason",
+                        "Sandbox attempt",
+                        "--remote-turnkey",
+                        codes[1],
+                    ],
+                    env=sbx_env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(sbx_try.returncode, 0)
+                self.assertIn("SANDBOX_TURNKEY_BLOCKED", sbx_try.stderr)
+
+                # Redeem TK-02 outside sandbox to seal -> succeeds!
+                seal_tk2 = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(fw),
+                        "--sudo-seal",
+                        "--reason",
+                        "Authorized remote seal",
+                        "--remote-turnkey",
+                        codes[1],
+                    ],
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(seal_tk2.returncode, 0, seal_tk2.stderr)
+            finally:
+                _unlock_tree_for_cleanup(fw)
+                _unlock_tree_for_cleanup(cfg_dir)
+
+    def test_r0_tm_06_02_01_07_08_09_calc_vectors_ext_ref_and_memory_Fabric(self) -> None:
+        vc_script = REPO_ROOT / "skills" / "claim-verification" / "scripts" / "verify_claims.py"
+        with tempfile.TemporaryDirectory(prefix="hom_v031_gates_") as tmp:
+            tdir = Path(tmp)
+            src = tdir / "manifold_spec.md"
+            src.write_text(
+                "---\nproject: Vortex_Manifold\nentity: Org_Alpha\n---\n"
+                "# Manifold Spec\n"
+                "- `manifold_bore_mm`: 4 mm\n"
+                "- Candidate bore: 2 mm\n"
+                "- Inlet pressure: 6 bar\n"
+                "- Flow velocity: 12 m/s\n"
+                "\n## Open [TBD] & Risks\n"
+                "- Burst margin: `[TBD: burst_pressure_test]`\n",
+                encoding="utf-8",
+            )
+
+            # 1. R0-TM-06: T3 bug `(4 mm) ** 4 = 256 mm` MUST FAIL CLOSED with CALC_DIMENSIONAL_MISMATCH!
+            bad_pow = tdir / "bad_pow.md"
+            bad_pow.write_text("# Draft\n- Conductance: [CALC: (4 mm) ** 4 = 256 mm].\n", encoding="utf-8")
+            p_bad_pow = subprocess.run(
+                [sys.executable, str(vc_script), "--target", str(bad_pow), "--sources", str(src), "--json"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(p_bad_pow.returncode, 0)
+            self.assertIn("CALC_DIMENSIONAL_MISMATCH", p_bad_pow.stdout)
+
+            # 2. R0-TM-06 + R0-TM-02: `(4 mm) ** 2 = 16 mm2`, `(4 mm / 2 mm) ** 4 = 16`, `12 m/s`,
+            #    and study-brief `[EXTERNAL SCIENCE] ... [EXTERNAL-REF: NIST-JT-01]` with `0.25 K/bar * 6 bar = 1.5 K` MUST PASS!
+            good_brief = tdir / "good_study_brief.md"
+            good_brief.write_text(
+                "---\n"
+                "type: study-brief\n"
+                "status: UNPROMOTED_STUDY_BRIEF\n"
+                "project: Vortex_Manifold\n"
+                "entity: Org_Alpha\n"
+                "external_references: ['NIST-JT-01']\n"
+                "---\n"
+                "# Study\n"
+                "- Area check: [CALC: (4 mm) ** 2 = 16 mm2] at 12 m/s (`8k` token safe).\n"
+                "- Hagen-Poiseuille ratio: [CALC: (4 mm / 2 mm) ** 4 = 16].\n"
+                "- [EXTERNAL SCIENCE] Joule-Thomson cooling: [CALC: 0.25 K/bar * 6 bar = 1.5 K] [EXTERNAL-REF: NIST-JT-01].\n",
+                encoding="utf-8",
+            )
+            p_good_sb = subprocess.run(
+                [sys.executable, str(vc_script), "--target", str(good_brief), "--sources", str(src), "--json"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(p_good_sb.returncode, 0, p_good_sb.stdout + p_good_sb.stderr)
+            sb_rep = json.loads(p_good_sb.stdout)
+            self.assertEqual(sb_rep["provenance_warning_count"], 0, sb_rep["provenance_warnings"])
+
+            # Non-study-brief trying to use `[EXTERNAL-REF: NIST-JT-01]` MUST STILL FAIL CLOSED (`AUD-19`)!
+            non_sb = tdir / "README_smuggle.md"
+            non_sb.write_text(
+                "---\nexternal_references: ['NIST-JT-01']\n---\n"
+                "# README\n"
+                "- [EXTERNAL SCIENCE] Cooling: 0.25 K/bar [EXTERNAL-REF: NIST-JT-01].\n",
+                encoding="utf-8",
+            )
+            p_non_sb = subprocess.run(
+                [sys.executable, str(vc_script), "--target", str(non_sb), "--sources", str(src)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(p_non_sb.returncode, 0)
+
+            # Upstream FALSE_TBD_KNOWN_IN_SOURCE on study-brief claiming [TBD: manifold_bore_mm]
+            false_tbd_sb = tdir / "false_tbd_sb.md"
+            false_tbd_sb.write_text(
+                "---\ntype: study-brief\nstatus: UNPROMOTED_STUDY_BRIEF\n---\n"
+                "# Study\n- Bore: `[TBD: manifold_bore_mm]`.\n",
+                encoding="utf-8",
+            )
+            p_ftbd = subprocess.run(
+                [sys.executable, str(vc_script), "--target", str(false_tbd_sb), "--sources", str(src), "--json"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(p_ftbd.returncode, 0)
+            self.assertIn("FALSE_TBD_KNOWN_IN_SOURCE", p_ftbd.stdout)
+
+            # 3. R0-TM-01, R0-TM-07, R0-TM-08, R0-TM-09 on multi-entity vault
+            mem_dir = tdir / "memory"
+            sync_memory.init_memory_root(mem_dir, mode="headless", default_entity="Org_Alpha")
+            r_alpha = tdir / "Vortex_Air"
+            r_beta = tdir / "Helix_Air"
+            r_alpha.mkdir()
+            r_beta.mkdir()
+            (r_alpha / "BOM.md").write_text("# BOM\n- Bore: 4 mm\n", encoding="utf-8")
+            (r_beta / "BOM.md").write_text("# BOM\n- Bore: 6 mm\n", encoding="utf-8")
+            sync_memory.init_project(mem_dir, "Vortex_Air", r_alpha, project_type="hardware", entity="Org_Alpha")
+            sync_memory.init_project(mem_dir, "Helix_Air", r_beta, project_type="hardware", entity="Org_Beta")
+
+            # R0-TM-01: Unique >=5-char leading segment `Vortex` binds to `Vortex_Air`, while trailing `Air` raises AMBIGUOUS_PROJECT_CANDIDATES!
+            v_pack = memory_gateway.get_context_pack(project="Vortex", memory_root=mem_dir, homunculus_root=REPO_ROOT)
+            self.assertEqual(v_pack["project"], "Vortex_Air")
+            with self.assertRaises(memory_gateway.MemoryGatewayError) as amb_proj:
+                memory_gateway.get_context_pack(project="Air", memory_root=mem_dir, homunculus_root=REPO_ROOT)
+            self.assertEqual(amb_proj.exception.code, "AMBIGUOUS_PROJECT_CANDIDATES")
+
+            # R0-TM-01 + R0-TM-09: Multi-entity General query without --entity raises AMBIGUOUS_ENTITY & writes 0 Default_Entity fabric!
+            with self.assertRaises(memory_gateway.MemoryGatewayError) as amb_ent:
+                memory_gateway.get_context_pack(project="general", memory_root=mem_dir, homunculus_root=REPO_ROOT)
+            self.assertEqual(amb_ent.exception.code, "AMBIGUOUS_ENTITY")
+            self.assertFalse((mem_dir / ".cache" / "Default_Entity_context_fabric.json").exists())
+
+            # R0-TM-08: `depth="deep"` context-pack leaves `hit_telemetry.json` untouched (`record_telemetry=False`)
+            ll_r = memory_gateway.record_lesson(
+                "Vortex_Air",
+                symptom="Tube kinked under bend radius.",
+                root_cause="Unverified routing clearance.",
+                guardrail="Check CAD envelope before cutting tube.",
+                files=["BOM.md"],
+                memory_root=mem_dir,
+                homunculus_root=REPO_ROOT,
+            )
+            hit_file = mem_dir / ".cache" / "hit_telemetry.json"
+            before_bytes = hit_file.read_bytes() if hit_file.exists() else None
+            deep_pack = memory_gateway.get_context_pack(
+                project="Vortex_Air",
+                intent="Tube kinked bend radius routing",
+                depth="deep",
+                memory_root=mem_dir,
+                homunculus_root=REPO_ROOT,
+            )
+            self.assertEqual(deep_pack["status"], "PASS")
+            after_bytes = hit_file.read_bytes() if hit_file.exists() else None
+            self.assertEqual(before_bytes, after_bytes)
+            self.assertTrue(any(m["id"] == ll_r["lesson_id"] for m in deep_pack["guardrails"]["matches"]))
+
+            # R0-TM-07: Extensions indexing strips FIRST-PRINCIPLES-THEORY and [EXTERNAL SCIENCE] lines
+            ext_p = mem_dir / "Projects" / "Vortex_Air" / "Extensions"
+            ext_p.mkdir(parents=True, exist_ok=True)
+            (ext_p / "Vortex_Air_Thermo.md").write_text(
+                "---\n"
+                "project: Vortex_Air\n"
+                "entity: Org_Alpha\n"
+                "addon_id: teach-me\n"
+                "authoritative: false\n"
+                "external_references: ['NIST-01']\n"
+                "---\n\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:START -->\n"
+                "Unverified_Theory_Token_Zeta_991 in theory block.\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:END -->\n"
+                "- [EXTERNAL SCIENCE] External_Web_Constant_Omega_772 [EXTERNAL-REF: NIST-01].\n"
+                "- [VERIFIED FACT] Verified_Local_Anchor_Bore_4mm.\n",
+                encoding="utf-8",
+            )
+            fab_rebuilt = sync_memory.load_entity_context_fabric(mem_dir, "Org_Alpha", force_rebuild=True)
+            ext_entry = fab_rebuilt["projects"]["Vortex_Air"]["extensions"][0]
+            self.assertEqual(ext_entry["epistemic_tag"], "EXTERNAL")
+            self.assertNotIn("zeta", ext_entry["bm25_tf"])
+            self.assertNotIn("omega", ext_entry["bm25_tf"])
+            self.assertIn("verifiedlocalanchorbore4mm", ext_entry["bm25_tf"])
+
 if __name__ == "__main__":
     unittest.main()

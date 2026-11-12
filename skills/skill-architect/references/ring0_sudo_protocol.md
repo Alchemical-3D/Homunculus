@@ -43,6 +43,7 @@ All six deep infrastructure operations below are forbidden in User Space and exe
      ```bash
      h-sudo unlock --files <ring0_rel_path1> [<ring0_rel_path2>] --reason "<approved reason>"
      ```
+   - **Remote Web-Only Sessions (`Burn-on-Use Turnkeys` — `R0-TM-04` / `R0-TM-03`)**: Enroll single-use `scrypt`/`pbkdf2_hmac` codes ahead of time from a physical terminal (`homunculus_paths.py --enroll-remote-turnkeys 8 --turnkey-ttl-minutes 45` $\rightarrow$ `0600` `sudo_turnkeys.json`), **strictly before** enabling `--protect-builtin-ring1`. When working remotely under `sudo:`, supply one code via `--remote-turnkey HMK-XXXX-XXXX-XXXX` (burns atomically on first redemption; blocked inside sandboxes).
    - **Clean-Room Default `scoped_lease` Policy**: After user confirmation in the `sudo:` turn, run:
      ```bash
      python3 <HOMUNCULUS_ROOT>/scripts/homunculus_paths.py \

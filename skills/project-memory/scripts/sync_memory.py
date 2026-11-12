@@ -72,19 +72,19 @@ Key Architectural Guarantees:
     - def _evaluate_promotion_signals (#L5273-L5299) | def _parse_lessons_with_line_spans (#L5302-L5417)
     - def _compute_project_scoring_vectors (#L5420-L5515) | def build_memory_index (#L5518-L5841)
     - def check_manual_memory_edits (#L5844-L5950)   | def repair_project_memory (#L5953-L6025)
-    - def query_lesson_by_id (#L6028-L6209)          | def _hydrate_entity_vectors_from_markdown (#L6212-L6356)
-    - def _load_entity_index_with_vectors (#L6359-L6436) | def _infer_fabric_domain_tags (#L6470-L6478)
-    - def _parse_md_table_rows_in_range (#L6481-L6523) | def _parse_h2_sections_with_spans (#L6526-L6563)
-    - def _frontmatter_end_line (#L6566-L6571)       | def _classify_hub_section_key (#L6574-L6588)
-    - def _resolve_context_fabric_cache_paths (#L6591-L6598) | def load_entity_context_fabric (#L6601-L7118)
-    - def _load_lesson_fields_on_demand (#L7121-L7161) | def _select_mmr_candidates (#L7164-L7211)
-    - def recall_project_memory (#L7214-L8080)       | def preflight_script_edit (#L8083-L8184)
-    - def kickstart_project (#L8187-L8315)           | def create_project_template (#L8318-L8358)
-    - def _count_hub_open_tbd_items (#L8361-L8395)   | def _extract_compact_handoff_pulse (#L8398-L8466)
-    - def sync_task_rollups (#L8469-L8596)           | def query_open_tasks (#L8599-L8738)
-    - def query_tbd_ledger (#L8744-L8889)            | def sync_root_project_index (#L8892-L8934)
-    - def _strip_last_synced_line (#L8937-L8939)     | def sync_directory_trees (#L8942-L9167)
-    - def audit_memory (#L9174-L9710)                | def main (#L9713-L10567)
+    - def query_lesson_by_id (#L6028-L6215)          | def _hydrate_entity_vectors_from_markdown (#L6218-L6362)
+    - def _load_entity_index_with_vectors (#L6365-L6442) | def _infer_fabric_domain_tags (#L6476-L6484)
+    - def _parse_md_table_rows_in_range (#L6487-L6529) | def _parse_h2_sections_with_spans (#L6532-L6569)
+    - def _frontmatter_end_line (#L6572-L6577)       | def _classify_hub_section_key (#L6580-L6594)
+    - def _resolve_context_fabric_cache_paths (#L6597-L6604) | def load_entity_context_fabric (#L6607-L7139)
+    - def _load_lesson_fields_on_demand (#L7142-L7182) | def _select_mmr_candidates (#L7185-L7232)
+    - def recall_project_memory (#L7235-L8101)       | def preflight_script_edit (#L8104-L8205)
+    - def kickstart_project (#L8208-L8336)           | def create_project_template (#L8339-L8379)
+    - def _count_hub_open_tbd_items (#L8382-L8416)   | def _extract_compact_handoff_pulse (#L8419-L8487)
+    - def sync_task_rollups (#L8490-L8617)           | def query_open_tasks (#L8620-L8759)
+    - def query_tbd_ledger (#L8765-L8910)            | def sync_root_project_index (#L8913-L8955)
+    - def _strip_last_synced_line (#L8958-L8960)     | def sync_directory_trees (#L8963-L9188)
+    - def audit_memory (#L9195-L9731)                | def main (#L9734-L10588)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -6030,6 +6030,7 @@ def query_lesson_by_id(
     project_name: str,
     lesson_id: str,
     repo_override: Path | None = None,
+    record_telemetry: bool = True,
 ) -> dict[str, Any]:
     """
     On-Demand Full-Context Lesson Reader (`--lesson-id <LL-xxx>` — Issue 3A & Issue 3C):
@@ -6164,20 +6165,25 @@ def query_lesson_by_id(
         slice_lines = src_lines[matched["start_line"] - 1 : matched["end_line"]]
         full_block = "\n".join(slice_lines)
 
-    # Record explicit drill-down in .cache/hit_telemetry.json (Signal 1 of Issue 3C)
+    # Record explicit drill-down in .cache/hit_telemetry.json only when record_telemetry=True (R0-TM-08)
     hit_data = _load_hit_telemetry(memory_root)
-    proj_hits = hit_data.setdefault(matched_proj, {})
-    h_entry = proj_hits.setdefault(
-        matched["id"],
-        {"drilldown_count": 0, "drilldown_dates": [], "regression_near_misses": 0},
-    )
-    h_entry["drilldown_count"] = int(h_entry.get("drilldown_count", 0)) + 1
-    dates_list = list(h_entry.get("drilldown_dates", []))
-    today_s = today_iso()
-    if today_s not in dates_list:
-        dates_list.append(today_s)
-    h_entry["drilldown_dates"] = dates_list
-    _save_hit_telemetry(memory_root, hit_data)
+    existing_h = (hit_data.get(matched_proj) or {}).get(matched['id'])
+    if record_telemetry:
+        proj_hits = hit_data.setdefault(matched_proj, {})
+        h_entry = proj_hits.setdefault(
+            matched["id"],
+            {"drilldown_count": 0, "drilldown_dates": [], "regression_near_misses": 0},
+        )
+        h_entry["drilldown_count"] = int(h_entry.get("drilldown_count", 0)) + 1
+        dates_list = list(h_entry.get("drilldown_dates", []))
+        today_s = today_iso()
+        if today_s not in dates_list:
+            dates_list.append(today_s)
+        h_entry["drilldown_dates"] = dates_list
+        _save_hit_telemetry(memory_root, hit_data)
+    else:
+        h_entry = dict(existing_h) if isinstance(existing_h, dict) else {'drilldown_count': 0, 'drilldown_dates': [], 'regression_near_misses': 0}
+        dates_list = list(h_entry.get('drilldown_dates', []))
 
     promo_signals = _evaluate_promotion_signals(matched["tier"], matched["touched_files"], h_entry)
     promo_banner = ""
@@ -7042,7 +7048,19 @@ def load_entity_context_fabric(
             e_auth = bool(efm.get("authoritative") is True and has_proof)
             if e_auth:
                 verified_ext_sources.append(rel_ef)
-            ebody = "\n".join(elines[efm_end:]).strip()
+            raw_ebody = "\n".join(elines[efm_end:]).strip()
+            ebody_no_theory = re.sub(
+                r"<!--\s*FIRST-PRINCIPLES-THEORY:START\s*-->[\s\S]*?<!--\s*FIRST-PRINCIPLES-THEORY:END\s*-->",
+                " ",
+                raw_ebody,
+                flags=re.IGNORECASE,
+            )
+            ebody = "\n".join(
+                ln_e for ln_e in ebody_no_theory.splitlines()
+                if "[EXTERNAL SCIENCE]" not in ln_e.upper() and "[EXTERNAL-REF:" not in ln_e.upper()
+            ).strip()
+            ext_refs_raw = str(efm.get("external_references", "")).strip()
+            has_ext_refs = bool(ext_refs_raw and ext_refs_raw not in ("[]", "none", "null"))
             clean_eb = _WHITESPACE_RUN_RE.sub(" ", _MD_LINK_UNWRAP_RE.sub(r"\1", ebody)).strip()
             e_title = str(efm.get("title", ef.stem.replace("_", " ")))
             extensions_out.append({
@@ -7052,6 +7070,7 @@ def load_entity_context_fabric(
                 "title": e_title,
                 "compartment": e_comp,
                 "authoritative": e_auth,
+                "epistemic_tag": "EXTERNAL" if has_ext_refs else "LOCAL_VERIFIED",
                 "vrf_receipt": vrf_rec,
                 "telemetry_sha256": tel_sha,
                 "start_line": max(1, efm_end + 1),
@@ -7108,6 +7127,8 @@ def load_entity_context_fabric(
         "projects": projects_fabric,
     }
     _CONTEXT_FABRIC_MEMO[memo_key] = (fabric_digest, fabric_obj)
+    if ent_clean == "Default_Entity" and not ent_hubs and bool(all_proj_entities):
+        return fabric_obj
     serialized_fab = json.dumps(fabric_obj, sort_keys=True, separators=(",", ":")) + "\n"
     for cache_cand in _resolve_context_fabric_cache_paths(memory_root, ent_safe):
         try:

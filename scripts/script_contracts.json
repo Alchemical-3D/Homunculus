@@ -382,13 +382,15 @@
       "owning_module": "teach-me",
       "tier": "TIER1",
       "must_keep_invariants": [
-        "Whole-word smart slugging (--auto-slug), isolated <study_briefs_root>/ storage, and Solid-Line Datasheet Card output",
-        "In-process verify_claims.verify_target_inprocess() verification with actionable [Hint] diagnostics"
+        "Whole-word smart slugging (--auto-slug), isolated <study_briefs_root>/ storage (STAGING_INSIDE_MEMORY_ROOT_BLOCKED), and Solid-Line Datasheet Card output",
+        "In-process verify_claims.verify_target_inprocess() verification, D8-A Anti-Negative-Hallucination gates (NEGATIVE_HALLUCINATION_OMISSION & FALSE_TBD_KNOWN_IN_SOURCE), and [MEMORY GUARDRAIL: <ID>] tagging",
+        "100% MEMORY_SDK_V1 gateway containment (0 direct <memory_root> writes, D7-A Ask-Before-Heuristics resolver, D3-C --ack-external-refs gate, --redact-query, and --attest-subagent allowlist)"
       ],
       "retired_anti_patterns": [
         "Writing study briefs inside active <memory_root>/Projects/ where unverified examples could contaminate project truth"
       ],
       "coupled_functional_1hop": [
+        "scripts/memory_gateway.py",
         "skills/claim-verification/scripts/verify_claims.py"
       ],
       "coupled_data_contracts": [

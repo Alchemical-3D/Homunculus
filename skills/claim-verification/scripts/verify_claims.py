@@ -33,21 +33,22 @@ Exit codes:
   Contract      : `scripts/script_contracts.json` [`verify_claims.py`]
   CLI Flags     : --target, --draft, --sources, --dump-whitelist, --fail-on-tbd, --strict-provenance, --require-anchors, --require-git-clean-sources, --memory-root, --project-dir, --entity, --transcript, --skip-freshness-check, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _installed_homunculus_script_basenames (#L109-L122) | def normalize_counted_noun (#L438-L456)
-    - def canonicalize_unit (#L459-L486)             | def parse_num (#L489-L490)
-    - def strip_non_claim_regions (#L493-L556)       | def normalize_fastener (#L559-L563)
-    - def normalize_designator (#L566-L567)          | def normalize_source_relpath (#L608-L620)
-    - def _blank_preserving_newlines (#L637-L638)    | def quarantine_unverified_source_zones (#L641-L671)
-    - class GitWorktreeCache (#L674-L752)            | def inspect_source_provenance (#L755-L838)
-    - def _is_sibling_derivative_of_target (#L845-L858) | def _is_lessons_learned_source (#L861-L886)
-    - def collect_source_files (#L889-L988)          | def map_qualifier_group (#L991-L996)
-    - class SourceFileInfo (#L999-L1221)             | def _canonicalize_entity_token (#L1263-L1273)
-    - def detect_entities_in_text (#L1276-L1298)     | class SourceIndex (#L1301-L1942)
-    - def _safe_eval_arith_with_dim (#L1945-L2041)   | def verify_calc_marker (#L2044-L2131)
-    - def _candidate_agy_brain_roots (#L2137-L2150)  | def resolve_subagent_transcript_path (#L2153-L2189)
-    - def attest_subagent_transcript (#L2192-L2415)  | def audit_target (#L2438-L3435)
-    - def format_whitelist_summary (#L3438-L3456)    | def verify_target_inprocess (#L3459-L3481)
-    - def verify_multiple_targets_inprocess (#L3484-L3513) | def main (#L3516-L3747)
+    - def _installed_homunculus_script_basenames (#L110-L123) | def normalize_counted_noun (#L445-L463)
+    - def canonicalize_unit (#L466-L496)             | def parse_num (#L499-L500)
+    - def strip_non_claim_regions (#L503-L566)       | def normalize_fastener (#L569-L573)
+    - def normalize_designator (#L576-L577)          | def normalize_source_relpath (#L618-L630)
+    - def _blank_preserving_newlines (#L647-L648)    | def quarantine_unverified_source_zones (#L651-L681)
+    - class GitWorktreeCache (#L684-L762)            | def inspect_source_provenance (#L765-L864)
+    - def _is_sibling_derivative_of_target (#L871-L884) | def _is_lessons_learned_source (#L887-L912)
+    - def collect_source_files (#L915-L1014)         | def map_qualifier_group (#L1017-L1022)
+    - class SourceFileInfo (#L1025-L1247)            | def _canonicalize_entity_token (#L1289-L1299)
+    - def detect_entities_in_text (#L1302-L1324)     | class SourceIndex (#L1327-L1968)
+    - def _dim_name_to_vec (#L2007-L2012)            | def _format_dim_vec (#L2015-L2027)
+    - def _safe_eval_arith_with_dim (#L2030-L2079)   | def verify_calc_marker (#L2082-L2172)
+    - def _candidate_agy_brain_roots (#L2178-L2191)  | def resolve_subagent_transcript_path (#L2194-L2230)
+    - def attest_subagent_transcript (#L2233-L2456)  | def audit_target (#L2479-L3552)
+    - def format_whitelist_summary (#L3555-L3573)    | def verify_target_inprocess (#L3576-L3598)
+    - def verify_multiple_targets_inprocess (#L3601-L3630) | def main (#L3633-L3864)
 === END NAVIGATION MAP ===
 """
 
@@ -161,6 +162,7 @@ UNIT_ALIASES: Dict[str, str] = {
     "in": "in", "inch": "in", "inches": "in",
     "ft": "ft", "foot": "ft", "feet": "ft",
     "yd": "yd", "yard": "yd", "yards": "yd",
+    "mm2": "mm2", "mm²": "mm2", "cm2": "cm2", "cm²": "cm2", "m2": "m2", "m²": "m2", "in2": "in2", "in²": "in2",
     "cm3": "cm3", "cm³": "cm3", "mm3": "mm3", "mm³": "mm3",
     "l": "l", "liter": "l", "liters": "l", "ml": "ml", "milliliter": "ml", "milliliters": "ml",
     "l/min": "l/min", "lpm": "l/min", "cfm": "cfm", "scfm": "scfm",
@@ -178,6 +180,8 @@ UNIT_ALIASES: Dict[str, str] = {
     # Thermal / Angle
     "°c": "degc", "degc": "degc", "celsius": "degc",
     "°f": "degf", "degf": "degf", "fahrenheit": "degf",
+    "k": "k", "kelvin": "k", "kelvins": "k", "degk": "k",
+    "k/bar": "k/bar", "°c/bar": "degc/bar", "degc/bar": "degc/bar",
     "°": "deg", "deg": "deg", "degree": "deg", "degrees": "deg",
     # Electrical / Electronic / RF
     "v": "v", "volt": "v", "volts": "v", "vdc": "v", "vac": "v",
@@ -201,7 +205,7 @@ UNIT_ALIASES: Dict[str, str] = {
     "min": "min", "mins": "min", "minute": "min", "minutes": "min",
     "hr": "hr", "hrs": "hr", "hour": "hr", "hours": "hr",
     "d": "d", "day": "d", "days": "d",
-    "mm/s": "mm/s",
+    "mm/s": "mm/s", "m/s": "m/s",
     "rpm": "rpm",
     "bps": "bps", "kbps": "kbps", "mbps": "mbps", "gbps": "gbps",
     "kb": "kb", "mb": "mb", "gb": "gb",
@@ -215,6 +219,8 @@ UNIT_DIMENSIONS: Dict[str, str] = {
     "mm": "length", "cm": "length", "m": "length", "km": "length",
     "in": "length", "ft": "length", "yd": "length", "mil": "length",
     "um": "length", "nm_len": "length", "px": "length",
+    # Area
+    "mm2": "area", "cm2": "area", "m2": "area", "in2": "area",
     # Volume
     "cm3": "volume", "mm3": "volume", "l": "volume", "ml": "volume",
     # Flow
@@ -229,12 +235,13 @@ UNIT_DIMENSIONS: Dict[str, str] = {
     "pa": "pressure", "kpa": "pressure", "mpa": "pressure", "gpa": "pressure",
     "bar": "pressure", "mbar": "pressure", "psi": "pressure",
     # Thermal / Angle
-    "degc": "temperature", "degf": "temperature", "deg": "angle",
+    "degc": "temperature", "degf": "temperature", "k": "temperature", "deg": "angle",
+    "k/bar": "joule_thomson", "degc/bar": "joule_thomson",
     # Electrical
     "v": "voltage", "mv": "voltage", "kv": "voltage",
     "a": "current", "ma": "current", "ua": "current",
     "w": "power", "mw": "power", "kw": "power", "va": "power",
-    "wh": "energy", "mah": "energy", "ah": "energy",
+    "wh": "energy", "mah": "charge", "ah": "charge",
     "ohm": "resistance", "mohm": "resistance", "kohm": "resistance", "megohm": "resistance",
     "pf": "capacitance", "nf": "capacitance", "uf": "capacitance",
     "uh": "inductance", "mh": "inductance",
@@ -243,7 +250,7 @@ UNIT_DIMENSIONS: Dict[str, str] = {
     # Time / Speed / Ratio
     "s": "time", "ms": "time", "us": "time", "ns": "time",
     "min": "time", "hr": "time", "d": "time",
-    "mm/s": "speed", "rpm": "speed",
+    "mm/s": "speed", "m/s": "speed", "rpm": "speed",
     "bps": "data_rate", "kbps": "data_rate", "mbps": "data_rate", "gbps": "data_rate",
     "kb": "data", "mb": "data", "gb": "data",
     "%": "ratio", "words": "count", "ea": "count", "kt": "count", "bx": "count", "rl": "count", "pk": "count",
@@ -470,6 +477,9 @@ def canonicalize_unit(raw_u: str, sep: str) -> Optional[str]:
     # Block attached uppercase 'D' (e.g., '2D', '3D', 'Alchemical-3D') from matching 'd' (days);
     # Shore D durometer ('60D', '75D') is matched separately by SHORE_RE.
     if not sep and raw_u.strip() == "D":
+        return None
+    # Guard Kelvin ("K") against "8k"/"10k"/"4K" token/resistor shorthand: require spaced uppercase "K" or full "kelvin"/"degk"
+    if raw_u.strip() == "k" or (not sep and raw_u.strip() == "K"):
         return None
     if sep:
         # Spaced number + unit: block "2 in", "1 a", "3 m" lowercase prose collisions
@@ -833,7 +843,23 @@ def inspect_source_provenance(fp: str, text: str, git_cache: Optional[GitWorktre
                                     reasons.append(f"AI_AUTHORED_UNRECEIPTED (referenced source file '{fn}' not found)")
                                     break
         if TBD_MARKER_RE.search(text):
-            reasons.append("CONTAINS_OPEN_TBD")
+            sfi_prov = SourceFileInfo(abs_fp, text, "0000000000")
+            fm_r = sfi_prov.frontmatter_range
+            q_rs = sfi_prov.quarantined_ranges
+            has_active_tbd = False
+            for p_idx, p_ln in enumerate(sfi_prov.lines, start=1):
+                if fm_r and fm_r[0] <= p_idx <= fm_r[1]:
+                    continue
+                if any(qs <= p_idx <= qe for qs, qe, _ in q_rs):
+                    continue
+                for m_ptbd in TBD_MARKER_RE.finditer(p_ln):
+                    if not INERT_META_TBD_RE.match(m_ptbd.group(0).strip()):
+                        has_active_tbd = True
+                        break
+                if has_active_tbd:
+                    break
+            if has_active_tbd:
+                reasons.append("CONTAINS_OPEN_TBD")
 
     return reasons
 
@@ -1942,102 +1968,114 @@ class SourceIndex:
         return in_global, None
 
 
+DimVec = Tuple[int, int, int, int, int, int, int]
+ZERO_DIM_VEC: DimVec = (0, 0, 0, 0, 0, 0, 0)
+_DIM_AXIS_SYMBOLS: Tuple[str, ...] = ("L", "M", "T", "I", "Theta", "B", "Angle")
+
+# Physical exponent vectors (L, M, T, I, Theta, DataBits, Angle) — R0-TM-06
+DIM_NAME_TO_VEC: Dict[str, DimVec] = {
+    "length": (1, 0, 0, 0, 0, 0, 0),
+    "area": (2, 0, 0, 0, 0, 0, 0),
+    "volume": (3, 0, 0, 0, 0, 0, 0),
+    "mass": (0, 1, 0, 0, 0, 0, 0),
+    "time": (0, 0, 1, 0, 0, 0, 0),
+    "current": (0, 0, 0, 1, 0, 0, 0),
+    "temperature": (0, 0, 0, 0, 1, 0, 0),
+    "data": (0, 0, 0, 0, 0, 1, 0),
+    "angle": (0, 0, 0, 0, 0, 0, 1),
+    "speed": (1, 0, -1, 0, 0, 0, 0),
+    "flow": (3, 0, -1, 0, 0, 0, 0),
+    "frequency": (0, 0, -1, 0, 0, 0, 0),
+    "force": (1, 1, -2, 0, 0, 0, 0),
+    "pressure": (-1, 1, -2, 0, 0, 0, 0),
+    "energy": (2, 1, -2, 0, 0, 0, 0),
+    "torque": (2, 1, -2, 0, 0, 0, 0),
+    "power": (2, 1, -3, 0, 0, 0, 0),
+    "voltage": (2, 1, -3, -1, 0, 0, 0),
+    "resistance": (2, 1, -3, -2, 0, 0, 0),
+    "capacitance": (-2, -1, 4, 2, 0, 0, 0),
+    "inductance": (2, 1, -2, -2, 0, 0, 0),
+    "charge": (0, 0, 1, 1, 0, 0, 0),
+    "data_rate": (0, 0, -1, 0, 0, 1, 0),
+    "joule_thomson": (1, -1, 2, 0, 1, 0, 0),
+}
+VEC_TO_PRIMARY_DIM_NAME: Dict[DimVec, str] = {
+    vec: name for name, vec in DIM_NAME_TO_VEC.items() if name != "torque"
+}
+
+
+def _dim_name_to_vec(dim_name: Optional[str]) -> DimVec:
+    if not dim_name or dim_name in ("count", "ratio"):
+        return ZERO_DIM_VEC
+    if dim_name in DIM_NAME_TO_VEC:
+        return DIM_NAME_TO_VEC[dim_name]
+    raise ValueError(f"Unsupported physical dimension in arithmetic: {dim_name}")
+
+
+def _format_dim_vec(vec: DimVec, hint_name: Optional[str] = None) -> Optional[str]:
+    if vec == ZERO_DIM_VEC:
+        return None
+    if hint_name and DIM_NAME_TO_VEC.get(hint_name) == vec:
+        return hint_name
+    if vec in VEC_TO_PRIMARY_DIM_NAME:
+        return VEC_TO_PRIMARY_DIM_NAME[vec]
+    parts = [
+        f"{sym}^{exp}" if exp != 1 else sym
+        for sym, exp in zip(_DIM_AXIS_SYMBOLS, vec)
+        if exp != 0
+    ]
+    return "*".join(parts)
+
+
 def _safe_eval_arith_with_dim(
     node: ast.AST, unit_vars: Dict[str, Tuple[float, Optional[str]]]
-) -> Tuple[float, Optional[str]]:
-    """Safely evaluate arithmetic (+, -, *, /, **) with physical dimension propagation."""
+) -> Tuple[float, DimVec, Optional[str]]:
+    """Safely evaluate arithmetic (+, -, *, /, **) with 7-axis physical exponent vector propagation (R0-TM-06)."""
     if isinstance(node, ast.Expression):
         return _safe_eval_arith_with_dim(node.body, unit_vars)
     if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
-        return float(node.value), None
+        return float(node.value), ZERO_DIM_VEC, None
     if isinstance(node, ast.Name):
         if node.id in unit_vars:
-            return unit_vars[node.id]
+            val, d_name = unit_vars[node.id]
+            norm_name = None if d_name in (None, "count", "ratio") else d_name
+            return val, _dim_name_to_vec(norm_name), norm_name
         raise ValueError(f"Unknown variable: {node.id}")
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-        v, d = _safe_eval_arith_with_dim(node.operand, unit_vars)
-        return (v if isinstance(node.op, ast.UAdd) else -v), d
+        v, vec, lbl = _safe_eval_arith_with_dim(node.operand, unit_vars)
+        return (v if isinstance(node.op, ast.UAdd) else -v), vec, lbl
     if isinstance(node, ast.BinOp):
-        v1, d1 = _safe_eval_arith_with_dim(node.left, unit_vars)
-        v2, d2 = _safe_eval_arith_with_dim(node.right, unit_vars)
-        if d1 == "count":
-            d1 = None
-        if d2 == "count":
-            d2 = None
-        if isinstance(node.op, ast.Add):
-            if d1 is not None and d2 is not None and d1 != d2:
-                raise ValueError(f"Incompatible dimensions in addition: {d1} vs {d2}")
-            return v1 + v2, (d1 or d2)
-        if isinstance(node.op, ast.Sub):
-            if d1 is not None and d2 is not None and d1 != d2:
-                raise ValueError(f"Incompatible dimensions in subtraction: {d1} vs {d2}")
-            return v1 - v2, (d1 or d2)
+        v1, vec1, lbl1 = _safe_eval_arith_with_dim(node.left, unit_vars)
+        v2, vec2, lbl2 = _safe_eval_arith_with_dim(node.right, unit_vars)
+        if isinstance(node.op, (ast.Add, ast.Sub)):
+            if vec1 != ZERO_DIM_VEC and vec2 != ZERO_DIM_VEC:
+                if vec1 != vec2 or (
+                    lbl1 in ("energy", "torque") and lbl2 in ("energy", "torque") and lbl1 != lbl2
+                ):
+                    raise ValueError(
+                        f"Incompatible dimensions in {'addition' if isinstance(node.op, ast.Add) else 'subtraction'}: "
+                        f"{_format_dim_vec(vec1, lbl1)} vs {_format_dim_vec(vec2, lbl2)}"
+                    )
+            out_vec = vec1 if vec1 != ZERO_DIM_VEC else vec2
+            out_lbl = lbl1 or lbl2
+            return (v1 + v2 if isinstance(node.op, ast.Add) else v1 - v2), out_vec, out_lbl
         if isinstance(node.op, ast.Mult):
-            res_v = v1 * v2
-            if d1 is None:
-                return res_v, d2
-            if d2 is None:
-                return res_v, d1
-            if (d1, d2) in (("current", "voltage"), ("voltage", "current")):
-                return res_v, "power"
-            if (d1, d2) in (("current", "resistance"), ("resistance", "current")):
-                return res_v, "voltage"
-            if (d1, d2) in (("force", "length"), ("length", "force")):
-                return res_v, "torque"
-            if (d1, d2) in (("speed", "time"), ("time", "speed")):
-                return res_v, "length"
-            if (d1, d2) in (("flow", "time"), ("time", "flow")):
-                return res_v, "volume"
-            if (d1, d2) in (("power", "time"), ("time", "power")):
-                return res_v, "energy"
-            if (d1, d2) in (("current", "time"), ("time", "current")):
-                return res_v, "energy"
-            if (d1, d2) in (("area", "length"), ("length", "area")):
-                return res_v, "volume"
-            if d1 == "length" and d2 == "length":
-                return res_v, "area"
-            raise ValueError(f"Incompatible dimensions in multiplication: {d1} * {d2}")
+            res_vec: DimVec = tuple(a + b for a, b in zip(vec1, vec2))  # type: ignore[assignment]
+            return v1 * v2, res_vec, _format_dim_vec(res_vec)
         if isinstance(node.op, ast.Div):
-            res_v = v1 / v2
-            if d2 is None:
-                return res_v, d1
-            if d1 == d2:
-                return res_v, None
-            if d1 == "power" and d2 == "voltage":
-                return res_v, "current"
-            if d1 == "power" and d2 == "current":
-                return res_v, "voltage"
-            if d1 == "voltage" and d2 == "current":
-                return res_v, "resistance"
-            if d1 == "voltage" and d2 == "resistance":
-                return res_v, "current"
-            if d1 == "length" and d2 == "time":
-                return res_v, "speed"
-            if d1 == "length" and d2 == "speed":
-                return res_v, "time"
-            if d1 == "volume" and d2 == "time":
-                return res_v, "flow"
-            if d1 == "volume" and d2 == "flow":
-                return res_v, "time"
-            if d1 == "energy" and d2 == "power":
-                return res_v, "time"
-            if d1 == "energy" and d2 == "time":
-                return res_v, "power"
-            if d1 == "torque" and d2 == "length":
-                return res_v, "force"
-            if d1 == "torque" and d2 == "force":
-                return res_v, "length"
-            if d1 == "volume" and d2 == "area":
-                return res_v, "length"
-            if d1 == "volume" and d2 == "length":
-                return res_v, "area"
-            if d1 == "area" and d2 == "length":
-                return res_v, "length"
-            raise ValueError(f"Incompatible dimensions in division: {d1} / {d2}")
+            res_vec = tuple(a - b for a, b in zip(vec1, vec2))  # type: ignore[assignment]
+            return v1 / v2, res_vec, _format_dim_vec(res_vec)
         if isinstance(node.op, ast.Pow):
-            if d2 is not None:
+            if vec2 != ZERO_DIM_VEC:
                 raise ValueError("Exponents must be dimensionless scalars")
-            return v1 ** v2, d1
+            scaled: List[int] = []
+            for comp in vec1:
+                prod = comp * v2
+                if abs(prod - round(prod)) > 1e-6:
+                    raise ValueError(f"Non-integer physical dimension exponent ({comp} * {v2})")
+                scaled.append(int(round(prod)))
+            pow_vec: DimVec = tuple(scaled)  # type: ignore[assignment]
+            return v1 ** v2, pow_vec, _format_dim_vec(pow_vec)
     raise ValueError(f"Unsupported arithmetic node: {type(node).__name__}")
 
 
@@ -2084,7 +2122,7 @@ def verify_calc_marker(
         st, en = m.start(), m.end()
         lhs_bare_scan = lhs_bare_scan[:st] + (" " * (en - st)) + lhs_bare_scan[en:]
 
-    lhs_bare_no_exp = re.sub(r"(?:\*\*|\^)\s*[23]\b", " ", lhs_bare_scan)
+    lhs_bare_no_exp = re.sub(r"(?:\*\*|\^)\s*[234]\b", " ", lhs_bare_scan)
     if require_source_operands:
         for m_bare in re.finditer(r"(?<![A-Za-z0-9_.])[+-]?\d+(?:,\d{3})*(?:\.\d+)?(?![A-Za-z0-9_.])", lhs_bare_no_exp):
             bval = round(parse_num(m_bare.group(0)), 6)
@@ -2115,14 +2153,17 @@ def verify_calc_marker(
 
     try:
         tree = ast.parse(lhs_expr.strip(), mode="eval")
-        calc_val, calc_dim = _safe_eval_arith_with_dim(tree, unit_vars)
+        calc_val, calc_vec, calc_dim = _safe_eval_arith_with_dim(tree, unit_vars)
+        rhs_vec = _dim_name_to_vec(rhs_dim)
     except Exception as exc:
         return False, f"CALC_EVAL_ERROR({exc})", None, None
 
-    if rhs_dim is not None and calc_dim is not None and calc_dim != rhs_dim:
-        return False, f"CALC_DIMENSIONAL_MISMATCH(lhs={calc_dim},rhs={rhs_dim})", None, None
-    if rhs_dim is None and calc_dim is not None:
-        return False, f"CALC_DROPPED_UNIT(expected_dim={calc_dim})", None, None
+    if rhs_dim is not None and calc_vec != ZERO_DIM_VEC and calc_vec != rhs_vec:
+        return False, f"CALC_DIMENSIONAL_MISMATCH(lhs={_format_dim_vec(calc_vec, calc_dim)},rhs={rhs_dim})", None, None
+    if rhs_dim is not None and calc_vec == ZERO_DIM_VEC and rhs_dim not in ("ratio", "count"):
+        return False, f"CALC_DIMENSIONAL_MISMATCH(lhs=dimensionless,rhs={rhs_dim})", None, None
+    if rhs_dim is None and calc_vec != ZERO_DIM_VEC:
+        return False, f"CALC_DROPPED_UNIT(expected_dim={_format_dim_vec(calc_vec, calc_dim)})", None, None
 
     tol = max(0.015, abs(calc_val) * 0.005)
     if abs(calc_val - rhs_val) > tol:
@@ -2512,11 +2553,24 @@ def audit_target(
     # 2. Anchor Hunk Verification pass & Local Claim-to-Anchor Token Binding
     is_study_brief = bool(
         re.search(
-            r"^(?:type:\s*study-brief|status:\s*['\"]?(?:UNPROMOTED_STUDY_BRIEF|PROMOTED_ENGINEERING_BRIEF)['\"]?)\b",
-            target_text[:600],
+            r"^(?:type:\s*['\"]?study-brief\b|status:\s*['\"]?(?:UNPROMOTED_STUDY_BRIEF|PROMOTED_ENGINEERING_BRIEF)\b)",
+            target_text[:800],
             re.IGNORECASE | re.MULTILINE,
         )
     )
+    declared_ext_refs: Set[str] = set()
+    if is_study_brief and target_text.startswith("---"):
+        _fm_ext_m = re.match(r"\A---\s*\n(.*?)\n---", target_text, flags=re.DOTALL)
+        if _fm_ext_m:
+            _fm_blk = _fm_ext_m.group(1)
+            _m_inl = re.search(r"^external_references\s*:\s*\[(.*?)\]", _fm_blk, flags=re.MULTILINE | re.IGNORECASE)
+            if _m_inl:
+                for _rtok in _m_inl.group(1).split(","):
+                    _rc = _rtok.strip().strip("'\"")
+                    if _rc:
+                        declared_ext_refs.add(_rc.upper())
+            for _m_id in re.finditer(r"^\s*-\s*(?:id:\s*)?['\"]?([A-Za-z0-9._-]+)['\"]?", _fm_blk, flags=re.MULTILINE):
+                declared_ext_refs.add(_m_id.group(1).upper())
     anchor_hunk_entities: Dict[int, Set[str]] = {}
     anchor_re = re.compile(
         r"(?:(?:Source:\s*`?|[\(\[]`?)(?P<path>[A-Za-z0-9_./-]+(?:\.[A-Za-z0-9]+)?)(?:#L|:)(?P<start>\d+)(?:[-–—](?:L)?(?P<end>\d+))?`?[\)\]]?)"
@@ -2797,6 +2851,7 @@ def audit_target(
         if not ln.strip():
             continue
 
+        line_has_valid_ext_science = False
         if is_study_brief:
             if re.search(r"<!--\s*FIRST-PRINCIPLES-THEORY:START\s*-->", ln, re.IGNORECASE):
                 in_theory_zone = True
@@ -2804,6 +2859,23 @@ def audit_target(
             if re.search(r"<!--\s*FIRST-PRINCIPLES-THEORY:END\s*-->", ln, re.IGNORECASE):
                 in_theory_zone = False
                 continue
+            ext_ref_hits = [m_er.group(1).strip() for m_er in re.finditer(r"\[EXTERNAL-REF:\s*([A-Za-z0-9._-]+)\s*\]", ln, re.IGNORECASE)]
+            if ext_ref_hits and not in_theory_zone:
+                undeclared = [r_id for r_id in ext_ref_hits if r_id.upper() not in declared_ext_refs]
+                for bad_id in undeclared:
+                    unbacked.append({
+                        "line": line_no,
+                        "type": "UNDECLARED_EXTERNAL_REF_ID",
+                        "claim": f"[EXTERNAL-REF: {bad_id}] is not declared in YAML frontmatter `external_references`",
+                    })
+                if not undeclared and re.search(r"\[EXTERNAL\s+SCIENCE\]", ln, re.IGNORECASE):
+                    line_has_valid_ext_science = True
+            ln = re.sub(
+                r"`?\[(?:EXTERNAL-REF:\s*[A-Za-z0-9._-]+|EXTERNAL\s+SCIENCE|MEMORY\s+GUARDRAIL:\s*[A-Za-z0-9._-]+)\]`?",
+                " ",
+                ln,
+                flags=re.IGNORECASE,
+            )
 
         # Polarity / Safety Inversion Check (fast substring pre-filter + lazy negation check)
         ln_low = ln.lower()
@@ -2857,7 +2929,7 @@ def audit_target(
             ):
                 continue
             ok, tag, d_pair, d_num = verify_calc_marker(
-                raw_calc, idx, require_source_operands=not in_theory_zone
+                raw_calc, idx, require_source_operands=not (in_theory_zone or line_has_valid_ext_science)
             )
             if ok and not in_theory_zone:
                 if d_pair is not None:
@@ -2873,7 +2945,7 @@ def audit_target(
                     chars[i] = " "
             ln = "".join(chars)
 
-        if in_theory_zone:
+        if in_theory_zone or line_has_valid_ext_science:
             continue
 
         # 1. Backticked Identifiers (`*.stl`, `*.cfg`, `PF7`, `D33:I34`, etc.)
@@ -3381,9 +3453,54 @@ def audit_target(
                     }
                 )
 
+    if is_study_brief and tbd_offenders:
+        for t_off in tbd_offenders:
+            t_raw = str(t_off.get("marker", ""))
+            if re.search(r"\bCONFLICT\b", t_raw, re.IGNORECASE) or INERT_META_TBD_RE.match(t_raw.strip()):
+                continue
+            m_inner = re.match(r"^\[(?:TBD|TODO|UNVERIFIED):\s*(.+)\]$", t_raw.strip(), re.IGNORECASE)
+            if not m_inner:
+                continue
+            cand_idents = [tok.lower() for tok in re.findall(r"[A-Za-z][A-Za-z0-9_]{3,}", m_inner.group(1)) if "_" in tok]
+            if not cand_idents:
+                continue
+            matched_src_spec = ""
+            seen_s_abs: Set[str] = set()
+            for s_info in idx.file_infos.values():
+                if s_info.abs_fp in seen_s_abs:
+                    continue
+                seen_s_abs.add(s_info.abs_fp)
+                q_ranges = s_info.quarantined_ranges
+                fm_rng = s_info.frontmatter_range
+                for s_lno, s_line in enumerate(s_info.lines, start=1):
+                    if fm_rng and fm_rng[0] <= s_lno <= fm_rng[1]:
+                        continue
+                    if any(qs <= s_lno <= qe for qs, qe, _ in q_ranges):
+                        continue
+                    s_low = s_line.lower()
+                    if any(cid in s_low for cid in cand_idents) and (
+                        SINGLE_NUM_UNIT_RE.search(s_line) or METRIC_FASTENER_RE.search(s_line)
+                    ):
+                        matched_src_spec = f"{os.path.basename(s_info.fp)}#L{s_lno}"
+                        break
+                if matched_src_spec:
+                    break
+            if matched_src_spec:
+                unbacked.append({
+                    "line": int(t_off["line"]),
+                    "type": "FALSE_TBD_KNOWN_IN_SOURCE",
+                    "claim": f"{t_raw} falsely abstains on parameter already recorded in `{matched_src_spec}`",
+                })
+
+    seen_warn_lines: Set[int] = set()
     filtered_unbacked: List[Dict[str, object]] = []
     for ub in unbacked:
         utype = str(ub.get("type", ""))
+        if utype == "WARNING_CONTEXT_CITATION":
+            w_ln = int(ub.get("line", 0))
+            if w_ln in seen_warn_lines:
+                continue
+            seen_warn_lines.add(w_ln)
         uclaim = str(ub.get("claim", "")).strip("`'\" ")
         if utype == "LITERAL_ID" and uclaim.lower() in idx.lesson_ids:
             supported.append(ub)

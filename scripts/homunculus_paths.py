@@ -12,34 +12,37 @@ in both Zero-Install "Drop-In & Point" mode and Optional Installer mode.
   Callers       : All 12 core/skill Python scripts, `install.sh`, `install.ps1`, `post-worktree-sync.sh`, `test_foundation.py`, `test_project_memory.py`, `test_adapters.py`
   Callees       : Stdlib only; lazy-loads `sync_memory.py` inside `ensure_directory_fresh()`
   Contract      : `scripts/script_contracts.json` [`homunculus_paths.py`]
-  CLI Flags     : --workspace, --homunculus-root, --memory-root, --init-config, --memory-mode, --memory-dir, --simulate-os, --check, --ensure-fresh, --map, --sync-maps, --lock-core, --unlock-core, --verify-seal, --sudo-unlock, --files, --reason, --sudo-seal, --sudo-revoke, --unlock-scope, --lock-scope, --set-sudo-policy, --enforced-roots, --quiet, --json
+  CLI Flags     : --workspace, --homunculus-root, --memory-root, --init-config, --memory-mode, --memory-dir, --simulate-os, --check, --ensure-fresh, --map, --sync-maps, --lock-core, --unlock-core, --verify-seal, --sudo-unlock, --files, --reason, --sudo-seal, --sudo-revoke, --unlock-scope, --lock-scope, --set-sudo-policy, --enforced-roots, --protect-builtin-ring1, --enroll-remote-turnkeys, --turnkey-ttl-minutes, --remote-turnkey, --quiet, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def parse_frontmatter_full (#L135-L186)        | def parse_frontmatter (#L189-L192)
-    - def strip_yaml_frontmatter (#L195-L198)        | def norm_slash_path (#L201-L228)
-    - def enforce_anti_snoop_gate (#L231-L285)       | def decode_file_text (#L288-L309)
-    - def detect_os_tier (#L312-L345)                | def resolve_homunculus_root (#L348-L375)
-    - def _find_git_root (#L378-L383)                | def resolve_workspace_config (#L386-L506)
-    - def probe_runtime_capabilities (#L509-L537)    | def write_workspace_config (#L540-L578)
-    - def _probe_writable_cache_dir (#L600-L611)     | def _resolve_tree_stamp_cache_dir (#L617-L637)
-    - def _resolve_memory_root_fast (#L640-L667)     | def _read_git_head_signature (#L670-L704)
-    - def read_git_head_sha (#L707-L725)             | def _clone_ast_info (#L738-L758)
-    - def _load_ast_disk_cache (#L761-L782)          | def _save_ast_disk_cache_entry (#L785-L803)
-    - def inspect_python_ast_and_map (#L806-L945)    | def _format_symbol_index_lines (#L948-L960)
-    - def load_script_contract (#L963-L977)          | def record_preflight_receipt (#L980-L1055)
-    - def sync_script_navigation_map (#L1058-L1115)  | def _compute_structural_stamp (#L1118-L1179)
-    - def _load_sync_memory_module (#L1182-L1195)    | def ensure_directory_fresh (#L1198-L1284)
-    - class KernelPrivilegeError (#L1287-L1293)      | def _is_ignored_ring_artifact (#L1296-L1301)
-    - def classify_ring_path (#L1304-L1329)          | def iter_ring_files (#L1332-L1375)
-    - def _set_file_lock_mode (#L1378-L1381)         | def _hash_ring0_file_linearizable (#L1384-L1406)
-    - def _compute_kernel_seal_digest (#L1409-L1411) | def _read_sudo_lease (#L1414-L1422)
-    - def _cleanup_empty_fw_cache_dir (#L1425-L1432) | def resolve_sudo_policy (#L1435-L1516)
-    - def _require_interactive_tty_if_needed (#L1519-L1626) | def _scandir_ring0_entries (#L1629-L1658)
-    - def verify_kernel_seal (#L1661-L1798)          | def enforce_kernel_seal (#L1801-L1818)
-    - def _detect_ring12_splash_hazards (#L1821-L1857) | def sudo_unlock_files (#L1860-L1956)
-    - def sudo_seal_kernel (#L1959-L2021)            | def sudo_revoke_lease (#L2024-L2043)
-    - def _resolve_user_scope_dir (#L2046-L2079)     | def set_scope_lock_state (#L2082-L2107)
-    - def set_workstation_sudo_policy (#L2110-L2154) | def set_core_lock_state (#L2157-L2182)
-    - def main (#L2185-L2536)
+    - def parse_frontmatter_full (#L147-L198)        | def parse_frontmatter (#L201-L204)
+    - def strip_yaml_frontmatter (#L207-L210)        | def norm_slash_path (#L213-L240)
+    - def enforce_anti_snoop_gate (#L243-L297)       | def decode_file_text (#L300-L321)
+    - def detect_os_tier (#L324-L357)                | def resolve_homunculus_root (#L360-L387)
+    - def _find_git_root (#L390-L395)                | def resolve_workspace_config (#L398-L518)
+    - def probe_runtime_capabilities (#L521-L549)    | def write_workspace_config (#L552-L590)
+    - def _probe_writable_cache_dir (#L612-L623)     | def _resolve_tree_stamp_cache_dir (#L629-L649)
+    - def _resolve_memory_root_fast (#L652-L679)     | def _read_git_head_signature (#L682-L716)
+    - def read_git_head_sha (#L719-L737)             | def _clone_ast_info (#L750-L770)
+    - def _load_ast_disk_cache (#L773-L794)          | def _save_ast_disk_cache_entry (#L797-L815)
+    - def inspect_python_ast_and_map (#L818-L957)    | def _format_symbol_index_lines (#L960-L972)
+    - def load_script_contract (#L975-L989)          | def record_preflight_receipt (#L992-L1067)
+    - def sync_script_navigation_map (#L1070-L1127)  | def _compute_structural_stamp (#L1130-L1191)
+    - def _load_sync_memory_module (#L1194-L1207)    | def ensure_directory_fresh (#L1210-L1296)
+    - class KernelPrivilegeError (#L1299-L1305)      | def _is_ignored_ring_artifact (#L1308-L1313)
+    - def classify_ring_path (#L1316-L1341)          | def iter_ring_files (#L1344-L1387)
+    - def _set_file_lock_mode (#L1390-L1393)         | def _hash_ring0_file_linearizable (#L1396-L1418)
+    - def _compute_kernel_seal_digest (#L1421-L1423) | def _is_iso_expired (#L1426-L1436)
+    - def _read_sudo_lease (#L1439-L1451)            | def _read_ring1_leased_scopes (#L1454-L1465)
+    - def _cleanup_empty_fw_cache_dir (#L1468-L1475) | def resolve_sudo_policy (#L1478-L1563)
+    - def _derive_turnkey_digest (#L1566-L1583)      | def _resolve_turnkey_store_path (#L1586-L1594)
+    - def enroll_remote_turnkeys (#L1597-L1669)      | def _consume_remote_turnkey (#L1672-L1739)
+    - def _require_interactive_tty_if_needed (#L1742-L1853) | def _scandir_ring0_entries (#L1856-L1885)
+    - def verify_kernel_seal (#L1888-L2053)          | def enforce_kernel_seal (#L2056-L2073)
+    - def _detect_ring12_splash_hazards (#L2076-L2112) | def sudo_unlock_files (#L2115-L2219)
+    - def sudo_seal_kernel (#L2222-L2302)            | def sudo_revoke_lease (#L2305-L2324)
+    - def _resolve_user_scope_dir (#L2327-L2360)     | def set_scope_lock_state (#L2363-L2426)
+    - def set_workstation_sudo_policy (#L2429-L2476) | def set_core_lock_state (#L2479-L2504)
+    - def main (#L2507-L2899)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -86,9 +89,18 @@ RING0_SKILLS: frozenset[str] = frozenset(
         "subagent-orchestrator",
     }
 )
+BUILTIN_RING1_SKILLS: frozenset[str] = frozenset(
+    {
+        "teach-me",
+        "doc-and-card-studio",
+        "visual-studio",
+    }
+)
 RING2_TOP_DIRS: tuple[str, ...] = ("addons", "templates/community_sdk", "templates/diagrams")
 KERNEL_SEAL_REL = "scripts/kernel_seal.json"
 SUDO_LEASE_REL = ".cache/sudo_lease.json"
+RING1_LEASE_REL = ".cache/ring1_lease.json"
+SUDO_TURNKEYS_FILENAME = "sudo_turnkeys.json"
 VALID_SUDO_POLICIES: tuple[str, ...] = ("scoped_lease", "tty_turnkey")
 _KERNEL_FILE_HASH_MEMO: dict[str, tuple[tuple[int, int, int, int, int], str]] = {}
 _KERNEL_SEAL_JSON_MEMO: dict[str, tuple[tuple[int, int, int, int, int], dict[str, Any]]] = {}
@@ -385,10 +397,10 @@ def _find_git_root(start_dir: Path) -> Path | None:
 
 def resolve_workspace_config(
     workspace_dir: str | Path | None = None,
-    homunculus_root: Path | None = None,
+    homunculus_root: str | Path | None = None,
 ) -> dict[str, Any]:
     """Resolve active workspace root, memory mode (headless vs obsidian), and paths."""
-    fw_root = homunculus_root or resolve_homunculus_root()
+    fw_root = Path(homunculus_root).expanduser().resolve() if homunculus_root else resolve_homunculus_root()
     start = Path(workspace_dir).expanduser().resolve() if workspace_dir else Path.cwd().resolve()
 
     found_configs: list[Path] = []
@@ -1411,15 +1423,46 @@ def _compute_kernel_seal_digest(entries: dict[str, dict[str, Any]]) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
+def _is_iso_expired(expires_at: str) -> bool:
+    raw = (expires_at or '').strip()
+    if not raw:
+        return False
+    try:
+        exp_dt = datetime.fromisoformat(raw.replace('Z', '+00:00'))
+        if exp_dt.tzinfo is None:
+            exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+        return datetime.now(timezone.utc) >= exp_dt
+    except ValueError:
+        return True
+
+
 def _read_sudo_lease(fw_root: Path) -> dict[str, Any] | None:
     lease_path = fw_root / SUDO_LEASE_REL
     if not lease_path.is_file():
         return None
     try:
         payload = json.loads(lease_path.read_text(encoding="utf-8"))
-        return payload if isinstance(payload, dict) else None
+        if not isinstance(payload, dict):
+            return None
+        if _is_iso_expired(str(payload.get('expires_at', ''))):
+            return None
+        return payload
     except (OSError, json.JSONDecodeError):
         return None
+
+
+def _read_ring1_leased_scopes(fw_root: Path) -> set[str]:
+    r1_path = fw_root / RING1_LEASE_REL
+    if not r1_path.is_file():
+        return set()
+    try:
+        payload = json.loads(r1_path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or _is_iso_expired(str(payload.get('expires_at', ''))):
+            return set()
+        scopes = payload.get('leased_scopes', [])
+        return {str(s).strip().replace('\\', '/') for s in scopes if str(s).strip()}
+    except (OSError, json.JSONDecodeError):
+        return set()
 
 
 def _cleanup_empty_fw_cache_dir(fw_root: Path) -> None:
@@ -1473,6 +1516,7 @@ def resolve_sudo_policy(homunculus_root: str | Path | None = None) -> dict[str, 
                             "policy": pol,
                             "source": str(uid_pol_file),
                             "uid_enforced": True,
+                            "protect_builtin_ring1": bool(data.get("protect_builtin_ring1", False)),
                         }
         except (KeyError, OSError, json.JSONDecodeError):
             pass
@@ -1483,6 +1527,7 @@ def resolve_sudo_policy(homunculus_root: str | Path | None = None) -> dict[str, 
     pol_path = cfg_dir / "sudo_policy.json"
     policy = "scoped_lease"
     source = "cleanroom_default"
+    protect_r1 = False
     if pol_path.is_file():
         try:
             data2 = json.loads(pol_path.read_text(encoding="utf-8"))
@@ -1501,6 +1546,7 @@ def resolve_sudo_policy(homunculus_root: str | Path | None = None) -> dict[str, 
                 if applies2:
                     policy = p2
                     source = str(pol_path)
+                    protect_r1 = bool(data2.get("protect_builtin_ring1", False))
         except (OSError, json.JSONDecodeError):
             pass
 
@@ -1513,6 +1559,183 @@ def resolve_sudo_policy(homunculus_root: str | Path | None = None) -> dict[str, 
         "policy": policy,
         "source": source,
         "uid_enforced": False,
+        "protect_builtin_ring1": protect_r1,
+    }
+
+
+def _derive_turnkey_digest(raw_code: str, salt_hex: str, kdf_alg: str = "auto") -> tuple[str, str]:
+    """Derive a 32-byte turnkey digest via stdlib `scrypt` with `pbkdf2_hmac` OpenSSL-build fallback (R0-TM-04)."""
+    norm = re.sub(r"[\s-]+", "", (raw_code or "").strip().upper())
+    if not norm:
+        raise KernelPrivilegeError("REMOTE_TURNKEY_INVALID_OR_SPENT", "Empty remote turnkey code.")
+    salt_b = bytes.fromhex(salt_hex)
+    code_b = norm.encode("utf-8")
+    force_pbkdf2 = os.environ.get("HOMUNCULUS_FORCE_PBKDF2_TURNKEY", "").strip() == "1"
+    use_scrypt = (
+        hasattr(hashlib, "scrypt")
+        and not force_pbkdf2
+        and kdf_alg in ("auto", "scrypt_n16384_r8_p1")
+    )
+    if use_scrypt:
+        dk = hashlib.scrypt(code_b, salt=salt_b, n=16384, r=8, p=1, dklen=32)
+        return dk.hex(), "scrypt_n16384_r8_p1"
+    dk_fb = hashlib.pbkdf2_hmac("sha256", code_b, salt_b, 600_000, dklen=32)
+    return dk_fb.hex(), "pbkdf2_sha256_600000"
+
+
+def _resolve_turnkey_store_path(policy_info: dict[str, Any], config_dir: str | Path | None = None) -> Path:
+    if config_dir is not None:
+        return Path(config_dir).expanduser().resolve() / SUDO_TURNKEYS_FILENAME
+    if policy_info.get("uid_enforced") and pwd is not None and hasattr(os, "getuid"):
+        real_home = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
+        return real_home / ".config" / "homunculus" / SUDO_TURNKEYS_FILENAME
+    cfg_override = os.environ.get("HOMUNCULUS_SUDO_CONFIG_DIR", "").strip()
+    base = Path(cfg_override).expanduser().resolve() if cfg_override else (Path.home() / ".config" / "homunculus")
+    return base / SUDO_TURNKEYS_FILENAME
+
+
+def enroll_remote_turnkeys(
+    *,
+    count: int = 8,
+    ttl_minutes: int = 45,
+    homunculus_root: str | Path | None = None,
+    config_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Enroll single-use CSPRNG remote turnkey codes (`0600` hash-only store; requires physical TTY under `tty_turnkey`)."""
+    if count < 1 or count > 32:
+        raise KernelPrivilegeError("INVALID_TURNKEY_COUNT", "`--enroll-remote-turnkeys` count must be between 1 and 32.")
+    if ttl_minutes < 1 or ttl_minutes > 720:
+        raise KernelPrivilegeError("INVALID_TURNKEY_TTL", "`--turnkey-ttl-minutes` must be between 1 and 720.")
+    fw_root = resolve_homunculus_root(homunculus_root) if homunculus_root else Path(__file__).resolve().parent.parent
+    pol_info = resolve_sudo_policy(fw_root)
+    if pol_info.get("policy") == "tty_turnkey":
+        _require_interactive_tty_if_needed(fw_root, pol_info, "--enroll-remote-turnkeys")
+
+    store_path = _resolve_turnkey_store_path(pol_info, config_dir=config_dir)
+    store_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        store_path.parent.chmod(0o700)
+    except OSError:
+        pass
+
+    plaintext_codes: list[str] = []
+    entries: list[dict[str, Any]] = []
+    for idx in range(1, count + 1):
+        raw_hex = secrets.token_hex(6).upper()
+        formatted = f"HMK-{raw_hex[0:4]}-{raw_hex[4:8]}-{raw_hex[8:12]}"
+        salt_hex = secrets.token_hex(16)
+        digest_hex, kdf_used = _derive_turnkey_digest(formatted, salt_hex, kdf_alg="auto")
+        plaintext_codes.append(formatted)
+        entries.append(
+            {
+                "id": f"TK-{idx:02d}",
+                "kdf": kdf_used,
+                "salt_hex": salt_hex,
+                "digest_hex": digest_hex,
+                "used": False,
+                "used_at": None,
+                "consumed_by": None,
+            }
+        )
+
+    payload = {
+        "schema_version": "1.0",
+        "enrolled_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "ttl_minutes": int(ttl_minutes),
+        "entries": entries,
+    }
+    tmp_p = store_path.with_suffix(".json.tmp")
+    if store_path.exists():
+        try:
+            store_path.chmod(0o600)
+        except OSError:
+            pass
+    fd = os.open(str(tmp_p), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(payload, indent=2) + "\n")
+    os.replace(str(tmp_p), str(store_path))
+    try:
+        store_path.chmod(0o600)
+    except OSError:
+        pass
+
+    return {
+        "status": "TURNKEYS_ENROLLED",
+        "store_file": str(store_path),
+        "enrolled_count": count,
+        "ttl_minutes": int(ttl_minutes),
+        "kdf": entries[0]["kdf"],
+        "plaintext_codes": plaintext_codes,
+    }
+
+
+def _consume_remote_turnkey(
+    raw_code: str,
+    fw_root: Path,
+    action_label: str,
+    policy_info: dict[str, Any],
+    config_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Validate and atomically burn a single-use remote turnkey code (`0` replay permitted)."""
+    if (
+        os.environ.get("HOMUNCULUS_SANDBOX_ACTIVE", "").strip() == "1"
+        or os.environ.get("HOMUNCULUS_FORCE_NONTTY", "").strip() == "1"
+    ):
+        raise KernelPrivilegeError(
+            "SANDBOX_TURNKEY_BLOCKED",
+            f"`{action_label}` remote turnkey redemption is strictly forbidden inside active sandboxes or forced-nonTTY cages.",
+        )
+    store_path = _resolve_turnkey_store_path(policy_info, config_dir=config_dir)
+    if not store_path.is_file():
+        raise KernelPrivilegeError(
+            "REMOTE_TURNKEY_NOT_ENROLLED",
+            f"No remote turnkey store found at `{store_path}`. Enroll codes from a physical terminal first (`--enroll-remote-turnkeys`).",
+        )
+    try:
+        store_obj = json.loads(store_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise KernelPrivilegeError("REMOTE_TURNKEY_STORE_CORRUPT", f"Could not parse `{store_path}`: {exc}") from exc
+
+    entries = store_obj.get("entries", [])
+    ttl_min = int(store_obj.get("ttl_minutes", 45) or 45)
+    matched_entry: dict[str, Any] | None = None
+    for entry in entries:
+        if not isinstance(entry, dict) or bool(entry.get("used", True)):
+            continue
+        salt_hex = str(entry.get("salt_hex", ""))
+        exp_dig = str(entry.get("digest_hex", ""))
+        kdf_name = str(entry.get("kdf", "auto"))
+        if not salt_hex or not exp_dig:
+            continue
+        cand_dig, _ = _derive_turnkey_digest(raw_code, salt_hex, kdf_alg=kdf_name)
+        if secrets.compare_digest(cand_dig, exp_dig):
+            matched_entry = entry
+            break
+
+    if matched_entry is None:
+        raise KernelPrivilegeError(
+            "REMOTE_TURNKEY_INVALID_OR_SPENT",
+            f"`{action_label}` rejected: invalid or already-burned `--remote-turnkey` code on `{fw_root.resolve()}`.",
+        )
+
+    matched_entry["used"] = True
+    matched_entry["used_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    matched_entry["consumed_by"] = action_label
+
+    tmp_p = store_path.with_suffix(".json.tmp")
+    fd = os.open(str(tmp_p), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(store_obj, indent=2) + "\n")
+    os.replace(str(tmp_p), str(store_path))
+    try:
+        store_path.chmod(0o600)
+    except OSError:
+        pass
+
+    return {
+        "turnkey_id": str(matched_entry.get("id", "")),
+        "ttl_minutes": ttl_min,
+        "kdf": str(matched_entry.get("kdf", "")),
     }
 
 
@@ -1520,9 +1743,13 @@ def _require_interactive_tty_if_needed(
     fw_root: Path,
     policy_info: dict[str, Any],
     action_label: str,
-) -> None:
+    *,
+    remote_turnkey: str = "",
+) -> dict[str, Any] | None:
     if policy_info.get("policy") != "tty_turnkey":
-        return
+        return None
+    if remote_turnkey.strip() and action_label in ("--sudo-unlock", "--sudo-seal", "--unlock-scope"):
+        return _consume_remote_turnkey(remote_turnkey, fw_root, action_label, policy_info)
     if (
         os.environ.get("HOMUNCULUS_FORCE_NONTTY", "").strip() == "1"
         or os.environ.get("HOMUNCULUS_SANDBOX_ACTIVE", "").strip() == "1"
@@ -1702,8 +1929,14 @@ def verify_kernel_seal(homunculus_root: str | Path | None = None) -> dict[str, A
     seal_recent = abs(now_ns - seal_st.st_mtime_ns) < 50_000_000 or abs(now_ns - seal_st.st_ctime_ns) < 50_000_000
     cached_seal = None if seal_recent else _KERNEL_SEAL_JSON_MEMO.get(seal_full)
 
+    ring1_builtin_entries: dict[str, Any] = {}
     if cached_seal is not None and cached_seal[0] == seal_sig:
         entries = cached_seal[1]
+        try:
+            with open(seal_full, "r", encoding="utf-8") as _rfh:
+                ring1_builtin_entries = dict(json.load(_rfh).get("ring1_builtin_entries") or {})
+        except Exception:
+            ring1_builtin_entries = {}
     else:
         try:
             with open(seal_full, "r", encoding="utf-8") as sfh:
@@ -1718,6 +1951,7 @@ def verify_kernel_seal(homunculus_root: str | Path | None = None) -> dict[str, A
                 "violations": [f"{KERNEL_SEAL_REL}: unreadable or corrupt JSON ({exc})"],
             }
         entries = seal_obj.get("entries")
+        ring1_builtin_entries = dict(seal_obj.get("ring1_builtin_entries") or {})
         expected_seal_digest = str(seal_obj.get("seal_digest", "")).strip()
         if not isinstance(entries, dict) or not entries or not expected_seal_digest:
             return {
@@ -1778,6 +2012,27 @@ def verify_kernel_seal(homunculus_root: str | Path | None = None) -> dict[str, A
     for rel_p in entries:
         if rel_p not in seen_rels and rel_p not in leased_set:
             violations.append(f"{rel_p}: sealed Ring-0 file missing from disk")
+
+    if ring1_builtin_entries and resolve_sudo_policy(fw_root).get('protect_builtin_ring1'):
+        leased_r1_scopes = _read_ring1_leased_scopes(fw_root)
+        for r1_rel, r1_meta in ring1_builtin_entries.items():
+            if any(r1_rel == sc or r1_rel.startswith(sc + '/') for sc in leased_r1_scopes):
+                continue
+            r1_full = os.path.join(fw_str, *r1_rel.split('/'))
+            try:
+                r1_st = os.stat(r1_full)
+            except OSError:
+                violations.append(f'{r1_rel}: protected built-in Ring-1 file missing from disk')
+                continue
+            if is_posix and (r1_st.st_mode & 0o222) != 0:
+                violations.append(f'{r1_rel}: unauthorized chmod write bit on protected built-in Ring-1 file')
+                continue
+            if r1_st.st_size != int(r1_meta.get('size', -1)):
+                violations.append(f'{r1_rel}: byte-size drift on protected built-in Ring-1 file')
+                continue
+            r1_sha = _hash_ring0_file_linearizable(Path(r1_full), r1_st)
+            if r1_sha != str(r1_meta.get('sha256', '')):
+                violations.append(f'{r1_rel}: SHA-256 content tamper on protected built-in Ring-1 file')
 
     if violations:
         return {
@@ -1861,11 +2116,13 @@ def sudo_unlock_files(
     homunculus_root: str | Path,
     files: list[str],
     reason: str,
+    *,
+    remote_turnkey: str = '',
 ) -> dict[str, Any]:
     """Grant a scoped, auditable Ring-0 write lease (`.cache/sudo_lease.json`) for explicit files."""
     fw_root = resolve_homunculus_root(homunculus_root)
     pol_info = resolve_sudo_policy(fw_root)
-    _require_interactive_tty_if_needed(fw_root, pol_info, "--sudo-unlock")
+    tk_meta = _require_interactive_tty_if_needed(fw_root, pol_info, "--sudo-unlock", remote_turnkey=remote_turnkey)
 
     clean_reason = (reason or "").strip()
     if len(clean_reason) < 6:
@@ -1928,13 +2185,19 @@ def sudo_unlock_files(
 
     existing_lease = _read_sudo_lease(fw_root) or {}
     merged_files = sorted(set(existing_lease.get("leased_files", [])) | set(normalized_targets))
-    lease_payload = {
+    from datetime import timedelta as _td
+    now_utc = datetime.now(timezone.utc)
+    lease_payload: dict[str, Any] = {
         "schema_version": "1.0",
-        "granted_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "granted_at": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "policy": pol_info["policy"],
         "reason": clean_reason,
         "leased_files": merged_files,
     }
+    if tk_meta is not None:
+        exp_utc = now_utc + _td(minutes=int(tk_meta.get("ttl_minutes", 45)))
+        lease_payload["expires_at"] = exp_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+        lease_payload["authorized_via_turnkey"] = tk_meta.get("turnkey_id", "")
     lease_path = fw_root / SUDO_LEASE_REL
     lease_path.parent.mkdir(parents=True, exist_ok=True)
     lease_path.write_text(json.dumps(lease_payload, indent=2) + "\n", encoding="utf-8")
@@ -1956,14 +2219,19 @@ def sudo_unlock_files(
     }
 
 
-def sudo_seal_kernel(homunculus_root: str | Path, reason: str) -> dict[str, Any]:
+def sudo_seal_kernel(
+    homunculus_root: str | Path,
+    reason: str,
+    *,
+    remote_turnkey: str = '',
+) -> dict[str, Any]:
     """
     Re-lock all Ring-0 & Ring-1 files (`0444`/`0555`), compute `scripts/kernel_seal.json` (`0444`),
     and close any active `.cache/sudo_lease.json`.
     """
     fw_root = resolve_homunculus_root(homunculus_root)
     pol_info = resolve_sudo_policy(fw_root)
-    _require_interactive_tty_if_needed(fw_root, pol_info, "--sudo-seal")
+    _require_interactive_tty_if_needed(fw_root, pol_info, "--sudo-seal", remote_turnkey=remote_turnkey)
 
     clean_reason = (reason or "").strip()
     if len(clean_reason) < 6:
@@ -1982,19 +2250,29 @@ def sudo_seal_kernel(homunculus_root: str | Path, reason: str) -> dict[str, Any]
         locked_r0 += 1
 
     locked_r1 = 0
+    ring1_builtin_entries: dict[str, dict[str, Any]] = {}
     for p1 in iter_ring_files(fw_root, "RING1"):
         _set_file_lock_mode(p1, lock=True)
         locked_r1 += 1
+        rel_p1 = p1.relative_to(fw_root).as_posix()
+        parts_p1 = rel_p1.split('/')
+        if len(parts_p1) >= 2 and parts_p1[0] == 'skills' and parts_p1[1] in BUILTIN_RING1_SKILLS:
+            st1 = p1.stat()
+            ring1_builtin_entries[rel_p1] = {
+                "size": st1.st_size,
+                "sha256": _hash_ring0_file_linearizable(p1, st1),
+            }
 
     seal_digest = _compute_kernel_seal_digest(entries)
     seal_payload = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "ring": "RING0",
         "sealed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "reason": clean_reason,
         "entry_count": len(entries),
         "seal_digest": seal_digest,
         "entries": entries,
+        "ring1_builtin_entries": ring1_builtin_entries,
     }
     seal_path = fw_root / KERNEL_SEAL_REL
     if seal_path.exists():
@@ -2008,6 +2286,9 @@ def sudo_seal_kernel(homunculus_root: str | Path, reason: str) -> dict[str, Any]
     lease_path = fw_root / SUDO_LEASE_REL
     if lease_path.is_file():
         lease_path.unlink()
+    r1_lease_path = fw_root / RING1_LEASE_REL
+    if r1_lease_path.is_file():
+        r1_lease_path.unlink()
     _cleanup_empty_fw_cache_dir(fw_root)
 
     return {
@@ -2079,7 +2360,13 @@ def _resolve_user_scope_dir(fw_root: Path, scope: str) -> tuple[Path, str]:
     raise KernelPrivilegeError("SCOPE_NOT_FOUND", f"No Ring-1 skill or Ring-2 add-on matching `{scope}` under `{fw_root}`.")
 
 
-def set_scope_lock_state(homunculus_root: str | Path, scope: str, *, lock: bool) -> dict[str, Any]:
+def set_scope_lock_state(
+    homunculus_root: str | Path,
+    scope: str,
+    *,
+    lock: bool,
+    remote_turnkey: str = '',
+) -> dict[str, Any]:
     """User-Space scoped lock/unlock for a single Ring-1 consumer skill or Ring-2 add-on."""
     fw_root = resolve_homunculus_root(homunculus_root)
     enforce_kernel_seal(fw_root, raise_on_error=True)
@@ -2092,6 +2379,38 @@ def set_scope_lock_state(homunculus_root: str | Path, scope: str, *, lock: bool)
         )
 
     scope_dir, ring_cls = _resolve_user_scope_dir(fw_root, scope)
+    scope_rel = scope_dir.relative_to(fw_root).as_posix()
+    pol_info = resolve_sudo_policy(fw_root)
+    if ring_cls == 'RING1' and scope_dir.name in BUILTIN_RING1_SKILLS and pol_info.get('protect_builtin_ring1'):
+        if not lock:
+            from datetime import timedelta as _td
+            tk_meta = _require_interactive_tty_if_needed(
+                fw_root, pol_info, '--unlock-scope', remote_turnkey=remote_turnkey
+            )
+            cur_scopes = sorted(_read_ring1_leased_scopes(fw_root) | {scope_rel})
+            now_u = datetime.now(timezone.utc)
+            ttl_m = int(tk_meta.get('ttl_minutes', 45)) if tk_meta else 45
+            r1_file = fw_root / RING1_LEASE_REL
+            r1_file.parent.mkdir(parents=True, exist_ok=True)
+            r1_file.write_text(
+                json.dumps(
+                    {
+                        'schema_version': '1.0',
+                        'leased_scopes': cur_scopes,
+                        'expires_at': (now_u + _td(minutes=ttl_m)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                    },
+                    indent=2,
+                ) + '\n',
+                encoding='utf-8',
+            )
+        else:
+            rem_scopes = sorted(_read_ring1_leased_scopes(fw_root) - {scope_rel})
+            r1_file = fw_root / RING1_LEASE_REL
+            if rem_scopes:
+                r1_file.write_text(json.dumps({'schema_version': '1.0', 'leased_scopes': rem_scopes}, indent=2) + '\n', encoding='utf-8')
+            elif r1_file.is_file():
+                r1_file.unlink()
+                _cleanup_empty_fw_cache_dir(fw_root)
     touched = 0
     for p in sorted(scope_dir.rglob("*")):
         if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p):
@@ -2112,6 +2431,7 @@ def set_workstation_sudo_policy(
     *,
     homunculus_root: str | Path | None = None,
     enforced_roots: list[str] | None = None,
+    protect_builtin_ring1: bool | None = None,
     config_dir: str | Path | None = None,
 ) -> dict[str, Any]:
     """Configure out-of-tree workstation `~/.config/homunculus/sudo_policy.json` and lock it `0444`."""
@@ -2144,6 +2464,8 @@ def set_workstation_sudo_policy(
     }
     if enforced_roots is not None:
         payload["enforced_roots"] = [str(Path(r).expanduser().resolve()) for r in enforced_roots]
+    if protect_builtin_ring1 is not None:
+        payload["protect_builtin_ring1"] = bool(protect_builtin_ring1)
     pol_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     pol_file.chmod(0o444)
     return {
@@ -2288,6 +2610,31 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional explicit repository/umbrella roots enforced by `--set-sudo-policy`.",
     )
+    parser.add_argument(
+        "--protect-builtin-ring1",
+        action="store_true",
+        help="Require TTY or single-use remote turnkey to unlock built-in Ring-1 skills (`teach-me`, `doc-and-card-studio`, `visual-studio`).",
+    )
+    parser.add_argument(
+        "--enroll-remote-turnkeys",
+        type=int,
+        nargs="?",
+        const=8,
+        default=None,
+        metavar="COUNT",
+        help="Enroll COUNT single-use remote turnkey codes in `0600` `sudo_turnkeys.json` (requires physical TTY under `tty_turnkey`).",
+    )
+    parser.add_argument(
+        "--turnkey-ttl-minutes",
+        type=int,
+        default=45,
+        help="Lease TTL in minutes for remote turnkey redemptions (default: 45).",
+    )
+    parser.add_argument(
+        "--remote-turnkey",
+        default="",
+        help="Single-use remote turnkey code (`HMK-XXXX-XXXX-XXXX`) for remote Ring-0 or protected built-in Ring-1 unlock/seal.",
+    )
     parser.add_argument("--quiet", action="store_true", help="Suppress stdout banner when running --ensure-fresh or --verify-seal.")
     parser.add_argument("--json", action="store_true", help="Emit resolved configuration as JSON.")
     args = parser.parse_args(argv)
@@ -2330,6 +2677,7 @@ def main(argv: list[str] | None = None) -> int:
         or args.unlock_scope
         or args.lock_scope
         or args.set_sudo_policy
+        or args.enroll_remote_turnkeys is not None
     ):
         try:
             if args.verify_seal:
@@ -2345,17 +2693,32 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 return 0
 
+            if args.enroll_remote_turnkeys is not None:
+                tk_res = enroll_remote_turnkeys(
+                    count=args.enroll_remote_turnkeys,
+                    ttl_minutes=args.turnkey_ttl_minutes,
+                    homunculus_root=fw_root,
+                )
+                if args.json:
+                    print(json.dumps(tk_res, indent=2))
+                else:
+                    print(f"[TURNKEYS_ENROLLED] {tk_res['enrolled_count']} single-use codes ({tk_res['kdf']}, TTL={tk_res['ttl_minutes']}m) -> {tk_res['store_file']}")
+                    for c_idx, c_val in enumerate(tk_res['plaintext_codes'], start=1):
+                        print(f"  TK-{c_idx:02d}: {c_val}")
+                return 0
+
             if args.set_sudo_policy:
                 p_res = set_workstation_sudo_policy(
                     args.set_sudo_policy,
                     homunculus_root=fw_root,
                     enforced_roots=args.enforced_roots,
+                    protect_builtin_ring1=True if args.protect_builtin_ring1 else None,
                 )
                 print(json.dumps(p_res, indent=2) if args.json else f"[POLICY_LOCKED] {p_res['sudo_policy']} -> {p_res['policy_file']}")
                 return 0
 
             if args.sudo_unlock:
-                u_res = sudo_unlock_files(fw_root, args.files or [], args.reason)
+                u_res = sudo_unlock_files(fw_root, args.files or [], args.reason, remote_turnkey=args.remote_turnkey)
                 if args.json:
                     print(json.dumps(u_res, indent=2))
                 else:
@@ -2366,7 +2729,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
 
             if args.sudo_seal:
-                s_res = sudo_seal_kernel(fw_root, args.reason)
+                s_res = sudo_seal_kernel(fw_root, args.reason, remote_turnkey=args.remote_turnkey)
                 if args.json:
                     print(json.dumps(s_res, indent=2))
                 else:
@@ -2383,7 +2746,7 @@ def main(argv: list[str] | None = None) -> int:
 
             if args.unlock_scope or args.lock_scope:
                 mod = str(args.unlock_scope or args.lock_scope)
-                sc_res = set_scope_lock_state(fw_root, mod, lock=bool(args.lock_scope))
+                sc_res = set_scope_lock_state(fw_root, mod, lock=bool(args.lock_scope), remote_turnkey=args.remote_turnkey)
                 if args.json:
                     print(json.dumps(sc_res, indent=2))
                 else:

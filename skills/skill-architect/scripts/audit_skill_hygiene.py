@@ -20,18 +20,18 @@ Modes:
   Contract      : `scripts/script_contracts.json` [`audit_skill_hygiene.py`]
   CLI Flags     : --audit, --check-new, --target-skill, --root, --repo, --repo-root, --strict-structure, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def resolve_default_root (#L102-L108)          | def parse_frontmatter (#L111-L114)
-    - def strip_markdown_formatting (#L117-L120)     | def stem_token (#L123-L132)
-    - def tokenize_words (#L135-L150)                | def word_shingles (#L153-L158)
-    - def extract_blocks (#L161-L219)                | def _resolve_root_placeholder (#L222-L229)
-    - def check_local_links_and_scripts (#L232-L331) | def audit_script_stdlib_compliance (#L334-L413)
-    - def _ast_call_name (#L416-L421)                | def _ast_full_call_path (#L424-L430)
-    - def _extract_ast_strings (#L433-L444)          | def _classify_mem_expr (#L447-L502)
-    - def _is_open_write_mode (#L505-L519)           | def audit_ring12_gateway_compliance (#L522-L683)
-    - def scan_turn_waste_and_accuracy_hazards (#L686-L832) | def load_rules (#L835-L864)
-    - def load_skills (#L867-L915)                   | def run_audit (#L918-L1556)
-    - def run_check_new (#L1559-L1670)               | def print_human_audit (#L1673-L1766)
-    - def main (#L1769-L1831)
+    - def resolve_default_root (#L100-L106)          | def parse_frontmatter (#L109-L112)
+    - def strip_markdown_formatting (#L115-L118)     | def stem_token (#L121-L130)
+    - def tokenize_words (#L133-L148)                | def word_shingles (#L151-L156)
+    - def extract_blocks (#L159-L217)                | def _resolve_root_placeholder (#L220-L227)
+    - def check_local_links_and_scripts (#L230-L329) | def audit_script_stdlib_compliance (#L332-L411)
+    - def _ast_call_name (#L414-L419)                | def _ast_full_call_path (#L422-L428)
+    - def _extract_ast_strings (#L431-L442)          | def _classify_mem_expr (#L445-L500)
+    - def _is_open_write_mode (#L503-L517)           | def audit_ring12_gateway_compliance (#L520-L681)
+    - def scan_turn_waste_and_accuracy_hazards (#L684-L830) | def load_rules (#L833-L862)
+    - def load_skills (#L865-L913)                   | def run_audit (#L916-L1554)
+    - def run_check_new (#L1557-L1668)               | def print_human_audit (#L1671-L1764)
+    - def main (#L1767-L1829)
 === END NAVIGATION MAP ===
 """
 
@@ -75,9 +75,7 @@ TARGET_AGENTS_MD_BYTES = 22_500
 MISNAMED_RULE_FILENAMES: frozenset[str] = frozenset(
     {"Agent.md", "Agents.md", "agents.md", "Gemini.md", "gemini.md"}
 )
-LEGACY_PRE_V030_GATEWAY_EXEMPT: dict[str, str] = {
-    "skills/teach-me/scripts/teach_brief.py": "9b50b0883e0f49d2a9f618fb49dc2b10d7bf615876ab4c3498386f2adf65f1d6",
-}
+LEGACY_PRE_V030_GATEWAY_EXEMPT: dict[str, str] = {}
 _UNAMBIGUOUS_MEM_SURFACE_TOKENS: tuple[str, ...] = (
     "_Lessons_Learned.md",
     "_Lessons_Archive.md",
