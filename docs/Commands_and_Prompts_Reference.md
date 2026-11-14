@@ -160,7 +160,7 @@ python3 Homunculus/skills/engineering-sandbox/scripts/sandbox_runner.py \
 
 | Tool | Key Arguments & Options | What It Does |
 | :--- | :--- | :--- |
-| **`audit_skill_hygiene.py`** | `--check-new "<NAME>: <DESCRIPTION>"`, `--audit`, `--strict-structure`, `--target-skill <NAME>`, `--root <PATH>`, `--json` | **Mode 1 (`--check-new`)**: Checks if a new skill idea overlaps existing rules or skills; **Mode 2 (`--audit`)**: Reviews existing skills and script navigation maps (`#Lstart-Lend`) for duplicate text, broken links, or context waste in non-destructive advisory mode. |
+| **`audit_skill_hygiene.py`** | `--check-new "<NAME>: <DESCRIPTION>"`, `--audit`, `--telemetry-pulse`, `--memory-root <PATH>`, `--strict-structure`, `--target-skill <NAME>`, `--root <PATH>`, `--json` | **Mode 1 (`--check-new`)**: Checks if a new skill idea overlaps existing rules or skills; **Mode 2 (`--audit`)**: Reviews existing skills and script navigation maps (`#Lstart-Lend`) for duplicate text, broken links, or context waste in non-destructive advisory mode; **Pulse (`--telemetry-pulse`)**: Reports stateless zero-write ceiling headroom (`WATCH`/`CRITICAL`/`BREACH`) and CLI micro-latency probes. |
 | **`teach_brief.py`** | `--init-brief`, `--subject "<X>"`, `--impact-on "<Y>"`, `--query "<PROMPT>"`, `--slug "<SLUG>"`, `--domain {mechanical,electrical,firmware,cabling,software,hybrid}`, `--compartment {private,public,cleanroom}`, `--context-seed`, `--routing-only`, `--thread-context "<QUOTES_OR_FILE>"`, `--redact-query "<QUERY>"`, `--attest-subagent <CONV_OR_JSONL>`, `--brief <BRIEF>`, `--classify-complexity`, `--verify <BRIEF>`, `--auto-slug`, `--require-depth`, `--model-tier {flash,pro}`, `--sources [<PATH...>]`, `--rename-clean <BRIEF>`, `--list`, `--promote <BRIEF>`, `--ack-external-refs`, `--target {project-extension,project-doc,lessons-learned,playbook,standards}`, `--name <STEM>` | Scaffolds, resolves cold-start projects/aliases (`AMBIGUOUS_PROJECT_CANDIDATES` guard), writes `0600` `MEMORY_SDK_V1` seed packs (`0` `hit_telemetry.json` writes), redacts outbound web queries, attests post-wakeup subagent containment across Antigravity & Claude Code transcripts, enforces Anti-Negative-Hallucination & `--ack-external-refs` gates, and verifies/promotes `Brief+` study briefs transactionally via `memory_gateway.py`. |
 
 ```bash
@@ -170,6 +170,9 @@ python3 Homunculus/skills/skill-architect/scripts/audit_skill_hygiene.py \
 
 # 2. Run a non-destructive hygiene check across your skills:
 python3 Homunculus/skills/skill-architect/scripts/audit_skill_hygiene.py --audit --strict-structure
+
+# 2b. Run a stateless zero-write ceiling headroom & CLI latency pulse check:
+python3 Homunculus/skills/skill-architect/scripts/audit_skill_hygiene.py --telemetry-pulse --memory-root ./memory
 
 # 3. Scaffold and verify an on-the-fly Engineering Brief+ in study_briefs/:
 python3 Homunculus/skills/teach-me/scripts/teach_brief.py \

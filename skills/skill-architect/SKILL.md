@@ -114,7 +114,7 @@ When auditing existing user skills, rules, add-ons, or scripts (or dogfooding `s
    - **Never** automatically delete, strip, or overwrite existing skills, rules, or functions during an audit turn.
    - Static overlap detection can spot repeated phrases or similar triggers, but a repeated constraint inside a domain skill may be an intentional **Cold-Start Accuracy Anchor** (needed when a `Blind` subagent reads only that single `SKILL.md`) or a guard against an external hardware/enterprise edge case.
 2. **Step 2 — Run Deterministic Telemetry & Contextual Triage**:
-   - Execute `audit_skill_hygiene.py --audit --strict-structure` to gather objective metrics: line/word/token footprint per rule/skill/add-on, structural/link health, zero-pip/portability compliance, orphan scripts, always-on rule repetition hunks, cross-skill shingle overlaps, and turn-waste anti-patterns.
+   - Execute `audit_skill_hygiene.py --audit --strict-structure` (or stateless zero-write `audit_skill_hygiene.py --telemetry-pulse [--memory-root <memory_root>]` for headroom & CLI latency telemetry) to gather objective metrics: line/word/token footprint per rule/skill/add-on, structural/link health, zero-pip/portability compliance, orphan scripts, always-on rule repetition hunks, cross-skill shingle overlaps, and turn-waste anti-patterns.
    - Read the flagged line ranges in context (`30–80` line window) and classify each finding into one of eight explicit advisory buckets:
 
 | Advisory Tag | Meaning & Recommended Action | Authority Check (`1. Accuracy -> 2. Efficiency -> 3. Data Safety -> 4. Speed`) |

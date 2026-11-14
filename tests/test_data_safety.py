@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -210,6 +211,51 @@ class TestDataSafety(unittest.TestCase):
             staged_findings = "\n".join(audit_data_boundary.audit_staged(git_repo, "public"))
             self.assertIn("gitlab_pat_token", staged_findings)
             self.assertIn("npm_access_token", staged_findings)
+
+    def test_v033_hybrid_rg_prefilter_parity_with_utf16_and_cleanroom(self) -> None:
+        """Verify B1 hybrid rg fast-path matches pure Python across >=16 files, UTF-16LE, BiDi, and hash tokens."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            repo = Path(tmp_dir) / "rg_parity_repo"
+            repo.mkdir()
+            audit_data_boundary.load_boundary_config(None, repo_root=repo)
+
+            for i in range(20):
+                (repo / f"clean_{i:02d}.txt").write_text(
+                    f"Clean module {i}: placeholder " + chr(47) + "home" + chr(47) + "user" + chr(47) + "demo\n",
+                    encoding="utf-8",
+                )
+
+            npm_tok = "npm_" + ("Z9x8C7v6B5n4" * 2)
+            bad_posix = chr(47) + "home" + chr(47) + "sample_dev_acct" + chr(47) + "proj"
+            bad_mac = chr(47) + "Users" + chr(47) + "sample_mac_dev" + chr(47) + "repo"
+            bidi_char = "\u202e"
+
+            (repo / "secret_utf8.txt").write_text(f"TOKEN={npm_tok}\n", encoding="utf-8")
+            (repo / "path_utf8.md").write_text(f"build dir: {bad_posix}\n", encoding="utf-8")
+            (repo / "path_utf16.txt").write_bytes(codecs.BOM_UTF16_LE + f"dir={bad_mac}\n".encode("utf-16-le"))
+            (repo / "bidi_utf8.txt").write_text(f"safe{bidi_char}exe\n", encoding="utf-8")
+
+            f_rg = audit_data_boundary.audit_worktree(repo, "public")
+            with mock.patch.object(audit_data_boundary.shutil, "which", return_value=None):
+                f_py = audit_data_boundary.audit_worktree(repo, "public")
+
+            self.assertEqual(f_rg, f_py)
+            joined = "\n".join(f_rg)
+            self.assertIn("npm_access_token", joined)
+            self.assertIn("path_utf8.md", joined)
+            self.assertIn("path_utf16.txt", joined)
+            self.assertIn("UNICODE_BIDI_OR_TAG_SMUGGLING", joined)
+
+            # Forbidden hash tokens in .homunculus.json bypass rg prefilter and still catch exact token digests
+            (repo / ".homunculus.json").write_text(
+                json.dumps({"compartment_firewall": {"forbidden_tokens": ["synthetic_secret_codename_x9"]}}),
+                encoding="utf-8",
+            )
+            audit_data_boundary.load_boundary_config(None, repo_root=repo)
+            (repo / "cleanroom_hit.txt").write_text("target=" + "synthetic_secret_" + "codename_x9\n", encoding="utf-8")
+            f_cleanroom = audit_data_boundary.audit_worktree(repo, "cleanroom")
+            self.assertIn("forbidden_compartment_identifier", "\n".join(f_cleanroom))
+            audit_data_boundary.load_boundary_config(None, repo_root=REPO_ROOT)
 
 
 if __name__ == "__main__":

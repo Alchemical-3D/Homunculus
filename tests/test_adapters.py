@@ -395,6 +395,60 @@ class TestAdapters(unittest.TestCase):
         self.assertIn("Read(**/*.key)", deny_rules)
         self.assertEqual(claude_settings.get("hooks", {}), {})
 
+    def test_v033_audit_skill_hygiene_stateless_telemetry_pulse(self) -> None:
+        """Verify Task #67 Option A `--telemetry-pulse` reports headroom/latency cleanly with zero writes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            fw_copy = Path(tmp) / "HomunculusPulse"
+            fw_copy.mkdir(parents=True, exist_ok=True)
+            for sub in ("rules", "skills", "scripts", "adapters", "templates"):
+                if (REPO_ROOT / sub).exists():
+                    shutil.copytree(REPO_ROOT / sub, fw_copy / sub)
+            for lease_rel in (".cache/sudo_lease.json", ".cache/ring1_lease.json"):
+                src_lease = REPO_ROOT / lease_rel
+                if src_lease.is_file():
+                    dst_lease = fw_copy / lease_rel
+                    dst_lease.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src_lease, dst_lease)
+
+            pre_snap = {
+                p.relative_to(fw_copy).as_posix(): (p.stat().st_size, p.stat().st_mtime_ns)
+                for p in sorted(fw_copy.rglob("*"))
+                if p.is_file() and "__pycache__" not in p.parts
+            }
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(fw_copy / "skills" / "skill-architect" / "scripts" / "audit_skill_hygiene.py"),
+                    "--root",
+                    str(fw_copy),
+                    "--telemetry-pulse",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            post_snap = {
+                p.relative_to(fw_copy).as_posix(): (p.stat().st_size, p.stat().st_mtime_ns)
+                for p in sorted(fw_copy.rglob("*"))
+                if p.is_file() and "__pycache__" not in p.parts
+            }
+            self.assertEqual(pre_snap, post_snap)
+            pulse = json.loads(proc.stdout)
+            self.assertTrue(pulse["zero_host_writes"])
+            metric_ids = {m["id"]: m for m in pulse["metrics"]}
+            for req in (
+                "combined_3rules_bytes",
+                "max_modular_rule_bytes",
+                "inrepo_agents_md_bytes",
+                "oot_48char_agents_md_bytes",
+                "active_core_skills_words",
+            ):
+                self.assertIn(req, metric_ids)
+                self.assertNotEqual(metric_ids[req]["band"], "BREACH", metric_ids[req])
+            self.assertIn("verify_seal_ms", pulse["latency_probes_ms"])
+            self.assertIn("boundary_staged_ms", pulse["latency_probes_ms"])
+
 
 if __name__ == "__main__":
     unittest.main()

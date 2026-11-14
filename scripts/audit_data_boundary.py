@@ -28,20 +28,20 @@ Modes:
   Contract      : `scripts/script_contracts.json` [`audit_data_boundary.py`]
   CLI Flags     : repo_pos, --repo, --config, --compartment, --staged, --push-stdin, --remote-name, --remote-url, --worktree, --all-in-root
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - class BoundaryPolicy (#L131-L145)              | def _reset_policy (#L151-L153)
-    - def load_boundary_config (#L156-L255)          | def classify_compartment (#L258-L285)
-    - def active_filename_rules (#L288-L294)         | def active_content_rules (#L297-L301)
-    - def _should_block_os_user_paths (#L304-L307)   | def _should_block_affiliate_params (#L310-L313)
-    - def _active_forbidden_hashes (#L316-L322)      | def redact_snippet (#L325-L335)
-    - def scan_filenames (#L338-L346)                | def detect_text_encoding (#L349-L375)
-    - def decode_candidate_text_bytes (#L378-L388)   | def scan_zip_container_source (#L391-L446)
-    - def scan_raw_bytes_complete (#L449-L487)       | def check_symlink_escape (#L490-L498)
-    - def _scan_git_tree_entries_with_paths (#L501-L550) | def scan_git_tree_entries (#L553-L558)
-    - def _find_forbidden_hash_token (#L564-L599)    | def scan_text_lines (#L602-L649)
-    - def parse_unified_diff_added_lines (#L652-L676) | def scan_git_binary_flagged_blobs (#L679-L746)
-    - def audit_staged (#L749-L772)                  | def verify_remote_and_author_for_push (#L775-L826)
-    - def audit_push_stdin (#L829-L890)              | def audit_worktree (#L893-L932)
-    - def main (#L935-L1001)
+    - class BoundaryPolicy (#L132-L146)              | def _reset_policy (#L152-L154)
+    - def load_boundary_config (#L157-L256)          | def classify_compartment (#L259-L286)
+    - def active_filename_rules (#L289-L295)         | def active_content_rules (#L298-L302)
+    - def _should_block_os_user_paths (#L305-L308)   | def _should_block_affiliate_params (#L311-L314)
+    - def _active_forbidden_hashes (#L317-L323)      | def redact_snippet (#L326-L336)
+    - def scan_filenames (#L339-L347)                | def detect_text_encoding (#L350-L376)
+    - def decode_candidate_text_bytes (#L379-L389)   | def scan_zip_container_source (#L392-L447)
+    - def scan_raw_bytes_complete (#L450-L488)       | def check_symlink_escape (#L491-L499)
+    - def _scan_git_tree_entries_with_paths (#L502-L551) | def scan_git_tree_entries (#L554-L559)
+    - def _find_forbidden_hash_token (#L565-L600)    | def scan_text_lines (#L603-L650)
+    - def parse_unified_diff_added_lines (#L653-L677) | def scan_git_binary_flagged_blobs (#L680-L747)
+    - def audit_staged (#L750-L773)                  | def verify_remote_and_author_for_push (#L776-L827)
+    - def audit_push_stdin (#L830-L891)              | def _rg_prefilter_utf8_files (#L894-L971)
+    - def audit_worktree (#L974-L1037)               | def main (#L1040-L1106)
 === END NAVIGATION MAP ===
 """
 
@@ -54,6 +54,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 from typing import Any, Iterable
@@ -890,6 +891,86 @@ def audit_push_stdin(
     return findings
 
 
+def _rg_prefilter_utf8_files(
+    repo_root: Path,
+    rel_paths: list[str],
+    compartment: str,
+) -> set[str] | None:
+    """Use ripgrep as a fast pre-filter on plain UTF-8 files when no SHA-256 hash tokens or custom regexes apply."""
+    if _active_forbidden_hashes(compartment):
+        return None
+    if POLICY.global_extra_content or POLICY.compartments.get(compartment, {}).get("extra_content_patterns"):
+        return None
+    rg_bin = shutil.which("rg")
+    if not rg_bin or len(rel_paths) < 16:
+        return None
+
+    # Rust-regex superset (zero lookarounds) covering all built-in rules; Python re-scans flagged candidates.
+    rg_patterns: list[str] = [
+        r"GOCSPX-[A-Za-z0-9_-]{12,}",
+        r"1//[0-9A-Za-z_-]{25,}",
+        r"ya29\.[A-Za-z0-9._-]{25,}",
+        r"AIza[0-9A-Za-z_-]{35}",
+        r'"(refresh_token|client_secret)"\s*:\s*"[A-Za-z0-9._/-]{12,}"',
+        r"(gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})",
+        r"glpat-[A-Za-z0-9._-]{20,}",
+        r"npm_[A-Za-z0-9]{24,}",
+        r"pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{16,}",
+        r"sk-(proj-|ant-)?[A-Za-z0-9_-]{24,}",
+        r"AKIA[0-9A-Z]{16}",
+        r"xox[baprs]-[0-9A-Za-z-]{16,}",
+        r"https://(hooks\.slack\.com/services/[A-Za-z0-9/_-]+|(discord\.com|discordapp\.com)/api/webhooks/[0-9]+/[A-Za-z0-9._-]+)",
+        r"-----BEGIN ([A-Z0-9 ]+ )?PRIVATE KEY-----",
+        r"[\x{202A}-\x{202E}\x{2066}-\x{2069}\x{E0000}-\x{E007F}]",
+    ]
+    if _should_block_os_user_paths(compartment):
+        rg_patterns.extend(
+            [
+                r"/(home|Users)/[A-Za-z0-9._-]+",
+                r"(?i)[A-Za-z]:\\+Users\\+[A-Za-z0-9._-]+",
+            ]
+        )
+    if _should_block_affiliate_params(compartment):
+        rg_patterns.append(r"(?i)(affp|dt_id|aff_id|affiliate_id)=[A-Za-z0-9_-]+")
+
+    pat_args: list[str] = []
+    for pat in rg_patterns:
+        pat_args.extend(("-e", pat))
+
+    flagged: set[str] = set()
+    chunk_size = 512
+    for idx in range(0, len(rel_paths), chunk_size):
+        chunk = rel_paths[idx : idx + chunk_size]
+        try:
+            proc = subprocess.run(
+                [
+                    rg_bin,
+                    "--files-with-matches",
+                    "--no-messages",
+                    "--no-ignore",
+                    "--hidden",
+                    "--text",
+                    "--color=never",
+                    "-0",
+                    *pat_args,
+                    "--",
+                    *chunk,
+                ],
+                cwd=str(repo_root),
+                capture_output=True,
+            )
+        except OSError:
+            return None
+        if proc.returncode not in (0, 1):
+            return None
+        if proc.stdout:
+            out_str = proc.stdout.decode("utf-8", errors="surrogateescape")
+            for hit in out_str.split("\x00"):
+                if hit:
+                    flagged.add(hit.replace("\\", "/").lstrip("./"))
+    return flagged
+
+
 def audit_worktree(repo_root: Path, compartment: str) -> list[str]:
     findings: list[str] = []
     if (repo_root / ".git").exists():
@@ -906,6 +987,7 @@ def audit_worktree(repo_root: Path, compartment: str) -> list[str]:
     existing_files = [f for f in raw_files if (repo_root / f).is_symlink() or (repo_root / f).exists()]
     findings.extend(scan_filenames(existing_files, compartment))
 
+    plain_utf8_candidates: list[tuple[str, Path, bytes]] = []
     for rel in existing_files:
         full = repo_root / rel
         if full.is_symlink():
@@ -920,10 +1002,33 @@ def audit_worktree(repo_root: Path, compartment: str) -> list[str]:
             findings.extend(scan_zip_container_source(rel, full, compartment))
             continue
         try:
+            st_size = full.stat().st_size
             with full.open("rb") as fh:
                 head = fh.read(8192)
-                if detect_text_encoding(head)[0] is None:
+                enc_name, _bom = detect_text_encoding(head)
+                if enc_name is None:
                     continue
+                if st_size > MAX_FULL_SCAN_BYTES or enc_name != "utf-8" or b"\x00" in head:
+                    raw_bytes = head + fh.read()
+                    findings.extend(scan_raw_bytes_complete(rel, raw_bytes, compartment))
+                else:
+                    plain_utf8_candidates.append((rel, full, head))
+        except OSError as exc:
+            findings.append(f"[IO_ERROR] Failed reading {rel}: {exc}")
+            continue
+
+    flagged_utf8 = _rg_prefilter_utf8_files(
+        repo_root,
+        [rel.replace("\\", "/").lstrip("./") for rel, _, _ in plain_utf8_candidates],
+        compartment,
+    )
+    for rel, full, head in plain_utf8_candidates:
+        norm_rel = rel.replace("\\", "/").lstrip("./")
+        if flagged_utf8 is not None and norm_rel not in flagged_utf8:
+            continue
+        try:
+            with full.open("rb") as fh:
+                fh.seek(len(head))
                 raw_bytes = head + fh.read()
         except OSError as exc:
             findings.append(f"[IO_ERROR] Failed reading {rel}: {exc}")

@@ -9,6 +9,8 @@ Requires ONLY Python 3.10+ standard library (zero third-party pip packages).
 Modes:
   --audit                Non-destructive cleanup, hygiene & Homunculus compliance audit across rules/, skills/, and addons/ (default)
   --check-new "<query>"  Pre-creation overlap & backbone synergy check for a proposed skill or side-loaded add-on
+  --telemetry-pulse      Stateless zero-write ceiling headroom, memory governance & CLI latency pulse check
+  --memory-root <dir>    Optional <memory_root> override for --telemetry-pulse memory ceiling checks
   --target-skill <name>  Filter --audit to a specific skill or add-on name
   --strict-structure     Fail closed (exit 1) on structural defects, broken links/scripts, portability leaks, or accuracy-inverting rules
   --json                 Output machine-readable JSON
@@ -18,20 +20,22 @@ Modes:
   Callers       : `pre-commit-gate` (Stage Z4), `sandbox_runner.py` (transcript telemetry), `test_adapters.py`
   Callees       : `homunculus_paths.py` (`parse_frontmatter_full`), `build_adapters.py` (dynamic `ADAPTER_STALE_DRIFT` probe)
   Contract      : `scripts/script_contracts.json` [`audit_skill_hygiene.py`]
-  CLI Flags     : --audit, --check-new, --target-skill, --root, --repo, --repo-root, --strict-structure, --json
+  CLI Flags     : --audit, --check-new, --telemetry-pulse, --memory-root, --target-skill, --root, --repo, --repo-root, --strict-structure, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def resolve_default_root (#L100-L106)          | def parse_frontmatter (#L109-L112)
-    - def strip_markdown_formatting (#L115-L118)     | def stem_token (#L121-L130)
-    - def tokenize_words (#L133-L148)                | def word_shingles (#L151-L156)
-    - def extract_blocks (#L159-L217)                | def _resolve_root_placeholder (#L220-L227)
-    - def check_local_links_and_scripts (#L230-L329) | def audit_script_stdlib_compliance (#L332-L411)
-    - def _ast_call_name (#L414-L419)                | def _ast_full_call_path (#L422-L428)
-    - def _extract_ast_strings (#L431-L442)          | def _classify_mem_expr (#L445-L500)
-    - def _is_open_write_mode (#L503-L517)           | def audit_ring12_gateway_compliance (#L520-L681)
-    - def scan_turn_waste_and_accuracy_hazards (#L684-L830) | def load_rules (#L833-L862)
-    - def load_skills (#L865-L913)                   | def run_audit (#L916-L1556)
-    - def run_check_new (#L1559-L1670)               | def print_human_audit (#L1673-L1766)
-    - def main (#L1769-L1831)
+    - def resolve_default_root (#L105-L111)          | def parse_frontmatter (#L114-L117)
+    - def strip_markdown_formatting (#L120-L123)     | def stem_token (#L126-L135)
+    - def tokenize_words (#L138-L153)                | def word_shingles (#L156-L161)
+    - def extract_blocks (#L164-L222)                | def _resolve_root_placeholder (#L225-L232)
+    - def check_local_links_and_scripts (#L235-L334) | def audit_script_stdlib_compliance (#L337-L416)
+    - def _ast_call_name (#L419-L424)                | def _ast_full_call_path (#L427-L433)
+    - def _extract_ast_strings (#L436-L447)          | def _classify_mem_expr (#L450-L505)
+    - def _is_open_write_mode (#L508-L522)           | def audit_ring12_gateway_compliance (#L525-L686)
+    - def scan_turn_waste_and_accuracy_hazards (#L689-L835) | def load_rules (#L838-L867)
+    - def load_skills (#L870-L918)                   | def run_audit (#L921-L1561)
+    - def run_check_new (#L1564-L1675)               | def _resolve_readonly_memory_root (#L1678-L1705)
+    - def _pulse_band (#L1708-L1719)                 | def run_telemetry_pulse (#L1722-L1865)
+    - def print_telemetry_pulse (#L1868-L1887)       | def print_human_audit (#L1890-L1983)
+    - def main (#L1986-L2068)
 === END NAVIGATION MAP ===
 """
 
@@ -46,6 +50,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -1670,6 +1675,218 @@ def run_check_new(root: Path, rules_dir: Path, skills_dir: Path, query: str) -> 
     }
 
 
+def _resolve_readonly_memory_root(root: Path, memory_root_arg: str | None) -> Path | None:
+    """Resolve optional `<memory_root>` purely read-only (zero directory creation or freshness writes)."""
+    if memory_root_arg and str(memory_root_arg).strip():
+        cand = Path(str(memory_root_arg).replace("\\", "/")).expanduser().resolve()
+        return cand if cand.is_dir() else None
+    env_mem = os.environ.get("HOMUNCULUS_MEMORY_ROOT", "").strip()
+    if env_mem:
+        cand = Path(env_mem.replace("\\", "/")).expanduser().resolve()
+        if cand.is_dir():
+            return cand
+    search_bases = [root, *root.parents, Path.cwd().resolve(), *Path.cwd().resolve().parents]
+    seen: set[Path] = set()
+    for d in search_bases:
+        if d in seen:
+            continue
+        seen.add(d)
+        cfg = d / ".homunculus.json"
+        if cfg.is_file():
+            try:
+                data = json.loads(cfg.read_text(encoding="utf-8"))
+                rel_mem = str(data.get("memory_dir", "")).strip()
+                if rel_mem:
+                    cand = (d / rel_mem.replace("\\", "/")).resolve()
+                    if cand.is_dir():
+                        return cand
+            except (OSError, json.JSONDecodeError):
+                pass
+    return None
+
+
+def _pulse_band(value: float, ceiling: float) -> tuple[float, float, str]:
+    util = round((value / max(1.0, ceiling)) * 100.0, 1)
+    headroom = round(ceiling - value, 1)
+    if value > ceiling:
+        band = "BREACH"
+    elif util > 95.0:
+        band = "CRITICAL"
+    elif util >= 85.0:
+        band = "WATCH"
+    else:
+        band = "OK"
+    return util, headroom, band
+
+
+def run_telemetry_pulse(
+    root: Path,
+    rules_dir: Path,
+    skills_dir: Path,
+    memory_root: Path | None = None,
+) -> dict[str, Any]:
+    """Run stateless, zero-write framework ceiling headroom, memory governance & CLI micro-latency pulse."""
+    rule_files = sorted(p for p in rules_dir.glob("*.md") if p.is_file()) if rules_dir.is_dir() else []
+    combined_3rules_bytes = sum(len(p.read_bytes()) for p in rule_files)
+    max_rule_bytes = 0
+    max_rule_name = "none"
+    for p in rule_files:
+        sz = len(p.read_bytes())
+        if sz >= max_rule_bytes:
+            max_rule_bytes = sz
+            max_rule_name = p.name
+
+    adapter_agents = root / "adapters" / "agents_md" / "AGENTS.md"
+    inrepo_agents_bytes = len(adapter_agents.read_bytes()) if adapter_agents.is_file() else 0
+
+    oot_agents_bytes = 0
+    build_adapters_py = root / "scripts" / "build_adapters.py"
+    if build_adapters_py.is_file():
+        try:
+            spec = importlib.util.spec_from_file_location("_homunculus_pulse_ba", build_adapters_py)
+            if spec is not None and spec.loader is not None:
+                ba_mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(ba_mod)
+                prefix = getattr(ba_mod, "OUT_OF_TREE_PREFIX_48", "../" * 12 + "Homunculus")
+                oot_agents_bytes = len(ba_mod.render_agents_md(root, rel_prefix=prefix).encode("utf-8"))
+        except ValueError:
+            oot_agents_bytes = MAX_RULE_FILE_BYTES + 1
+        except Exception:
+            oot_agents_bytes = 0
+
+    skill_files = sorted(p for p in skills_dir.glob("*/SKILL.md") if p.is_file()) if skills_dir.is_dir() else []
+    active_core_skills_words = sum(
+        len(p.read_text(encoding="utf-8", errors="replace").split()) for p in skill_files
+    )
+
+    metrics: list[dict[str, Any]] = []
+
+    def _add_metric(
+        mid: str,
+        label: str,
+        val: float,
+        ceiling: float,
+        unit: str,
+        detail: str = "",
+    ) -> None:
+        util, headroom, band = _pulse_band(val, ceiling)
+        metrics.append(
+            {
+                "id": mid,
+                "label": label,
+                "value": int(val) if float(val).is_integer() else val,
+                "ceiling": int(ceiling) if float(ceiling).is_integer() else ceiling,
+                "unit": unit,
+                "utilization_pct": util,
+                "headroom": int(headroom) if float(headroom).is_integer() else headroom,
+                "band": band,
+                "detail": detail,
+            }
+        )
+
+    _add_metric("combined_3rules_bytes", "Combined Always-On Rules Bytes", combined_3rules_bytes, 21_500, "B", f"{len(rule_files)} rules/*.md")
+    _add_metric("max_modular_rule_bytes", "Max Single Modular Rule Bytes", max_rule_bytes, 12_000, "B", max_rule_name)
+    _add_metric("inrepo_agents_md_bytes", "In-Repo AGENTS.md Bytes", inrepo_agents_bytes, 22_500, "B", "adapters/agents_md/AGENTS.md")
+    _add_metric("oot_48char_agents_md_bytes", "48ch OOT AGENTS.md Bytes", oot_agents_bytes, 24_000, "B", "hard platform cap")
+    _add_metric("active_core_skills_words", "Active Core Skills Words", active_core_skills_words, 10_500, "w", f"{len(skill_files)} skills/*/SKILL.md")
+
+    resolved_mem = memory_root.expanduser().resolve() if memory_root and memory_root.is_dir() else None
+    if resolved_mem is not None:
+        mem_agents = resolved_mem / "AGENTS.md"
+        mem_agents_bytes = len(mem_agents.read_bytes()) if mem_agents.is_file() else 0
+        mem_agents_words = len(mem_agents.read_text(encoding="utf-8", errors="replace").split()) if mem_agents.is_file() else 0
+        _add_metric("memory_agents_md_bytes", "Memory AGENTS.md Bytes", mem_agents_bytes, 2_200, "B", f"{mem_agents_words} w (cap 180 w)")
+        _add_metric("memory_agents_md_words", "Memory AGENTS.md Words", mem_agents_words, 180, "w")
+
+        dp_cand = next(
+            (p for p in (resolved_mem / "Profile" / "Decision_Profile.md", resolved_mem / "Standards_and_Specs" / "Decision_Profile.md") if p.is_file()),
+            None,
+        )
+        dp_lines = len(dp_cand.read_text(encoding="utf-8", errors="replace").splitlines()) if dp_cand else 0
+        _add_metric("decision_profile_lines", "Decision_Profile.md Lines", dp_lines, 60, "L", dp_cand.name if dp_cand else "missing")
+
+        max_ll_lines = 0
+        max_ll_proj = "none"
+        max_t0 = 0
+        max_t2 = 0
+        projects_dir = resolved_mem / "Projects"
+        if projects_dir.is_dir():
+            for ll_file in sorted(projects_dir.glob("*/*_Lessons_Learned.md")):
+                lines = ll_file.read_text(encoding="utf-8", errors="replace").splitlines()
+                if len(lines) >= max_ll_lines:
+                    max_ll_lines = len(lines)
+                    max_ll_proj = ll_file.parent.name
+                t0_c = sum(1 for ln in lines if re.match(r"^###\s+`LL-\d+`\s+\[TIER0\]", ln))
+                t2_c = sum(1 for ln in lines if re.match(r"^###\s+`LL-\d+`\s+\[TIER2\]", ln))
+                max_t0 = max(max_t0, t0_c)
+                max_t2 = max(max_t2, t2_c)
+        _add_metric("max_lessons_learned_lines", "Max _Lessons_Learned.md Lines", max_ll_lines, 420, "L", max_ll_proj)
+        _add_metric("max_tier0_count", "Max Active TIER0 Lessons", max_t0, 3, "count")
+        _add_metric("max_tier2_count", "Max Active TIER2 Lessons", max_t2, 7, "count")
+
+    latency_probes_ms: dict[str, Any] = {}
+    probe_cmds: list[tuple[str, list[str]]] = [
+        ("verify_seal_ms", [sys.executable, str(root / "scripts" / "homunculus_paths.py"), "--homunculus-root", str(root), "--verify-seal", "--quiet"]),
+        ("boundary_staged_ms", [sys.executable, str(root / "scripts" / "audit_data_boundary.py"), "--repo", str(root), "--staged"]),
+    ]
+    if resolved_mem is not None:
+        sync_py = root / "skills" / "project-memory" / "scripts" / "sync_memory.py"
+        if sync_py.is_file():
+            probe_cmds.append(
+                ("memory_audit_ms", [sys.executable, str(sync_py), "--memory-root", str(resolved_mem), "--audit"])
+            )
+    for key, cmd in probe_cmds:
+        t0 = time.perf_counter()
+        proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True)
+        latency_probes_ms[key] = round((time.perf_counter() - t0) * 1000.0, 2)
+        if proc.returncode != 0:
+            latency_probes_ms[f"{key}_exit"] = proc.returncode
+
+    warnings = [
+        f"[{m['band']}] {m['id']}: {m['value']} {m['unit']} / {m['ceiling']} {m['unit']} ({m['utilization_pct']}%, headroom={m['headroom']})"
+        for m in metrics
+        if m["band"] in ("WATCH", "CRITICAL", "BREACH")
+    ]
+    if any(m["band"] == "BREACH" for m in metrics):
+        status = "BREACH"
+    elif warnings:
+        status = "ADVISORY"
+    else:
+        status = "OK"
+
+    return {
+        "status": status,
+        "homunculus_root": str(root),
+        "memory_root": str(resolved_mem) if resolved_mem is not None else None,
+        "zero_host_writes": True,
+        "metrics": metrics,
+        "latency_probes_ms": latency_probes_ms,
+        "warnings": warnings,
+    }
+
+
+def print_telemetry_pulse(pulse: dict[str, Any]) -> None:
+    """Format stateless telemetry pulse output as a scannable ceiling & latency table."""
+    print(f"=== Homunculus Stateless Telemetry Pulse ({pulse['homunculus_root']}) | Status: {pulse['status']} ===")
+    if pulse.get("memory_root"):
+        print(f"Memory Root: {pulse['memory_root']} (read-only zero-write check)")
+    print("Metric                           | Value      | Ceiling    | Util   | Headroom  | Band")
+    print("---------------------------------+------------+------------+--------+-----------+---------")
+    for m in pulse["metrics"]:
+        val_s = f"{m['value']:,} {m['unit']}"
+        ceil_s = f"{m['ceiling']:,} {m['unit']}"
+        hr_s = f"{m['headroom']:+,} {m['unit']}"
+        print(f"{m['label'][:32]:<32} | {val_s:>10} | {ceil_s:>10} | {m['utilization_pct']:>5.1f}% | {hr_s:>9} | {m['band']}")
+    probes = pulse.get("latency_probes_ms", {})
+    if probes:
+        p_str = " | ".join(f"{k}={v}" for k, v in probes.items())
+        print(f"\nCLI Micro-Latency Probes: {p_str}")
+    if pulse.get("warnings"):
+        print("\nEarly-Warning Flags (WATCH >=85% / CRITICAL >95% / BREACH >100%):")
+        for w in pulse["warnings"]:
+            print(f"  {w}")
+
+
 def print_human_audit(report: dict[str, Any]) -> None:
     """Format Mode 2 audit report as scannable engineering telemetry."""
     print(f"=== Skill Architect Hygiene & Synergy Audit ({report['root']}) ===")
@@ -1770,6 +1987,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Deterministic Skill, Rule & Add-On Hygiene and Synergy Auditor")
     parser.add_argument("--audit", action="store_true", help="Run Mode 2 non-destructive hygiene audit (default)")
     parser.add_argument("--check-new", type=str, default=None, help="Run Mode 1 pre-creation overlap check for a proposed skill")
+    parser.add_argument(
+        "--telemetry-pulse",
+        action="store_true",
+        help="Run stateless zero-write ceiling headroom, memory governance & CLI latency pulse check",
+    )
+    parser.add_argument(
+        "--memory-root",
+        type=str,
+        default=None,
+        help="Optional <memory_root> override for --telemetry-pulse memory governance checks",
+    )
     parser.add_argument("--target-skill", type=str, default=None, help="Filter audit to a single skill or add-on name")
     parser.add_argument(
         "--root",
@@ -1789,6 +2017,15 @@ def main(argv: list[str] | None = None) -> int:
         homunculus_paths.enforce_kernel_seal(root)
     rules_dir = root / "rules"
     skills_dir = root / "skills"
+
+    if args.telemetry_pulse:
+        mem_root = _resolve_readonly_memory_root(root, args.memory_root)
+        pulse = run_telemetry_pulse(root, rules_dir, skills_dir, memory_root=mem_root)
+        if args.json:
+            print(json.dumps(pulse, indent=2))
+        else:
+            print_telemetry_pulse(pulse)
+        return 1 if pulse["status"] == "BREACH" else 0
 
     if args.check_new:
         res = run_check_new(root, rules_dir, skills_dir, args.check_new)

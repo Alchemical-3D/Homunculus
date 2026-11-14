@@ -47,9 +47,9 @@ Exit codes:
     - def _dim_name_to_vec (#L2046-L2051)            | def _format_dim_vec (#L2054-L2066)
     - def _safe_eval_arith_with_dim (#L2069-L2118)   | def verify_calc_marker (#L2121-L2211)
     - def _candidate_agy_brain_roots (#L2217-L2230)  | def resolve_subagent_transcript_path (#L2233-L2269)
-    - def attest_subagent_transcript (#L2272-L2495)  | def audit_target (#L2518-L3592)
-    - def format_whitelist_summary (#L3595-L3614)    | def verify_target_inprocess (#L3617-L3653)
-    - def verify_multiple_targets_inprocess (#L3656-L3685) | def main (#L3688-L3965)
+    - def attest_subagent_transcript (#L2272-L2495)  | def audit_target (#L2518-L3597)
+    - def format_whitelist_summary (#L3600-L3619)    | def verify_target_inprocess (#L3622-L3658)
+    - def verify_multiple_targets_inprocess (#L3661-L3690) | def main (#L3693-L3970)
 === END NAVIGATION MAP ===
 """
 
@@ -2611,6 +2611,7 @@ def audit_target(
             for _m_id in re.finditer(r"^\s*-\s*(?:id:\s*)?['\"]?([A-Za-z0-9._-]+)['\"]?", _fm_blk, flags=re.MULTILINE):
                 declared_ext_refs.add(_m_id.group(1).upper())
     anchor_hunk_entities: Dict[int, Set[str]] = {}
+    verified_anchor_hunk_lines: Set[int] = set()
     anchor_re = re.compile(
         r"(?:(?:Source:\s*`?|[\(\[]`?)(?P<path>[A-Za-z0-9_./-]+(?:\.[A-Za-z0-9]+)?)(?:#L|:)(?P<start>\d+)(?:[-–—](?:L)?(?P<end>\d+))?`?[\)\]]?)"
         r"[^\n]*\n\s*Anchor:\s*\n\s*```[^\n]*\n(?P<hunk>.*?\n)\s*```",
@@ -2751,10 +2752,11 @@ def audit_target(
                 })
             else:
                 supported.append({"line": anc_line_no, "type": "VERIFIED_ANCHOR_HUNK", "claim": f"`{c_path}#L{c_st}-L{c_en}`"})
-                if info.entity != "*":
-                    hunk_start_ln = target_text[: am.start("hunk")].count("\n") + 1
-                    hunk_end_ln = target_text[: am.end("hunk")].count("\n") + 1
-                    for h_ln in range(hunk_start_ln, hunk_end_ln + 1):
+                hunk_start_ln = target_text[: am.start("hunk")].count("\n") + 1
+                hunk_end_ln = target_text[: am.end("hunk")].count("\n") + 1
+                for h_ln in range(hunk_start_ln, hunk_end_ln + 1):
+                    verified_anchor_hunk_lines.add(h_ln)
+                    if info.entity != "*":
                         anchor_hunk_entities[h_ln] = {info.entity}
 
     current_heading_entities: Optional[Set[str]] = None
@@ -2877,16 +2879,17 @@ def audit_target(
                 active_entities = None
         active_ent = sorted(active_entities)[0] if active_entities else None
 
-        for t in tbds:
-            tbd_offenders.append({"line": line_no, "marker": t})
-            if _is_speculative_tbd(t, active_entities):
-                unbacked.append(
-                    {
-                        "line": line_no,
-                        "type": "TBD_SPECULATIVE_GUESS",
-                        "claim": t,
-                    }
-                )
+        if line_no not in verified_anchor_hunk_lines:
+            for t in tbds:
+                tbd_offenders.append({"line": line_no, "marker": t})
+                if _is_speculative_tbd(t, active_entities):
+                    unbacked.append(
+                        {
+                            "line": line_no,
+                            "type": "TBD_SPECULATIVE_GUESS",
+                            "claim": t,
+                        }
+                    )
         if not ln.strip():
             continue
 
@@ -3517,6 +3520,8 @@ def audit_target(
                     if any(qs <= s_lno <= qe for qs, qe, _ in q_ranges):
                         continue
                     s_low = s_line.lower()
+                    if "[tbd" in s_low:
+                        continue
                     if any(cid in s_low for cid in cand_idents) and (
                         SINGLE_NUM_UNIT_RE.search(s_line) or METRIC_FASTENER_RE.search(s_line)
                     ):

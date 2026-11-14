@@ -1764,6 +1764,151 @@ class TestTeachMe(unittest.TestCase):
             self.assertIn("UNREDACTED_WEB_SEARCH_LEAK", viol_codes)
             self.assertIn("FORBIDDEN_SUBAGENT_SHELL_COMMAND", viol_codes)
 
+    def test_v033_gate15_shell_quotes_missing_file_and_quoted_tbd_row(self) -> None:
+        """Verify TM-LIVE-01 (POSIX quote-aware shell check + TRUNCATED_TRANSCRIPT_ARGS), TM-LIVE-02, & VC-LIVE-01."""
+        tb_dir = str(TEACH_BRIEF.parent)
+        if tb_dir not in sys.path:
+            sys.path.insert(0, tb_dir)
+        import teach_brief  # noqa: E402
+
+        # TM-LIVE-01: Quoted `>= 70 kPa; 4mm -> 2mm` and single-quoted `$(id)` allowed; unquoted/double-quoted expansion blocked
+        for ok_cmd in (
+            f'python3 {TEACH_BRIEF} --context-seed --routing-only --thread-context "[USER]: >= 70 kPa; 4mm -> 2mm"',
+            f"python3 {TEACH_BRIEF} --context-seed --routing-only --thread-context '>= 70 kPa; $(id) > x'",
+            f"python3 {TEACH_BRIEF} --verify /tmp/brief.md 2>&1",
+        ):
+            ok, reason = teach_brief._is_sanctioned_subagent_shell_cmd(ok_cmd)
+            self.assertTrue(ok, f"Expected safe quoted command to pass: {ok_cmd} ({reason})")
+
+        for bad_cmd in (
+            f"python3 {TEACH_BRIEF} --verify /tmp/b.md; rm -rf /tmp/x",
+            f"python3 {TEACH_BRIEF} --verify /tmp/b.md | cat",
+            f"python3 {TEACH_BRIEF} --verify /tmp/b.md > /tmp/out.txt",
+            f'python3 {TEACH_BRIEF} --verify /tmp/b.md --subject "$(id)"',
+            f'python3 {TEACH_BRIEF} --verify /tmp/b.md --subject "`id`"',
+        ):
+            ok, _reason = teach_brief._is_sanctioned_subagent_shell_cmd(bad_cmd)
+            self.assertFalse(ok, f"Expected shell hazard to be blocked: {bad_cmd}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            mem_root = tdir / "memory"
+            (mem_root / "Standards_and_Specs").mkdir(parents=True)
+            briefs_root = tdir / "study_briefs"
+            briefs_root.mkdir()
+
+            # TM-LIVE-02: Missing brief file must report clean FAIL without KeyError on display_name
+            proc_missing = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--briefs-root",
+                    str(briefs_root),
+                    "--verify",
+                    str(tdir / "does_not_exist.md"),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_missing.returncode, 1)
+            self.assertNotIn("KeyError", proc_missing.stderr)
+            self.assertIn("Brief+ Verification: does_not_exist.md", proc_missing.stdout)
+
+            # TM-LIVE-01b: Compact transcript with truncated_fields=["tool_calls"] fails explicitly with TRUNCATED_TRANSCRIPT_ARGS
+            trunc_tx = tdir / "truncated_compact.jsonl"
+            trunc_tx.write_text(
+                json.dumps(
+                    {
+                        "type": "PLANNER_RESPONSE",
+                        "truncated_fields": ["tool_calls"],
+                        "tool_calls": [
+                            {"name": "default_api:run_command", "args": '{"CommandLine": "python3 teach_brief.py --verify'},
+                        ],
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            att_trunc = teach_brief.attest_subagent_execution(str(trunc_tx), mem_root=mem_root, briefs_root=briefs_root)
+            self.assertEqual(att_trunc["status"], "BLOCKED")
+            self.assertIn("TRUNCATED_TRANSCRIPT_ARGS", {v["code"] for v in att_trunc["violations"]})
+
+            # VC-LIVE-01: Quoting a BOM row containing `[TBD: tubing_cut_length_mm]` inside Anchor: AND using that TBD in prose passes!
+            bom_md = tdir / "BOM.md"
+            bom_md.write_text(
+                "# Feed Assembly BOM\n\n"
+                "| Component | Spec |\n"
+                "| :--- | :--- |\n"
+                "| Supply Bus | 24 V |\n"
+                "| Primary Feed Tube (`6 mm` OD `PTFE`) | `[TBD: tubing_cut_length_mm]` |\n",
+                encoding="utf-8",
+            )
+            vc_brief = briefs_root / "2026-11-13_Pneumatic_Feed_on_Actuator_Bus.md"
+            vc_brief.write_text(
+                "---\n"
+                'title: "Pneumatic Feed on Actuator Bus"\n'
+                'subject: "Pneumatic Feed"\n'
+                'impact_on: "Actuator Bus"\n'
+                'domain: "mechanical"\n'
+                'project: "Actuator_Rig"\n'
+                'entity: "Org_One"\n'
+                'compartment: "cleanroom"\n'
+                'model_tier: "pro"\n'
+                'type: "study-brief"\n'
+                'status: "UNPROMOTED_STUDY_BRIEF"\n'
+                "consumed_by_memory: false\n"
+                'vrf_receipt: "UNVERIFIED"\n'
+                'created_at: "2026-11-13"\n'
+                "---\n\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:START -->\n"
+                "# 🧠 Engineering Brief+: Pneumatic Feed → Actuator Bus\n\n"
+                "## 1. Core Mental Model\n"
+                "- **First-Principles Mechanism**: Hydraulic pressure drop scales linearly with tube length and inversely with the fourth power of internal bore (`[CALC: 16 * 1 = 16]`).\n"
+                "- **Governing Scaling / System Law**: Shorter `6 mm` OD runs reduce pneumatic lag.\n"
+                "- **Key Boundary Condition**: Supply bus voltage remains constant at `24 V`.\n\n"
+                "## 2. Relational Impact Vector\n"
+                "- **Causal Coupling Chain**: **PTFE Tube Cut Length** -> *(Viscous friction)* -> **Actuator Delay**.\n\n"
+                "| Parameter Shift | Primary Effect | Secondary Bottleneck | Failure Mode |\n"
+                "| :--- | :--- | :--- | :--- |\n"
+                "| **Increase** | Higher pressure drop | Slower fill time | Delayed actuation |\n"
+                "| **Decrease** | Lower lag | Mechanical strain if too tight | Fitting pull-out |\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:END -->\n\n"
+                "## 3. Active Engineering Context Overlaps\n"
+                "### Overlap Example 1: Primary Feed Tube Spec\n"
+                f"- [VERIFIED FACT] The rig uses a `24 V` supply bus and `6 mm` OD `PTFE` Primary Feed Tube whose cut length is `[TBD: tubing_cut_length_mm]` (Source: `{bom_md}#L5-L6`).\n"
+                "  Anchor:\n"
+                "  ```text\n"
+                "  | Supply Bus | 24 V |\n"
+                "  | Primary Feed Tube (`6 mm` OD `PTFE`) | `[TBD: tubing_cut_length_mm]` |\n"
+                "  ```\n\n"
+                "## 4. Actionable Engineering Guardrails\n"
+                "1. Record `[TBD: tubing_cut_length_mm]` on the `6 mm` OD `PTFE` BOM row before final harness release.\n",
+                encoding="utf-8",
+            )
+            proc_vc = subprocess.run(
+                [
+                    sys.executable,
+                    str(TEACH_BRIEF),
+                    "--briefs-root",
+                    str(briefs_root),
+                    "--verify",
+                    str(vc_brief),
+                    "--require-depth",
+                    "--model-tier",
+                    "pro",
+                    "--sources",
+                    str(bom_md),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            vc_out = json.loads(proc_vc.stdout)
+            self.assertEqual(vc_out["status"], "PASS", vc_out)
+            self.assertEqual(vc_out["unbacked_count"], 0, vc_out)
+            self.assertEqual(vc_out["tbd_count"], 2, vc_out)
+
 
 if __name__ == "__main__":
     unittest.main()

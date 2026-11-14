@@ -5,8 +5,8 @@
 # === DEVELOPER & AI NAVIGATION MAP ===
 #   Owning Module : Git Pre-Commit Boundary & Memory Gate (`templates/hooks/pre-commit.sh`)
 #   Installed By  : `scripts/build_adapters.py --install-git-hooks` -> `.git/hooks/pre-commit`
-#   Callees       : `scripts/audit_data_boundary.py --staged`, `skills/project-memory/scripts/sync_memory.py --audit`
-#   Section Index : Repo Root Resolution (#L13-L20) | Python Discovery (#L22-L30) | Homunculus & Memory Root Probe (#L33-L69) | Gate Execution (#L71-L87)
+#   Callees       : `scripts/homunculus_paths.py`, `scripts/audit_data_boundary.py --staged`, `skills/project-memory/scripts/sync_memory.py --audit`
+#   Section Index : Repo Root Resolution (#L13-L20) | Python Discovery (#L22-L30) | Single-Process Gate (#L33-L126)
 # === END NAVIGATION MAP ===
 set -euo pipefail
 
@@ -29,68 +29,98 @@ else
     exit 1
 fi
 
-# Resolve Homunculus root and memory_dir dynamically via Python stdlib
-RESOLVED_PATHS="$("$PYTHON_BIN" - "$REPO_ROOT" << 'PY'
-import json, os, sys
+# Resolve paths and run all pre-commit gates inside a single Python process
+exec "$PYTHON_BIN" - "$REPO_ROOT" "$PYTHON_BIN" << 'PY'
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 repo = Path(sys.argv[1]).resolve()
+python_bin = sys.argv[2]
 env_root = os.environ.get("HOMUNCULUS_ROOT", "").strip()
-hom_root = ""
-mem_dir = os.environ.get("HOMUNCULUS_MEMORY_ROOT", "").strip()
+hom_root_str = ""
+mem_dir_str = os.environ.get("HOMUNCULUS_MEMORY_ROOT", "").strip()
 
 for d in (repo, *repo.parents):
     cfg = d / ".homunculus.json"
     if cfg.is_file():
         try:
             data = json.loads(cfg.read_text(encoding="utf-8"))
-            if not mem_dir and data.get("memory_dir"):
-                mem_dir = str((d / str(data["memory_dir"])).resolve())
+            if not mem_dir_str and data.get("memory_dir"):
+                mem_dir_str = str((d / str(data["memory_dir"])).resolve())
             rel = data.get("homunculus_rel_path", "")
-            if rel and not hom_root:
+            if rel and not hom_root_str:
                 cand = (d / rel).resolve()
                 if (cand / "HOMUNCULUS_START_HERE.md").is_file():
-                    hom_root = str(cand)
+                    hom_root_str = str(cand)
         except Exception:
             pass
-    if not hom_root and (d / "HOMUNCULUS_START_HERE.md").is_file():
-        hom_root = str(d)
-    if not hom_root and (d / "Homunculus" / "HOMUNCULUS_START_HERE.md").is_file():
-        hom_root = str((d / "Homunculus").resolve())
+    if not hom_root_str and (d / "HOMUNCULUS_START_HERE.md").is_file():
+        hom_root_str = str(d)
+    if not hom_root_str and (d / "Homunculus" / "HOMUNCULUS_START_HERE.md").is_file():
+        hom_root_str = str((d / "Homunculus").resolve())
 
 if env_root and Path(env_root).is_dir():
-    hom_root = str(Path(env_root).resolve())
-if not mem_dir:
-    mem_dir = str((repo / "memory").resolve())
-print(f"{hom_root}|{mem_dir}")
+    hom_root_str = str(Path(env_root).resolve())
+if not mem_dir_str:
+    mem_dir_str = str((repo / "memory").resolve())
+
+hom_root = Path(hom_root_str) if hom_root_str else None
+if hom_root is None or not (hom_root / "scripts" / "audit_data_boundary.py").is_file():
+    print(f"[BLOCKED] Could not resolve Homunculus root from {repo}. Set HOMUNCULUS_ROOT or run install.sh.", file=sys.stderr)
+    sys.exit(1)
+
+lease_file = hom_root / ".cache" / "sudo_lease.json"
+if lease_file.is_file():
+    print(
+        f"[OPEN_SUDO_LEASE_COMMIT_BLOCKED] Active Ring-0 sudo lease detected ({lease_file}). "
+        "Seal Ring-0 via '--sudo-seal' (or 'h-sudo seal') before committing.",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+scripts_dir = str(hom_root / "scripts")
+if scripts_dir not in sys.path:
+    sys.path.insert(0, scripts_dir)
+
+if (hom_root / "scripts" / "kernel_seal.json").is_file():
+    import homunculus_paths
+    rc = homunculus_paths.main(["--homunculus-root", str(hom_root), "--verify-seal", "--quiet"])
+    if rc:
+        sys.exit(int(rc))
+
+import audit_data_boundary
+rc = audit_data_boundary.main(["--repo", str(repo), "--staged"])
+if rc:
+    sys.exit(int(rc))
+
+mem_script = hom_root / "skills" / "project-memory" / "scripts" / "sync_memory.py"
+mem_dir = Path(mem_dir_str)
+if mem_script.is_file() and mem_dir.is_dir():
+    staged = subprocess.check_output(
+        ["git", "-C", str(repo), "-c", "core.quotePath=false", "diff", "--cached", "--name-only"],
+        text=True,
+        errors="replace",
+    ).splitlines()
+    if any(p.startswith(("memory/", "rules/", "skills/", "addons/")) for p in staged):
+        mem_scripts_dir = str(mem_script.parent)
+        if mem_scripts_dir not in sys.path:
+            sys.path.insert(0, mem_scripts_dir)
+        import sync_memory
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            mem_rc = sync_memory.main(["--memory-root", str(mem_dir), "--audit"])
+        if mem_rc:
+            print(
+                f"[BLOCKED] Homunculus pre-commit memory gate failed (run: {python_bin} {mem_script} --memory-root {mem_dir} --audit):",
+                file=sys.stderr,
+            )
+            out = buf.getvalue().rstrip()
+            if out:
+                print(out, file=sys.stderr)
+            sys.exit(1)
 PY
-)"
-HOMUNCULUS_ROOT="${RESOLVED_PATHS%%|*}"
-MEMORY_ROOT="${RESOLVED_PATHS#*|}"
-
-if [[ -z "$HOMUNCULUS_ROOT" || ! -f "${HOMUNCULUS_ROOT}/scripts/audit_data_boundary.py" ]]; then
-    echo "[BLOCKED] Could not resolve Homunculus root from ${REPO_ROOT}. Set HOMUNCULUS_ROOT or run install.sh." >&2
-    exit 1
-fi
-
-if [[ -f "${HOMUNCULUS_ROOT}/.cache/sudo_lease.json" ]]; then
-    echo "[OPEN_SUDO_LEASE_COMMIT_BLOCKED] Active Ring-0 sudo lease detected (${HOMUNCULUS_ROOT}/.cache/sudo_lease.json). Seal Ring-0 via '--sudo-seal' (or 'h-sudo seal') before committing." >&2
-    exit 1
-fi
-
-if [[ -f "${HOMUNCULUS_ROOT}/scripts/kernel_seal.json" ]]; then
-    "$PYTHON_BIN" "${HOMUNCULUS_ROOT}/scripts/homunculus_paths.py" --homunculus-root "$HOMUNCULUS_ROOT" --verify-seal --quiet
-fi
-
-"$PYTHON_BIN" "${HOMUNCULUS_ROOT}/scripts/audit_data_boundary.py" --repo "$REPO_ROOT" --staged
-
-MEMORY_SCRIPT="${HOMUNCULUS_ROOT}/skills/project-memory/scripts/sync_memory.py"
-if [[ -f "$MEMORY_SCRIPT" && -d "$MEMORY_ROOT" ]]; then
-    if git -C "$REPO_ROOT" -c core.quotePath=false diff --cached --name-only | grep -E '^(memory|rules|skills|addons)/' >/dev/null; then
-        if ! mem_out="$("$PYTHON_BIN" "$MEMORY_SCRIPT" --memory-root "$MEMORY_ROOT" --audit 2>&1)"; then
-            echo "[BLOCKED] Homunculus pre-commit memory gate failed (run: ${PYTHON_BIN} ${MEMORY_SCRIPT} --memory-root ${MEMORY_ROOT} --audit):" >&2
-            echo "$mem_out" >&2
-            exit 1
-        fi
-    fi
-fi

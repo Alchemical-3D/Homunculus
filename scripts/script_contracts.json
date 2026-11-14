@@ -86,7 +86,7 @@
       "owning_module": "skill-architect",
       "tier": "TIER1",
       "must_keep_invariants": [
-        "Two-mode operation (--audit non-destructive cleanup & compliance vs --check-new pre-creation overlap check)",
+        "Three-mode read-only operation (--audit non-destructive cleanup & compliance, --check-new pre-creation overlap check, and stateless zero-write --telemetry-pulse headroom/latency gauge)",
         "Fail-closed RULE_BYTE_CAP_EXCEEDED (12,000B modular rule / 22,500B AGENTS.md ceiling / 24,000B hard cap)",
         "MISNAMED_AGENTS_MD_CASE, INVALID_ADAPTER_FRONTMATTER_POLARITY, and dynamic ADAPTER_STALE_DRIFT verification",
         "DEV_JOURNAL_CROSS_BLEED one-way boundary blocking LL-xxx or Lessons_Learned references in rules/ and skills/",

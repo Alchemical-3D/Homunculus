@@ -31,28 +31,29 @@ structured cabling/RF, and software systems) inside the non-consumed
   Contract      : `scripts/script_contracts.json` [`teach_brief.py`]
   CLI Flags     : --workspace, --memory-root, --briefs-root, --init-brief, --subject, --impact-on, --query, --slug, --domain, --project, --entity, --compartment, --out, --rename-clean, --verify, --auto-slug, --require-depth, --model-tier, --force-model-tier, --classify-complexity, --context-seed, --routing-only, --thread-context, --redact-query, --attest-subagent, --brief, --sources, --fail-on-tbd, --strict-provenance, --list, --promote, --ack-external-refs, --target, --name, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _strip_parentheticals (#L218-L222)         | def _normalize_engineering_symbols (#L225-L234)
-    - def _tokenize_for_slug (#L237-L257)            | def _dedupe_project_tokens (#L260-L277)
-    - def _pack_tokens (#L280-L333)                  | def build_brief_slug (#L336-L372)
-    - def build_concise_phrase (#L375-L395)          | def format_brief_display_name (#L398-L408)
-    - def _canonicalize_model_tier (#L433-L444)      | def format_model_tier_badge (#L447-L458)
-    - def classify_query_complexity (#L461-L539)     | def _parse_yaml_string_list (#L604-L629)
-    - def _scan_memory_project_catalog (#L632-L671)  | def _word_phrase_pattern (#L674-L678)
-    - def resolve_cold_start_project (#L681-L924)    | def _load_thread_context_text (#L927-L938)
-    - def _write_private_seed_pack (#L941-L959)      | def build_context_seed (#L962-L1165)
-    - def build_chat_rails (#L1168-L1199)            | def build_chat_card_template (#L1202-L1230)
-    - def resolve_roots (#L1233-L1262)               | def ensure_briefs_root_readme (#L1265-L1269)
-    - def _extract_frontmatter_meta (#L1272-L1275)   | def _upsert_frontmatter_key (#L1278-L1293)
-    - def init_brief (#L1296-L1412)                  | def _normalize_unit_token (#L1462-L1468)
-    - def _extract_external_references (#L1471-L1484) | def _iter_non_quarantined_source_lines (#L1487-L1523)
-    - def _check_anti_negative_hallucination (#L1526-L1628) | def verify_brief_structure (#L1631-L1774)
-    - def verify_and_stamp_brief (#L1777-L1997)      | def rename_brief_clean (#L2000-L2030)
-    - def list_briefs (#L2033-L2062)                 | def _rewrite_promoted_callout_banner (#L2065-L2079)
-    - def _sanitize_external_science_from_field (#L2082-L2098) | def _extract_brief_lesson_and_playbook_fields (#L2101-L2147)
-    - def promote_brief (#L2150-L2305)               | def _collect_sensitive_vocab (#L2308-L2329)
-    - def redact_external_query (#L2332-L2371)       | def _resolve_subagent_transcript (#L2374-L2402)
-    - def _is_sanctioned_subagent_shell_cmd (#L2405-L2445) | def attest_subagent_execution (#L2448-L2660)
-    - def _dedupe_cli_unbacked_claims (#L2663-L2676) | def main (#L2679-L3098)
+    - def _strip_parentheticals (#L219-L223)         | def _normalize_engineering_symbols (#L226-L235)
+    - def _tokenize_for_slug (#L238-L258)            | def _dedupe_project_tokens (#L261-L278)
+    - def _pack_tokens (#L281-L334)                  | def build_brief_slug (#L337-L373)
+    - def build_concise_phrase (#L376-L396)          | def format_brief_display_name (#L399-L409)
+    - def _canonicalize_model_tier (#L434-L445)      | def format_model_tier_badge (#L448-L459)
+    - def classify_query_complexity (#L462-L540)     | def _parse_yaml_string_list (#L605-L630)
+    - def _scan_memory_project_catalog (#L633-L672)  | def _word_phrase_pattern (#L675-L679)
+    - def resolve_cold_start_project (#L682-L925)    | def _load_thread_context_text (#L928-L939)
+    - def _write_private_seed_pack (#L942-L960)      | def build_context_seed (#L963-L1166)
+    - def build_chat_rails (#L1169-L1200)            | def build_chat_card_template (#L1203-L1231)
+    - def resolve_roots (#L1234-L1263)               | def ensure_briefs_root_readme (#L1266-L1270)
+    - def _extract_frontmatter_meta (#L1273-L1276)   | def _upsert_frontmatter_key (#L1279-L1294)
+    - def init_brief (#L1297-L1413)                  | def _normalize_unit_token (#L1463-L1469)
+    - def _extract_external_references (#L1472-L1485) | def _iter_non_quarantined_source_lines (#L1488-L1524)
+    - def _check_anti_negative_hallucination (#L1527-L1638) | def verify_brief_structure (#L1641-L1784)
+    - def verify_and_stamp_brief (#L1787-L2015)      | def rename_brief_clean (#L2018-L2048)
+    - def list_briefs (#L2051-L2080)                 | def _rewrite_promoted_callout_banner (#L2083-L2097)
+    - def _sanitize_external_science_from_field (#L2100-L2116) | def _extract_brief_lesson_and_playbook_fields (#L2119-L2165)
+    - def promote_brief (#L2168-L2323)               | def _collect_sensitive_vocab (#L2326-L2347)
+    - def redact_external_query (#L2350-L2389)       | def _resolve_subagent_transcript (#L2392-L2420)
+    - def _strip_unquoted_stderr_redirects_and_find_hazard (#L2423-L2485) | def _is_sanctioned_subagent_shell_cmd (#L2488-L2527)
+    - def attest_subagent_execution (#L2530-L2768)   | def _dedupe_cli_unbacked_claims (#L2771-L2784)
+    - def main (#L2787-L3206)
 === END NAVIGATION MAP ===
 """
 
@@ -1576,6 +1577,13 @@ def _check_anti_negative_hallucination(
     sec3_pos = brief_text.find("## 3. Active Engineering Context Overlaps")
     if sec3_pos != -1 and (sources or tc_clean):
         sec34_text = brief_text[sec3_pos:]
+        # Exclude verbatim `Anchor:` fenced blocks so quoted `[TBD: ...]` source rows are never mistaken for new abstentions
+        sec34_scan = re.sub(
+            r"(?m)^[ \t]*Anchor:[ \t]*\n[ \t]*```[^\n]*\n.*?\n[ \t]*```",
+            "",
+            sec34_text,
+            flags=re.DOTALL,
+        )
         src_lines = _iter_non_quarantined_source_lines(sources)
         if tc_clean:
             for tc_idx, tc_ln in enumerate(tc_clean.splitlines(), start=1):
@@ -1584,12 +1592,14 @@ def _check_anti_negative_hallucination(
 
         kv_lines: list[tuple[str, int, str, str]] = []
         for bname, lno, ltxt in src_lines:
+            if "[tbd" in ltxt.lower():
+                continue
             if (":" in ltxt or "=" in ltxt or "|" in ltxt) and re.search(
                 r"\b(?:\d+(?:\.\d+)?|P[A-I]\d{1,2}|gpio\d+|M[2-8]x\d+)\b", ltxt
             ):
                 kv_lines.append((bname, lno, ltxt, ltxt.lower()))
 
-        for m_tbd in re.finditer(r"\[TBD:\s*([^\]]+)\]", sec34_text, re.IGNORECASE):
+        for m_tbd in re.finditer(r"\[TBD:\s*([^\]]+)\]", sec34_scan, re.IGNORECASE):
             label = m_tbd.group(1).strip()
             label_low = label.lower()
             if "conflict" in label_low:
@@ -1793,7 +1803,15 @@ def verify_and_stamp_brief(
     if not brief_path.is_file():
         return {
             "status": "FAIL",
+            "brief_path": str(brief_path),
+            "brief_uri": brief_path.as_uri(),
+            "display_name": brief_path.name,
+            "vrf_token": "",
+            "model_tier": model_tier,
             "structural_errors": [f"Brief file not found: {brief_path}"],
+            "unbacked_count": 0,
+            "tbd_count": 0,
+            "provenance_warning_count": 0,
             "claim_report": None,
         }
 
@@ -2402,15 +2420,79 @@ def _resolve_subagent_transcript(conv_or_jsonl: str) -> tuple[Path | None, str]:
     return None, "harness_transcript_unavailable"
 
 
+def _strip_unquoted_stderr_redirects_and_find_hazard(cmd_str: str) -> tuple[str, str | None]:
+    """Strip unquoted `2>&1`/`2>/dev/null` redirects and reject unquoted chaining/redirection or quoted `$()`/backticks."""
+    out: list[str] = []
+    i = 0
+    n = len(cmd_str)
+    in_single = False
+    in_double = False
+    escaped = False
+    while i < n:
+        ch = cmd_str[i]
+        if in_single:
+            out.append(ch)
+            if ch == "'":
+                in_single = False
+            i += 1
+            continue
+        if escaped:
+            out.append(ch)
+            escaped = False
+            i += 1
+            continue
+        if ch == "\\":
+            out.append(ch)
+            escaped = True
+            i += 1
+            continue
+        if in_double:
+            if ch == '"':
+                out.append(ch)
+                in_double = False
+            elif ch == "`":
+                return "", "backtick subshell inside double quotes"
+            elif ch == "$" and i + 1 < n and cmd_str[i + 1] == "(":
+                return "", "$() subshell inside double quotes"
+            else:
+                out.append(ch)
+            i += 1
+            continue
+
+        if i > 0 and cmd_str[i - 1].isspace():
+            if cmd_str.startswith("2>&1", i) and (i + 4 == n or cmd_str[i + 4].isspace()):
+                i += 4
+                continue
+            if cmd_str.startswith("2>/dev/null", i) and (i + 11 == n or cmd_str[i + 11].isspace()):
+                i += 11
+                continue
+
+        if ch == "'":
+            out.append(ch)
+            in_single = True
+        elif ch == '"':
+            out.append(ch)
+            in_double = True
+        elif ch in ";|&`><\n":
+            label = "\\n" if ch == "\n" else ch
+            return "", f"unquoted shell operator `{label}`"
+        elif ch == "$" and i + 1 < n and cmd_str[i + 1] == "(":
+            return "", "unquoted $() subshell"
+        else:
+            out.append(ch)
+        i += 1
+
+    return "".join(out), None
+
+
 def _is_sanctioned_subagent_shell_cmd(cmd_str: str, allow_promote: bool = False) -> tuple[bool, str]:
     """Allow strictly single-command `teach_brief.py` (non-promote) or `inspect_hardware_ecosystem.py --repo`."""
     s = (cmd_str or "").strip()
     if not s:
         return False, "Empty shell command."
-    # Strip benign trailing stderr merges before checking shell metacharacters
-    s_check = re.sub(r"\s+2>&1\b|\s+2>/dev/null\b", "", s)
-    if re.search(r"[;&|`\n]|\$\(|(?<!2)>", s_check):
-        return False, f"Shell chaining, subshell, or output redirection prohibited in teach-me subagent: `{s[:120]}`"
+    s_check, hazard = _strip_unquoted_stderr_redirects_and_find_hazard(s)
+    if hazard:
+        return False, f"Shell chaining, subshell, or output redirection ({hazard}) prohibited in teach-me subagent: `{s[:120]}`"
     try:
         argv = shlex.split(s_check)
     except ValueError as exc:
@@ -2524,6 +2606,8 @@ def attest_subagent_execution(
                 extracted_calls: list[tuple[str, dict[str, Any]]] = []
                 rtype = rec.get("type")
                 if rtype == "PLANNER_RESPONSE":
+                    trunc_raw = rec.get("truncated_fields")
+                    trunc_fields = set(trunc_raw) if isinstance(trunc_raw, list) else set()
                     for tc in rec.get("tool_calls", []) or []:
                         raw_tname = str(tc.get("name") or (tc.get("function") or {}).get("name") or "")
                         tname = raw_tname.replace("default_api:", "")
@@ -2537,7 +2621,31 @@ def attest_subagent_execution(
                             try:
                                 targs = json.loads(targs)
                             except json.JSONDecodeError:
+                                if "tool_calls" in trunc_fields:
+                                    violations.append(
+                                        {
+                                            "code": "TRUNCATED_TRANSCRIPT_ARGS",
+                                            "detail": (
+                                                f"Transcript `{tname}` record truncated `tool_calls` JSON arguments; "
+                                                "re-run attestation against `transcript_full.jsonl` or conversation UUID."
+                                            ),
+                                        }
+                                    )
+                                    tool_calls_parsed += 1
+                                    continue
                                 targs = {}
+                        elif "tool_calls" in trunc_fields and not targs:
+                            violations.append(
+                                {
+                                    "code": "TRUNCATED_TRANSCRIPT_ARGS",
+                                    "detail": (
+                                        f"Transcript `{tname}` record has truncated/empty `tool_calls` arguments; "
+                                        "re-run attestation against `transcript_full.jsonl` or conversation UUID."
+                                    ),
+                                }
+                            )
+                            tool_calls_parsed += 1
+                            continue
                         extracted_calls.append((tname, targs if isinstance(targs, dict) else {}))
                 elif rtype == "assistant" and isinstance(rec.get("message"), dict):
                     for blk in rec["message"].get("content", []) or []:
