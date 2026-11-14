@@ -1,38 +1,38 @@
 {
   "schema_version": "1.1",
   "ring": "RING0",
-  "sealed_at": "2026-11-14T17:26:23Z",
-  "reason": "Wave 3 v0.3.4 C1 seal",
-  "entry_count": 39,
-  "seal_digest": "5f48414825cc24508959d692a3cdb7056ba871a4e49743875b80e9c6bb07cc68",
+  "sealed_at": "2026-11-14T22:09:42Z",
+  "reason": "Seal Homunculus v0.3.5 efficiency, fast-path, and Quarantine SDK release",
+  "entry_count": 40,
+  "seal_digest": "10f65384f7a723285a2561cf699dadf5b6bde2026ab0da275a36236015ca7b0e",
   "entries": {
     "rules/.gitkeep": {
       "size": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "rules/co-engineering-partner.md": {
-      "size": 8151,
-      "sha256": "17c5792913327cd960d4b9523e5d82b95f777fdaa6ed5d8d8d0f5ee2e1938865"
+      "size": 6780,
+      "sha256": "b46faabf06ded8b24d904cb8967d2c1ca27c1ef73a739f72a0da0b80affb141e"
     },
     "rules/data-and-credential-safety.md": {
-      "size": 5071,
-      "sha256": "b393974092b8735f2bf988e76f62c765b5c6ba4360557c9ae29a05dba7f807d2"
+      "size": 3054,
+      "sha256": "c60a0b590054d0bc512577ed22a6b6e7f9e05ccb9d6c85c83d5647452518cbcc"
     },
     "rules/verifiable-accuracy.md": {
-      "size": 6768,
-      "sha256": "83c5023f8fe4e7e631eafa0e15a9261baeb821f5a82a67fc49010ad84855b7e4"
+      "size": 3407,
+      "sha256": "07d0483851900d8e41a16806d3ac5418066d00cbcd77833c5d35b3b83bde8a24"
     },
     "scripts/.gitkeep": {
       "size": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "scripts/audit_data_boundary.py": {
-      "size": 49395,
-      "sha256": "8f0557e3048ffc81e53bc9bacf0e3caf1a7e44fb5ac53cad82f28d5220d62a98"
+      "size": 52675,
+      "sha256": "396b6b7696c8cc75cdbbd5c9856a65f9e88166ec5e320d5a65aaacc0e3619ec3"
     },
     "scripts/audit_portability.py": {
-      "size": 13834,
-      "sha256": "8d54274c04cacccbb4f51967d0989bbf775a3dda100644024aa41767f48bfa75"
+      "size": 16476,
+      "sha256": "c8b80deedabf8e3401d770f6d85814c5620ee164e31b98a01a428ff4cf6ffd91"
     },
     "scripts/build_adapters.py": {
       "size": 38039,
@@ -43,20 +43,20 @@
       "sha256": "09cfb140d7fb178e4bd86ef2eaa766ac0300957d0b78ea0b6462fd02882c84c7"
     },
     "scripts/memory_gateway.py": {
-      "size": 112246,
-      "sha256": "5c351dc95757e450c1d55f352a83a95a80914ff4ebccc74e1fef9b16d1c48696"
+      "size": 119163,
+      "sha256": "53706d74d8a5d558f209c1b1b138532f7ab3027300e9a8ff4577f5b7a9781ec9"
     },
     "scripts/script_contracts.json": {
-      "size": 24629,
-      "sha256": "c9de62084e55377f0c07c0b8e510d210001d5e35113c64f835e1a7c81fb6e43e"
+      "size": 25369,
+      "sha256": "0134152f7fd12e7366df0b047fe97bba727470dc8e03c407604ef1cec7c039d9"
     },
     "skills/claim-verification/SKILL.md": {
       "size": 7250,
       "sha256": "7c4276a33881c3531e8d85555c2599c2c6d0910ae79ec0de240dd0e64f9e0536"
     },
     "skills/claim-verification/scripts/verify_claims.py": {
-      "size": 198229,
-      "sha256": "1256625ff525b1585da49503dc9279be49f1600f938a80609855a3baaa1e3ad1"
+      "size": 221547,
+      "sha256": "b440407039f19cd0763edc03552838d5bd299c11da02bbb4ef2781d4df510e22"
     },
     "skills/engineering-sandbox/SKILL.md": {
       "size": 5757,
@@ -71,28 +71,32 @@
       "sha256": "cff8d6e535fc137911fc07e2ac94fef4ce469207dc36e30cb60b60442d7f8b59"
     },
     "skills/pre-commit-gate/SKILL.md": {
-      "size": 4843,
-      "sha256": "110022e00c1cc8733088255a18ede5d7dcb9567a88345d3d5d0bef3aa0e221a2"
+      "size": 4901,
+      "sha256": "ee5a6119aafc65366f3a922378b924eda439aa3711cf2dc120a3a25b48766d2b"
     },
     "skills/project-memory/SKILL.md": {
-      "size": 18989,
-      "sha256": "bf4195bb422c054725f8a8eea03cfc5513b8f76c6bc7832cb4b0d5c1f7391fce"
+      "size": 11683,
+      "sha256": "97f95a598f4665331dc443ae8391da2360c8099bba4ee8c50abb185e2eaf784a"
     },
     "skills/project-memory/scripts/sync_memory.py": {
-      "size": 540554,
-      "sha256": "126ae060d373d20770cda956c1317ecb8d7b5126ed3edeb6530a1292218b420d"
+      "size": 544020,
+      "sha256": "ac864661a8cff2641e9c1f78a9b8d9c2b02551e9653e01e4d94d291128634f8f"
     },
     "skills/skill-architect/SKILL.md": {
-      "size": 20521,
-      "sha256": "39feabffeb9778d6ae16c4e2f922e64a6c5619c9c1adb489dd48dbf60ce87bb1"
+      "size": 8599,
+      "sha256": "09f04d3891064d5f6414534a7a571a9a043e27da0dfc9362dde7436e1e0ea8fc"
+    },
+    "skills/skill-architect/references/cleanup_and_builder_walkthroughs.md": {
+      "size": 7349,
+      "sha256": "7699c74b55447795f161fe39c8c9672749f97161fa4d6700fee7554ee2f3a514"
     },
     "skills/skill-architect/references/ring0_sudo_protocol.md": {
       "size": 7566,
       "sha256": "047406e1ca93f2b592e5073823f7c4b973ec9afe0d3766ad50b224c792176be2"
     },
     "skills/skill-architect/scripts/audit_skill_hygiene.py": {
-      "size": 103776,
-      "sha256": "dc2b8257639971b6cbefc95eee224789123d53ede0efd1fcd5dbddf76c55f992"
+      "size": 105000,
+      "sha256": "71e18c36bed065313ad23545771a47fb778d779fbcfc592cb06bf353f930a795"
     },
     "skills/subagent-orchestrator/SKILL.md": {
       "size": 7156,
@@ -119,8 +123,8 @@
       "sha256": "c83b1020e34843735738ea68c2d439ac5833260c314b699574bcfed4ebd3a929"
     },
     "templates/memory/AGENTS.md": {
-      "size": 1489,
-      "sha256": "e3e2d51788ac21fab1df10de9a1bb07ee2479d29b7d8072049d8ca3589a8811e"
+      "size": 1266,
+      "sha256": "20a0e6f65bf49d162e3e5851443e83779b44fcc544cbf18c6aca920bc9df2736"
     },
     "templates/memory/Decision_Profile.md": {
       "size": 2625,
@@ -155,8 +159,8 @@
       "sha256": "cd23d953f9a6818096c0ea2879cb209a91b6918918205a0078d22ba5f0fc437d"
     },
     "templates/memory/Quarantine_Note.md": {
-      "size": 1233,
-      "sha256": "c62e51895f59df0d260ba7d8d988ecde5ba35da20f1a2e61301ac896c018073b"
+      "size": 1254,
+      "sha256": "b7314125723e290dfa71699f85767143d412190467c8ab74e33008827673de8e"
     },
     "templates/memory/Task_Umbrella.md": {
       "size": 1267,

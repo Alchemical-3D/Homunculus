@@ -24,72 +24,73 @@ Key Architectural Guarantees:
   Contract      : `scripts/script_contracts.json` [`sync_memory.py`]
   CLI Flags     : --memory-root, --vault, --init-memory, --init-vault, --mode, --convert-mode, --default-entity, --eject-templates, --init-project, --project, --section, --invariants, --add-lesson, --reinforce-lesson, --add-playbook, --update-playbook, --playbook-id, --title, --trigger, --steps, --verification-gate, --force-new, --lesson-disposition, --verify-checkpoints, --lesson-id, --symptom, --root-cause, --guardrail, --anchor, --subsystem, --must-keep, --retired-bloat, --repo-path, --type, --entity, --compartment, --sync-hardware, --sync-software, --sync-tree, --sync-trees, --check-stale, --save-handoff, --stopped-at, --receipt, --blockers, --next-steps, --discussion, --handoff-file, --kickstart, --create-project-template, --tasks, --recommend, --umbrella, --tbd-ledger, --sync-tasks, --sync-directory, --sync-visuals, --export-canvas, --canvas-out-dir, --tier, --set-tier, --reason, --user-confirmed, --compact-memory, --keep-tier2, --preflight, --recall, --files, --top-k, --include-tier5, --repair-memory, --lock-memory-rules, --unlock-memory-rules, --seal-governance, --rebind-station, --dry-run, --audit, --scope, --test-receipt, --remote-turnkey, --check, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def clear_inprocess_memory_caches (#L170-L177) | def _stat_settled_signature (#L180-L215)
-    - def _get_cached_file_snapshot (#L218-L263)     | def today_iso (#L266-L267)
-    - def atomic_write_text (#L270-L300)             | def sanitize_entity_filename (#L303-L306)
-    - def parse_stdlib_frontmatter (#L309-L312)      | def update_frontmatter_fields (#L315-L343)
-    - def replace_marker_block (#L346-L357)          | def extract_marker_block (#L360-L369)
-    - def get_git_worktree_state (#L372-L391)        | def _sanitize_handoff_checkboxes (#L394-L414)
-    - def render_template (#L417-L435)               | def get_git_head_sha (#L438-L443)
-    - def _collect_structural_tree_entries (#L459-L547) | def build_repo_auto_tree (#L550-L572)
-    - def build_ascii_directory_tree (#L575-L617)    | def init_memory_root (#L620-L681)
-    - def _hex_to_obsidian_rgb (#L684-L685)          | def _detect_memory_mode (#L688-L697)
-    - def sync_obsidian_visual_brain (#L700-L1015)   | def _write_obsidian_extras (#L1018-L1021)
-    - def convert_memory_mode (#L1024-L1046)         | def init_project (#L1049-L1183)
-    - def resolve_project_repo_state (#L1186-L1268)  | def _resolve_project_repo (#L1271-L1278)
-    - def rebind_station_paths (#L1281-L1379)        | def _extract_markdown_sections (#L1413-L1446)
-    - def _extract_project_tasks_from_umbrella (#L1449-L1475) | def query_project_section (#L1478-L1615)
-    - def _detect_step_unit_scale (#L1621-L1641)     | def _parse_step_metrics (#L1644-L1677)
-    - def _parse_stl_metrics (#L1680-L1705)          | def _sync_clean_bom_into_hardware_note (#L1709-L1751)
-    - def sync_hardware_telemetry (#L1754-L1896)     | def _inspect_python_module (#L1902-L1937)
-    - def sync_software_telemetry (#L1940-L2118)     | def sync_project_tree (#L2121-L2160)
-    - def sync_all_project_trees (#L2163-L2226)      | def check_project_staleness (#L2229-L2253)
-    - def save_session_handoff (#L2256-L2425)        | def _extract_compact_invariant_table (#L2428-L2451)
-    - def query_subsystem_invariants (#L2454-L2575)  | def _normalize_memory_scope (#L2644-L2651)
-    - def render_scoring_reference_markdown (#L2654-L2708) | def _norm_worktree_cat (#L2733-L2739)
-    - def _truncate_markdown_safe (#L2742-L2760)     | def _write_protected_archive (#L2763-L2777)
-    - def _resolve_preflight_receipts (#L2780-L2812) | def _compute_lessons_digest (#L2815-L2849)
-    - def _compute_retired_tier5_hashes (#L2852-L2882) | def _scrub_lesson_fluff (#L2885-L2895)
-    - def _extract_invariant_covered_ll_ids (#L2898-L2912) | def _adjust_relative_links (#L2915-L2953)
-    - def _extract_inline_scope (#L2956-L2965)       | def _norm_subsystem_key (#L2968-L2972)
-    - def _merge_invariant_clauses (#L2975-L2988)    | def _upsert_subsystem_invariant_row (#L2991-L3048)
-    - def _format_lesson_heading (#L3051-L3055)      | def _parse_lesson_sections (#L3058-L3137)
-    - def _render_lesson_file (#L3140-L3149)         | def _ensure_archive_file (#L3152-L3182)
-    - def _validate_and_format_lesson_anchor (#L3186-L3353) | def _ensure_playbooks_file (#L3356-L3387)
-    - def _check_near_duplicate_entry (#L3390-L3427) | def find_bare_numeric_shorthands (#L3485-L3571)
-    - def add_project_lesson (#L3574-L3789)          | def reinforce_project_lesson (#L3793-L3892)
-    - def add_project_playbook (#L3895-L4039)        | def update_project_playbook (#L4042-L4175)
-    - def _sync_quick_lookup_table_tier (#L4178-L4196) | def _collect_protected_governance_files (#L4199-L4214)
-    - def _compute_invariant_row_hashes (#L4217-L4226) | def _compute_governance_state_snapshot (#L4229-L4254)
-    - def _compute_seal_root_digest (#L4257-L4271)   | def _enforce_governance_tty_gate (#L4274-L4297)
-    - def set_memory_rules_lock_state (#L4300-L4349) | def _append_governance_audit_entry (#L4352-L4445)
-    - def seal_memory_governance (#L4448-L4539)      | def _build_gov_seal_cache_key (#L4545-L4585)
-    - def verify_governance_seal (#L4588-L4811)      | def compact_project_lessons (#L4814-L4939)
-    - def set_lesson_tier (#L4942-L5154)             | def _stem_token (#L5201-L5228)
-    - def _strip_numeric_and_extract_ids (#L5266-L5282) | def _tokenize_for_bm25 (#L5285-L5334)
-    - def _char_ngrams (#L5337-L5359)                | def _extract_word_trigrams (#L5362-L5376)
-    - def _cosine_sim (#L5379-L5394)                 | def _extract_file_tokens (#L5397-L5404)
-    - def _extract_qualified_and_bare_files (#L5407-L5431) | def _split_lesson_fields (#L5434-L5513)
-    - def _build_dynamic_evidence_snippet (#L5516-L5548) | def _build_1line_capsule (#L5551-L5596)
-    - def _load_hit_telemetry (#L5599-L5620)         | def _save_hit_telemetry (#L5623-L5630)
-    - def _compute_activity_modifier (#L5637-L5681)  | def _evaluate_promotion_signals (#L5684-L5710)
-    - def _parse_lessons_with_line_spans (#L5713-L5829) | def _compute_project_scoring_vectors (#L5832-L5927)
-    - def build_memory_index (#L5930-L6257)          | def check_manual_memory_edits (#L6260-L6366)
-    - def repair_project_memory (#L6369-L6441)       | def query_lesson_by_id (#L6444-L6631)
-    - def _hydrate_entity_vectors_from_markdown (#L6634-L6778) | def _load_entity_index_with_vectors (#L6781-L6858)
-    - def _infer_fabric_domain_tags (#L6892-L6900)   | def _parse_md_table_rows_in_range (#L6903-L6945)
-    - def _parse_h2_sections_with_spans (#L6948-L6985) | def _frontmatter_end_line (#L6988-L6993)
-    - def _classify_hub_section_key (#L6996-L7010)   | def _resolve_context_fabric_cache_paths (#L7013-L7020)
-    - def load_entity_context_fabric (#L7023-L7563)  | def _load_lesson_fields_on_demand (#L7566-L7606)
-    - def _select_mmr_candidates (#L7609-L7656)      | def _kickstart_marker_path (#L7659-L7663)
-    - def _record_kickstart_marker (#L7666-L7686)    | def _has_kickstart_marker (#L7689-L7701)
-    - def recall_project_memory (#L7704-L8677)       | def preflight_script_edit (#L8680-L8844)
-    - def kickstart_project (#L8847-L9021)           | def create_project_template (#L9024-L9064)
-    - def _count_hub_open_tbd_items (#L9067-L9101)   | def _extract_compact_handoff_pulse (#L9104-L9172)
-    - def sync_task_rollups (#L9175-L9302)           | def query_open_tasks (#L9305-L9444)
-    - def query_tbd_ledger (#L9450-L9595)            | def sync_root_project_index (#L9598-L9640)
-    - def _strip_last_synced_line (#L9643-L9645)     | def sync_directory_trees (#L9648-L9873)
-    - def audit_memory (#L9880-L10623)               | def main (#L10626-L11505)
+    - def clear_inprocess_memory_caches (#L171-L178) | def _stat_settled_signature (#L181-L216)
+    - def _get_cached_file_snapshot (#L219-L264)     | def today_iso (#L267-L268)
+    - def atomic_write_text (#L271-L301)             | def sanitize_entity_filename (#L304-L307)
+    - def parse_stdlib_frontmatter (#L310-L313)      | def update_frontmatter_fields (#L316-L344)
+    - def replace_marker_block (#L347-L358)          | def extract_marker_block (#L361-L370)
+    - def get_git_worktree_state (#L373-L392)        | def _sanitize_handoff_checkboxes (#L395-L415)
+    - def render_template (#L418-L436)               | def get_git_head_sha (#L439-L444)
+    - def _collect_structural_tree_entries (#L460-L548) | def build_repo_auto_tree (#L551-L573)
+    - def build_ascii_directory_tree (#L576-L618)    | def init_memory_root (#L621-L682)
+    - def _hex_to_obsidian_rgb (#L685-L686)          | def _detect_memory_mode (#L689-L698)
+    - def sync_obsidian_visual_brain (#L701-L1016)   | def _write_obsidian_extras (#L1019-L1022)
+    - def convert_memory_mode (#L1025-L1047)         | def init_project (#L1050-L1184)
+    - def resolve_project_repo_state (#L1187-L1269)  | def _resolve_project_repo (#L1272-L1279)
+    - def rebind_station_paths (#L1282-L1380)        | def _extract_markdown_sections (#L1414-L1447)
+    - def _extract_project_tasks_from_umbrella (#L1450-L1476) | def query_project_section (#L1479-L1616)
+    - def _detect_step_unit_scale (#L1622-L1642)     | def _parse_step_metrics (#L1645-L1678)
+    - def _parse_stl_metrics (#L1681-L1706)          | def _sync_clean_bom_into_hardware_note (#L1710-L1752)
+    - def sync_hardware_telemetry (#L1755-L1897)     | def _inspect_python_module (#L1903-L1938)
+    - def sync_software_telemetry (#L1941-L2119)     | def sync_project_tree (#L2122-L2161)
+    - def sync_all_project_trees (#L2164-L2227)      | def check_project_staleness (#L2230-L2254)
+    - def save_session_handoff (#L2257-L2426)        | def _extract_compact_invariant_table (#L2429-L2452)
+    - def query_subsystem_invariants (#L2455-L2576)  | def _normalize_memory_scope (#L2645-L2652)
+    - def render_scoring_reference_markdown (#L2655-L2709) | def _norm_worktree_cat (#L2734-L2740)
+    - def _truncate_markdown_safe (#L2743-L2761)     | def _write_protected_archive (#L2764-L2778)
+    - def _resolve_preflight_receipts (#L2781-L2813) | def _compute_lessons_digest (#L2816-L2850)
+    - def _compute_retired_tier5_hashes (#L2853-L2883) | def _scrub_lesson_fluff (#L2886-L2896)
+    - def _extract_invariant_covered_ll_ids (#L2899-L2913) | def _adjust_relative_links (#L2916-L2954)
+    - def _extract_inline_scope (#L2957-L2966)       | def _norm_subsystem_key (#L2969-L2973)
+    - def _merge_invariant_clauses (#L2976-L2989)    | def _upsert_subsystem_invariant_row (#L2992-L3049)
+    - def _format_lesson_heading (#L3052-L3056)      | def _parse_lesson_sections (#L3059-L3138)
+    - def _render_lesson_file (#L3141-L3150)         | def _ensure_archive_file (#L3153-L3183)
+    - def _validate_and_format_lesson_anchor (#L3187-L3354) | def _ensure_playbooks_file (#L3357-L3388)
+    - def _check_near_duplicate_entry (#L3391-L3428) | def find_bare_numeric_shorthands (#L3486-L3572)
+    - def add_project_lesson (#L3575-L3790)          | def reinforce_project_lesson (#L3794-L3893)
+    - def add_project_playbook (#L3896-L4040)        | def update_project_playbook (#L4043-L4176)
+    - def _sync_quick_lookup_table_tier (#L4179-L4197) | def _collect_protected_governance_files (#L4200-L4215)
+    - def _compute_invariant_row_hashes (#L4218-L4227) | def _compute_governance_state_snapshot (#L4230-L4255)
+    - def _compute_seal_root_digest (#L4258-L4272)   | def _enforce_governance_tty_gate (#L4275-L4298)
+    - def set_memory_rules_lock_state (#L4301-L4350) | def _append_governance_audit_entry (#L4353-L4446)
+    - def seal_memory_governance (#L4449-L4540)      | def _build_gov_seal_cache_key (#L4546-L4586)
+    - def verify_governance_seal (#L4589-L4812)      | def compact_project_lessons (#L4815-L4940)
+    - def set_lesson_tier (#L4943-L5155)             | def _stem_token (#L5202-L5229)
+    - def _strip_numeric_and_extract_ids (#L5267-L5283) | def _tokenize_for_bm25 (#L5291-L5347)
+    - def _char_ngrams (#L5350-L5372)                | def _extract_word_trigrams (#L5375-L5398)
+    - def _cosine_sim (#L5401-L5416)                 | def _extract_file_tokens (#L5419-L5426)
+    - def _extract_qualified_and_bare_files (#L5429-L5453) | def _split_lesson_fields (#L5456-L5535)
+    - def _build_dynamic_evidence_snippet (#L5538-L5570) | def _build_1line_capsule (#L5573-L5618)
+    - def _load_hit_telemetry (#L5621-L5642)         | def _save_hit_telemetry (#L5645-L5652)
+    - def _compute_activity_modifier (#L5659-L5703)  | def _evaluate_promotion_signals (#L5706-L5732)
+    - def _parse_lessons_with_line_spans (#L5735-L5851) | def _compute_project_scoring_vectors (#L5854-L5949)
+    - def build_memory_index (#L5952-L6279)          | def check_manual_memory_edits (#L6282-L6388)
+    - def repair_project_memory (#L6391-L6463)       | def query_lesson_by_id (#L6466-L6653)
+    - def _hydrate_entity_vectors_from_markdown (#L6656-L6800) | def _load_entity_index_with_vectors (#L6803-L6880)
+    - def _infer_fabric_domain_tags (#L6914-L6922)   | def _parse_md_table_rows_in_range (#L6925-L6967)
+    - def _parse_h2_sections_with_spans (#L6970-L7007) | def _frontmatter_end_line (#L7010-L7015)
+    - def _classify_hub_section_key (#L7018-L7032)   | def _resolve_context_fabric_cache_paths (#L7035-L7042)
+    - def load_entity_context_fabric (#L7045-L7585)  | def _load_lesson_fields_on_demand (#L7588-L7628)
+    - def _select_mmr_candidates (#L7631-L7678)      | def _kickstart_marker_path (#L7681-L7685)
+    - def _record_kickstart_marker (#L7688-L7708)    | def _has_kickstart_marker (#L7711-L7723)
+    - def recall_project_memory (#L7726-L8697)       | def preflight_script_edit (#L8700-L8864)
+    - def kickstart_project (#L8867-L9041)           | def create_project_template (#L9044-L9084)
+    - def _strip_inert_backtick_tbd (#L9095-L9097)   | def _count_hub_open_tbd_items (#L9100-L9134)
+    - def _extract_compact_handoff_pulse (#L9137-L9205) | def sync_task_rollups (#L9208-L9335)
+    - def query_open_tasks (#L9338-L9477)            | def query_tbd_ledger (#L9483-L9628)
+    - def sync_root_project_index (#L9631-L9673)     | def _strip_last_synced_line (#L9676-L9678)
+    - def sync_directory_trees (#L9681-L9906)        | def audit_memory (#L9913-L10705)
+    - def main (#L10708-L11587)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -5282,8 +5283,16 @@ def _strip_numeric_and_extract_ids(text: str) -> tuple[list[str], str]:
     return intact_ids, scrubbed
 
 
+_TOK_CACHE_MAX = 4096
+_BM25_TOK_CACHE: dict[str, dict[str, int]] = {}
+_WORD_TRIGRAM_CACHE: dict[tuple[str, bool], list[list[str]]] = {}
+
+
 def _tokenize_for_bm25(text: str) -> dict[str, int]:
     """Extract strict non-numeric stemmed semantic tokens, bidirectional compound terms, and intact LL-*/PB-*/ADR-* IDs."""
+    cached = _BM25_TOK_CACHE.get(text)
+    if cached is not None:
+        return dict(cached)
     counts: dict[str, int] = {}
     intact_ids, scrubbed = _strip_numeric_and_extract_ids(text)
     for lid_tok in intact_ids:
@@ -5331,6 +5340,10 @@ def _tokenize_for_bm25(text: str) -> dict[str, int]:
         if pair_fused in _DECOMPOUND_MAP:
             pf_st = _stem_token(pair_fused)
             counts[pf_st] = counts.get(pf_st, 0) + 1
+    if len(text) <= 8192:
+        if len(_BM25_TOK_CACHE) >= _TOK_CACHE_MAX:
+            _BM25_TOK_CACHE.clear()
+        _BM25_TOK_CACHE[text] = dict(counts)
     return counts
 
 
@@ -5361,6 +5374,10 @@ def _char_ngrams(text: str, n: int = 3) -> dict[str, int]:
 
 def _extract_word_trigrams(text: str, unique_words: bool = True) -> list[list[str]]:
     """Extract per-word 3-gram sets (serialized as sorted lists) with strict pre-split digit-initial rejection."""
+    key = (text, unique_words)
+    cached = _WORD_TRIGRAM_CACHE.get(key)
+    if cached is not None:
+        return [list(g) for g in cached]
     _, scrubbed = _strip_numeric_and_extract_ids(text)
     all_stops = _BM25_ALL_STOPWORDS
     words_found: list[str] = []
@@ -5373,7 +5390,12 @@ def _extract_word_trigrams(text: str, unique_words: bool = True) -> list[list[st
             if not sub_w[0].isdigit() and not _DIGIT_INITIAL_MAGNITUDE_RE.match(sub_w) and sub_w not in all_stops:
                 words_found.append(sub_w)
     seq = sorted(set(words_found)) if unique_words else words_found
-    return [sorted({f"<{w}>"[i : i + 3] for i in range(len(w))}) for w in seq if len(w) >= 3]
+    out = [sorted({f"<{w}>"[i : i + 3] for i in range(len(w))}) for w in seq if len(w) >= 3]
+    if len(text) <= 8192:
+        if len(_WORD_TRIGRAM_CACHE) >= _TOK_CACHE_MAX:
+            _WORD_TRIGRAM_CACHE.clear()
+        _WORD_TRIGRAM_CACHE[key] = [list(g) for g in out]
+    return out
 
 
 def _cosine_sim(vec_a: dict[str, int], vec_b: dict[str, int]) -> float:
@@ -8537,8 +8559,7 @@ def recall_project_memory(
                 lines_p.append(f"      - Never Re-Add: {rb_s}")
 
         lines_p.append(
-            f"  [Top-{len(top_matches)} Lesson Radar Capsules "
-            f"(Guardrail-First; high-confidence hits auto-hydrated; use `--lesson-id <ID>` for raw section)]:"
+            f"  [Top-{len(top_matches)} Lesson Radar Capsules (`--lesson-id <ID>` for detail)]:"
         )
         if top_matches:
             for rank_idx, m_item in enumerate(top_matches, start=1):
@@ -8608,8 +8629,7 @@ def recall_project_memory(
             ids_csv = ", ".join(f"`{sid}`" for sid in suppressed_tier5_ids[:3])
             first_sid = suppressed_tier5_ids[0]
             lines_p.append(
-                f"  [TIER5_SUPPRESSED]: Retired historical record(s) {ids_csv} matched query semantics (`0.0x` active weight; "
-                f"values withheld to prevent spec resurrection — inspect via `sync_memory.py --project {canonical_proj} --lesson-id {first_sid}` only if auditing history)."
+                f"  [TIER5_SUPPRESSED]: Retired {ids_csv} matched (`0.0x` weight; inspect `--project {canonical_proj} --lesson-id {first_sid}` for history)."
             )
 
         if scope_suppressed_ids:
@@ -9064,6 +9084,19 @@ def create_project_template(memory_root: Path, project_name: str, template_name:
     }
 
 
+_INERT_BACKTICK_TBD_RE = re.compile(
+    r"`\[(?:TBD|CONFLICT|TODO|UNVERIFIED|CATALOG ADDITION REQUIRED)"
+    r"(?::\s*(?:CONFLICT(?:\s*[—-]\s*(?:\.\.\.|…|<[^>]+>(?:\s+vs\s+<[^>]+>)?|(?:\b(?:source_A|source_B|val|variable|var)\b|<[^>]+>)(?:\s+vs\s+(?:\b(?:source_A|source_B|val|variable|var)\b|<[^>]+>))?))?"
+    r"|(?:\.\.\.|…|<[^>]+>|\bvar\b)))?\]`",
+    re.IGNORECASE,
+)
+
+
+def _strip_inert_backtick_tbd(line: str) -> str:
+    """Strip backticked inert `[TBD]` / `[CONFLICT]` meta-placeholders matching `verify_claims.INERT_META_TBD_RE`."""
+    return _INERT_BACKTICK_TBD_RE.sub("", line)
+
+
 def _count_hub_open_tbd_items(hub_text: str) -> int:
     """Count open `[TBD]` / `[CONFLICT]` items in a single project hub dossier using `query_tbd_ledger` rules."""
     sections = _extract_markdown_sections(hub_text)
@@ -9080,7 +9113,7 @@ def _count_hub_open_tbd_items(hub_text: str) -> int:
                 continue
             if in_fence or s.startswith(("#", "<!--", ">")):
                 continue
-            s_no_code = re.sub(r"`\[(?:TBD|CONFLICT)\]`", "", s, flags=re.IGNORECASE)
+            s_no_code = _strip_inert_backtick_tbd(s)
             if s.lower() in ("none", "- none", "- none.", "*(none)*"):
                 continue
             if "placeholder" in s.lower() and "replace `[tbd:" in s.lower():
@@ -9533,7 +9566,7 @@ def query_tbd_ledger(
                 # Skip admonition callouts / instructional blockquotes
                 if s.startswith(">"):
                     continue
-                s_no_inline_code_tbd = re.sub(r"`\[(?:TBD|CONFLICT)\]`", "", s, flags=re.IGNORECASE)
+                s_no_inline_code_tbd = _strip_inert_backtick_tbd(s)
                 if s.lower() in ("none", "- none", "- none.", "*(none)*"):
                     continue
                 if "placeholder" in s.lower() and "replace `[tbd:" in s.lower():
@@ -9557,7 +9590,7 @@ def query_tbd_ledger(
             _collect_block_lines(quar_block, require_tbd_token=False)
 
         # Count explicit [TBD...] / [CONFLICT...] lines
-        tbd_item_count = sum(1 for item in ledger_lines if TBD_TOKEN_RE.search(item))
+        tbd_item_count = sum(1 for item in ledger_lines if TBD_TOKEN_RE.search(_strip_inert_backtick_tbd(item)))
         total_open_tbd += tbd_item_count
 
         projects_out.append({
@@ -9936,6 +9969,18 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
         if ent and ent.lower() != "shared"
     ]
 
+    top_quarantine = memory_root / "Quarantine"
+    if top_quarantine.exists() or top_quarantine.is_symlink():
+        violations.append({
+            "code": "TOP_LEVEL_QUARANTINE_FORBIDDEN",
+            "file": str(top_quarantine),
+            "line": 1,
+            "detail": (
+                "Top-level `<memory_root>/Quarantine/` is forbidden (Phase 5 partition invariant). "
+                "Store quarantine notes inside `Projects/<Project>/Quarantine/` via `memory_gateway.py quarantine-note`."
+            ),
+        })
+
     # Scan all Markdown files in memory_root
     md_files = sorted(memory_root.rglob("*.md"))
     for md_file in md_files:
@@ -10024,6 +10069,43 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
                             "`vrf_receipt: \"VRF-<12hex>\"` or deterministic `telemetry_sha256` stamp (`LL-021` truth-pool guard)."
                         ),
                     })
+
+        is_quarantine_file = (
+            owning_project is not None
+            and len(rel_parts) >= 3
+            and rel_parts[2] == "Quarantine"
+        )
+        if is_quarantine_file:
+            q_proj = str(fm.get("project", "")).strip()
+            q_comp = str(fm.get("compartment", "")).strip()
+            q_ent = str(fm.get("entity", "")).strip()
+            q_flag = fm.get("quarantine") is True
+            txt_upper = text.upper()
+            has_banner = ("[QUARANTINED — DO NOT CITE AS FACT]" in text) or (
+                "DO NOT CITE AS" in txt_upper and "QUARANTIN" in txt_upper
+            )
+            if not q_proj or q_proj != owning_project or not q_ent or not q_comp or not q_flag or not has_banner:
+                violations.append({
+                    "code": "MISSING_QUARANTINE_FRONTMATTER",
+                    "file": str(md_file),
+                    "line": 1,
+                    "detail": (
+                        f"Quarantine note `{md_file.name}` in `Projects/{owning_project}/Quarantine/` must declare "
+                        f"`project: \"{owning_project}\"`, `entity`, `compartment`, `quarantine: true`, "
+                        "and `[QUARANTINED — DO NOT CITE AS FACT]` (`QUARANTINE_NOTE_V1`)."
+                    ),
+                })
+            raw_auth_q = fm.get("authoritative")
+            if raw_auth_q is True or str(raw_auth_q).strip().lower() == "true":
+                violations.append({
+                    "code": "QUARANTINE_MARKED_AUTHORITATIVE",
+                    "file": str(md_file),
+                    "line": 1,
+                    "detail": (
+                        f"Quarantine note `{md_file.name}` in `Projects/{owning_project}/Quarantine/` "
+                        "cannot be marked `authoritative: true`."
+                    ),
+                })
 
         is_project_hub = (
             owning_project is not None

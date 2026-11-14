@@ -20,8 +20,9 @@ bypass inspection. Requires ONLY Python 3.10+ standard library.
   Contract      : `scripts/script_contracts.json` [`audit_portability.py`]
   CLI Flags     : --repo, --root, --repo-root, --forbid-token, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _check_cleanroom_hashes (#L76-L89)         | def _audit_python_stdlib_only (#L92-L117)
-    - def audit_repository (#L120-L278)              | def main (#L281-L325)
+    - def _sha256_cached (#L90-L98)                  | def _check_cleanroom_hashes (#L101-L121)
+    - def _audit_python_stdlib_only (#L124-L149)     | def audit_repository (#L152-L333)
+    - def main (#L336-L380)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -65,6 +66,19 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 # Candidate token extractor for SHA-256 clean-room blocklist matching
 RE_CANDIDATE_TOKENS = re.compile(r"[A-Za-z0-9._@=-]{6,64}")
 
+# Combined line-pattern prefilter (covers POSIX/Windows home paths, affiliate tags, and secrets)
+_LINE_PATTERNS_PREFILTER = re.compile(
+    "|".join(
+        [
+            f"(?:{RE_POSIX_HOME.pattern})",
+            f"(?i:{RE_WIN_USERS.pattern})",
+            f"(?i:{RE_AFFILIATE_PARAM.pattern})",
+            *(f"(?:{pat.pattern})" for _rid, pat in SECRET_PATTERNS),
+        ]
+    )
+)
+_TOKEN_SHA256_CACHE: dict[str, str] = {}
+
 SKIP_DIRS: frozenset[str] = frozenset(
     {".git", "__pycache__", ".pytest_cache", ".venv", "venv", "scratch", "sandbox_runs"}
 )
@@ -73,19 +87,37 @@ SKIP_DIRS: frozenset[str] = frozenset(
 decode_file_text = homunculus_paths.decode_file_text
 
 
-def _check_cleanroom_hashes(line: str) -> str | None:
+def _sha256_cached(tok: str) -> str:
+    """Return cached lowercase SHA-256 hex digest for candidate token lookups."""
+    digest = _TOKEN_SHA256_CACHE.get(tok)
+    if digest is None:
+        if len(_TOKEN_SHA256_CACHE) > 65536:
+            _TOKEN_SHA256_CACHE.clear()
+        digest = hashlib.sha256(tok.encode("utf-8")).hexdigest()
+        _TOKEN_SHA256_CACHE[tok] = digest
+    return digest
+
+
+def _check_cleanroom_hashes(line: str, clean_tokens: set[str] | None = None) -> str | None:
     """Return the offending token if any token or sub-token matches FORBIDDEN_TOKEN_SHA256."""
     for match in RE_CANDIDATE_TOKENS.finditer(line):
         raw_tok = match.group(0).strip(".,:;()[]{}<>\"'")
-        candidates = {raw_tok.lower()}
-        if "/" in raw_tok:
-            candidates.update(part.lower() for part in raw_tok.split("/") if len(part) >= 6)
-        if "=" in raw_tok and "?" in raw_tok:
-            candidates.update(part.lower() for part in raw_tok.split("?") if len(part) >= 6)
+        low_tok = raw_tok.lower()
+        if clean_tokens is not None and low_tok in clean_tokens:
+            continue
+        candidates = (low_tok,)
+        if "/" in raw_tok or "?" in raw_tok:
+            extra_cands = [low_tok]
+            if "/" in raw_tok:
+                extra_cands.extend(part.lower() for part in raw_tok.split("/") if len(part) >= 6)
+            if "=" in raw_tok and "?" in raw_tok:
+                extra_cands.extend(part.lower() for part in raw_tok.split("?") if len(part) >= 6)
+            candidates = tuple(dict.fromkeys(extra_cands))
         for cand in candidates:
-            digest = hashlib.sha256(cand.encode("utf-8")).hexdigest()
-            if digest in FORBIDDEN_TOKEN_SHA256:
+            if _sha256_cached(cand) in FORBIDDEN_TOKEN_SHA256:
                 return cand
+        if clean_tokens is not None:
+            clean_tokens.add(low_tok)
     return None
 
 
@@ -128,6 +160,8 @@ def audit_repository(repo_root: Path, extra_forbidden_tokens: list[str] | None =
         for tok in (extra_forbidden_tokens or [])
         if tok.strip()
     }
+    clean_tokens_builtin: set[str] = set()
+    clean_tokens_extra: set[str] = set()
 
     # Collect local Python module stem names inside the repository for import checks
     local_py_modules: set[str] = {"scripts", "skills", "adapters", "tests"}
@@ -187,83 +221,104 @@ def audit_repository(repo_root: Path, extra_forbidden_tokens: list[str] | None =
 
         text = decode_file_text(raw_bytes)
 
-        # 3. Line-by-line content inspection
-        for lineno, line in enumerate(text.splitlines(), start=1):
-            # 3a. Upstream clean-room token SHA-256 check
-            hit_token = _check_cleanroom_hashes(line)
-            if hit_token is not None:
-                findings.append(
-                    {
-                        "rule": "CLEANROOM_FORBIDDEN_IDENTIFIER",
-                        "file": rel_str,
-                        "line": lineno,
-                        "detail": f"Forbidden upstream/entity identifier matched clean-room blocklist: '{hit_token}'",
-                    }
-                )
+        # 3. Whole-file prefilter before line-by-line attribution (preserving exact line numbers on hits)
+        has_builtin_hash_hit = False
+        has_extra_hash_hit = False
+        unique_raw = {tok.strip(".,:;()[]{}<>\"'").lower() for tok in RE_CANDIDATE_TOKENS.findall(text)}
+        for low_tok in unique_raw - clean_tokens_builtin:
+            if _sha256_cached(low_tok) in FORBIDDEN_TOKEN_SHA256:
+                has_builtin_hash_hit = True
+                break
+            clean_tokens_builtin.add(low_tok)
+        if extra_hashes:
+            for low_tok in unique_raw - clean_tokens_extra:
+                if _sha256_cached(low_tok) in extra_hashes:
+                    has_extra_hash_hit = True
+                    break
+                clean_tokens_extra.add(low_tok)
+        has_regex_hit = _LINE_PATTERNS_PREFILTER.search(text) is not None
 
-            if extra_hashes:
-                for match in RE_CANDIDATE_TOKENS.finditer(line):
-                    cand = match.group(0).strip(".,:;()[]{}<>\"'").lower()
-                    if hashlib.sha256(cand.encode("utf-8")).hexdigest() in extra_hashes:
+        if has_builtin_hash_hit or has_extra_hash_hit or has_regex_hit:
+            for lineno, line in enumerate(text.splitlines(), start=1):
+                # 3a. Upstream clean-room token SHA-256 check
+                if has_builtin_hash_hit:
+                    hit_token = _check_cleanroom_hashes(line, clean_tokens=clean_tokens_builtin)
+                    if hit_token is not None:
                         findings.append(
                             {
-                                "rule": "CUSTOM_FORBIDDEN_IDENTIFIER",
+                                "rule": "CLEANROOM_FORBIDDEN_IDENTIFIER",
                                 "file": rel_str,
                                 "line": lineno,
-                                "detail": f"Custom forbidden identifier matched: '{cand}'",
+                                "detail": f"Forbidden upstream/entity identifier matched clean-room blocklist: '{hit_token}'",
                             }
                         )
 
-            # 3b. Hardcoded POSIX /home/<user> or /Users/<user>
-            for m_posix in RE_POSIX_HOME.finditer(line):
-                username = m_posix.group(1)
-                if username.lower() not in ALLOWED_PLACEHOLDER_USERS:
-                    findings.append(
-                        {
-                            "rule": "HARDCODED_OS_USER_PATH",
-                            "file": rel_str,
-                            "line": lineno,
-                            "detail": f"Hardcoded POSIX user path '{m_posix.group(0)}' violates cross-OS portability.",
-                        }
-                    )
+                if has_extra_hash_hit:
+                    for match in RE_CANDIDATE_TOKENS.finditer(line):
+                        cand = match.group(0).strip(".,:;()[]{}<>\"'").lower()
+                        if cand not in clean_tokens_extra and _sha256_cached(cand) in extra_hashes:
+                            findings.append(
+                                {
+                                    "rule": "CUSTOM_FORBIDDEN_IDENTIFIER",
+                                    "file": rel_str,
+                                    "line": lineno,
+                                    "detail": f"Custom forbidden identifier matched: '{cand}'",
+                                }
+                            )
 
-            # 3c. Hardcoded Windows C:\Users\<user>
-            for m_win in RE_WIN_USERS.finditer(line):
-                username = m_win.group(1)
-                if username.lower() not in ALLOWED_PLACEHOLDER_USERS:
-                    findings.append(
-                        {
-                            "rule": "HARDCODED_OS_USER_PATH",
-                            "file": rel_str,
-                            "line": lineno,
-                            "detail": f"Hardcoded Windows user path '{m_win.group(0)}' violates cross-OS portability.",
-                        }
-                    )
+                if not has_regex_hit:
+                    continue
 
-            # 3d. Affiliate tracking parameters
-            m_aff = RE_AFFILIATE_PARAM.search(line)
-            if m_aff and rel_str != "scripts/audit_portability.py":
-                findings.append(
-                    {
-                        "rule": "FORBIDDEN_AFFILIATE_PARAMETER",
-                        "file": rel_str,
-                        "line": lineno,
-                        "detail": f"Affiliate tracking parameter '{m_aff.group(0)}' is forbidden in Homunculus.",
-                    }
-                )
-
-            # 3e. Secret / API key patterns
-            if rel_str != "scripts/audit_portability.py":
-                for rule_id, pat in SECRET_PATTERNS:
-                    if pat.search(line):
+                # 3b. Hardcoded POSIX /home/<user> or /Users/<user>
+                for m_posix in RE_POSIX_HOME.finditer(line):
+                    username = m_posix.group(1)
+                    if username.lower() not in ALLOWED_PLACEHOLDER_USERS:
                         findings.append(
                             {
-                                "rule": rule_id,
+                                "rule": "HARDCODED_OS_USER_PATH",
                                 "file": rel_str,
                                 "line": lineno,
-                                "detail": f"Secret/credential pattern '{rule_id}' detected.",
+                                "detail": f"Hardcoded POSIX user path '{m_posix.group(0)}' violates cross-OS portability.",
                             }
                         )
+
+                # 3c. Hardcoded Windows C:\Users\<user>
+                for m_win in RE_WIN_USERS.finditer(line):
+                    username = m_win.group(1)
+                    if username.lower() not in ALLOWED_PLACEHOLDER_USERS:
+                        findings.append(
+                            {
+                                "rule": "HARDCODED_OS_USER_PATH",
+                                "file": rel_str,
+                                "line": lineno,
+                                "detail": f"Hardcoded Windows user path '{m_win.group(0)}' violates cross-OS portability.",
+                            }
+                        )
+
+                # 3d. Affiliate tracking parameters
+                m_aff = RE_AFFILIATE_PARAM.search(line)
+                if m_aff and rel_str != "scripts/audit_portability.py":
+                    findings.append(
+                        {
+                            "rule": "FORBIDDEN_AFFILIATE_PARAMETER",
+                            "file": rel_str,
+                            "line": lineno,
+                            "detail": f"Affiliate tracking parameter '{m_aff.group(0)}' is forbidden in Homunculus.",
+                        }
+                    )
+
+                # 3e. Secret / API key patterns
+                if rel_str != "scripts/audit_portability.py":
+                    for rule_id, pat in SECRET_PATTERNS:
+                        if pat.search(line):
+                            findings.append(
+                                {
+                                    "rule": rule_id,
+                                    "file": rel_str,
+                                    "line": lineno,
+                                    "detail": f"Secret/credential pattern '{rule_id}' detected.",
+                                }
+                            )
 
         # 4. AST stdlib-only check on Python scripts
         if path.suffix == ".py":

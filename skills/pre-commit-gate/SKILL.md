@@ -59,9 +59,9 @@ python3 <HOMUNCULUS_ROOT>/skills/doc-and-card-studio/scripts/audit_repo_docs.py 
 Run the four mandatory zero-defect release gates before `git commit`:
 
 ```bash
-# Z1. Verify quantitative claims and anchor citations on authored technical deliverables
+# Z1. Verify quantitative claims and anchor citations on authored technical deliverables (supports multi-target batching)
 python3 <HOMUNCULUS_ROOT>/skills/claim-verification/scripts/verify_claims.py \
-  --target <deliverable.md> \
+  --target <deliverable1.md> [<deliverable2.md> ...] \
   --sources <src1> <src2> \
   --strict-provenance
 

@@ -764,6 +764,83 @@ class TestClaimVerification(unittest.TestCase):
             self.assertNotEqual(p_bad.returncode, 0)
             self.assertIn("UNVERIFIED_GIT_COMMIT_SHA", p_bad.stdout)
 
+    def test_multi_target_cli_and_source_index_json_cache(self) -> None:
+        """Verifies --target f1 f2 batching, pure-JSON SourceIndex cache hit/invalidation, and --no-cache bypass."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            src = tdir / "spec.md"
+            src.write_text("# Spec\n- Wall thickness: `12.5 mm` (`M3x8mm` SHCS).\n", encoding="utf-8")
+            d1 = tdir / "draft1.md"
+            d2 = tdir / "draft2.md"
+            d_bad = tdir / "draft_bad.md"
+            d1.write_text("- Part A uses `12.5 mm` wall thickness.\n", encoding="utf-8")
+            d2.write_text("- Part B fastens with `M3x8mm` hardware.\n", encoding="utf-8")
+            d_bad.write_text("- Part C uses `88.8 mm` flange.\n", encoding="utf-8")
+
+            cache_dir = tdir / "vrf_cache"
+            bypass_dir = tdir / "vrf_bypass_cache"
+            env_cache = dict(os.environ, HOMUNCULUS_FASTPATH_CACHE_DIR=str(cache_dir))
+            env_bypass = dict(os.environ, HOMUNCULUS_FASTPATH_CACHE_DIR=str(bypass_dir))
+
+            # 1. --no-cache and HOMUNCULUS_DISABLE_FASTPATH=1 must not write cache entries
+            p_nocache = subprocess.run(
+                [sys.executable, str(VERIFY_CLAIMS), "--no-cache", "--target", str(d1), "--sources", str(src), "--json"],
+                capture_output=True,
+                text=True,
+                env=env_bypass,
+            )
+            self.assertEqual(p_nocache.returncode, 0, p_nocache.stdout + p_nocache.stderr)
+            self.assertFalse(list(bypass_dir.rglob("idx_*.json")))
+
+            env_disable = dict(env_bypass, HOMUNCULUS_DISABLE_FASTPATH="1")
+            p_dis = subprocess.run(
+                [sys.executable, str(VERIFY_CLAIMS), "--target", str(d1), "--sources", str(src), "--json"],
+                capture_output=True,
+                text=True,
+                env=env_disable,
+            )
+            self.assertEqual(p_dis.returncode, 0, p_dis.stdout + p_dis.stderr)
+            self.assertFalse(list(bypass_dir.rglob("idx_*.json")))
+
+            # 2. Multi-target cold run writes pure-JSON cache and returns PASS for both targets
+            p_multi = subprocess.run(
+                [sys.executable, str(VERIFY_CLAIMS), "--target", str(d1), str(d2), "--sources", str(src), "--json"],
+                capture_output=True,
+                text=True,
+                env=env_cache,
+            )
+            self.assertEqual(p_multi.returncode, 0, p_multi.stdout + p_multi.stderr)
+            multi_data = json.loads(p_multi.stdout)
+            self.assertEqual(multi_data["status"], "PASS")
+            self.assertEqual(multi_data["target_count"], 2)
+            self.assertEqual(len(multi_data["results"]), 2)
+            cached_files = list(cache_dir.rglob("idx_*.json"))
+            self.assertEqual(len(cached_files), 1)
+            cached_json = json.loads(cached_files[0].read_text(encoding="utf-8"))
+            self.assertEqual(cached_json["schema"], "verify_claims_source_index_v1")
+
+            # 3. Warm multi-target run reproduces exact VRF token and includes exit_code=1 when a target fails
+            p_mixed = subprocess.run(
+                [sys.executable, str(VERIFY_CLAIMS), "--target", str(d1), str(d_bad), "--sources", str(src), "--json"],
+                capture_output=True,
+                text=True,
+                env=env_cache,
+            )
+            self.assertEqual(p_mixed.returncode, 1)
+            mixed_data = json.loads(p_mixed.stdout)
+            self.assertEqual(mixed_data["targets"][str(d1)]["vrf_token"], multi_data["targets"][str(d1)]["vrf_token"])
+            self.assertEqual(mixed_data["targets"][str(d_bad)]["unbacked_count"], 1)
+
+            # 4. Source mutation must immediately invalidate cached SourceIndex (fail-closed)
+            src.write_text("# Spec\n- Wall thickness: `99.0 mm` (`M3x8mm` SHCS).\n", encoding="utf-8")
+            p_stale = subprocess.run(
+                [sys.executable, str(VERIFY_CLAIMS), "--target", str(d1), "--sources", str(src), "--json"],
+                capture_output=True,
+                text=True,
+                env=env_cache,
+            )
+            self.assertEqual(p_stale.returncode, 1, p_stale.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -43,7 +43,7 @@ Pass `--lenses auto` (recommended) to let `memory_gateway.py` select lenses from
 
 | Lens Name | What It Delivers to Your Add-On | Primary Backing Surface |
 | :--- | :--- | :--- |
-| **`envelope`** | `project`, `entity`, `compartment` (`private`, `public`, `cleanroom`), `project_type`, `repo_path`, `git_head_sha`, `station_mode`, **pre-verified `authoritative_sources` list** (for `verify_claims.py --sources`), and `open_tbd_summary`. | `<Project>.md` frontmatter, `Quarantine/`, repo state |
+| **`envelope`** | `project`, `entity`, `compartment` (`private`, `public`, `cleanroom`), `project_type`, `repo_path`, `git_head_sha`, `station_mode`, **pre-verified `authoritative_sources` list** (for `verify_claims.py --sources`), `quarantine_rel` / `quarantine_dir` (`Projects/<Project>/Quarantine/`), and `open_tbd_summary`. | `<Project>.md` frontmatter, `Projects/<Project>/Quarantine/`, repo state |
 | **`architecture`** | Core engineering concept, active H2 architectural section summaries with `#Lstart-Lend` spans, and directory layout pointers (`0` blind `ls`/`find` scans needed). | `<Project>.md`, `Directory/<Entity>_Directory.md` |
 | **`telemetry`** | Structured hardware/CAD bounding envelopes (`X × Y × Z mm`), firmware `.cfg` pinout summaries, clean BOM rows, software entrypoint/CLI/schema tables, and active `Projects/<P>/Extensions/*.md` add-on slots. | `<Project>_Hardware.md`, `<Project>_Software.md`, `Extensions/*.md` |
 | **`standards`** | Applicable engineering standards, calibration profiles, and voice/brand specs—**automatically filtered by `compartment` and `entity`** so `private` personal notes never leak into `public` or `cleanroom` runs (`COMPARTMENT_ELEVATION_BLOCKED`). | `Standards_and_Specs/*.md` |
@@ -124,9 +124,9 @@ python3 <HOMUNCULUS_ROOT>/scripts/memory_gateway.py hydrate \
 
 ---
 
-## 4. Validated Transactional Write Bus (`5` Safe Mutation Doors)
+## 4. Validated Transactional Write Bus (`6` Safe Mutation Doors)
 
-Add-ons never write raw files into `<memory_root>/` directly. Instead, `memory_gateway.py` provides five transactional primitives that enforce atomic temp-file swaps, entity firewalls (`CROSS_ENTITY_CONTAMINATION`), path-traversal blocks (`PATH_TRAVERSAL_BLOCKED`), and `verify_claims.py` truth checks:
+Add-ons never write raw files into `<memory_root>/` directly. Instead, `memory_gateway.py` provides six transactional primitives that enforce atomic temp-file swaps, entity firewalls (`CROSS_ENTITY_CONTAMINATION`), path-traversal blocks (`PATH_TRAVERSAL_BLOCKED`), and `verify_claims.py` truth checks:
 
 1. **Isolated Sidecar Staging (`staging-dir` / `resolve_staging_dir`)**:
    - Returns a non-consumed workspace sidecar directory **outside** `<memory_root>/` (`study_briefs/` for `teach-me`, `corpus_inbox/` for `author-voice-cadence`, or `addon_staging/<addon_id>/` for custom add-ons).
@@ -141,6 +141,8 @@ Add-ons never write raw files into `<memory_root>/` directly. Instead, `memory_g
    - Transactionally logs `TIER2`–`TIER4` lessons and playbooks with automatic `Cosine` near-duplicate consolidation (`TIER0` law changes and `TIER5` retirements remain `sudo:`-only).
 5. **Deduplicated Follow-Up Task Queuing (`queue-task` / `queue_task`)**:
    - Appends a single-line `- [ ]` task under `<Project>` inside `Tasks/<Entity>_Tasks.md` (with automatic case-insensitive deduplication and rollup refresh) without touching checkboxes in `<Project>.md`.
+6. **Per-Project Quarantine Holding Notes (`quarantine-note` / `upsert_quarantine_note`)**:
+   - Atomically writes `Projects/<Project>/Quarantine/<Note>.md` with canonical `QUARANTINE_NOTE_V1` frontmatter (`quarantine: true`, `authoritative: false`) and `[QUARANTINED — DO NOT CITE AS FACT]`. Top-level `<memory_root>/Quarantine/` does not exist (`PROJECT_REQUIRED_FOR_QUARANTINE`).
 
 ---
 
@@ -214,6 +216,11 @@ python3 <HOMUNCULUS_ROOT>/scripts/memory_gateway.py promote-doc \
 python3 <HOMUNCULUS_ROOT>/scripts/memory_gateway.py queue-task \
   --memory-root ./memory --project "Motion_Stage" \
   --task "Verify thermal expansion clearance on carriage_mount" --json
+
+# 4. Write an unverified quarantine holding note inside Projects/<Project>/Quarantine/:
+python3 <HOMUNCULUS_ROOT>/scripts/memory_gateway.py quarantine-note \
+  --memory-root ./memory --project "Motion_Stage" --name "vendor_quote_draft" \
+  --reason "Unverified datasheet" --body "Draft vendor specs pending measurement." --json
 ```
 
 ---

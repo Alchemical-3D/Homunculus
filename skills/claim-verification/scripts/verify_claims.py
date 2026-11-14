@@ -31,25 +31,30 @@ Exit codes:
   Callers       : `teach_brief.py` (`--verify`/`--promote`), `sandbox_runner.py` (A/B scoring), `pre-commit-gate` (Stage Z1), `test_claim_verification.py`, `test_teach_me.py`
   Callees       : `homunculus_paths.py` (`ensure_directory_fresh` pre-audit guard)
   Contract      : `scripts/script_contracts.json` [`verify_claims.py`]
-  CLI Flags     : --target, --draft, --sources, --dump-whitelist, --fail-on-tbd, --strict-provenance, --require-anchors, --require-git-clean-sources, --memory-root, --project-dir, --entity, --transcript, --skip-freshness-check, --json
+  CLI Flags     : --target, --draft, --sources, --dump-whitelist, --fail-on-tbd, --strict-provenance, --require-anchors, --require-git-clean-sources, --memory-root, --project-dir, --entity, --transcript, --skip-freshness-check, --no-cache, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _installed_homunculus_script_basenames (#L111-L124) | def normalize_counted_noun (#L446-L464)
-    - def canonicalize_unit (#L467-L497)             | def parse_num (#L500-L501)
-    - def strip_non_claim_regions (#L504-L567)       | def normalize_fastener (#L570-L574)
-    - def normalize_designator (#L577-L578)          | def normalize_source_relpath (#L619-L631)
-    - def _blank_preserving_newlines (#L648-L649)    | def quarantine_unverified_source_zones (#L652-L682)
-    - class GitWorktreeCache (#L685-L763)            | def inspect_source_provenance (#L766-L870)
-    - def _is_sibling_derivative_of_target (#L877-L890) | def _has_non_authoritative_frontmatter_fields (#L893-L909)
-    - def _is_non_authoritative_md_source (#L912-L924) | def _is_lessons_learned_source (#L927-L940)
-    - def collect_source_files (#L943-L1051)         | def map_qualifier_group (#L1054-L1059)
-    - class SourceFileInfo (#L1062-L1284)            | def _canonicalize_entity_token (#L1326-L1336)
-    - def detect_entities_in_text (#L1339-L1361)     | class SourceIndex (#L1364-L2007)
-    - def _dim_name_to_vec (#L2046-L2051)            | def _format_dim_vec (#L2054-L2066)
-    - def _safe_eval_arith_with_dim (#L2069-L2118)   | def verify_calc_marker (#L2121-L2211)
-    - def _candidate_agy_brain_roots (#L2217-L2230)  | def resolve_subagent_transcript_path (#L2233-L2269)
-    - def attest_subagent_transcript (#L2272-L2495)  | def audit_target (#L2518-L3597)
-    - def format_whitelist_summary (#L3600-L3619)    | def verify_target_inprocess (#L3622-L3658)
-    - def verify_multiple_targets_inprocess (#L3661-L3690) | def main (#L3693-L3970)
+    - def _installed_homunculus_script_basenames (#L117-L130) | def normalize_counted_noun (#L452-L470)
+    - def canonicalize_unit (#L473-L503)             | def parse_num (#L506-L507)
+    - def strip_non_claim_regions (#L510-L573)       | def normalize_fastener (#L576-L580)
+    - def normalize_designator (#L583-L584)          | def normalize_source_relpath (#L625-L637)
+    - def _blank_preserving_newlines (#L654-L655)    | def quarantine_unverified_source_zones (#L658-L688)
+    - class GitWorktreeCache (#L691-L769)            | def inspect_source_provenance (#L772-L876)
+    - def _is_sibling_derivative_of_target (#L883-L896) | def _has_non_authoritative_frontmatter_fields (#L899-L915)
+    - def _is_non_authoritative_md_source (#L918-L930) | def _is_lessons_learned_source (#L933-L946)
+    - def collect_source_files (#L949-L1057)         | def map_qualifier_group (#L1060-L1065)
+    - class SourceFileInfo (#L1068-L1290)            | def _canonicalize_entity_token (#L1332-L1342)
+    - def detect_entities_in_text (#L1345-L1367)     | class SourceIndex (#L1370-L2024)
+    - def _self_script_sha256 (#L2030-L2038)         | def _collect_git_root_fingerprint (#L2041-L2075)
+    - def _compute_source_index_cache_inputs (#L2078-L2174) | def _serialize_source_index (#L2177-L2219)
+    - def _deserialize_source_index (#L2222-L2283)   | def _source_index_cache_dir (#L2286-L2289)
+    - def load_or_build_source_index (#L2292-L2351)  | def _dim_name_to_vec (#L2390-L2395)
+    - def _format_dim_vec (#L2398-L2410)             | def _safe_eval_arith_with_dim (#L2413-L2462)
+    - def verify_calc_marker (#L2465-L2555)          | def _candidate_agy_brain_roots (#L2561-L2574)
+    - def resolve_subagent_transcript_path (#L2577-L2613) | def attest_subagent_transcript (#L2616-L2839)
+    - def audit_target (#L2862-L3941)                | def format_whitelist_summary (#L3944-L3963)
+    - def verify_target_inprocess (#L3966-L4002)     | def verify_multiple_targets_inprocess (#L4005-L4034)
+    - def _report_exit_code (#L4037-L4050)           | def _print_human_report (#L4053-L4141)
+    - def main (#L4144-L4444)
 === END NAVIGATION MAP ===
 """
 
@@ -62,6 +67,7 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 from typing import Dict, List, Optional, Set, Tuple
 
 _RAW_FILE = globals().get("__file__", "")
@@ -1368,6 +1374,9 @@ class SourceIndex:
         excluded_circular: Optional[List[str]] = None,
         excluded_lessons: Optional[List[str]] = None,
         excluded_nonauth: Optional[List[str]] = None,
+        *,
+        _skip_build: bool = False,
+        _raw_bytes_by_fp: Optional[Dict[str, bytes]] = None,
     ) -> None:
         self.file_hashes: List[Tuple[str, str]] = []
         self.provenance_warnings: List[Dict[str, object]] = []
@@ -1395,6 +1404,8 @@ class SourceIndex:
         self.source_dirs: Set[str] = set()
         self.raw_lower_chunks: List[str] = []
         self.entity_raw_chunks: Dict[str, List[str]] = {}
+        self.raw_blob: str = ""
+        self.raw_blob_nocomma: str = ""
         self.entity_raw_blobs: Dict[str, str] = {}
         self.entity_raw_blobs_nocomma: Dict[str, str] = {}
         self.dynamic_aliases: Dict[str, str] = {}
@@ -1404,13 +1415,19 @@ class SourceIndex:
         self.nonauth_active_fasteners: Dict[str, str] = {}
         self.nonauth_tier5_hints: Dict[Tuple[float, str], str] = {}
         self.nonauth_tier5_fasteners: Dict[str, str] = {}
+        self.vrf_token: str = ""
+
+        if _skip_build:
+            return
 
         git_cache = GitWorktreeCache()
         cust_to_projects: Dict[str, Set[str]] = {}
         prefix_to_projects: Dict[str, Set[str]] = {}
 
         for fp in source_files:
-            raw_bytes = open(fp, "rb").read()
+            raw_bytes = _raw_bytes_by_fp.get(fp) if _raw_bytes_by_fp is not None else None
+            if raw_bytes is None:
+                raw_bytes = open(fp, "rb").read()
             h10 = hashlib.sha256(raw_bytes).hexdigest()[:10]
             self.file_hashes.append((fp, h10))
             bname_low = os.path.basename(fp).lower()
@@ -2005,6 +2022,333 @@ class SourceIndex:
             return in_global, None
         in_global = (tl in self.raw_blob and bool(re.search(pat1, self.raw_blob))) or (tl_nocomma in self.raw_blob_nocomma and bool(re.search(pat2, self.raw_blob_nocomma)))
         return in_global, None
+
+
+_SELF_SCRIPT_SHA256_CACHE: Optional[str] = None
+
+
+def _self_script_sha256() -> str:
+    global _SELF_SCRIPT_SHA256_CACHE
+    if _SELF_SCRIPT_SHA256_CACHE is None:
+        try:
+            with open(os.path.abspath(__file__), "rb") as f_self:
+                _SELF_SCRIPT_SHA256_CACHE = hashlib.sha256(f_self.read()).hexdigest()
+        except OSError:
+            _SELF_SCRIPT_SHA256_CACHE = "unknown"
+    return _SELF_SCRIPT_SHA256_CACHE
+
+
+def _collect_git_root_fingerprint(git_root: str) -> List[object]:
+    dot_git = os.path.join(git_root, ".git")
+    git_dir = dot_git
+    if os.path.isfile(dot_git):
+        try:
+            with open(dot_git, "r", encoding="utf-8", errors="ignore") as fg:
+                first = fg.readline().strip()
+            if first.lower().startswith("gitdir:"):
+                raw_gd = first.split(":", 1)[1].strip()
+                git_dir = raw_gd if os.path.isabs(raw_gd) else os.path.abspath(os.path.join(git_root, raw_gd))
+        except OSError:
+            pass
+    meta: List[object] = [os.path.abspath(git_root), os.path.abspath(git_dir)]
+    head_ref_rel = ""
+    for rel_m in ("HEAD", "index", os.path.join("logs", "HEAD")):
+        mp = os.path.join(git_dir, rel_m)
+        try:
+            st = os.stat(mp)
+            extra = ""
+            if rel_m == "HEAD" and st.st_size <= 512:
+                with open(mp, "r", encoding="utf-8", errors="ignore") as fh:
+                    extra = fh.read().strip()
+                if extra.lower().startswith("ref:"):
+                    head_ref_rel = extra.split(":", 1)[1].strip()
+            meta.append([rel_m, st.st_mtime_ns, st.st_size, extra])
+        except OSError:
+            meta.append([rel_m, None, None, ""])
+    if head_ref_rel:
+        ref_p = os.path.join(git_dir, head_ref_rel)
+        try:
+            st_r = os.stat(ref_p)
+            meta.append(["head_ref", head_ref_rel, st_r.st_mtime_ns, st_r.st_size])
+        except OSError:
+            meta.append(["head_ref", head_ref_rel, None, None])
+    return meta
+
+
+def _compute_source_index_cache_inputs(
+    source_files: List[str],
+    excluded_circular: List[str],
+    excluded_lessons: List[str],
+    excluded_nonauth: List[str],
+) -> Tuple[str, Dict[str, bytes]]:
+    raw_bytes_by_fp: Dict[str, bytes] = {}
+    src_records: List[List[str]] = []
+    source_dirs: Set[str] = set()
+    scan_parent_dirs: Set[str] = set()
+
+    for fp in source_files:
+        raw_b = open(fp, "rb").read()
+        raw_bytes_by_fp[fp] = raw_b
+        abs_fp = os.path.abspath(fp)
+        src_records.append([abs_fp, hashlib.sha256(raw_b).hexdigest()])
+        pdir = os.path.dirname(abs_fp)
+        source_dirs.add(pdir)
+        scan_parent_dirs.add(pdir)
+
+    for lf in excluded_lessons:
+        scan_parent_dirs.add(os.path.dirname(os.path.abspath(lf)))
+
+    cand_lesson_files: Set[str] = set(os.path.abspath(x) for x in excluded_lessons)
+    for sd in sorted(scan_parent_dirs):
+        if not os.path.isdir(sd):
+            continue
+        try:
+            for fn_cand in os.listdir(sd):
+                if fn_cand.lower().endswith(("_lessons_learned.md", "_lessons_archive.md", "_playbooks.md")):
+                    cand_lesson_files.add(os.path.abspath(os.path.join(sd, fn_cand)))
+            for sub_nm in ("Archive", "Quarantine"):
+                sub_d = os.path.join(sd, sub_nm)
+                if os.path.isdir(sub_d):
+                    for fn_cand in os.listdir(sub_d):
+                        if fn_cand.lower().endswith(".md"):
+                            cand_lesson_files.add(os.path.abspath(os.path.join(sub_d, fn_cand)))
+        except OSError:
+            continue
+
+    lesson_stats: List[List[object]] = []
+    for lfp in sorted(cand_lesson_files):
+        try:
+            st = os.stat(lfp)
+            lesson_stats.append([lfp, st.st_mtime_ns, st.st_size])
+        except OSError:
+            lesson_stats.append([lfp, None, None])
+
+    git_roots_seen: Set[str] = set()
+    git_meta: List[object] = []
+    seen_img_dirs: Set[str] = set()
+    png_stats: List[List[object]] = []
+    for sd in sorted(source_dirs):
+        cur_g = sd
+        while cur_g and cur_g != os.sep:
+            if os.path.exists(os.path.join(cur_g, ".git")):
+                if cur_g not in git_roots_seen:
+                    git_roots_seen.add(cur_g)
+                    git_meta.append(_collect_git_root_fingerprint(cur_g))
+                for img_sub in ("Images", "images", "assets", "."):
+                    cand_img_dir = os.path.join(cur_g, img_sub) if img_sub != "." else cur_g
+                    if os.path.isdir(cand_img_dir) and cand_img_dir not in seen_img_dirs:
+                        seen_img_dirs.add(cand_img_dir)
+                        for root_i, dirs_i, files_i in os.walk(cand_img_dir):
+                            dirs_i[:] = sorted(
+                                d for d in dirs_i
+                                if not d.startswith(".") and d != "__pycache__" and d not in BULK_EXCLUDE_DIRS
+                            )
+                            for fn_i in sorted(files_i):
+                                if fn_i.lower().endswith(".png"):
+                                    fp_i = os.path.join(root_i, fn_i)
+                                    if os.path.islink(fp_i):
+                                        continue
+                                    try:
+                                        st_p = os.stat(fp_i)
+                                        png_stats.append([os.path.abspath(fp_i), st_p.st_mtime_ns, st_p.st_size])
+                                    except OSError:
+                                        pass
+                break
+            parent_g = os.path.dirname(cur_g)
+            if parent_g == cur_g:
+                break
+            cur_g = parent_g
+
+    key_payload = {
+        "schema": "verify_claims_source_index_v1",
+        "self_sha256": _self_script_sha256(),
+        "sources": src_records,
+        "excluded_circular": sorted(os.path.abspath(x) for x in excluded_circular),
+        "excluded_lessons": sorted(os.path.abspath(x) for x in excluded_lessons),
+        "excluded_nonauth": sorted(os.path.abspath(x) for x in excluded_nonauth),
+        "adjacent_lessons": lesson_stats,
+        "git_meta": sorted(git_meta, key=lambda x: str(x[0])),
+        "png_stats": sorted(png_stats, key=lambda x: str(x[0])),
+    }
+    encoded = json.dumps(key_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest(), raw_bytes_by_fp
+
+
+def _serialize_source_index(idx: SourceIndex, cache_key: str) -> Dict[str, object]:
+    return {
+        "schema": "verify_claims_source_index_v1",
+        "cache_key": cache_key,
+        "file_hashes": [[fp, h10] for fp, h10 in idx.file_hashes],
+        "provenance_warnings": idx.provenance_warnings,
+        "excluded_circular": idx.excluded_circular,
+        "excluded_lessons": idx.excluded_lessons,
+        "excluded_nonauth": idx.excluded_nonauth,
+        "num_units": [[v, u] for v, u in sorted(idx.num_units)],
+        "entity_num_units": {k: [[v, u] for v, u in sorted(s)] for k, s in sorted(idx.entity_num_units.items())},
+        "qualified_num_units": [[v, u, g] for v, u, g in sorted(idx.qualified_num_units)],
+        "entity_qualified_num_units": {
+            k: [[v, u, g] for v, u, g in sorted(s)] for k, s in sorted(idx.entity_qualified_num_units.items())
+        },
+        "counted_entities": [[v, n] for v, n in sorted(idx.counted_entities)],
+        "entity_counted_entities": {
+            k: [[v, n] for v, n in sorted(s)] for k, s in sorted(idx.entity_counted_entities.items())
+        },
+        "numbers_all": sorted(idx.numbers_all),
+        "entity_numbers_all": {k: sorted(s) for k, s in sorted(idx.entity_numbers_all.items())},
+        "fasteners": sorted(idx.fasteners),
+        "entity_fasteners": {k: sorted(s) for k, s in sorted(idx.entity_fasteners.items())},
+        "designators": sorted(idx.designators),
+        "entity_designators": {k: sorted(s) for k, s in sorted(idx.entity_designators.items())},
+        "git_root_entities": {k: sorted(s) for k, s in sorted(idx.git_root_entities.items())},
+        "has_git_roots": bool(idx.has_git_roots),
+        "source_basenames": sorted(idx.source_basenames),
+        "source_max_lines": idx.source_max_lines,
+        "source_dirs": sorted(idx.source_dirs),
+        "raw_blob": idx.raw_blob,
+        "raw_blob_nocomma": idx.raw_blob_nocomma,
+        "entity_raw_blobs": idx.entity_raw_blobs,
+        "entity_raw_blobs_nocomma": idx.entity_raw_blobs_nocomma,
+        "dynamic_aliases": idx.dynamic_aliases,
+        "ambiguous_umbrellas": {k: sorted(s) for k, s in sorted(idx.ambiguous_umbrellas.items())},
+        "lesson_ids": sorted(idx.lesson_ids),
+        "nonauth_active_hints": [[v, u, h] for (v, u), h in sorted(idx.nonauth_active_hints.items())],
+        "nonauth_active_fasteners": idx.nonauth_active_fasteners,
+        "nonauth_tier5_hints": [[v, u, h] for (v, u), h in sorted(idx.nonauth_tier5_hints.items())],
+        "nonauth_tier5_fasteners": idx.nonauth_tier5_fasteners,
+        "vrf_token": idx.vrf_token,
+    }
+
+
+def _deserialize_source_index(
+    data: Dict[str, object],
+    source_files: List[str],
+    raw_bytes_by_fp: Dict[str, bytes],
+) -> SourceIndex:
+    idx = SourceIndex(source_files, _skip_build=True)
+    idx.file_hashes = [(str(fp), str(h10)) for fp, h10 in data["file_hashes"]]  # type: ignore[index]
+    idx.provenance_warnings = list(data["provenance_warnings"])  # type: ignore[arg-type]
+    idx.excluded_circular = [str(x) for x in data["excluded_circular"]]  # type: ignore[attr-defined]
+    idx.excluded_lessons = [str(x) for x in data["excluded_lessons"]]  # type: ignore[attr-defined]
+    idx.excluded_nonauth = [str(x) for x in data["excluded_nonauth"]]  # type: ignore[attr-defined]
+    idx.num_units = {(float(v), str(u)) for v, u in data["num_units"]}  # type: ignore[attr-defined]
+    idx.entity_num_units = {
+        str(k): {(float(v), str(u)) for v, u in s} for k, s in data["entity_num_units"].items()  # type: ignore[attr-defined]
+    }
+    idx.qualified_num_units = {(float(v), str(u), str(g)) for v, u, g in data["qualified_num_units"]}  # type: ignore[attr-defined]
+    idx.entity_qualified_num_units = {
+        str(k): {(float(v), str(u), str(g)) for v, u, g in s}
+        for k, s in data["entity_qualified_num_units"].items()  # type: ignore[attr-defined]
+    }
+    idx.counted_entities = {(float(v), str(n)) for v, n in data["counted_entities"]}  # type: ignore[attr-defined]
+    idx.entity_counted_entities = {
+        str(k): {(float(v), str(n)) for v, n in s} for k, s in data["entity_counted_entities"].items()  # type: ignore[attr-defined]
+    }
+    idx.numbers_all = {float(v) for v in data["numbers_all"]}  # type: ignore[attr-defined]
+    idx.entity_numbers_all = {str(k): {float(v) for v in s} for k, s in data["entity_numbers_all"].items()}  # type: ignore[attr-defined]
+    idx.fasteners = {str(x) for x in data["fasteners"]}  # type: ignore[attr-defined]
+    idx.entity_fasteners = {str(k): {str(x) for x in s} for k, s in data["entity_fasteners"].items()}  # type: ignore[attr-defined]
+    idx.designators = {str(x) for x in data["designators"]}  # type: ignore[attr-defined]
+    idx.entity_designators = {str(k): {str(x) for x in s} for k, s in data["entity_designators"].items()}  # type: ignore[attr-defined]
+    idx.git_root_entities = {str(k): {str(x) for x in s} for k, s in data["git_root_entities"].items()}  # type: ignore[attr-defined]
+    idx.has_git_roots = bool(data["has_git_roots"])
+    idx._git_sha_cache = {}
+    idx.source_basenames = {str(x) for x in data["source_basenames"]}  # type: ignore[attr-defined]
+    idx.source_max_lines = {str(k): int(v) for k, v in data["source_max_lines"].items()}  # type: ignore[attr-defined]
+    idx.source_dirs = {str(x) for x in data["source_dirs"]}  # type: ignore[attr-defined]
+    idx.raw_blob = str(data["raw_blob"])
+    idx.raw_blob_nocomma = str(data["raw_blob_nocomma"])
+    idx.entity_raw_blobs = {str(k): str(v) for k, v in data["entity_raw_blobs"].items()}  # type: ignore[attr-defined]
+    idx.entity_raw_blobs_nocomma = {str(k): str(v) for k, v in data["entity_raw_blobs_nocomma"].items()}  # type: ignore[attr-defined]
+    idx.raw_lower_chunks = [idx.raw_blob]
+    idx.entity_raw_chunks = {k: [v] for k, v in idx.entity_raw_blobs.items()}
+    idx.dynamic_aliases = {str(k): str(v) for k, v in data["dynamic_aliases"].items()}  # type: ignore[attr-defined]
+    idx.ambiguous_umbrellas = {str(k): {str(x) for x in s} for k, s in data["ambiguous_umbrellas"].items()}  # type: ignore[attr-defined]
+    idx.lesson_ids = {str(x) for x in data["lesson_ids"]}  # type: ignore[attr-defined]
+    idx.nonauth_active_hints = {(float(v), str(u)): str(h) for v, u, h in data["nonauth_active_hints"]}  # type: ignore[attr-defined]
+    idx.nonauth_active_fasteners = {str(k): str(v) for k, v in data["nonauth_active_fasteners"].items()}  # type: ignore[attr-defined]
+    idx.nonauth_tier5_hints = {(float(v), str(u)): str(h) for v, u, h in data["nonauth_tier5_hints"]}  # type: ignore[attr-defined]
+    idx.nonauth_tier5_fasteners = {str(k): str(v) for k, v in data["nonauth_tier5_fasteners"].items()}  # type: ignore[attr-defined]
+    idx.vrf_token = str(data["vrf_token"])
+
+    h10_map = dict(idx.file_hashes)
+    for fp in source_files:
+        raw_b = raw_bytes_by_fp[fp]
+        text = raw_b.decode("utf-8", errors="replace")
+        h10 = h10_map.get(fp) or hashlib.sha256(raw_b).hexdigest()[:10]
+        info = SourceFileInfo(fp, text, h10)
+        bname_low = os.path.basename(fp).lower()
+        abs_fp_low = os.path.abspath(fp).lower()
+        idx.file_infos[bname_low] = info
+        idx.file_infos[abs_fp_low] = info
+    return idx
+
+
+def _source_index_cache_dir() -> str:
+    base = os.environ.get("HOMUNCULUS_FASTPATH_CACHE_DIR", "").strip() or tempfile.gettempdir()
+    uid = os.getuid() if hasattr(os, "getuid") else 0
+    return os.path.join(base, f"homunculus_vrf_idx_v1_{uid}")
+
+
+def load_or_build_source_index(
+    source_files: List[str],
+    excluded_circular: Optional[List[str]] = None,
+    excluded_lessons: Optional[List[str]] = None,
+    excluded_nonauth: Optional[List[str]] = None,
+    *,
+    use_cache: bool = True,
+) -> SourceIndex:
+    """Load a fail-closed pure-JSON `SourceIndex` cache entry or build and persist one cleanly (`0` `pickle`)."""
+    excl_c = excluded_circular or []
+    excl_l = excluded_lessons or []
+    excl_n = excluded_nonauth or []
+    if not use_cache or os.environ.get("HOMUNCULUS_DISABLE_FASTPATH", "").strip() == "1":
+        return SourceIndex(source_files, excluded_circular=excl_c, excluded_lessons=excl_l, excluded_nonauth=excl_n)
+
+    cache_key, raw_bytes_by_fp = _compute_source_index_cache_inputs(source_files, excl_c, excl_l, excl_n)
+    cache_dir = _source_index_cache_dir()
+    cache_file = os.path.join(cache_dir, f"idx_{cache_key[:24]}.json")
+
+    try:
+        if os.path.isfile(cache_file):
+            with open(cache_file, "r", encoding="utf-8") as cf:
+                cached_obj = json.load(cf)
+            if (
+                isinstance(cached_obj, dict)
+                and cached_obj.get("schema") == "verify_claims_source_index_v1"
+                and cached_obj.get("cache_key") == cache_key
+            ):
+                return _deserialize_source_index(cached_obj, source_files, raw_bytes_by_fp)
+    except Exception:
+        pass
+
+    idx = SourceIndex(
+        source_files,
+        excluded_circular=excl_c,
+        excluded_lessons=excl_l,
+        excluded_nonauth=excl_n,
+        _raw_bytes_by_fp=raw_bytes_by_fp,
+    )
+    if not idx.provenance_warnings:
+        try:
+            os.makedirs(cache_dir, mode=0o700, exist_ok=True)
+            fd, tmp_p = tempfile.mkstemp(prefix=".vrf_idx_", suffix=".tmp", dir=cache_dir)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as tf:
+                    json.dump(_serialize_source_index(idx, cache_key), tf, separators=(",", ":"))
+                try:
+                    os.chmod(tmp_p, 0o600)
+                except OSError:
+                    pass
+                os.replace(tmp_p, cache_file)
+            finally:
+                if os.path.exists(tmp_p):
+                    try:
+                        os.unlink(tmp_p)
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return idx
 
 
 DimVec = Tuple[int, int, int, int, int, int, int]
@@ -3640,7 +3984,7 @@ def verify_target_inprocess(
         )
         if not source_files:
             raise ValueError("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.")
-        idx = SourceIndex(
+        idx = load_or_build_source_index(
             source_files,
             excluded_circular=excluded_circular,
             excluded_lessons=excluded_lessons,
@@ -3674,7 +4018,7 @@ def verify_multiple_targets_inprocess(
     filtered_sources = [sf for sf in all_source_files if os.path.realpath(sf) not in target_reals]
     if not filtered_sources:
         raise ValueError("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.")
-    shared_idx = SourceIndex(
+    shared_idx = load_or_build_source_index(
         filtered_sources,
         excluded_circular=excluded_circular,
         excluded_lessons=excluded_lessons,
@@ -3690,6 +4034,113 @@ def verify_multiple_targets_inprocess(
     return results
 
 
+def _report_exit_code(report: Dict[str, object], *, strict_provenance: bool, fail_on_tbd: bool) -> int:
+    has_forged_vrf = any(
+        any("forged" in str(r) or "hash mismatch" in str(r) for r in pw.get("reasons", []))  # type: ignore[union-attr]
+        for pw in report.get("provenance_warnings", [])  # type: ignore[attr-defined]
+    )
+    if has_forged_vrf:
+        return 3
+    if int(report["unbacked_count"]) > 0:  # type: ignore[arg-type]
+        return 1
+    if strict_provenance and int(report["provenance_warning_count"]) > 0:  # type: ignore[arg-type]
+        return 3
+    if fail_on_tbd and int(report["tbd_count"]) > 0:  # type: ignore[arg-type]
+        return 2
+    return 0
+
+
+def _print_human_report(
+    report: Dict[str, object],
+    target_label: str,
+    *,
+    strict_provenance: bool,
+    fail_on_tbd: bool,
+) -> None:
+    status = "PASS" if int(report["unbacked_count"]) == 0 else "FAIL — UNBACKED CLAIMS DETECTED"  # type: ignore[arg-type]
+    if int(report["unbacked_count"]) == 0 and strict_provenance and int(report["provenance_warning_count"]) > 0:  # type: ignore[arg-type]
+        status = "BLOCKED — UNVETTED SOURCE PROVENANCE"
+    elif int(report["unbacked_count"]) == 0 and fail_on_tbd and int(report["tbd_count"]) > 0:  # type: ignore[arg-type]
+        status = "BLOCKED — UNRESOLVED [TBD] OFFENDERS"
+    print(f"=== Claim Verification Audit: {target_label} ===")
+    print(f"Status: {status} | Receipt: {report['vrf_token']} | Sources: {report['sources_checked']}")
+    print(
+        f"Supported Claims: {report['supported_count']} | "
+        f"Unbacked Claims: {report['unbacked_count']} | "
+        f"Open [TBD] Offenders: {report['tbd_count']} | "
+        f"Provenance Advisories: {report['provenance_warning_count']}"
+    )
+    src_hashes = report["source_hashes"]  # type: ignore[index]
+    src_summary = ", ".join(
+        f"{os.path.basename(s['file'])}({s['sha256_10']})" for s in src_hashes[:8]  # type: ignore[index]
+    )
+    if len(src_hashes) > 8:  # type: ignore[arg-type]
+        src_summary += f", +{len(src_hashes) - 8} more"  # type: ignore[arg-type]
+    print(f"Source Hashes: {src_summary}")
+
+    if report["excluded_circular_sources"]:
+        print(
+            f"Auto-Excluded Self-Target from Directory Scan: "
+            f"{', '.join(report['excluded_circular_sources'])}"  # type: ignore[arg-type]
+        )
+    if report.get("excluded_lessons_learned_sources"):
+        print(
+            f"Auto-Excluded Lessons-Learned Ledgers (Failed-Attempt Quarantine): "
+            f"{', '.join(os.path.basename(fp) for fp in report['excluded_lessons_learned_sources'])}"  # type: ignore[attr-defined]
+        )
+    if report.get("excluded_non_authoritative_sources"):
+        print(
+            f"Auto-Excluded Non-Authoritative / External Sources: "
+            f"{', '.join(os.path.basename(fp) for fp in report['excluded_non_authoritative_sources'])}"  # type: ignore[attr-defined]
+        )
+
+    if report["provenance_warnings"]:
+        print(
+            "\n[~] SOURCE PROVENANCE ADVISORIES "
+            "(Alert user -> decide to SKIP source OR WORK IN PARALLEL to separate core truth):"
+        )
+        for pw in report["provenance_warnings"]:  # type: ignore[attr-defined]
+            print(f"  - {pw['file']}: {', '.join(pw['reasons'])}")
+
+    if report["unbacked_claims"]:
+        print("\n[!] UNBACKED CLAIMS (Must bind to source, replace with [TBD: ...], or remove):")
+        for item in report["unbacked_claims"]:  # type: ignore[attr-defined]
+            itype = str(item["type"])
+            if itype.startswith("QUALIFIED_QUANTITY"):
+                hint = "Source has this number without this specific component qualifier—use neutral geometry/prose or tag [TBD: Confirm component spec]."
+            elif itype.startswith(("COUNTED_ENTITY", "COUNTED_MODIFIER")):
+                hint = "Count+noun pair not found in --sources; align with exact BOM/source row count or tag [TBD: <missing_count>]."
+            elif itype == "WARNING_CONTEXT_CITATION":
+                hint = "Cited source lines contain a hazard/warning alert; include 'warning', 'caution', 'never', or 'avoid' in the citing sentence."
+            elif itype.startswith("CROSS_ENTITY_BORROWING"):
+                hint = "Claim references another entity/project's source; remove cross-entity reference or attribute project explicitly."
+            elif itype == "TBD_SPECULATIVE_GUESS":
+                hint = "Never smuggle recommendations or pretraining guesses ('recommend', 'typically', etc.) inside [TBD: ...]; write only the missing variable name (e.g., [TBD: <missing_spec>])."
+            else:
+                hint = "Verify exact literal/number in --sources, or replace unverified figure with [TBD: <missing_spec>]."
+            ltxt = str(item.get("line_text", ""))
+            if len(ltxt) > 160:
+                ltxt = ltxt[:157] + "..."
+            line_ctx = f"\n    [Line Text]: {ltxt}" if ltxt else ""
+            nag = item.get("nonauth_gate", "")
+            nas = item.get("nonauth_source", "")
+            if nag == "RETIRED_SPEC_RESURRECTION_BLOCKED":
+                hint = f"[RETIRED_SPEC_RESURRECTION_BLOCKED] Matches retired TIER5/Never-Re-Add record ({nas}) — DO NOT USE; bind to active spec or remove."
+            elif nag == "USER_VERIFICATION_QUERY_REQUIRED":
+                hint = f"[USER_VERIFICATION_QUERY_REQUIRED] Found only in non-authoritative memory ({nas}), not primary specs — ask user to verify & promote to _Hardware.md/BOM.md, or tag [TBD: ...]."
+            print(f"  - Line {item['line']} [{itype}]: {item['claim']}{line_ctx}\n    [Fix Hint]: {hint}")
+        print(
+            "\n[2-PASS CEILING]: Using the exact [Line Text] above (do NOT re-read the target file), resolve or replace all "
+            "flagged claims with [TBD: <variable_name>] in ONE turn (batch multiple edit_file calls in parallel), then run "
+            "verify_claims.py once more. Never inspect verify_claims.py source/regexes."
+        )
+
+    if report["tbd_offenders"]:
+        print("\n[?] OPEN [TBD] OFFENDERS (Tracked explicitly for user resolution):")
+        for item in report["tbd_offenders"]:  # type: ignore[attr-defined]
+            print(f"  - Line {item['line']}: {item['marker']}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Deterministic domain-agnostic engineering claim & [TBD] verifier."
@@ -3698,9 +4149,10 @@ def main() -> int:
         "--target",
         "--draft",
         dest="target",
+        nargs="+",
         required=False,
-        default="",
-        help="Draft/output file to verify (or '-' for stdin). Optional when --dump-whitelist is set.",
+        default=None,
+        help="Draft/output file(s) to verify (or '-' for single stdin target). Optional when --dump-whitelist is set.",
     )
     parser.add_argument(
         "--sources", nargs="+", required=True, help="Authoritative source files or directories."
@@ -3748,6 +4200,11 @@ def main() -> int:
         help=argparse.SUPPRESS,
     )
     parser.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="Bypass the pure-JSON SourceIndex cache and rebuild index freshly from disk.",
+    )
+    parser.add_argument(
         "--json", action="store_true", help="Emit JSON output."
     )
     args = parser.parse_args()
@@ -3756,50 +4213,150 @@ def main() -> int:
     if args.memory_root:
         os.environ["HOMUNCULUS_MEMORY_ROOT"] = os.path.abspath(os.path.expanduser(args.memory_root.replace("\\", "/")))
 
-    if not args.dump_whitelist and not args.target:
+    targets = list(args.target) if args.target else []
+    if not args.dump_whitelist and not targets:
         parser.error("the following arguments are required: --target (unless --dump-whitelist is passed)")
 
+    use_cache = not bool(args.no_cache)
+    def_ent = args.entity or (os.path.basename(os.path.normpath(args.project_dir)) if args.project_dir else "")
+
+    if not args.dump_whitelist and len(targets) > 1:
+        if "-" in targets:
+            print("[EXTRACTION BLOCKED — ABORTED] Stdin target '-' is unsupported in multi-target mode.", file=sys.stderr)
+            return 1
+        for tp in targets:
+            if not os.path.isfile(tp):
+                print(f"[EXTRACTION BLOCKED — ABORTED] Target file not found: {tp}", file=sys.stderr)
+                return 1
+        multi_results: List[Dict[str, object]] = []
+        idx_memo: Dict[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], SourceIndex] = {}
+        try:
+            for tp in targets:
+                excl_na: List[str] = []
+                with homunculus_paths.acquire_file_lock(tp, shared=True, direct_target=True):
+                    with open(tp, "rb") as f_t:
+                        raw_tb = f_t.read()
+                    t_sha = hashlib.sha256(raw_tb).hexdigest()
+                    t_text = raw_tb.decode("utf-8", errors="replace")
+                    s_files, excl_c, excl_l = collect_source_files(
+                        args.sources,
+                        tp,
+                        excluded_nonauth_out=excl_na,
+                    )
+                    if not s_files:
+                        print("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.", file=sys.stderr)
+                        return 1
+                    memo_k = (tuple(s_files), tuple(excl_c), tuple(excl_l), tuple(excl_na))
+                    idx_t = idx_memo.get(memo_k)
+                    if idx_t is None:
+                        idx_t = load_or_build_source_index(
+                            s_files,
+                            excluded_circular=excl_c,
+                            excluded_lessons=excl_l,
+                            excluded_nonauth=excl_na,
+                            use_cache=use_cache,
+                        )
+                        idx_memo[memo_k] = idx_t
+                    t_dir = os.path.dirname(os.path.abspath(tp))
+                    rep_t = audit_target(t_text, idx_t, target_dir=t_dir, default_entity=def_ent)
+                    with open(tp, "rb") as f_post:
+                        post_sha = hashlib.sha256(f_post.read()).hexdigest()
+                    if post_sha != t_sha:
+                        msg_toctou = (
+                            f"TOCTOU_MUTATION_BLOCKED: Target `{tp}` mutated during verification "
+                            f"({t_sha[:12]} != {post_sha[:12]})."
+                        )
+                        if args.json:
+                            print(json.dumps({"status": "FAIL", "code": "TOCTOU_MUTATION_BLOCKED", "detail": msg_toctou}, indent=2))
+                        else:
+                            print(f"[{msg_toctou}]", file=sys.stderr)
+                        return 1
+                    rep_t["target"] = tp
+                    rep_t["target_sha256"] = t_sha
+                    if args.transcript:
+                        transcript_errs = attest_subagent_transcript(args.transcript, t_text)
+                        rep_t["transcript_attestation_errors"] = transcript_errs
+                        for terr in transcript_errs:
+                            rep_t["unbacked_claims"].append({"line": 0, "type": "TRANSCRIPT_ATTESTATION_ERROR", "claim": terr})  # type: ignore[union-attr]
+                        rep_t["unbacked_count"] = int(rep_t["unbacked_count"]) + len(transcript_errs)  # type: ignore[arg-type]
+                    multi_results.append(rep_t)
+        except Exception as exc:
+            print(f"[EXTRACTION BLOCKED — ABORTED] {exc}", file=sys.stderr)
+            return 1
+
+        codes = [
+            _report_exit_code(r, strict_provenance=args.strict_provenance, fail_on_tbd=args.fail_on_tbd)
+            for r in multi_results
+        ]
+        overall_rc = 1 if 1 in codes else (3 if 3 in codes else (2 if 2 in codes else 0))
+        if args.json:
+            overall_status = "PASS" if overall_rc == 0 else ("FAIL" if overall_rc == 1 else "BLOCKED")
+            print(
+                json.dumps(
+                    {
+                        "status": overall_status,
+                        "exit_code": overall_rc,
+                        "target_count": len(multi_results),
+                        "targets": {str(r["target"]): r for r in multi_results},
+                        "results": multi_results,
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            for i_r, r in enumerate(multi_results):
+                if i_r > 0:
+                    print()
+                _print_human_report(
+                    r,
+                    str(r["target"]),
+                    strict_provenance=args.strict_provenance,
+                    fail_on_tbd=args.fail_on_tbd,
+                )
+        return overall_rc
+
+    single_target = targets[0] if targets else ""
     try:
         target_text = ""
         target_label = "<whitelist>"
         target_sha256 = ""
         excluded_nonauth: List[str] = []
 
-        is_file_target = bool(not args.dump_whitelist and args.target != "-")
-        if is_file_target and not os.path.isfile(args.target):
-            print(f"[EXTRACTION BLOCKED — ABORTED] Target file not found: {args.target}", file=sys.stderr)
+        is_file_target = bool(not args.dump_whitelist and single_target != "-")
+        if is_file_target and not os.path.isfile(single_target):
+            print(f"[EXTRACTION BLOCKED — ABORTED] Target file not found: {single_target}", file=sys.stderr)
             return 1
 
         if is_file_target:
-            with homunculus_paths.acquire_file_lock(args.target, shared=True, direct_target=True):
-                with open(args.target, "rb") as f:
+            with homunculus_paths.acquire_file_lock(single_target, shared=True, direct_target=True):
+                with open(single_target, "rb") as f:
                     raw_target_bytes = f.read()
                 target_sha256 = hashlib.sha256(raw_target_bytes).hexdigest()
                 target_text = raw_target_bytes.decode("utf-8", errors="replace")
-                target_label = args.target
+                target_label = single_target
 
                 source_files, excluded_circular, excluded_lessons = collect_source_files(
                     args.sources,
-                    args.target,
+                    single_target,
                     excluded_nonauth_out=excluded_nonauth,
                 )
                 if not source_files:
                     print("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.", file=sys.stderr)
                     return 1
-                idx = SourceIndex(
+                idx = load_or_build_source_index(
                     source_files,
                     excluded_circular=excluded_circular,
                     excluded_lessons=excluded_lessons,
                     excluded_nonauth=excluded_nonauth,
+                    use_cache=use_cache,
                 )
-                t_dir = os.path.dirname(os.path.abspath(args.target))
-                def_ent = args.entity or (os.path.basename(os.path.normpath(args.project_dir)) if args.project_dir else "")
+                t_dir = os.path.dirname(os.path.abspath(single_target))
                 report = audit_target(target_text, idx, target_dir=t_dir, default_entity=def_ent)
-                with open(args.target, "rb") as f_post:
+                with open(single_target, "rb") as f_post:
                     post_sha256 = hashlib.sha256(f_post.read()).hexdigest()
                 if post_sha256 != target_sha256:
                     msg_toctou = (
-                        f"TOCTOU_MUTATION_BLOCKED: Target `{args.target}` mutated during verification "
+                        f"TOCTOU_MUTATION_BLOCKED: Target `{single_target}` mutated during verification "
                         f"({target_sha256[:12]} != {post_sha256[:12]})."
                     )
                     if args.json:
@@ -3809,26 +4366,26 @@ def main() -> int:
                     return 1
                 report["target_sha256"] = target_sha256
         else:
-            if not args.dump_whitelist and args.target == "-":
+            if not args.dump_whitelist and single_target == "-":
                 target_text = sys.stdin.read()
                 target_label = "<stdin>"
                 target_sha256 = hashlib.sha256(target_text.encode("utf-8", errors="replace")).hexdigest()
             source_files, excluded_circular, excluded_lessons = collect_source_files(
                 args.sources,
-                args.target if args.target else None,
+                single_target if single_target else None,
                 excluded_nonauth_out=excluded_nonauth,
             )
             if not source_files:
                 print("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.", file=sys.stderr)
                 return 1
-            idx = SourceIndex(
+            idx = load_or_build_source_index(
                 source_files,
                 excluded_circular=excluded_circular,
                 excluded_lessons=excluded_lessons,
                 excluded_nonauth=excluded_nonauth,
+                use_cache=use_cache,
             )
             if not args.dump_whitelist:
-                def_ent = args.entity or (os.path.basename(os.path.normpath(args.project_dir)) if args.project_dir else "")
                 report = audit_target(target_text, idx, target_dir=None, default_entity=def_ent)
                 report["target_sha256"] = target_sha256
     except Exception as exc:
@@ -3873,101 +4430,18 @@ def main() -> int:
     if args.json:
         print(json.dumps(report, indent=2))
     else:
-        status = "PASS" if report["unbacked_count"] == 0 else "FAIL — UNBACKED CLAIMS DETECTED"
-        if report["unbacked_count"] == 0 and args.strict_provenance and report["provenance_warning_count"] > 0:
-            status = "BLOCKED — UNVETTED SOURCE PROVENANCE"
-        elif report["unbacked_count"] == 0 and args.fail_on_tbd and report["tbd_count"] > 0:
-            status = "BLOCKED — UNRESOLVED [TBD] OFFENDERS"
-        print(f"=== Claim Verification Audit: {target_label} ===")
-        print(f"Status: {status} | Receipt: {report['vrf_token']} | Sources: {report['sources_checked']}")
-        print(
-            f"Supported Claims: {report['supported_count']} | "
-            f"Unbacked Claims: {report['unbacked_count']} | "
-            f"Open [TBD] Offenders: {report['tbd_count']} | "
-            f"Provenance Advisories: {report['provenance_warning_count']}"
+        _print_human_report(
+            report,
+            target_label,
+            strict_provenance=args.strict_provenance,
+            fail_on_tbd=args.fail_on_tbd,
         )
-        src_summary = ", ".join(
-            f"{os.path.basename(s['file'])}({s['sha256_10']})" for s in report["source_hashes"][:8]
-        )
-        if len(report["source_hashes"]) > 8:
-            src_summary += f", +{len(report['source_hashes']) - 8} more"
-        print(f"Source Hashes: {src_summary}")
 
-        if report["excluded_circular_sources"]:
-            print(
-                f"Auto-Excluded Self-Target from Directory Scan: "
-                f"{', '.join(report['excluded_circular_sources'])}"
-            )
-        if report.get("excluded_lessons_learned_sources"):
-            print(
-                f"Auto-Excluded Lessons-Learned Ledgers (Failed-Attempt Quarantine): "
-                f"{', '.join(os.path.basename(fp) for fp in report['excluded_lessons_learned_sources'])}"
-            )
-        if report.get("excluded_non_authoritative_sources"):
-            print(
-                f"Auto-Excluded Non-Authoritative / External Sources: "
-                f"{', '.join(os.path.basename(fp) for fp in report['excluded_non_authoritative_sources'])}"
-            )
-
-        if report["provenance_warnings"]:
-            print(
-                "\n[~] SOURCE PROVENANCE ADVISORIES "
-                "(Alert user -> decide to SKIP source OR WORK IN PARALLEL to separate core truth):"
-            )
-            for pw in report["provenance_warnings"]:
-                print(f"  - {pw['file']}: {', '.join(pw['reasons'])}")
-
-        if report["unbacked_claims"]:
-            print("\n[!] UNBACKED CLAIMS (Must bind to source, replace with [TBD: ...], or remove):")
-            for item in report["unbacked_claims"]:
-                itype = str(item["type"])
-                if itype.startswith("QUALIFIED_QUANTITY"):
-                    hint = "Source has this number without this specific component qualifier—use neutral geometry/prose or tag [TBD: Confirm component spec]."
-                elif itype.startswith(("COUNTED_ENTITY", "COUNTED_MODIFIER")):
-                    hint = "Count+noun pair not found in --sources; align with exact BOM/source row count or tag [TBD: <missing_count>]."
-                elif itype == "WARNING_CONTEXT_CITATION":
-                    hint = "Cited source lines contain a hazard/warning alert; include 'warning', 'caution', 'never', or 'avoid' in the citing sentence."
-                elif itype.startswith("CROSS_ENTITY_BORROWING"):
-                    hint = "Claim references another entity/project's source; remove cross-entity reference or attribute project explicitly."
-                elif itype == "TBD_SPECULATIVE_GUESS":
-                    hint = "Never smuggle recommendations or pretraining guesses ('recommend', 'typically', etc.) inside [TBD: ...]; write only the missing variable name (e.g., [TBD: <missing_spec>])."
-                else:
-                    hint = "Verify exact literal/number in --sources, or replace unverified figure with [TBD: <missing_spec>]."
-                ltxt = str(item.get("line_text", ""))
-                if len(ltxt) > 160:
-                    ltxt = ltxt[:157] + "..."
-                line_ctx = f"\n    [Line Text]: {ltxt}" if ltxt else ""
-                nag = item.get("nonauth_gate", "")
-                nas = item.get("nonauth_source", "")
-                if nag == "RETIRED_SPEC_RESURRECTION_BLOCKED":
-                    hint = f"[RETIRED_SPEC_RESURRECTION_BLOCKED] Matches retired TIER5/Never-Re-Add record ({nas}) — DO NOT USE; bind to active spec or remove."
-                elif nag == "USER_VERIFICATION_QUERY_REQUIRED":
-                    hint = f"[USER_VERIFICATION_QUERY_REQUIRED] Found only in non-authoritative memory ({nas}), not primary specs — ask user to verify & promote to _Hardware.md/BOM.md, or tag [TBD: ...]."
-                print(f"  - Line {item['line']} [{itype}]: {item['claim']}{line_ctx}\n    [Fix Hint]: {hint}")
-            print(
-                "\n[2-PASS CEILING]: Using the exact [Line Text] above (do NOT re-read the target file), resolve or replace all "
-                "flagged claims with [TBD: <variable_name>] in ONE turn (batch multiple edit_file calls in parallel), then run "
-                "verify_claims.py once more. Never inspect verify_claims.py source/regexes."
-            )
-
-        if report["tbd_offenders"]:
-            print("\n[?] OPEN [TBD] OFFENDERS (Tracked explicitly for user resolution):")
-            for item in report["tbd_offenders"]:
-                print(f"  - Line {item['line']}: {item['marker']}")
-
-    has_forged_vrf = any(
-        any("forged" in str(r) or "hash mismatch" in str(r) for r in pw.get("reasons", []))
-        for pw in report.get("provenance_warnings", [])
+    return _report_exit_code(
+        report,
+        strict_provenance=args.strict_provenance,
+        fail_on_tbd=args.fail_on_tbd,
     )
-    if has_forged_vrf:
-        return 3
-    if report["unbacked_count"] > 0:
-        return 1
-    if args.strict_provenance and report["provenance_warning_count"] > 0:
-        return 3
-    if args.fail_on_tbd and report["tbd_count"] > 0:
-        return 2
-    return 0
 
 
 if __name__ == "__main__":

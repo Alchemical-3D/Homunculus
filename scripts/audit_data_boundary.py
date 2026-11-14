@@ -28,20 +28,22 @@ Modes:
   Contract      : `scripts/script_contracts.json` [`audit_data_boundary.py`]
   CLI Flags     : repo_pos, --repo, --config, --compartment, --staged, --push-stdin, --remote-name, --remote-url, --worktree, --all-in-root
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - class BoundaryPolicy (#L132-L146)              | def _reset_policy (#L152-L154)
-    - def load_boundary_config (#L157-L256)          | def classify_compartment (#L259-L286)
-    - def active_filename_rules (#L289-L295)         | def active_content_rules (#L298-L302)
-    - def _should_block_os_user_paths (#L305-L308)   | def _should_block_affiliate_params (#L311-L314)
-    - def _active_forbidden_hashes (#L317-L323)      | def redact_snippet (#L326-L336)
-    - def scan_filenames (#L339-L347)                | def detect_text_encoding (#L350-L376)
-    - def decode_candidate_text_bytes (#L379-L389)   | def scan_zip_container_source (#L392-L447)
-    - def scan_raw_bytes_complete (#L450-L488)       | def check_symlink_escape (#L491-L499)
-    - def _scan_git_tree_entries_with_paths (#L502-L551) | def scan_git_tree_entries (#L554-L559)
-    - def _find_forbidden_hash_token (#L565-L600)    | def scan_text_lines (#L603-L650)
-    - def parse_unified_diff_added_lines (#L653-L677) | def scan_git_binary_flagged_blobs (#L680-L747)
-    - def audit_staged (#L750-L773)                  | def verify_remote_and_author_for_push (#L776-L827)
-    - def audit_push_stdin (#L830-L891)              | def _rg_prefilter_utf8_files (#L894-L971)
-    - def audit_worktree (#L974-L1037)               | def main (#L1040-L1106)
+    - class BoundaryPolicy (#L144-L158)              | def _reset_policy (#L164-L168)
+    - def load_boundary_config (#L171-L270)          | def classify_compartment (#L273-L300)
+    - def active_filename_rules (#L303-L309)         | def active_content_rules (#L312-L316)
+    - def _should_block_os_user_paths (#L319-L322)   | def _should_block_affiliate_params (#L325-L328)
+    - def _active_forbidden_hashes (#L335-L346)      | def _extra_content_rules (#L349-L353)
+    - def redact_snippet (#L356-L366)                | def scan_filenames (#L369-L377)
+    - def detect_text_encoding (#L380-L406)          | def decode_candidate_text_bytes (#L409-L419)
+    - def scan_zip_container_source (#L422-L477)     | def _scan_decoded_block (#L480-L510)
+    - def scan_raw_bytes_complete (#L513-L549)       | def check_symlink_escape (#L552-L560)
+    - def _scan_git_tree_entries_with_paths (#L563-L612) | def scan_git_tree_entries (#L615-L620)
+    - def _has_any_forbidden_hash (#L626-L644)       | def _find_forbidden_hash_token (#L647-L688)
+    - def scan_text_lines (#L691-L739)               | def parse_unified_diff_added_lines (#L742-L766)
+    - def scan_git_binary_flagged_blobs (#L769-L836) | def audit_staged (#L839-L862)
+    - def verify_remote_and_author_for_push (#L865-L916) | def audit_push_stdin (#L919-L980)
+    - def _rg_prefilter_utf8_files (#L983-L1060)     | def audit_worktree (#L1063-L1126)
+    - def main (#L1129-L1195)
 === END NAVIGATION MAP ===
 """
 
@@ -120,6 +122,16 @@ RE_POSIX_HOME = homunculus_paths.RE_POSIX_HOME
 RE_WIN_USERS = homunculus_paths.RE_WIN_USERS
 RE_AFFILIATE_PARAM = re.compile(r"(?:\?|&|\b)(?:affp|dt_id|aff_id|affiliate_id)=[A-Za-z0-9_-]+", re.IGNORECASE)
 RE_CANDIDATE_TOKENS = re.compile(r"[A-Za-z0-9._@=-]{6,64}")
+_BUILTIN_CONTENT_PREFILTER_RE = re.compile(
+    "|".join(
+        [
+            *(f"(?:{rx.pattern})" for _rn, rx in UNIVERSAL_SECRET_PATTERNS),
+            f"(?:{RE_POSIX_HOME.pattern})",
+            f"(?i:{RE_WIN_USERS.pattern})",
+            f"(?i:{RE_AFFILIATE_PARAM.pattern})",
+        ]
+    )
+)
 
 CLEANROOM_DEFAULT_BAD_FILENAMES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("voice_corpus_export", re.compile(r"(^|/)corpus_inbox/(?!README\.md$|\.gitkeep$).+", re.IGNORECASE)),
@@ -152,6 +164,8 @@ POLICY = BoundaryPolicy()
 def _reset_policy() -> None:
     global POLICY
     POLICY = BoundaryPolicy()
+    _COMP_HASHES_CACHE.clear()
+    _CLEAN_TOKENS_BY_COMP.clear()
 
 
 def load_boundary_config(config_path: str | Path | None = None, repo_root: Path | None = None) -> None:
@@ -314,13 +328,29 @@ def _should_block_affiliate_params(compartment: str) -> bool:
     return compartment in ("cleanroom", "homunculus")
 
 
-def _active_forbidden_hashes(compartment: str) -> set[str]:
+_COMP_HASHES_CACHE: dict[str, frozenset[str]] = {}
+_CLEAN_TOKENS_BY_COMP: dict[str, set[str]] = {}
+
+
+def _active_forbidden_hashes(compartment: str) -> frozenset[str]:
+    cached = _COMP_HASHES_CACHE.get(compartment)
+    if cached is not None:
+        return cached
     hashes = set(POLICY.global_forbidden_hashes)
     if compartment in POLICY.compartments:
         hashes.update(POLICY.compartments[compartment].get("forbidden_hashes", set()))
     if compartment in ("cleanroom", "homunculus"):
         hashes.update(CLEANROOM_FORBIDDEN_SHA256)
-    return hashes
+    res = frozenset(hashes)
+    _COMP_HASHES_CACHE[compartment] = res
+    return res
+
+
+def _extra_content_rules(compartment: str) -> list[tuple[str, re.Pattern[str]]]:
+    extra = list(POLICY.global_extra_content)
+    comp_cfg = POLICY.compartments.get(compartment, {})
+    extra.extend(comp_cfg.get("extra_content_patterns", []))
+    return extra
 
 
 def redact_snippet(line: str, match: re.Match[str] | str) -> str:
@@ -447,6 +477,39 @@ def scan_zip_container_source(
     return findings
 
 
+def _scan_decoded_block(
+    rel: str,
+    decoded: str,
+    compartment: str,
+    line_base: int = 1,
+) -> list[str]:
+    """Fast-prefilter a decoded text buffer before entering line-by-line attribution."""
+    forbidden_hashes = _active_forbidden_hashes(compartment)
+    clean_tokens = _CLEAN_TOKENS_BY_COMP.setdefault(compartment, set())
+    if len(clean_tokens) > 65536:
+        clean_tokens.clear()
+
+    needs_line_scan = _BUILTIN_CONTENT_PREFILTER_RE.search(decoded) is not None
+    if not needs_line_scan:
+        extra_rules = _extra_content_rules(compartment)
+        if extra_rules:
+            for _rn, rx in extra_rules:
+                if (rx.flags & re.MULTILINE) or ("^" not in rx.pattern and "$" not in rx.pattern):
+                    if rx.search(decoded):
+                        needs_line_scan = True
+                        break
+                else:
+                    needs_line_scan = True
+                    break
+    if not needs_line_scan and forbidden_hashes:
+        needs_line_scan = _has_any_forbidden_hash(decoded, forbidden_hashes, clean_tokens)
+
+    if not needs_line_scan:
+        return []
+    numbered = list(enumerate(decoded.splitlines(), start=line_base))
+    return scan_text_lines(rel, numbered, compartment)
+
+
 def scan_raw_bytes_complete(rel: str, raw_blob: bytes, compartment: str) -> list[str]:
     """Scan an entire byte blob without skipping middle bytes, using 4-byte-aligned overlapping windows when > MAX_FULL_SCAN_BYTES."""
     if rel.lower().endswith(ZIP_INSPECT_EXTS):
@@ -455,8 +518,7 @@ def scan_raw_bytes_complete(rel: str, raw_blob: bytes, compartment: str) -> list
         decoded = decode_candidate_text_bytes(raw_blob)
         if decoded is None:
             return []
-        numbered = list(enumerate(decoded.splitlines(), start=1))
-        return scan_text_lines(rel, numbered, compartment)
+        return _scan_decoded_block(rel, decoded, compartment, line_base=1)
 
     enc, bom_len = detect_text_encoding(raw_blob[:8192])
     if enc is None:
@@ -475,8 +537,7 @@ def scan_raw_bytes_complete(rel: str, raw_blob: bytes, compartment: str) -> list
             chunk = chunk[:-1]
         decoded = chunk.decode(enc, errors="replace")
         lines = decoded.splitlines()
-        numbered = list(enumerate(lines, start=line_base))
-        for hit in scan_text_lines(rel, numbered, compartment):
+        for hit in _scan_decoded_block(rel, decoded, compartment, line_base=line_base):
             if hit not in seen_hits:
                 seen_hits.add(hit)
                 findings.append(hit)
@@ -562,7 +623,30 @@ def scan_git_tree_entries(
 _TOKEN_SHA256_CACHE: dict[str, str] = {}
 
 
-def _find_forbidden_hash_token(line: str, active_hashes: set[str]) -> str | None:
+def _has_any_forbidden_hash(text: str, active_hashes: frozenset[str], clean_tokens: set[str]) -> bool:
+    if not active_hashes:
+        return False
+    cache = _TOKEN_SHA256_CACHE
+    if len(cache) > 65536:
+        cache.clear()
+    unique_raw = {tok.strip(".,:;()[]{}<>\"'").lower() for tok in RE_CANDIDATE_TOKENS.findall(text)}
+    for low_tok in unique_raw - clean_tokens:
+        if len(low_tok) < 6:
+            clean_tokens.add(low_tok)
+            continue
+        sha = cache.get(low_tok)
+        if sha is None:
+            sha = hashlib.sha256(low_tok.encode("utf-8")).hexdigest()
+            cache[low_tok] = sha
+        if sha in active_hashes:
+            return True
+        clean_tokens.add(low_tok)
+    return False
+
+
+def _find_forbidden_hash_token(
+    line: str, active_hashes: set[str] | frozenset[str], clean_tokens: set[str] | None = None
+) -> str | None:
     if not active_hashes:
         return None
     cache = _TOKEN_SHA256_CACHE
@@ -573,6 +657,8 @@ def _find_forbidden_hash_token(line: str, active_hashes: set[str]) -> str | None
         if len(raw_tok) < 6:
             continue
         low_tok = raw_tok.lower()
+        if clean_tokens is not None and low_tok in clean_tokens:
+            continue
         sha = cache.get(low_tok)
         if sha is None:
             sha = hashlib.sha256(low_tok.encode("utf-8")).hexdigest()
@@ -597,6 +683,8 @@ def _find_forbidden_hash_token(line: str, active_hashes: set[str]) -> str | None
                         cache[part] = qsha
                     if qsha in active_hashes:
                         return part
+        if clean_tokens is not None:
+            clean_tokens.add(low_tok)
     return None
 
 
@@ -610,6 +698,7 @@ def scan_text_lines(
     block_os_paths = _should_block_os_user_paths(compartment)
     block_affiliate = _should_block_affiliate_params(compartment)
     forbidden_hashes = _active_forbidden_hashes(compartment)
+    clean_tokens = _CLEAN_TOKENS_BY_COMP.setdefault(compartment, set()) if forbidden_hashes else None
     is_step = source_label.lower().endswith((".step", ".stp"))
     norm_label = source_label.replace("\\", "/").lstrip("./")
     is_self_scanner = norm_label in ("scripts/audit_portability.py", "scripts/audit_data_boundary.py")
@@ -642,7 +731,7 @@ def scan_text_lines(
                     f"[CONTENT:vendor_affiliate_tag] {source_label}:{lineno}: {redact_snippet(text, m_aff)}"
                 )
         if forbidden_hashes:
-            hit_tok = _find_forbidden_hash_token(text, forbidden_hashes)
+            hit_tok = _find_forbidden_hash_token(text, forbidden_hashes, clean_tokens=clean_tokens)
             if hit_tok is not None:
                 findings.append(
                     f"[CONTENT:forbidden_compartment_identifier] {source_label}:{lineno}: {redact_snippet(text, hit_tok)}"

@@ -26,20 +26,21 @@ Provides the official `MEMORY_SDK_V1` syscall boundary between User-Space skills
   Callers       : Ring 1 consumer skills, Ring 2 side-loaded add-ons, `inspect_hardware_ecosystem.py`, `test_v030_memory_platform.py`
   Callees       : `homunculus_paths.py`, `sync_memory.py` (lazy Ring-0 loader), `verify_claims.py` (subprocess promotion gate)
   Contract      : `scripts/script_contracts.json` [`memory_gateway.py`]
-  CLI Flags     : --intent, --domain, --files, --lenses, --depth, --scope, --record-telemetry, --items, --no-telemetry, --addon, --no-create, --doc, --target, --sources, --name, --require-depth, --symptom, --root-cause, --guardrail, --trigger, --steps, --verification-gate, --lesson-id, --anchor, --receipt, --subsystem, --must-keep, --retired-bloat, --tier, --force-new, --playbook-id, --title, --task, --slot, --body, --body-file, --authoritative, --vrf-receipt, --telemetry-sha256, --manifest-file, --allow-uninitialized, --workspace, --homunculus-root, --memory-root, --project, --entity, --json
+  CLI Flags     : --intent, --domain, --files, --lenses, --depth, --scope, --record-telemetry, --items, --no-telemetry, --addon, --no-create, --doc, --target, --sources, --name, --require-depth, --symptom, --root-cause, --guardrail, --trigger, --steps, --verification-gate, --lesson-id, --anchor, --receipt, --subsystem, --must-keep, --retired-bloat, --tier, --force-new, --playbook-id, --title, --task, --slot, --body, --body-file, --authoritative, --vrf-receipt, --telemetry-sha256, --manifest-file, --allow-uninitialized, --reason, --workspace, --homunculus-root, --memory-root, --project, --entity, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - class MemoryGatewayError (#L92-L98)            | def _validate_safe_identifier (#L101-L118)
-    - def _enforce_gateway_kernel_seal (#L121-L140)  | def _load_sync_memory (#L143-L191)
-    - def resolve_memory_root (#L194-L246)           | def _infer_active_domains (#L249-L291)
-    - def _compartment_allows_source (#L294-L305)    | def _score_fabric_entry (#L308-L335)
-    - def _parse_alias_list (#L338-L346)             | def _resolve_Fabric_project (#L349-L482)
-    - def get_context_pack (#L485-L817)              | def hydrate_items (#L820-L1067)
-    - def _format_context_pack_human (#L1070-L1107)  | def _locate_verify_claims_script (#L1120-L1141)
-    - def resolve_staging_dir (#L1144-L1202)         | def _strip_unpromoted_banners (#L1205-L1213)
-    - def promote_document (#L1216-L1547)            | def record_lesson (#L1550-L1605)
-    - def reinforce_lesson (#L1608-L1644)            | def record_playbook (#L1647-L1695)
-    - def queue_task (#L1698-L1808)                  | def upsert_extension_slot (#L1811-L1934)
-    - def upsert_hardware_manifest (#L1937-L2005)    | def main (#L2008-L2335)
+    - class MemoryGatewayError (#L93-L99)            | def _validate_safe_identifier (#L102-L119)
+    - def _enforce_gateway_kernel_seal (#L122-L141)  | def _load_sync_memory (#L144-L192)
+    - def resolve_memory_root (#L195-L247)           | def _infer_active_domains (#L250-L292)
+    - def _compartment_allows_source (#L295-L306)    | def _score_fabric_entry (#L309-L336)
+    - def _parse_alias_list (#L339-L347)             | def _resolve_Fabric_project (#L350-L483)
+    - def get_context_pack (#L486-L822)              | def hydrate_items (#L825-L1072)
+    - def _format_context_pack_human (#L1075-L1112)  | def _locate_verify_claims_script (#L1125-L1146)
+    - def resolve_staging_dir (#L1149-L1207)         | def _strip_unpromoted_banners (#L1210-L1218)
+    - def promote_document (#L1221-L1552)            | def record_lesson (#L1555-L1610)
+    - def reinforce_lesson (#L1613-L1649)            | def record_playbook (#L1652-L1700)
+    - def queue_task (#L1703-L1813)                  | def upsert_extension_slot (#L1816-L1939)
+    - def upsert_quarantine_note (#L1942-L2053)      | def upsert_hardware_manifest (#L2056-L2124)
+    - def main (#L2127-L2483)
 === END NAVIGATION MAP ===
 """
 
@@ -562,6 +563,8 @@ def get_context_pack(
                     auth_rel_list.append(st_entry["file"])
     mem_root_str = os.fspath(mem_root)
     auth_abs_list = [os.path.normpath(os.path.join(mem_root_str, rel_s)) for rel_s in auth_rel_list]
+    quar_rel = f"Projects/{canonical_proj}/Quarantine" if canonical_proj else ""
+    quar_abs = os.path.normpath(os.path.join(mem_root_str, quar_rel)) if quar_rel else ""
 
     pack: dict[str, Any] = {
         "status": "PASS",
@@ -587,6 +590,8 @@ def get_context_pack(
             "standards_applied": list(env_raw.get("standards_applied", [])),
             "authoritative_sources_rel": auth_rel_list,
             "authoritative_sources": auth_abs_list,
+            "quarantine_rel": quar_rel,
+            "quarantine_dir": quar_abs,
         },
     }
 
@@ -1934,6 +1939,120 @@ def upsert_extension_slot(
     }
 
 
+def upsert_quarantine_note(
+    project: str,
+    note_name: str,
+    markdown_body: str,
+    *,
+    title: str = "",
+    reason: str = "",
+    entity: str = "",
+    memory_root: str | Path | None = None,
+    workspace: str | Path | None = None,
+    homunculus_root: str | Path | None = None,
+) -> dict[str, Any]:
+    """
+    Atomic Quarantine Note Writer (`quarantine-note`):
+    Writes or updates `Projects/<Project>/Quarantine/<Note>.md` with canonical `QUARANTINE_NOTE_V1`
+    frontmatter (`quarantine: true`, `authoritative: false`) and warning banner. Blocks un-scoped/general calls.
+    """
+    raw_proj = (project or "").strip()
+    if not raw_proj or raw_proj.lower() == "general":
+        raise MemoryGatewayError(
+            "PROJECT_REQUIRED_FOR_QUARANTINE",
+            "`quarantine-note` requires an initialized `--project <Project>`; top-level `<memory_root>/Quarantine/` is forbidden.",
+        )
+
+    safe_raw = _validate_safe_identifier(note_name, "name")
+    safe_note = safe_raw[:-3] if safe_raw.lower().endswith(".md") else safe_raw
+    if not safe_note or safe_note.startswith("."):
+        raise MemoryGatewayError("INVALID_IDENTIFIER", f"Invalid quarantine note `--name`: `{note_name}`.")
+
+    body_clean = (markdown_body or "").strip()
+    if not body_clean:
+        raise MemoryGatewayError("EMPTY_QUARANTINE_BODY", "`markdown_body` (`--body` / `--body-file`) cannot be empty.")
+
+    mem_root = resolve_memory_root(memory_root=memory_root, workspace=workspace, homunculus_root=homunculus_root)
+    fw_path = Path(homunculus_root).resolve() if homunculus_root else None
+    sm = _load_sync_memory(fw_path)
+    canonical_proj, resolved_ent, fabric = _resolve_Fabric_project(sm, mem_root, raw_proj, entity_expect=entity)
+    if not canonical_proj:
+        raise MemoryGatewayError(
+            "PROJECT_REQUIRED_FOR_QUARANTINE",
+            "`quarantine-note` requires an initialized `--project <Project>`; top-level `<memory_root>/Quarantine/` is forbidden.",
+        )
+
+    target_comp = str(fabric.get("projects", {}).get(canonical_proj, {}).get("envelope", {}).get("compartment", "private"))
+    quar_dir = mem_root / "Projects" / canonical_proj / "Quarantine"
+    quar_dir.mkdir(parents=True, exist_ok=True)
+    quar_path = quar_dir / f"{safe_note}.md"
+    created_new = not quar_path.is_file()
+
+    if quar_path.is_file():
+        cur_txt = quar_path.read_text(encoding="utf-8")
+        cur_fm, _ = sm.parse_stdlib_frontmatter(cur_txt)
+        cur_ent = str(cur_fm.get("entity", resolved_ent)).strip() or resolved_ent
+        if cur_ent.lower() != resolved_ent.lower():
+            raise MemoryGatewayError(
+                "CROSS_ENTITY_CONTAMINATION",
+                f"Quarantine note `{quar_path.name}` entity mismatch (`{cur_ent}` vs `{resolved_ent}`).",
+            )
+
+    clean_reason = " ".join((reason or "").split()).strip()
+    note_title = (title or "").strip() or f"{canonical_proj} — Quarantine Note `{safe_note}`"
+    fm_fields: dict[str, str] = {
+        "project": canonical_proj,
+        "entity": resolved_ent,
+        "compartment": target_comp,
+        "quarantine": "true",
+        "authoritative": "false",
+        "status": "unverified_quarantine",
+        "last_synced": sm.today_iso(),
+    }
+    if clean_reason:
+        fm_fields["reason"] = clean_reason.replace('"', "'")
+
+    banner_lines = [
+        f"# {note_title} (`[QUARANTINED — DO NOT CITE AS FACT]`)",
+        "",
+        "> [!CAUTION]",
+        f"> **STRICT QUARANTINE GATE (`quarantine: true`, `authoritative: false`)**: Stored in `Projects/{canonical_proj}/Quarantine/`.",
+    ]
+    if clean_reason:
+        banner_lines.append(f"> **Reason**: {clean_reason}")
+    banner_lines.append("")
+    rendered_body = body_clean if "[QUARANTINED — DO NOT CITE AS FACT]" in body_clean else ("\n".join(banner_lines) + "\n" + body_clean)
+    # Strip any caller-injected YAML frontmatter so Ring-0 controls canonical QUARANTINE_NOTE_V1 frontmatter
+    _, stripped_body = sm.parse_stdlib_frontmatter(rendered_body) if rendered_body.lstrip().startswith("---\n") else ({}, rendered_body)
+    if "[QUARANTINED — DO NOT CITE AS FACT]" not in stripped_body:
+        stripped_body = "\n".join(banner_lines) + "\n" + stripped_body.lstrip()
+
+    fm_lines = ["---"]
+    for fk, fv in fm_fields.items():
+        if fv in ("true", "false"):
+            fm_lines.append(f"{fk}: {fv}")
+        else:
+            fm_lines.append(f'{fk}: "{fv}"')
+    fm_lines.extend(["---", "", stripped_body.strip(), ""])
+    sm.atomic_write_text(quar_path, "\n".join(fm_lines))
+
+    return {
+        "status": "PASS",
+        "sdk_version": MEMORY_SDK_VERSION,
+        "schema": "QUARANTINE_NOTE_V1",
+        "project": canonical_proj,
+        "entity": resolved_ent,
+        "compartment": target_comp,
+        "quarantine": True,
+        "authoritative": False,
+        "quarantine_dir": str(quar_dir),
+        "quarantine_rel": quar_dir.relative_to(mem_root).as_posix(),
+        "note_file": str(quar_path),
+        "note_rel": quar_path.relative_to(mem_root).as_posix(),
+        "created": created_new,
+    }
+
+
 def upsert_hardware_manifest(
     project: str,
     markdown_content: str,
@@ -2123,6 +2242,14 @@ def main(argv: list[str] | None = None) -> int:
     _add_common(p_hwm)
     p_hwm.add_argument("--manifest-file", required=True, help="Path to rendered hardware manifest Markdown.")
     p_hwm.add_argument("--allow-uninitialized", action="store_true", help="Allow writing into uninitialized scratch vault dirs.")
+
+    p_qn = sub.add_parser("quarantine-note", help="Atomically write a `QUARANTINE_NOTE_V1` note inside `Projects/<P>/Quarantine/`.")
+    _add_common(p_qn)
+    p_qn.add_argument("--name", required=True, help="Quarantine note stem (e.g., `vendor_quote_draft`).")
+    p_qn.add_argument("--body", default="", help="Inline Markdown payload.")
+    p_qn.add_argument("--body-file", default="", help="Path to Markdown payload file.")
+    p_qn.add_argument("--title", default="", help="Optional note heading title.")
+    p_qn.add_argument("--reason", default="", help="Optional reason for quarantine.")
 
     args = parser.parse_args(argv)
     try:
@@ -2323,6 +2450,27 @@ def main(argv: list[str] | None = None) -> int:
                 homunculus_root=args.homunculus_root,
             )
             print(json.dumps(res, indent=2) if args.json else f"[PASS] Synced hardware manifest -> `{res['manifest_path']}`.")
+            return 0
+
+        if args.subcommand == "quarantine-note":
+            q_body = args.body
+            if args.body_file:
+                bp = Path(args.body_file.replace("\\", "/")).expanduser().resolve()
+                if not bp.is_file():
+                    raise MemoryGatewayError("BODY_FILE_NOT_FOUND", f"`--body-file` not found: {bp}")
+                q_body = bp.read_text(encoding="utf-8")
+            res = upsert_quarantine_note(
+                args.project,
+                args.name,
+                q_body,
+                title=args.title,
+                reason=args.reason,
+                entity=args.entity,
+                memory_root=args.memory_root,
+                workspace=args.workspace,
+                homunculus_root=args.homunculus_root,
+            )
+            print(json.dumps(res, indent=2) if args.json else f"[PASS] Quarantined note -> `{res['note_rel']}`.")
             return 0
 
     except MemoryGatewayError as exc:

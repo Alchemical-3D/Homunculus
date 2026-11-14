@@ -22,20 +22,20 @@ Modes:
   Contract      : `scripts/script_contracts.json` [`audit_skill_hygiene.py`]
   CLI Flags     : --audit, --check-new, --telemetry-pulse, --memory-root, --target-skill, --root, --repo, --repo-root, --strict-structure, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def resolve_default_root (#L105-L111)          | def parse_frontmatter (#L114-L117)
-    - def strip_markdown_formatting (#L120-L123)     | def stem_token (#L126-L135)
-    - def tokenize_words (#L138-L153)                | def word_shingles (#L156-L161)
-    - def extract_blocks (#L164-L222)                | def _resolve_root_placeholder (#L225-L232)
-    - def check_local_links_and_scripts (#L235-L334) | def audit_script_stdlib_compliance (#L337-L416)
-    - def _ast_call_name (#L419-L424)                | def _ast_full_call_path (#L427-L433)
-    - def _extract_ast_strings (#L436-L447)          | def _classify_mem_expr (#L450-L505)
-    - def _is_open_write_mode (#L508-L522)           | def audit_ring12_gateway_compliance (#L525-L686)
-    - def scan_turn_waste_and_accuracy_hazards (#L689-L835) | def load_rules (#L838-L867)
-    - def load_skills (#L870-L918)                   | def run_audit (#L921-L1561)
-    - def run_check_new (#L1564-L1675)               | def _resolve_readonly_memory_root (#L1678-L1705)
-    - def _pulse_band (#L1708-L1719)                 | def run_telemetry_pulse (#L1722-L1899)
-    - def print_telemetry_pulse (#L1902-L1921)       | def print_human_audit (#L1924-L2017)
-    - def main (#L2020-L2102)
+    - def resolve_default_root (#L106-L112)          | def parse_frontmatter (#L115-L118)
+    - def strip_markdown_formatting (#L121-L124)     | def stem_token (#L127-L136)
+    - def tokenize_words (#L139-L154)                | def word_shingles (#L157-L162)
+    - def extract_blocks (#L165-L223)                | def _resolve_root_placeholder (#L226-L233)
+    - def check_local_links_and_scripts (#L236-L335) | def audit_script_stdlib_compliance (#L338-L417)
+    - def _ast_call_name (#L420-L425)                | def _ast_full_call_path (#L428-L434)
+    - def _extract_ast_strings (#L454-L475)          | def _classify_mem_expr (#L478-L531)
+    - def _is_open_write_mode (#L534-L548)           | def audit_ring12_gateway_compliance (#L551-L712)
+    - def scan_turn_waste_and_accuracy_hazards (#L715-L861) | def load_rules (#L864-L893)
+    - def load_skills (#L896-L944)                   | def run_audit (#L947-L1587)
+    - def run_check_new (#L1590-L1701)               | def _resolve_readonly_memory_root (#L1704-L1731)
+    - def _pulse_band (#L1734-L1745)                 | def run_telemetry_pulse (#L1748-L1934)
+    - def print_telemetry_pulse (#L1937-L1956)       | def print_human_audit (#L1959-L2052)
+    - def main (#L2055-L2137)
 === END NAVIGATION MAP ===
 """
 
@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import concurrent.futures
 import hashlib
 import importlib.util
 import json
@@ -433,7 +434,26 @@ def _ast_full_call_path(func_node: ast.AST) -> str:
     return ""
 
 
+_MEM_SURFACE_PATH_RE = re.compile(
+    r"(?:^|/)(?:memory/)?(?:Projects|Tasks|Directory|Standards_and_Specs|Hardware_Manifests|Quarantine)/"
+)
+_AST_SCOPE_LEAF_TYPES = (
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+    ast.Name,
+    ast.Constant,
+    ast.expr_context,
+    ast.operator,
+    ast.unaryop,
+    ast.cmpop,
+    ast.boolop,
+    ast.alias,
+)
+
+
 def _extract_ast_strings(node: ast.AST) -> list[str]:
+    if isinstance(node, ast.Constant):
+        return [node.value] if isinstance(node.value, str) else []
     out: list[str] = []
     if isinstance(node, ast.JoinedStr):
         joined = "".join(
@@ -441,6 +461,14 @@ def _extract_ast_strings(node: ast.AST) -> list[str]:
             for v in node.values
         )
         out.append(joined)
+        for v in node.values:
+            if isinstance(v, ast.Constant) and isinstance(v.value, str):
+                out.append(v.value)
+            else:
+                for sub in ast.walk(v):
+                    if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+                        out.append(sub.value)
+        return out
     for sub in ast.walk(node):
         if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
             out.append(sub.value)
@@ -463,14 +491,12 @@ def _classify_mem_expr(
         return base_cls
     if isinstance(node, (ast.Constant, ast.JoinedStr)):
         for s in _extract_ast_strings(node):
-            if any(side in s for side in ("addon_staging", "study_briefs", "corpus_inbox")):
+            if "addon_staging" in s or "study_briefs" in s or "corpus_inbox" in s:
                 continue
             if any(tok in s for tok in _UNAMBIGUOUS_MEM_SURFACE_TOKENS):
                 return "PROTECTED_SURFACE"
-            if re.search(
-                r"(?:^|/)(?:memory/)?(?:Projects|Tasks|Directory|Standards_and_Specs|Hardware_Manifests|Quarantine)/",
-                s.replace("\\", "/"),
-            ):
+            norm_s = s.replace("\\", "/") if "\\" in s else s
+            if _MEM_SURFACE_PATH_RE.search(norm_s):
                 return "PROTECTED_SURFACE"
         return "NONE"
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
@@ -571,7 +597,10 @@ def audit_ring12_gateway_compliance(
             ),
         })
 
-    # Pass 1: Direct sync_memory imports, dynamic loaders, and subprocess invocations
+    # Pass 1 (Merged): Direct sync_memory imports, dynamic loaders, subprocess calls, and scope collection
+    scopes: list[tuple[list[ast.stmt], set[str]]] = [
+        (tree.body, {"mem_root", "memory_root", "memory_dir"})
+    ]
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -585,13 +614,19 @@ def audit_ring12_gateway_compliance(
                 or any(a.name == "sync_memory" for a in node.names)
             ):
                 _record_bypass(node.lineno, f"imports from Ring-0 kernel `{mod_name or 'sync_memory'}` directly")
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            seed_mem_vars = {"mem_root", "memory_root", "memory_dir"}
+            for arg in node.args.args + node.args.kwonlyargs:
+                if arg.arg in ("mem_root", "memory_root", "memory_dir", "vault_root"):
+                    seed_mem_vars.add(arg.arg)
+            scopes.append((node.body, seed_mem_vars))
         elif isinstance(node, ast.Call):
             fname = _ast_call_name(node.func)
             fpath = _ast_full_call_path(node.func)
-            call_strs = [s for arg in node.args for s in _extract_ast_strings(arg)] + [
-                s for kw in node.keywords if kw.value is not None for s in _extract_ast_strings(kw.value)
-            ]
             if fname in ("import_module", "spec_from_file_location", "__import__"):
+                call_strs = [s for arg in node.args for s in _extract_ast_strings(arg)] + [
+                    s for kw in node.keywords if kw.value is not None for s in _extract_ast_strings(kw.value)
+                ]
                 if any("sync_memory" in s for s in call_strs):
                     _record_bypass(node.lineno, f"dynamically loads Ring-0 kernel `sync_memory` via `{fpath or fname}`")
             elif fpath in (
@@ -603,27 +638,18 @@ def audit_ring12_gateway_compliance(
                 "os.system",
                 "os.popen",
             ) or fname in ("Popen", "check_output", "check_call"):
+                call_strs = [s for arg in node.args for s in _extract_ast_strings(arg)] + [
+                    s for kw in node.keywords if kw.value is not None for s in _extract_ast_strings(kw.value)
+                ]
                 if any("sync_memory.py" in s for s in call_strs):
                     _record_bypass(node.lineno, f"invokes Ring-0 `sync_memory.py` directly via `{fpath or fname}`")
-
-    # Pass 2: Scope-aware dataflow tracking for direct writes into <memory_root> surfaces
-    scopes: list[tuple[list[ast.stmt], set[str]]] = [
-        (tree.body, {"mem_root", "memory_root", "memory_dir"})
-    ]
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            seed_mem_vars = {"mem_root", "memory_root", "memory_dir"}
-            for arg in node.args.args + node.args.kwonlyargs:
-                if arg.arg in ("mem_root", "memory_root", "memory_dir", "vault_root"):
-                    seed_mem_vars.add(arg.arg)
-            scopes.append((node.body, seed_mem_vars))
 
     for stmts, seed_vars in scopes:
         mem_root_vars = set(seed_vars)
         surface_vars: set[str] = set()
 
         def _visit_scope_node(cur: ast.AST) -> None:
-            if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if isinstance(cur, _AST_SCOPE_LEAF_TYPES):
                 return
             if isinstance(cur, ast.Assign) and cur.value is not None:
                 val_cls = _classify_mem_expr(cur.value, mem_root_vars, surface_vars)
@@ -677,7 +703,7 @@ def audit_ring12_gateway_compliance(
                         _record_bypass(cur.lineno, f"mutates `<memory_root>` directly via `Path.{fname}()`")
 
             for sub in ast.iter_child_nodes(cur):
-                if not isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if not isinstance(sub, _AST_SCOPE_LEAF_TYPES):
                     _visit_scope_node(sub)
 
         for top_stmt in stmts:
@@ -1869,12 +1895,21 @@ def run_telemetry_pulse(
             probe_cmds.append(
                 ("memory_audit_ms", [sys.executable, str(sync_py), "--memory-root", str(resolved_mem), "--audit"])
             )
-    for key, cmd in probe_cmds:
+    def _run_probe(item: tuple[str, list[str]]) -> tuple[str, float, int]:
+        key, cmd = item
         t0 = time.perf_counter()
         proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True)
-        latency_probes_ms[key] = round((time.perf_counter() - t0) * 1000.0, 2)
-        if proc.returncode != 0:
-            latency_probes_ms[f"{key}_exit"] = proc.returncode
+        return key, round((time.perf_counter() - t0) * 1000.0, 2), proc.returncode
+
+    if len(probe_cmds) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(probe_cmds)) as pool:
+            probe_results = list(pool.map(_run_probe, probe_cmds))
+    else:
+        probe_results = [_run_probe(item) for item in probe_cmds]
+    for key, dur_ms, rc in probe_results:
+        latency_probes_ms[key] = dur_ms
+        if rc != 0:
+            latency_probes_ms[f"{key}_exit"] = rc
 
     warnings = [
         f"[{m['band']}] {m['id']}: {m['value']} {m['unit']} / {m['ceiling']} {m['unit']} ({m['utilization_pct']}%, headroom={m['headroom']})"

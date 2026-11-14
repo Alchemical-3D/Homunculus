@@ -3,6 +3,7 @@ project: "{{PROJECT}}"
 entity: "{{ENTITY}}"
 compartment: "{{COMPARTMENT}}"
 quarantine: true
+authoritative: false
 status: "unverified_quarantine"
 last_synced: "{{DATE}}"
 ---

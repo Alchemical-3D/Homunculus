@@ -266,7 +266,8 @@
         "100% Python 3.10+ stdlib multi-lens Context Engine (envelope, architecture, telemetry, standards, guardrails w/ scope_suppressed_count, companions) and O(1) coordinate hydrator",
         "Co-bundled standalone skill resolution (locating sibling project-memory/scripts/sync_memory.py under --prefer-copy without ModuleNotFoundError)",
         "Strict CROSS_ENTITY_CONTAMINATION, PATH_TRAVERSAL_BLOCKED, and COMPARTMENT_ELEVATION_BLOCKED (shielding private standards from public/cleanroom contexts)",
-        "Subprocess-only verify_claims.py invocation on promote-doc w/ external-reference authoritative:false downgrading, strict boilerplate-free lesson/playbook validation, and non-consumed addon_staging/ isolation"
+        "Subprocess-only verify_claims.py invocation on promote-doc w/ external-reference authoritative:false downgrading, strict boilerplate-free lesson/playbook validation, and non-consumed addon_staging/ isolation",
+        "envelope.quarantine_rel / envelope.quarantine_dir per-project partition + upsert_quarantine_note (quarantine-note w/ PROJECT_REQUIRED_FOR_QUARANTINE & QUARANTINE_NOTE_V1)"
       ],
       "retired_anti_patterns": [
         "Ring 1/2 skills or add-ons importing sync_memory.py directly or writing raw files into Projects/, Tasks/, Directory/, or Standards_and_Specs/",
@@ -281,7 +282,8 @@
       ],
       "coupled_data_contracts": [
         ".cache/<Entity>_context_fabric.json",
-        "Projects/<Project>/Extensions/<Project>_<Addon>.md"
+        "Projects/<Project>/Extensions/<Project>_<Addon>.md",
+        "Projects/<Project>/Quarantine/<Note>.md"
       ],
       "required_tests": [
         "tests/test_v030_memory_platform.py"
@@ -349,14 +351,16 @@
         "Option 4D Commit-Lesson Gate (--save-handoff blocks unlogged repo changes with LESSON_DISPOSITION_REQUIRED and blocks NONE on fix/safety commits with DEFECT_FIX_REQUIRES_LESSON_OR_REINFORCE; --reinforce-lesson; 4C UNLOGGED_PREFLIGHT_MUTATION)",
         "v1.1 Governance Seal, tty_turnkey/--remote-turnkey gate on privileged transitions, opt-in OpenSSH ssh-keygen -Y governance signature (local_config & inline), and 0444 Archive Protection (retired_tier5_hashes, AGENTS.md <=180w/2200B, Decision_Profile.md <=60L, _Lessons_Learned.md <=320 active lines / <=12 sections)",
         "Separate --sync-hardware and --sync-software (cli_flags[:25] + AUTO-SOFTWARE-TESTS AST test counting w/ --test-receipt), plus SCORING_DOC_CONFIG_DRIFT, STALE_CLI_FLAG_IN_ACTIVE_MEMORY, DUTY_CHAR_BUDGET_EXCEEDED, EXTERNAL_EXTENSION_MARKED_AUTHORITATIVE, STALE_DOMAIN_TELEMETRY, and UNSYNCED_CHECKPOINT_PROVENANCE audits",
-        "Linearizable (st_mtime_ns, st_size) in-process memoization, 0600 temp/cache permissions, O(1) span hydration, .cache/<Entity>_context_fabric.json sidecar, and D-2A external-reference firewall on Extensions/*.md"
+        "Linearizable (st_mtime_ns, st_size) in-process memoization, 0600 temp/cache permissions, O(1) span hydration, .cache/<Entity>_context_fabric.json sidecar, and D-2A external-reference firewall on Extensions/*.md",
+        "Per-project Quarantine partition enforcement (TOP_LEVEL_QUARANTINE_FORBIDDEN, MISSING_QUARANTINE_FRONTMATTER, QUARANTINE_MARKED_AUTHORITATIVE) + INERT_BACKTICK_TBD_RE parity in _count_hub_open_tbd_items & query_tbd_ledger"
       ],
       "retired_anti_patterns": [
         "Top-level import yaml or mixing hardware/software telemetry",
         "Falling back to memory/Projects/<P>/ as a fake git repository when local_path is unmounted (corrupts checkpoint_worktree)",
         "Storing stringified Python tuples in checkpoint_worktree frontmatter or silently truncating >55-word lesson fields",
         "Scoring numeric/unit tokens in BM25/n-grams (causes coincidental spec collisions) or leaking retired values in TIER5 recall",
-        "Syncing dirty or conflicted BOM.md tables into authoritative _Hardware.md"
+        "Syncing dirty or conflicted BOM.md tables into authoritative _Hardware.md",
+        "Top-level <memory_root>/Quarantine/ directory outside Projects/<Project>/Quarantine/"
       ],
       "coupled_functional_1hop": [
         "scripts/memory_gateway.py",
@@ -370,7 +374,8 @@
         "Profile/Decision_Profile.md",
         "Projects/<Project>/<Project>_Lessons_Learned.md",
         "Projects/<Project>/Archive/<Project>_Lessons_Archive.md",
-        "Projects/<Project>/Extensions/<Project>_<Addon>.md"
+        "Projects/<Project>/Extensions/<Project>_<Addon>.md",
+        "Projects/<Project>/Quarantine/<Note>.md"
       ],
       "required_tests": [
         "tests/test_project_memory.py",
@@ -410,7 +415,7 @@
         "[TBD_SPECULATIVE_GUESS] bracket-interior smuggling closure (keyworded + keywordless unbacked Shore/fastener/unit inside [TBD: ...])",
         "Unconditional Quarantine, study_briefs, SESSION-HANDOFF, *_Lessons_Learned.md, and *_Lessons_Archive.md quantitative exclusion (0 --allow-lessons-source bypass; LL-*/ADR-* IDs whitelisted as LITERAL_ID only; emits [USER_VERIFICATION_QUERY_REQUIRED] vs [RETIRED_SPEC_RESURRECTION_BLOCKED])",
         "ARCHIVE_RAW_DUMP_DETECTED transcript attestation blocking unwindowed or >30-line read_file calls on *_Lessons_Archive.md",
-        "Full-stack pure-string _enforce_anti_snoop_gate(), [Line Text] + [Fix Hint] output, and in-process verify_target_inprocess()"
+        "Full-stack pure-string _enforce_anti_snoop_gate(), [Line Text] + [Fix Hint] output, multi-target CLI (--target f1 [f2 ...]), fail-closed pure-JSON SourceIndex cache (--no-cache / HOMUNCULUS_DISABLE_FASTPATH=1), and in-process verify_target_inprocess()"
       ],
       "retired_anti_patterns": [
         "Exposing --allow-lessons-source CLI flag (allows agents to launder historical/retired specs into active deliverables)",
