@@ -1934,6 +1934,349 @@ class TestV031Ring0TeachMeAndTurnkeyUpgrades(unittest.TestCase):
             )
             self.assertEqual(p_seal.returncode, 0, p_seal.stdout + p_seal.stderr)
 
+    def test_v034_c1_openssh_seal_signatures_and_scoped_tier2_pulse(self) -> None:
+        """
+        Wave 3 (C1): Verify opt-in OpenSSH `ssh-keygen -Y` seal & lease signatures (`local_config` & `inline`),
+        public-key-only `ssh-agent` signing, anti-self-forgery rejection, `seal_signing=off` zero-dep bypass,
+        and section-aware scoped `TIER2` accounting in `--telemetry-pulse`.
+        """
+        import hashlib
+        import importlib.util
+        import time
+
+        self.assertIsNotNone(shutil.which("ssh-keygen"), "OpenSSH ssh-keygen required for C1 tests")
+        self.assertIsNotNone(shutil.which("ssh-agent"), "OpenSSH ssh-agent required for C1 tests")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            home_dir = tmp_path / "home"
+            home_dir.mkdir(parents=True, exist_ok=True)
+            k1_priv = tmp_path / "id_ed25519_signer"
+            k1_pub = tmp_path / "id_ed25519_signer.pub"
+            k2_priv = tmp_path / "id_ed25519_wrong"
+            k2_pub = tmp_path / "id_ed25519_wrong.pub"
+
+            subprocess.run(
+                ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "secret-test-comment@host", "-f", str(k1_priv)],
+                check=True,
+            )
+            subprocess.run(
+                ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "wrong-signer@host", "-f", str(k2_priv)],
+                check=True,
+            )
+
+            agent_sock = tmp_path / "agent.sock"
+            agent_env = {
+                **os.environ,
+                "HOME": str(home_dir),
+                "HOMUNCULUS_SUDO_CONFIG_DIR": str(home_dir / ".config" / "homunculus"),
+                "SSH_AUTH_SOCK": str(agent_sock),
+            }
+            agent_proc = subprocess.Popen(
+                ["ssh-agent", "-D", "-a", str(agent_sock)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=agent_env,
+            )
+            try:
+                deadline = time.monotonic() + 3.0
+                while not agent_sock.exists() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue(agent_sock.exists(), "Temporary ssh-agent socket failed to bind")
+
+                subprocess.run(["ssh-add", str(k1_priv)], check=True, env=agent_env, capture_output=True, text=True)
+                # Delete private key from disk immediately to prove public-key-only ssh-agent signing
+                k1_priv.unlink()
+
+                fw = _clone_framework_git_tree(tmp_path / "fw")
+                try:
+                    fw_paths = fw / "scripts" / "homunculus_paths.py"
+                    fw_sync_mem = fw / "skills" / "project-memory" / "scripts" / "sync_memory.py"
+                    fw_hygiene = fw / "skills" / "skill-architect" / "scripts" / "audit_skill_hygiene.py"
+                    mem_dir = tmp_path / "mem"
+
+                    def _run(cmd: list[str], extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+                        env = dict(agent_env)
+                        if extra_env:
+                            env.update(extra_env)
+                        return subprocess.run(cmd, capture_output=True, text=True, env=env)
+
+                    # Bootstrap isolated memory root + Demo project + initial LL-001 lesson
+                    self.assertEqual(
+                        _run([sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir), "--init-memory", "--mode", "headless"]).returncode,
+                        0,
+                    )
+                    self.assertEqual(
+                        _run([sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir), "--init-project", "Demo", "--entity", "TestEntity", "--compartment", "private"]).returncode,
+                        0,
+                    )
+                    p_add = _run([
+                        sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir),
+                        "--project", "Demo", "--add-lesson",
+                        "--anchor", "Projects/Demo/Demo.md",
+                        "--symptom", "Unsigned seal drift",
+                        "--root-cause", "No SSH attestation",
+                        "--guardrail", "Require OpenSSH SSHSIG when enabled",
+                        "--tier", "TIER2", "--json",
+                    ])
+                    self.assertEqual(p_add.returncode, 0, p_add.stdout + p_add.stderr)
+                    add_payload = json.loads(p_add.stdout)
+                    self.assertEqual(add_payload["add_lesson"]["status"], "PASS", p_add.stdout)
+                    target_lid = add_payload["add_lesson"]["lesson_id"]
+                    self.assertEqual(
+                        _run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--set-sudo-policy", "scoped_lease", "--seal-signing", "off", "--json"]).returncode,
+                        0,
+                    )
+                    self.assertEqual(
+                        _run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--sudo-seal", "--reason", "Initial baseline seal", "--json"]).returncode,
+                        0,
+                    )
+                    self.assertEqual(
+                        _run([sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir), "--seal-governance", "--user-confirmed", "--reason", "Initial gov seal", "--json"]).returncode,
+                        0,
+                    )
+
+                    # 1. Private key refusal on enrollment (unpaired non-.pub path AND private key material in .pub)
+                    priv_no_pub = tmp_path / "orphan_priv_key"
+                    shutil.copy2(k2_priv, priv_no_pub)
+                    p_priv_nopub = _run([
+                        sys.executable, str(fw_paths), "--homunculus-root", str(fw),
+                        "--enroll-seal-signer", "--signing-key", str(priv_no_pub),
+                        "--seal-signing", "required", "--signature-storage", "local_config", "--json",
+                    ])
+                    self.assertNotEqual(p_priv_nopub.returncode, 0, p_priv_nopub.stdout + p_priv_nopub.stderr)
+
+                    priv_disguised_pub = tmp_path / "disguised.pub"
+                    shutil.copy2(k2_priv, priv_disguised_pub)
+                    p_priv_disguised = _run([
+                        sys.executable, str(fw_paths), "--homunculus-root", str(fw),
+                        "--enroll-seal-signer", "--signing-key", str(priv_disguised_pub),
+                        "--seal-signing", "required", "--signature-storage", "local_config", "--json",
+                    ])
+                    self.assertNotEqual(p_priv_disguised.returncode, 0, p_priv_disguised.stdout + p_priv_disguised.stderr)
+                    self.assertIn("PRIVATE_KEY_READ_FORBIDDEN", p_priv_disguised.stdout + p_priv_disguised.stderr)
+
+                    # 2. Enroll k1.pub (with private key already unlinked!) -> local_config + 0444 allowed_signers w/o key comment
+                    p_enr = _run([
+                        sys.executable, str(fw_paths), "--homunculus-root", str(fw),
+                        "--memory-root", str(mem_dir), "--enroll-seal-signer",
+                        "--signing-key", str(k1_pub), "--seal-signing", "required",
+                        "--signature-storage", "local_config", "--json",
+                    ])
+                    self.assertEqual(p_enr.returncode, 0, p_enr.stdout + p_enr.stderr)
+                    enr_data = json.loads(p_enr.stdout)
+                    self.assertEqual(len(enr_data["signed_existing_seals"]), 2)
+                    as_path = Path(enr_data["allowed_signers_path"])
+                    self.assertEqual(as_path.stat().st_mode & 0o777, 0o444)
+                    self.assertNotIn("secret-test-comment@host", as_path.read_text(encoding="utf-8"))
+
+                    # Verify local_config kernel + governance seals contain NO inline ssh_signature and pass verification
+                    k_seal_path = fw / "scripts" / "kernel_seal.json"
+                    g_seal_path = mem_dir / "Directory" / "governance_seal.json"
+                    self.assertNotIn("ssh_signature", json.loads(k_seal_path.read_text(encoding="utf-8")))
+                    self.assertNotIn("ssh_signature", json.loads(g_seal_path.read_text(encoding="utf-8")))
+                    self.assertEqual(_run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--verify-seal", "--json"]).returncode, 0)
+                    self.assertEqual(_run([sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir), "--audit", "--json"]).returncode, 0)
+
+                    # 3a. Promote target_lid -> TIER0 in local_config mode (auto re-signs governance_seal.json)
+                    p_tier0 = _run([
+                        sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir),
+                        "--project", "Demo", "--set-tier", target_lid, "TIER0",
+                        "--user-confirmed", "--reason", "Promote under SSH local_config", "--json",
+                    ])
+                    self.assertEqual(p_tier0.returncode, 0, p_tier0.stdout + p_tier0.stderr)
+                    self.assertEqual(_run([sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir), "--audit", "--json"]).returncode, 0)
+
+                    # 3b. Switch to inline mode, re-seal kernel & memory governance, and demote target_lid -> TIER2
+                    p_enr_in = _run([
+                        sys.executable, str(fw_paths), "--homunculus-root", str(fw),
+                        "--memory-root", str(mem_dir), "--enroll-seal-signer",
+                        "--signing-key", str(k1_pub), "--seal-signing", "required",
+                        "--signature-storage", "inline", "--json",
+                    ])
+                    self.assertEqual(p_enr_in.returncode, 0, p_enr_in.stdout + p_enr_in.stderr)
+                    self.assertEqual(
+                        _run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--sudo-seal", "--reason", "Inline seal check", "--json"]).returncode,
+                        0,
+                    )
+                    self.assertEqual(
+                        _run([sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir), "--seal-governance", "--user-confirmed", "--reason", "Inline gov seal", "--json"]).returncode,
+                        0,
+                    )
+                    self.assertIn("-----BEGIN SSH SIGNATURE-----", json.loads(k_seal_path.read_text(encoding="utf-8")).get("ssh_signature", ""))
+                    self.assertIn("-----BEGIN SSH SIGNATURE-----", json.loads(g_seal_path.read_text(encoding="utf-8")).get("ssh_signature", ""))
+                    self.assertEqual(_run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--verify-seal", "--json"]).returncode, 0)
+                    p_tier2 = _run([
+                        sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir),
+                        "--project", "Demo", "--set-tier", target_lid, "TIER2",
+                        "--user-confirmed", "--reason", "Demote under inline SSH", "--json",
+                    ])
+                    self.assertEqual(p_tier2.returncode, 0, p_tier2.stdout + p_tier2.stderr)
+                    self.assertIn("-----BEGIN SSH SIGNATURE-----", json.loads(g_seal_path.read_text(encoding="utf-8")).get("ssh_signature", ""))
+                    self.assertEqual(_run([sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir), "--audit", "--json"]).returncode, 0)
+
+                    # Load helper utilities from cloned framework via unique spec name
+                    hp_spec = importlib.util.spec_from_file_location("v034_cow_hp", str(fw_paths))
+                    assert hp_spec and hp_spec.loader
+                    cow_hp = importlib.util.module_from_spec(hp_spec)
+                    hp_spec.loader.exec_module(cow_hp)
+
+                    # 4a. Same-UID self-forgery: modify Ring-0 file + recompute entries + seal_digest WITHOUT SSH re-signing
+                    target_r0 = fw / "rules" / "verifiable-accuracy.md"
+                    orig_r0 = target_r0.read_bytes()
+                    target_r0.chmod(0o644)
+                    tampered_r0 = orig_r0 + b"\n<!-- same-uid-tamper -->\n"
+                    target_r0.write_bytes(tampered_r0)
+                    target_r0.chmod(0o444)
+                    k_obj = json.loads(k_seal_path.read_text(encoding="utf-8"))
+                    k_obj["entries"]["rules/verifiable-accuracy.md"] = {
+                        "size": len(tampered_r0),
+                        "sha256": hashlib.sha256(tampered_r0).hexdigest(),
+                    }
+                    k_obj["seal_digest"] = cow_hp._compute_kernel_seal_digest(k_obj["entries"])
+                    k_seal_path.chmod(0o644)
+                    k_seal_path.write_text(json.dumps(k_obj, indent=2) + "\n", encoding="utf-8")
+                    k_seal_path.chmod(0o444)
+                    p_forge_k = _run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--verify-seal", "--json"])
+                    self.assertNotEqual(p_forge_k.returncode, 0)
+                    self.assertIn("SSH seal signature", p_forge_k.stdout + p_forge_k.stderr)
+                    target_r0.chmod(0o644)
+                    target_r0.write_bytes(orig_r0)
+                    self.assertEqual(
+                        _run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--sudo-seal", "--reason", "Restore clean kernel", "--json"]).returncode,
+                        0,
+                    )
+
+                    # 4b. Same-UID self-forgery on governance_seal.json: modify Decision_Profile.md + recompute seal_root_sha256
+                    dp_path = mem_dir / "Profile" / "Decision_Profile.md"
+                    orig_dp = dp_path.read_bytes()
+                    tampered_dp = orig_dp + b"\n- Unauthorized forged profile rule.\n"
+                    dp_path.chmod(0o644)
+                    dp_path.write_bytes(tampered_dp)
+                    dp_path.chmod(0o444)
+                    recompute_gov = (
+                        "import json, hashlib, sys; "
+                        "sys.path.insert(0, sys.argv[1]); "
+                        "import sync_memory as sm; "
+                        "p = sys.argv[2]; g = json.loads(open(p).read()); "
+                        "g['protected_files']['Profile/Decision_Profile.md'] = sys.argv[3]; "
+                        "g['seal_root_sha256'] = sm._compute_seal_root_digest(g['protected_files'], g['project_invariants'], g['latest_audit_entry_sha256'], retired_tier5_hashes=g.get('retired_tier5_hashes')); "
+                        "open(p, 'w').write(json.dumps(g, indent=2, sort_keys=True) + '\\n')"
+                    )
+                    g_seal_path.chmod(0o644)
+                    subprocess.run(
+                        [sys.executable, "-c", recompute_gov, str(fw_sync_mem.parent), str(g_seal_path), hashlib.sha256(tampered_dp).hexdigest()],
+                        check=True,
+                    )
+                    g_seal_path.chmod(0o444)
+                    p_forge_g = _run([sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir), "--audit", "--json"])
+                    self.assertNotEqual(p_forge_g.returncode, 0)
+                    self.assertIn("SSH seal signature", p_forge_g.stdout + p_forge_g.stderr)
+                    dp_path.chmod(0o644)
+                    dp_path.write_bytes(orig_dp)
+                    self.assertEqual(
+                        _run([sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir), "--seal-governance", "--user-confirmed", "--reason", "Restore clean gov", "--json"]).returncode,
+                        0,
+                    )
+
+                    # 5a. Signed sudo_lease.json passes, while forged/unsigned .cache/sudo_lease.json is rejected
+                    self.assertEqual(
+                        _run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--sudo-unlock", "--files", "rules/verifiable-accuracy.md", "--reason", "Valid signed lease", "--json"]).returncode,
+                        0,
+                    )
+                    lease_path = fw / ".cache" / "sudo_lease.json"
+                    lease_obj = json.loads(lease_path.read_text(encoding="utf-8"))
+                    self.assertIn("-----BEGIN SSH SIGNATURE-----", lease_obj.get("ssh_signature", ""))
+                    self.assertEqual(_run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--verify-seal", "--json"]).returncode, 0)
+                    lease_obj.pop("ssh_signature", None)
+                    lease_path.write_text(json.dumps(lease_obj, indent=2) + "\n", encoding="utf-8")
+                    p_bad_lease = _run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--verify-seal", "--json"])
+                    self.assertNotEqual(p_bad_lease.returncode, 0)
+                    self.assertIn("SSH lease signature", p_bad_lease.stdout + p_bad_lease.stderr)
+                    self.assertEqual(
+                        _run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--sudo-seal", "--reason", "Reseal after forged lease", "--json"]).returncode,
+                        0,
+                    )
+
+                    # 5b/5c. Wrong namespace and wrong signer rejection on kernel_seal.json
+                    k_clean = json.loads(k_seal_path.read_text(encoding="utf-8"))
+                    canon_bytes = cow_hp.canonical_kernel_seal_signing_bytes(k_clean)
+                    payload_file = tmp_path / "k_payload.bin"
+                    payload_file.write_bytes(canon_bytes)
+                    # Wrong namespace signed by authorized key via agent
+                    p_wrong_ns = _run(["ssh-keygen", "-Y", "sign", "-f", str(k1_pub), "-n", "wrong.namespace.v1", str(payload_file)])
+                    self.assertEqual(p_wrong_ns.returncode, 0, p_wrong_ns.stderr)
+                    wrong_ns_sig = (tmp_path / "k_payload.bin.sig").read_text(encoding="utf-8")
+                    (tmp_path / "k_payload.bin.sig").unlink()
+                    k_bad = dict(k_clean, ssh_signature=wrong_ns_sig)
+                    k_seal_path.chmod(0o644)
+                    k_seal_path.write_text(json.dumps(k_bad, indent=2) + "\n", encoding="utf-8")
+                    k_seal_path.chmod(0o444)
+                    self.assertNotEqual(_run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--verify-seal", "--json"]).returncode, 0)
+
+                    # Wrong signer (k2_priv) using correct namespace before unlinking k2_priv
+                    subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(k2_priv), "-n", cow_hp.KERNEL_SEAL_SIGN_NAMESPACE, str(payload_file)], check=True, capture_output=True, text=True)
+                    k2_priv.unlink()
+                    wrong_key_sig = (tmp_path / "k_payload.bin.sig").read_text(encoding="utf-8")
+                    k_bad_key = dict(k_clean, ssh_signature=wrong_key_sig)
+                    k_seal_path.chmod(0o644)
+                    k_seal_path.write_text(json.dumps(k_bad_key, indent=2) + "\n", encoding="utf-8")
+                    k_seal_path.chmod(0o444)
+                    self.assertNotEqual(_run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--verify-seal", "--json"]).returncode, 0)
+
+                    # 6. Zero-dependency `seal_signing=off` succeeds even with ssh-keygen absent from PATH
+                    pol_file = Path(enr_data["policy_file"])
+                    if pol_file.exists():
+                        pol_file.chmod(0o644)
+                    self.assertEqual(
+                        _run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--set-sudo-policy", "scoped_lease", "--seal-signing", "off", "--json"]).returncode,
+                        0,
+                    )
+                    no_ssh_env = {"PATH": str(tmp_path / "empty_bin")}
+                    (tmp_path / "empty_bin").mkdir(exist_ok=True)
+                    self.assertEqual(_run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--sudo-seal", "--reason", "Off mode seal", "--json"], extra_env=no_ssh_env).returncode, 0)
+                    self.assertEqual(_run([sys.executable, str(fw_paths), "--homunculus-root", str(fw), "--verify-seal", "--json"], extra_env=no_ssh_env).returncode, 0)
+                    self.assertEqual(_run([sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir), "--seal-governance", "--user-confirmed", "--reason", "Off mode gov", "--json"], extra_env=no_ssh_env).returncode, 0)
+                    self.assertEqual(_run([sys.executable, str(fw_sync_mem), "--memory-root", str(mem_dir), "--audit", "--json"], extra_env=no_ssh_env).returncode, 0)
+
+                    # 7. Section-aware scoped TIER2 accounting in `--telemetry-pulse`
+                    ll_demo = mem_dir / "Projects" / "Demo" / "Demo_Lessons_Learned.md"
+                    ll_lines = [
+                        "# Demo Lessons Learned",
+                        "",
+                        "### `LL-001` [TIER0] Core invariant",
+                        "- **Rule:** Never break seal invariants.",
+                    ]
+                    for i in range(2, 7):
+                        ll_lines.extend([f"### `LL-00{i}` [TIER2] Unscoped lesson {i}", f"- **Rule:** Unscoped rule {i}."])
+                    for ws_i in (1, 2):
+                        ll_lines.extend([
+                            f"### `LL-WS-0{ws_i}` [TIER2] Scoped teach-me lesson {ws_i}",
+                            "- **Scope:** `skill:teach-me`",
+                            f"- **Rule:** Scoped rule {ws_i}.",
+                        ])
+                    ll_demo.write_text("\n".join(ll_lines) + "\n", encoding="utf-8")
+                    p_pulse = _run([sys.executable, str(fw_hygiene), "--telemetry-pulse", "--memory-root", str(mem_dir), "--json"])
+                    self.assertEqual(p_pulse.returncode, 0, p_pulse.stdout + p_pulse.stderr)
+                    pulse_data = json.loads(p_pulse.stdout)
+                    metrics = {m["id"]: m for m in pulse_data["metrics"]}
+                    self.assertEqual(metrics["max_tier0_count"]["value"], 1)
+                    self.assertEqual(metrics["max_tier2_count"]["value"], 5)
+                    self.assertEqual(metrics["max_tier2_count"]["band"], "OK")
+                    self.assertEqual(metrics["max_tier2_total_count"]["value"], 7)
+                    self.assertEqual(metrics["max_tier2_total_count"]["band"], "OK")
+                finally:
+                    _unlock_tree_for_cleanup(fw)
+                    _unlock_tree_for_cleanup(home_dir)
+                    _unlock_tree_for_cleanup(mem_dir)
+            finally:
+                agent_proc.terminate()
+                try:
+                    agent_proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    agent_proc.kill()
+                    agent_proc.wait()
+
 
 if __name__ == "__main__":
     unittest.main()

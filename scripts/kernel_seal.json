@@ -1,10 +1,10 @@
 {
   "schema_version": "1.1",
   "ring": "RING0",
-  "sealed_at": "2026-11-14T04:43:46Z",
-  "reason": "Seal Wave 2 v0.3.3",
+  "sealed_at": "2026-11-14T17:26:23Z",
+  "reason": "Wave 3 v0.3.4 C1 seal",
   "entry_count": 39,
-  "seal_digest": "e77a9b7d9fdaf8b2303d187bec15364f05d870fb60c54838f4ab4023f66e52af",
+  "seal_digest": "5f48414825cc24508959d692a3cdb7056ba871a4e49743875b80e9c6bb07cc68",
   "entries": {
     "rules/.gitkeep": {
       "size": 0,
@@ -35,20 +35,20 @@
       "sha256": "8d54274c04cacccbb4f51967d0989bbf775a3dda100644024aa41767f48bfa75"
     },
     "scripts/build_adapters.py": {
-      "size": 37830,
-      "sha256": "ab34b09a1d7b26141b166e503e313ec7f1ed0dc1676900e27fe2f8a50ac6c645"
+      "size": 38039,
+      "sha256": "140773584266252634eab0fb457ead163debc2de293a6a77b24eb477bef45f0c"
     },
     "scripts/homunculus_paths.py": {
-      "size": 129342,
-      "sha256": "d9c20d88e1249c25dfdaabb0b200874794ed59d20aede04f54b7fdee7193bbb6"
+      "size": 171086,
+      "sha256": "09cfb140d7fb178e4bd86ef2eaa766ac0300957d0b78ea0b6462fd02882c84c7"
     },
     "scripts/memory_gateway.py": {
       "size": 112246,
       "sha256": "5c351dc95757e450c1d55f352a83a95a80914ff4ebccc74e1fef9b16d1c48696"
     },
     "scripts/script_contracts.json": {
-      "size": 24474,
-      "sha256": "97886daddf51c885b504221a37536a7ee1173545b962e8ca55aa1df4d3b49217"
+      "size": 24629,
+      "sha256": "c9de62084e55377f0c07c0b8e510d210001d5e35113c64f835e1a7c81fb6e43e"
     },
     "skills/claim-verification/SKILL.md": {
       "size": 7250,
@@ -79,8 +79,8 @@
       "sha256": "bf4195bb422c054725f8a8eea03cfc5513b8f76c6bc7832cb4b0d5c1f7391fce"
     },
     "skills/project-memory/scripts/sync_memory.py": {
-      "size": 537113,
-      "sha256": "7fc0e244bdc2872be6516d457635aecce16bbccaea50c464d7cf13f87dbec0da"
+      "size": 540554,
+      "sha256": "126ae060d373d20770cda956c1317ecb8d7b5126ed3edeb6530a1292218b420d"
     },
     "skills/skill-architect/SKILL.md": {
       "size": 20521,
@@ -91,8 +91,8 @@
       "sha256": "047406e1ca93f2b592e5073823f7c4b973ec9afe0d3766ad50b224c792176be2"
     },
     "skills/skill-architect/scripts/audit_skill_hygiene.py": {
-      "size": 102141,
-      "sha256": "35049e00eb46c72d2af765cce5c347aa4a7742eb5aaf2f3db9273280755e2142"
+      "size": 103776,
+      "sha256": "dc2b8257639971b6cbefc95eee224789123d53ede0efd1fcd5dbddf76c55f992"
     },
     "skills/subagent-orchestrator/SKILL.md": {
       "size": 7156,

@@ -62,34 +62,34 @@ Key Architectural Guarantees:
     - def _sync_quick_lookup_table_tier (#L4178-L4196) | def _collect_protected_governance_files (#L4199-L4214)
     - def _compute_invariant_row_hashes (#L4217-L4226) | def _compute_governance_state_snapshot (#L4229-L4254)
     - def _compute_seal_root_digest (#L4257-L4271)   | def _enforce_governance_tty_gate (#L4274-L4297)
-    - def set_memory_rules_lock_state (#L4300-L4349) | def _append_governance_audit_entry (#L4352-L4425)
-    - def seal_memory_governance (#L4428-L4496)      | def _build_gov_seal_cache_key (#L4502-L4541)
-    - def verify_governance_seal (#L4544-L4751)      | def compact_project_lessons (#L4754-L4879)
-    - def set_lesson_tier (#L4882-L5085)             | def _stem_token (#L5132-L5159)
-    - def _strip_numeric_and_extract_ids (#L5197-L5213) | def _tokenize_for_bm25 (#L5216-L5265)
-    - def _char_ngrams (#L5268-L5290)                | def _extract_word_trigrams (#L5293-L5307)
-    - def _cosine_sim (#L5310-L5325)                 | def _extract_file_tokens (#L5328-L5335)
-    - def _extract_qualified_and_bare_files (#L5338-L5362) | def _split_lesson_fields (#L5365-L5444)
-    - def _build_dynamic_evidence_snippet (#L5447-L5479) | def _build_1line_capsule (#L5482-L5527)
-    - def _load_hit_telemetry (#L5530-L5551)         | def _save_hit_telemetry (#L5554-L5561)
-    - def _compute_activity_modifier (#L5568-L5612)  | def _evaluate_promotion_signals (#L5615-L5641)
-    - def _parse_lessons_with_line_spans (#L5644-L5760) | def _compute_project_scoring_vectors (#L5763-L5858)
-    - def build_memory_index (#L5861-L6188)          | def check_manual_memory_edits (#L6191-L6297)
-    - def repair_project_memory (#L6300-L6372)       | def query_lesson_by_id (#L6375-L6562)
-    - def _hydrate_entity_vectors_from_markdown (#L6565-L6709) | def _load_entity_index_with_vectors (#L6712-L6789)
-    - def _infer_fabric_domain_tags (#L6823-L6831)   | def _parse_md_table_rows_in_range (#L6834-L6876)
-    - def _parse_h2_sections_with_spans (#L6879-L6916) | def _frontmatter_end_line (#L6919-L6924)
-    - def _classify_hub_section_key (#L6927-L6941)   | def _resolve_context_fabric_cache_paths (#L6944-L6951)
-    - def load_entity_context_fabric (#L6954-L7494)  | def _load_lesson_fields_on_demand (#L7497-L7537)
-    - def _select_mmr_candidates (#L7540-L7587)      | def _kickstart_marker_path (#L7590-L7594)
-    - def _record_kickstart_marker (#L7597-L7617)    | def _has_kickstart_marker (#L7620-L7632)
-    - def recall_project_memory (#L7635-L8608)       | def preflight_script_edit (#L8611-L8775)
-    - def kickstart_project (#L8778-L8952)           | def create_project_template (#L8955-L8995)
-    - def _count_hub_open_tbd_items (#L8998-L9032)   | def _extract_compact_handoff_pulse (#L9035-L9103)
-    - def sync_task_rollups (#L9106-L9233)           | def query_open_tasks (#L9236-L9375)
-    - def query_tbd_ledger (#L9381-L9526)            | def sync_root_project_index (#L9529-L9571)
-    - def _strip_last_synced_line (#L9574-L9576)     | def sync_directory_trees (#L9579-L9804)
-    - def audit_memory (#L9811-L10554)               | def main (#L10557-L11436)
+    - def set_memory_rules_lock_state (#L4300-L4349) | def _append_governance_audit_entry (#L4352-L4445)
+    - def seal_memory_governance (#L4448-L4539)      | def _build_gov_seal_cache_key (#L4545-L4585)
+    - def verify_governance_seal (#L4588-L4811)      | def compact_project_lessons (#L4814-L4939)
+    - def set_lesson_tier (#L4942-L5154)             | def _stem_token (#L5201-L5228)
+    - def _strip_numeric_and_extract_ids (#L5266-L5282) | def _tokenize_for_bm25 (#L5285-L5334)
+    - def _char_ngrams (#L5337-L5359)                | def _extract_word_trigrams (#L5362-L5376)
+    - def _cosine_sim (#L5379-L5394)                 | def _extract_file_tokens (#L5397-L5404)
+    - def _extract_qualified_and_bare_files (#L5407-L5431) | def _split_lesson_fields (#L5434-L5513)
+    - def _build_dynamic_evidence_snippet (#L5516-L5548) | def _build_1line_capsule (#L5551-L5596)
+    - def _load_hit_telemetry (#L5599-L5620)         | def _save_hit_telemetry (#L5623-L5630)
+    - def _compute_activity_modifier (#L5637-L5681)  | def _evaluate_promotion_signals (#L5684-L5710)
+    - def _parse_lessons_with_line_spans (#L5713-L5829) | def _compute_project_scoring_vectors (#L5832-L5927)
+    - def build_memory_index (#L5930-L6257)          | def check_manual_memory_edits (#L6260-L6366)
+    - def repair_project_memory (#L6369-L6441)       | def query_lesson_by_id (#L6444-L6631)
+    - def _hydrate_entity_vectors_from_markdown (#L6634-L6778) | def _load_entity_index_with_vectors (#L6781-L6858)
+    - def _infer_fabric_domain_tags (#L6892-L6900)   | def _parse_md_table_rows_in_range (#L6903-L6945)
+    - def _parse_h2_sections_with_spans (#L6948-L6985) | def _frontmatter_end_line (#L6988-L6993)
+    - def _classify_hub_section_key (#L6996-L7010)   | def _resolve_context_fabric_cache_paths (#L7013-L7020)
+    - def load_entity_context_fabric (#L7023-L7563)  | def _load_lesson_fields_on_demand (#L7566-L7606)
+    - def _select_mmr_candidates (#L7609-L7656)      | def _kickstart_marker_path (#L7659-L7663)
+    - def _record_kickstart_marker (#L7666-L7686)    | def _has_kickstart_marker (#L7689-L7701)
+    - def recall_project_memory (#L7704-L8677)       | def preflight_script_edit (#L8680-L8844)
+    - def kickstart_project (#L8847-L9021)           | def create_project_template (#L9024-L9064)
+    - def _count_hub_open_tbd_items (#L9067-L9101)   | def _extract_compact_handoff_pulse (#L9104-L9172)
+    - def sync_task_rollups (#L9175-L9302)           | def query_open_tasks (#L9305-L9444)
+    - def query_tbd_ledger (#L9450-L9595)            | def sync_root_project_index (#L9598-L9640)
+    - def _strip_last_synced_line (#L9643-L9645)     | def sync_directory_trees (#L9648-L9873)
+    - def audit_memory (#L9880-L10623)               | def main (#L10626-L11505)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -4355,6 +4355,8 @@ def _append_governance_audit_entry(
     target: str,
     reason: str,
     details: dict[str, Any] | None = None,
+    *,
+    update_existing_seal: bool = True,
 ) -> str:
     """Append a hash-chained JSONL entry to `Directory/governance_audit_log.jsonl` and return `entry_sha256`."""
     memory_root = memory_root.resolve()
@@ -4391,9 +4393,9 @@ def _append_governance_audit_entry(
         fh.write(json.dumps(full_record, sort_keys=True) + "\n")
 
     # If governance_seal.json already exists, refresh its latest_audit_entry_sha256 & seal_root_sha256 if snapshot matches
-    if seal_file.is_file():
+    if update_existing_seal and seal_file.is_file():
+        seal_locked = (seal_file.stat().st_mode & 0o222) == 0
         try:
-            seal_locked = (seal_file.stat().st_mode & 0o222) == 0
             if seal_locked:
                 seal_file.chmod(0o644)
             s_obj = json.loads(seal_file.read_text(encoding="utf-8"))
@@ -4413,12 +4415,30 @@ def _append_governance_audit_entry(
                 entry_sha,
                 retired_tier5_hashes=t5_arg,
             )
+            s_obj.pop("ssh_signature", None)
+            pol_info = homunculus_paths.resolve_sudo_policy(HOMUNCULUS_ROOT, target_root=memory_root)
+            sig_meta = homunculus_paths.sign_seal_document(
+                seal_file,
+                homunculus_paths.canonical_governance_seal_signing_bytes(s_obj),
+                namespace=homunculus_paths.GOVERNANCE_SEAL_SIGN_NAMESPACE,
+                policy_info=pol_info,
+            )
+            if sig_meta.get("inline_signature"):
+                s_obj["ssh_signature"] = sig_meta["inline_signature"]
             atomic_write_text(seal_file, json.dumps(s_obj, indent=2, sort_keys=True) + "\n")
             if seal_locked or bool(s_obj.get("locked")):
                 seal_file.chmod(0o444)
                 log_file.chmod(0o444)
+        except homunculus_paths.KernelPrivilegeError:
+            if seal_locked and seal_file.is_file():
+                seal_file.chmod(0o444)
+            if was_locked and log_file.is_file():
+                log_file.chmod(0o444)
+            raise
         except Exception:
-            if was_locked:
+            if seal_locked and seal_file.is_file():
+                seal_file.chmod(0o444)
+            if was_locked and log_file.is_file():
                 log_file.chmod(0o444)
     elif was_locked:
         log_file.chmod(0o444)
@@ -4450,20 +4470,28 @@ def seal_memory_governance(
     tty_err, tk_receipt = _enforce_governance_tty_gate(memory_root, "--seal-governance", remote_turnkey=remote_turnkey)
     if tty_err is not None:
         return tty_err
+    pol_info = homunculus_paths.resolve_sudo_policy(HOMUNCULUS_ROOT, target_root=memory_root)
+    if pol_info.get("seal_signing") == "required":
+        try:
+            homunculus_paths._validate_and_parse_ssh_pubkey_file(pol_info.get("signing_key_path", ""))
+        except homunculus_paths.KernelPrivilegeError as exc:
+            return {"status": "FAIL", "code": exc.code, "detail": exc.detail, "memory_root": str(memory_root)}
     dir_root = memory_root / "Directory"
     dir_root.mkdir(parents=True, exist_ok=True)
     seal_file = dir_root / "governance_seal.json"
-    if seal_file.is_file() and (seal_file.stat().st_mode & 0o222) == 0:
+    was_seal_locked = seal_file.is_file() and (seal_file.stat().st_mode & 0o222) == 0
+    if was_seal_locked:
         seal_file.chmod(0o644)
 
     snap = _compute_governance_state_snapshot(memory_root)
-    # Temporarily remove seal_file before appending log so _append_governance_audit_entry writes cleanly
+    # Defer seal_file signature/write until final seal_obj is assembled below
     audit_sha = _append_governance_audit_entry(
         memory_root,
         event_type="GOVERNANCE_SEAL",
         target="Directory/governance_seal.json",
         reason=reason,
         details={"protected_file_count": len(snap["protected_files"]), "projects_sealed": len(snap["project_invariants"])},
+        update_existing_seal=False,
     )
     seal_root = _compute_seal_root_digest(
         snap["protected_files"], snap["project_invariants"], audit_sha, retired_tier5_hashes=snap["retired_tier5_hashes"]
@@ -4479,6 +4507,19 @@ def seal_memory_governance(
         "project_invariants": snap["project_invariants"],
         "retired_tier5_hashes": snap["retired_tier5_hashes"],
     }
+    try:
+        sig_meta = homunculus_paths.sign_seal_document(
+            seal_file,
+            homunculus_paths.canonical_governance_seal_signing_bytes(seal_obj),
+            namespace=homunculus_paths.GOVERNANCE_SEAL_SIGN_NAMESPACE,
+            policy_info=pol_info,
+        )
+    except homunculus_paths.KernelPrivilegeError as exc:
+        if was_seal_locked and seal_file.is_file():
+            seal_file.chmod(0o444)
+        return {"status": "FAIL", "code": exc.code, "detail": exc.detail, "memory_root": str(memory_root)}
+    if sig_meta.get("inline_signature"):
+        seal_obj["ssh_signature"] = sig_meta["inline_signature"]
     if seal_file.is_file() and (seal_file.stat().st_mode & 0o222) == 0:
         seal_file.chmod(0o644)
     atomic_write_text(seal_file, json.dumps(seal_obj, indent=2, sort_keys=True) + "\n")
@@ -4492,6 +4533,8 @@ def seal_memory_governance(
         "projects_invariants_sealed": len(snap["project_invariants"]),
         "locked": lock_after,
         "files_locked": lock_res["files_updated"],
+        "ssh_signed": bool(sig_meta.get("signed")),
+        "signature_storage": sig_meta.get("storage", "none"),
         **({"turnkey_receipt": tk_receipt} if tk_receipt else {}),
     }
 
@@ -4538,7 +4581,8 @@ def _build_gov_seal_cache_key(memory_root: Path) -> tuple[Any, ...]:
         else:
             _nt, _nl, b_sha16, _fm = _get_cached_file_snapshot(p)
         items.append((ps, st_mode, b_sha16))
-    return (os.path.abspath(os.fspath(memory_root)), tuple(items))
+    sig_tok = homunculus_paths.get_seal_signing_state_token(HOMUNCULUS_ROOT, target_root=memory_root)
+    return (os.path.abspath(os.fspath(memory_root)), tuple(items), sig_tok)
 
 
 def verify_governance_seal(memory_root: Path) -> list[dict[str, Any]]:
@@ -4597,6 +4641,22 @@ def verify_governance_seal(memory_root: Path) -> list[dict[str, Any]]:
             "line": 1,
             "detail": "`governance_seal.json` internal `seal_root_sha256` mismatch (direct tampering with seal file detected).",
         })
+    else:
+        pol_info = homunculus_paths.resolve_sudo_policy(HOMUNCULUS_ROOT, target_root=memory_root)
+        sig_ok, sig_detail = homunculus_paths.verify_seal_document_signature(
+            seal_file,
+            homunculus_paths.canonical_governance_seal_signing_bytes(seal_obj),
+            inline_signature=str(seal_obj.get("ssh_signature", "")),
+            namespace=homunculus_paths.GOVERNANCE_SEAL_SIGN_NAMESPACE,
+            policy_info=pol_info,
+        )
+        if not sig_ok:
+            violations.append({
+                "code": "MEMORY_RULE_GOVERNANCE_BREACH",
+                "file": str(seal_file),
+                "line": 1,
+                "detail": f"`governance_seal.json` invalid or missing SSH seal signature ({sig_detail}).",
+            })
 
     # 2. Verify hash-chained governance_audit_log.jsonl integrity
     if not log_file.is_file():
@@ -5059,13 +5119,22 @@ def set_lesson_tier(
         lessons_path.write_text(new_main_text, encoding="utf-8")
 
     if old_tier == "TIER0" or t_tier in ("TIER0", "TIER5"):
-        _append_governance_audit_entry(
-            memory_root,
-            event_type="LESSON_TIER_GOVERNANCE",
-            target=f"{canonical_proj}:{canonical_id}",
-            reason=reason.strip() or f"Tier changed {old_tier} -> {t_tier}",
-            details={"old_tier": old_tier, "new_tier": t_tier, "user_confirmed": user_confirmed},
-        )
+        try:
+            _append_governance_audit_entry(
+                memory_root,
+                event_type="LESSON_TIER_GOVERNANCE",
+                target=f"{canonical_proj}:{canonical_id}",
+                reason=reason.strip() or f"Tier changed {old_tier} -> {t_tier}",
+                details={"old_tier": old_tier, "new_tier": t_tier, "user_confirmed": user_confirmed},
+            )
+        except homunculus_paths.KernelPrivilegeError as exc:
+            return {
+                "status": "FAIL",
+                "code": exc.code,
+                "detail": exc.detail,
+                "project": canonical_proj,
+                "lesson_id": canonical_id,
+            }
 
     try:
         sync_directory_trees(memory_root)

@@ -33,9 +33,9 @@ Modes:
     - def scan_turn_waste_and_accuracy_hazards (#L689-L835) | def load_rules (#L838-L867)
     - def load_skills (#L870-L918)                   | def run_audit (#L921-L1561)
     - def run_check_new (#L1564-L1675)               | def _resolve_readonly_memory_root (#L1678-L1705)
-    - def _pulse_band (#L1708-L1719)                 | def run_telemetry_pulse (#L1722-L1865)
-    - def print_telemetry_pulse (#L1868-L1887)       | def print_human_audit (#L1890-L1983)
-    - def main (#L1986-L2068)
+    - def _pulse_band (#L1708-L1719)                 | def run_telemetry_pulse (#L1722-L1899)
+    - def print_telemetry_pulse (#L1902-L1921)       | def print_human_audit (#L1924-L2017)
+    - def main (#L2020-L2102)
 === END NAVIGATION MAP ===
 """
 
@@ -1809,6 +1809,7 @@ def run_telemetry_pulse(
         max_ll_proj = "none"
         max_t0 = 0
         max_t2 = 0
+        max_t2_total = 0
         projects_dir = resolved_mem / "Projects"
         if projects_dir.is_dir():
             for ll_file in sorted(projects_dir.glob("*/*_Lessons_Learned.md")):
@@ -1816,13 +1817,46 @@ def run_telemetry_pulse(
                 if len(lines) >= max_ll_lines:
                     max_ll_lines = len(lines)
                     max_ll_proj = ll_file.parent.name
-                t0_c = sum(1 for ln in lines if re.match(r"^###\s+`LL-\d+`\s+\[TIER0\]", ln))
-                t2_c = sum(1 for ln in lines if re.match(r"^###\s+`LL-\d+`\s+\[TIER2\]", ln))
+                t0_c = 0
+                t2_unscoped_c = 0
+                t2_total_c = 0
+                cur_tier: str | None = None
+                cur_scoped = False
+                for ln in [*lines, "### `LL-SENTINEL` [END]"]:
+                    m_ll = re.match(r"^###\s+`LL-[A-Z0-9-]+`\s+\[(TIER\d+)\]", ln)
+                    if m_ll:
+                        if cur_tier == "TIER0":
+                            t0_c += 1
+                        elif cur_tier == "TIER2":
+                            t2_total_c += 1
+                            if not cur_scoped:
+                                t2_unscoped_c += 1
+                        cur_tier = m_ll.group(1)
+                        cur_scoped = False
+                        continue
+                    if cur_tier is not None and re.match(r"^#{1,3}\s+", ln):
+                        if cur_tier == "TIER0":
+                            t0_c += 1
+                        elif cur_tier == "TIER2":
+                            t2_total_c += 1
+                            if not cur_scoped:
+                                t2_unscoped_c += 1
+                        cur_tier = None
+                        cur_scoped = False
+                        continue
+                    if cur_tier is not None:
+                        m_scope = re.match(r"^\s*-\s*\*\*Scope:\*\*\s*(.+?)\s*$", ln)
+                        if m_scope:
+                            sval = m_scope.group(1).strip().strip("`").strip().lower()
+                            if sval not in {"", "none", "unscoped", "global"}:
+                                cur_scoped = True
                 max_t0 = max(max_t0, t0_c)
-                max_t2 = max(max_t2, t2_c)
+                max_t2 = max(max_t2, t2_unscoped_c)
+                max_t2_total = max(max_t2_total, t2_total_c)
         _add_metric("max_lessons_learned_lines", "Max _Lessons_Learned.md Lines", max_ll_lines, 420, "L", max_ll_proj)
         _add_metric("max_tier0_count", "Max Active TIER0 Lessons", max_t0, 3, "count")
-        _add_metric("max_tier2_count", "Max Active TIER2 Lessons", max_t2, 7, "count")
+        _add_metric("max_tier2_count", "Max Unscoped TIER2 Lessons", max_t2, 7, "count", f"total={max_t2_total}/9")
+        _add_metric("max_tier2_total_count", "Max Total TIER2 Lessons", max_t2_total, 9, "count")
 
     latency_probes_ms: dict[str, Any] = {}
     probe_cmds: list[tuple[str, list[str]]] = [

@@ -424,6 +424,7 @@ class TestAdapters(unittest.TestCase):
                     "--telemetry-pulse",
                     "--json",
                 ],
+                cwd=str(fw_copy),
                 capture_output=True,
                 text=True,
                 check=True,

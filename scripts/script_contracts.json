@@ -193,7 +193,7 @@
         "Cross-OS path resolution (Linux, macOS, Windows) using os.path.realpath(__file__) for symlinked skill invocations",
         "Single-pass unified AST kernel (inspect_python_ast_and_map) and two-pass fixed-point sync_script_navigation_map()",
         "Contract pointer injection (Contract : scripts/script_contracts.json [<script.py>]) and 0600 preflight receipt recording (.cache/preflight_state.json)",
-        "Fast ~0.06ms direct .git/HEAD SHA reader, 3-Ring privilege isolation, enforced_roots lease scoping & acquire_file_lock, <1ms verify_kernel_seal, POSIX pwd UID workstation tty_turnkey enforcement w/ <=2 remote turnkey reserve warning"
+        "Fast ~0.06ms direct .git/HEAD SHA reader, 3-Ring privilege isolation, enforced_roots lease scoping & acquire_file_lock, <1ms verify_kernel_seal, POSIX pwd UID workstation tty_turnkey enforcement w/ <=2 remote turnkey reserve warning, and opt-in OpenSSH ssh-keygen -Y seal/lease signatures (local_config & inline)"
       ],
       "retired_anti_patterns": [
         "Using os.path.abspath(__file__) on symlinked scripts (breaks module discovery)",
@@ -347,7 +347,7 @@
         "TIER0-TIER5 Recall, D-1A Scope Isolation (--scope + [SCOPE_SUPPRESSED]), M-1 cold vs post-kickstart TIER0 split, D-3A Duty Char Budgets (2,200/7,200/12,000 chars), corpus_generic_tokens, v1.3 .cache vectors, and S6_Budgeted [GUARDRAIL CONTEXT ONLY] hydration",
         "Normalized 1-row-per-subsystem SUBSYSTEM-INVARIANTS upsert, 3.3-Unified-A Lesson File Validation, Portable Dual-Bound Anchors, and [BARE_NUMERIC_SHORTHAND_NOUN_MISSING] review advisory",
         "Option 4D Commit-Lesson Gate (--save-handoff blocks unlogged repo changes with LESSON_DISPOSITION_REQUIRED and blocks NONE on fix/safety commits with DEFECT_FIX_REQUIRES_LESSON_OR_REINFORCE; --reinforce-lesson; 4C UNLOGGED_PREFLIGHT_MUTATION)",
-        "v1.1 Governance Seal, tty_turnkey/--remote-turnkey gate on privileged transitions, and 0444 Archive Protection (retired_tier5_hashes, AGENTS.md <=180w/2200B, Decision_Profile.md <=60L, _Lessons_Learned.md <=320 active lines / <=12 sections)",
+        "v1.1 Governance Seal, tty_turnkey/--remote-turnkey gate on privileged transitions, opt-in OpenSSH ssh-keygen -Y governance signature (local_config & inline), and 0444 Archive Protection (retired_tier5_hashes, AGENTS.md <=180w/2200B, Decision_Profile.md <=60L, _Lessons_Learned.md <=320 active lines / <=12 sections)",
         "Separate --sync-hardware and --sync-software (cli_flags[:25] + AUTO-SOFTWARE-TESTS AST test counting w/ --test-receipt), plus SCORING_DOC_CONFIG_DRIFT, STALE_CLI_FLAG_IN_ACTIVE_MEMORY, DUTY_CHAR_BUDGET_EXCEEDED, EXTERNAL_EXTENSION_MARKED_AUTHORITATIVE, STALE_DOMAIN_TELEMETRY, and UNSYNCED_CHECKPOINT_PROVENANCE audits",
         "Linearizable (st_mtime_ns, st_size) in-process memoization, 0600 temp/cache permissions, O(1) span hydration, .cache/<Entity>_context_fabric.json sidecar, and D-2A external-reference firewall on Extensions/*.md"
       ],

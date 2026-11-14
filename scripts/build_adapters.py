@@ -24,13 +24,13 @@ Also provisions:
   Contract      : `scripts/script_contracts.json` [`build_adapters.py`]
   CLI Flags     : --homunculus-root, --workspace, --client, --harness, --build-repo-adapters, --prefer-copy, --install-git-hooks, --package-cowork-zips, --global-agy-config-dir, --include-agents-md, --agy-skills-json, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _load_ordered_rules (#L98-L111)            | def _discover_skills_and_addons (#L114-L134)
-    - def _compact_trigger_summary (#L137-L147)      | def _render_skill_index_markdown (#L150-L197)
-    - def render_agents_md (#L200-L225)              | def check_out_of_tree_agents_md_budget (#L228-L242)
-    - def render_claude_md (#L245-L270)              | def render_cursor_mdc_files (#L273-L304)
-    - def build_reference_adapters_in_repo (#L307-L412) | def _link_or_copy (#L415-L446)
-    - def _sync_hooks_json_non_destructive (#L449-L461) | def apply_workspace_adapters (#L464-L716)
-    - def main (#L719-L807)
+    - def _load_ordered_rules (#L103-L116)           | def _discover_skills_and_addons (#L119-L139)
+    - def _compact_trigger_summary (#L142-L152)      | def _render_skill_index_markdown (#L155-L202)
+    - def render_agents_md (#L205-L230)              | def check_out_of_tree_agents_md_budget (#L233-L247)
+    - def render_claude_md (#L250-L275)              | def render_cursor_mdc_files (#L278-L309)
+    - def build_reference_adapters_in_repo (#L312-L417) | def _link_or_copy (#L420-L451)
+    - def _sync_hooks_json_non_destructive (#L454-L466) | def apply_workspace_adapters (#L469-L721)
+    - def main (#L724-L812)
 === END NAVIGATION MAP ===
 """
 
@@ -77,8 +77,13 @@ CLAUDE_CODE_DEFAULT_SETTINGS: dict[str, Any] = {
             "Read(**/*.key)",
             "Read(**/id_rsa*)",
             "Read(**/id_ed25519*)",
+            "Read(~/.ssh/id_*)",
             "Read(**/client_secret*.json)",
             "Read(**/*oauth*token*.json)",
+            "Read(**/*turnkeys*.json)",
+            "Read(~/.config/homunculus/**)",
+            "Edit(~/.config/homunculus/**)",
+            "Write(~/.config/homunculus/**)",
         ]
     },
     "hooks": {},

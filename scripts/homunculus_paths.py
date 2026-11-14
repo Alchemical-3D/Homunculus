@@ -12,40 +12,49 @@ in both Zero-Install "Drop-In & Point" mode and Optional Installer mode.
   Callers       : All 12 core/skill Python scripts, `install.sh`, `install.ps1`, `post-worktree-sync.sh`, `test_foundation.py`, `test_project_memory.py`, `test_adapters.py`
   Callees       : Stdlib only; lazy-loads `sync_memory.py` inside `ensure_directory_fresh()`
   Contract      : `scripts/script_contracts.json` [`homunculus_paths.py`]
-  CLI Flags     : --workspace, --homunculus-root, --memory-root, --init-config, --memory-mode, --memory-dir, --simulate-os, --check, --ensure-fresh, --map, --sync-maps, --lock-core, --unlock-core, --verify-seal, --sudo-unlock, --files, --reason, --sudo-seal, --sudo-revoke, --unlock-scope, --lock-scope, --set-sudo-policy, --enforced-roots, --protect-builtin-ring1, --enroll-remote-turnkeys, --turnkey-ttl-minutes, --remote-turnkey, --quiet, --json
+  CLI Flags     : --workspace, --homunculus-root, --memory-root, --init-config, --memory-mode, --memory-dir, --simulate-os, --check, --ensure-fresh, --map, --sync-maps, --lock-core, --unlock-core, --verify-seal, --sudo-unlock, --files, --reason, --sudo-seal, --sudo-revoke, --unlock-scope, --lock-scope, --set-sudo-policy, --enforced-roots, --protect-builtin-ring1, --enroll-seal-signer, --seal-signing, --signature-storage, --signing-key, --allowed-signers, --signer-principal, --enroll-remote-turnkeys, --turnkey-ttl-minutes, --remote-turnkey, --quiet, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def parse_frontmatter_full (#L161-L212)        | def parse_frontmatter (#L215-L218)
-    - def strip_yaml_frontmatter (#L221-L224)        | def norm_slash_path (#L227-L254)
-    - def enforce_anti_snoop_gate (#L257-L311)       | def decode_file_text (#L314-L335)
-    - def detect_os_tier (#L338-L371)                | def resolve_homunculus_root (#L374-L401)
-    - def _find_git_root (#L404-L409)                | def resolve_workspace_config (#L412-L532)
-    - def probe_runtime_capabilities (#L535-L563)    | def write_workspace_config (#L566-L604)
-    - def _probe_writable_cache_dir (#L626-L637)     | def _resolve_tree_stamp_cache_dir (#L643-L663)
-    - def _resolve_memory_root_fast (#L666-L693)     | def _read_git_head_signature (#L696-L730)
-    - def read_git_head_sha (#L733-L751)             | def _clone_ast_info (#L764-L784)
-    - def _load_ast_disk_cache (#L787-L808)          | def _save_ast_disk_cache_entry (#L811-L829)
-    - def inspect_python_ast_and_map (#L832-L971)    | def _format_symbol_index_lines (#L974-L986)
-    - def load_script_contract (#L989-L1003)         | def record_preflight_receipt (#L1006-L1082)
-    - def sync_script_navigation_map (#L1085-L1142)  | def _compute_structural_stamp (#L1145-L1206)
-    - def _load_sync_memory_module (#L1209-L1222)    | def ensure_directory_fresh (#L1225-L1311)
-    - class KernelPrivilegeError (#L1314-L1320)      | def _is_ignored_ring_artifact (#L1323-L1328)
-    - def classify_ring_path (#L1331-L1356)          | def iter_ring_files (#L1359-L1402)
-    - def _set_file_lock_mode (#L1405-L1408)         | def _hash_ring0_file_linearizable (#L1411-L1433)
-    - def _compute_kernel_seal_digest (#L1436-L1438) | def _is_iso_expired (#L1441-L1451)
-    - def acquire_file_lock (#L1455-L1513)           | def locked_file_io (#L1517-L1526)
-    - def _atomic_write_json_mode (#L1529-L1554)     | def _read_sudo_lease_unlocked (#L1557-L1568)
-    - def _read_sudo_lease (#L1571-L1576)            | def _read_ring1_leased_scopes_unlocked (#L1579-L1589)
-    - def _read_ring1_leased_scopes (#L1592-L1597)   | def _cleanup_empty_fw_cache_dir (#L1600-L1607)
-    - def _matches_enforced_roots (#L1610-L1623)     | def resolve_sudo_policy (#L1626-L1714)
-    - def _derive_turnkey_digest (#L1717-L1734)      | def _resolve_turnkey_store_path (#L1737-L1745)
-    - def enroll_remote_turnkeys (#L1748-L1808)      | def _consume_remote_turnkey (#L1811-L1881)
-    - def _require_interactive_tty_if_needed (#L1906-L2025) | def _scandir_ring0_entries (#L2028-L2057)
-    - def verify_kernel_seal (#L2060-L2225)          | def enforce_kernel_seal (#L2228-L2245)
-    - def _detect_ring12_splash_hazards (#L2248-L2284) | def sudo_unlock_files (#L2287-L2395)
-    - def sudo_seal_kernel (#L2398-L2480)            | def sudo_revoke_lease (#L2483-L2503)
-    - def _resolve_user_scope_dir (#L2506-L2539)     | def set_scope_lock_state (#L2542-L2607)
-    - def set_workstation_sudo_policy (#L2610-L2657) | def set_core_lock_state (#L2660-L2685)
-    - def main (#L2688-L3080)
+    - def parse_frontmatter_full (#L178-L229)        | def parse_frontmatter (#L232-L235)
+    - def strip_yaml_frontmatter (#L238-L241)        | def norm_slash_path (#L244-L271)
+    - def enforce_anti_snoop_gate (#L274-L328)       | def decode_file_text (#L331-L352)
+    - def detect_os_tier (#L355-L388)                | def resolve_homunculus_root (#L391-L418)
+    - def _find_git_root (#L421-L426)                | def resolve_workspace_config (#L429-L549)
+    - def probe_runtime_capabilities (#L552-L580)    | def write_workspace_config (#L583-L621)
+    - def _probe_writable_cache_dir (#L643-L654)     | def _resolve_tree_stamp_cache_dir (#L660-L680)
+    - def _resolve_memory_root_fast (#L683-L710)     | def _read_git_head_signature (#L713-L747)
+    - def read_git_head_sha (#L750-L768)             | def _clone_ast_info (#L781-L801)
+    - def _load_ast_disk_cache (#L804-L825)          | def _save_ast_disk_cache_entry (#L828-L846)
+    - def inspect_python_ast_and_map (#L849-L988)    | def _format_symbol_index_lines (#L991-L1003)
+    - def load_script_contract (#L1006-L1020)        | def record_preflight_receipt (#L1023-L1099)
+    - def sync_script_navigation_map (#L1102-L1159)  | def _compute_structural_stamp (#L1162-L1223)
+    - def _load_sync_memory_module (#L1226-L1239)    | def ensure_directory_fresh (#L1242-L1328)
+    - class KernelPrivilegeError (#L1331-L1337)      | def _is_ignored_ring_artifact (#L1340-L1345)
+    - def classify_ring_path (#L1348-L1373)          | def iter_ring_files (#L1376-L1419)
+    - def _set_file_lock_mode (#L1422-L1425)         | def _hash_ring0_file_linearizable (#L1428-L1450)
+    - def _compute_kernel_seal_digest (#L1453-L1455) | def canonical_kernel_seal_signing_bytes (#L1458-L1472)
+    - def canonical_governance_seal_signing_bytes (#L1475-L1484) | def canonical_lease_signing_bytes (#L1487-L1505)
+    - def _is_iso_expired (#L1508-L1518)             | def acquire_file_lock (#L1522-L1580)
+    - def locked_file_io (#L1584-L1593)              | def _atomic_write_json_mode (#L1596-L1621)
+    - def _read_sudo_lease_unlocked (#L1624-L1635)   | def _read_sudo_lease (#L1638-L1643)
+    - def _read_ring1_lease_unlocked (#L1646-L1655)  | def _read_ring1_lease (#L1658-L1663)
+    - def _read_ring1_leased_scopes_unlocked (#L1666-L1671) | def _read_ring1_leased_scopes (#L1674-L1679)
+    - def _cleanup_empty_fw_cache_dir (#L1682-L1689) | def _matches_enforced_roots (#L1692-L1705)
+    - def _resolve_policy_config_dir (#L1714-L1731)  | def _select_signing_key_for_roots (#L1734-L1753)
+    - def _extract_seal_signing_fields (#L1756-L1784) | def resolve_sudo_policy (#L1787-L1910)
+    - def _stat_sig_linearizable (#L1913-L1931)      | def get_seal_signing_state_token (#L1934-L1954)
+    - def _validate_and_parse_ssh_pubkey_file (#L1957-L2000) | def sign_payload_openssh (#L2003-L2062)
+    - def verify_payload_openssh (#L2065-L2124)      | def record_detached_seal_signature (#L2127-L2164)
+    - def load_detached_seal_signature (#L2167-L2181) | def sign_seal_document (#L2184-L2224)
+    - def verify_seal_document_signature (#L2227-L2264) | def _derive_turnkey_digest (#L2267-L2284)
+    - def _resolve_turnkey_store_path (#L2287-L2288) | def enroll_remote_turnkeys (#L2291-L2351)
+    - def _consume_remote_turnkey (#L2354-L2424)     | def _require_interactive_tty_if_needed (#L2450-L2569)
+    - def _scandir_ring0_entries (#L2572-L2601)      | def verify_kernel_seal (#L2604-L2842)
+    - def enforce_kernel_seal (#L2845-L2862)         | def _detect_ring12_splash_hazards (#L2865-L2901)
+    - def sudo_unlock_files (#L2904-L3039)           | def sudo_seal_kernel (#L3042-L3139)
+    - def sudo_revoke_lease (#L3142-L3162)           | def _resolve_user_scope_dir (#L3165-L3198)
+    - def set_scope_lock_state (#L3201-L3312)        | def set_workstation_sudo_policy (#L3315-L3413)
+    - def enroll_seal_signer (#L3416-L3543)          | def set_core_lock_state (#L3546-L3571)
+    - def main (#L3574-L4027)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -115,9 +124,17 @@ KERNEL_SEAL_REL = "scripts/kernel_seal.json"
 SUDO_LEASE_REL = ".cache/sudo_lease.json"
 RING1_LEASE_REL = ".cache/ring1_lease.json"
 SUDO_TURNKEYS_FILENAME = "sudo_turnkeys.json"
+ALLOWED_SIGNERS_FILENAME = "allowed_signers"
+SEAL_SIGNATURES_FILENAME = "seal_signatures.json"
 VALID_SUDO_POLICIES: tuple[str, ...] = ("scoped_lease", "tty_turnkey")
+VALID_SEAL_SIGNING_MODES: tuple[str, ...] = ("off", "optional", "required")
+VALID_SIGNATURE_STORAGE_MODES: tuple[str, ...] = ("local_config", "inline")
+KERNEL_SEAL_SIGN_NAMESPACE = "homunculus.kernel.v1"
+GOVERNANCE_SEAL_SIGN_NAMESPACE = "homunculus.governance.v1"
+SUDO_LEASE_SIGN_NAMESPACE = "homunculus.lease.v1"
+DEFAULT_SIGNER_PRINCIPAL = "homunculus-seal"
 _KERNEL_FILE_HASH_MEMO: dict[str, tuple[tuple[int, int, int, int, int], str]] = {}
-_KERNEL_SEAL_JSON_MEMO: dict[str, tuple[tuple[int, int, int, int, int], dict[str, Any]]] = {}
+_KERNEL_SEAL_JSON_MEMO: dict[str, tuple[Any, ...]] = {}
 
 # Shared Clean-Room SHA-256 lowercase digests (zero plaintext storage in source)
 CLEANROOM_FORBIDDEN_SHA256: frozenset[str] = frozenset(
@@ -1438,6 +1455,56 @@ def _compute_kernel_seal_digest(entries: dict[str, dict[str, Any]]) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
+def canonical_kernel_seal_signing_bytes(seal_obj: dict[str, Any]) -> bytes:
+    """Build deterministic domain-separated signing payload covering Ring-0 & built-in Ring-1 manifests."""
+    r1_entries = dict(seal_obj.get("ring1_builtin_entries") or {})
+    r1_digest = hashlib.sha256(
+        json.dumps(r1_entries, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    payload = {
+        "domain": KERNEL_SEAL_SIGN_NAMESPACE,
+        "entry_count": int(seal_obj.get("entry_count", len(seal_obj.get("entries") or {}))),
+        "ring": str(seal_obj.get("ring", "RING0")),
+        "ring1_builtin_digest": r1_digest,
+        "schema_version": str(seal_obj.get("schema_version", "1.1")),
+        "seal_digest": str(seal_obj.get("seal_digest", "")),
+    }
+    return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def canonical_governance_seal_signing_bytes(seal_obj: dict[str, Any]) -> bytes:
+    """Build deterministic domain-separated signing payload for `Directory/governance_seal.json`."""
+    payload = {
+        "domain": GOVERNANCE_SEAL_SIGN_NAMESPACE,
+        "latest_audit_entry_sha256": str(seal_obj.get("latest_audit_entry_sha256", "")),
+        "locked": bool(seal_obj.get("locked", False)),
+        "schema_version": str(seal_obj.get("schema_version", "1.1")),
+        "seal_root_sha256": str(seal_obj.get("seal_root_sha256", "")),
+    }
+    return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def canonical_lease_signing_bytes(
+    fw_root: Path,
+    ring: str,
+    seal_digest: str,
+    granted_at: str,
+    expires_at: str,
+    items: list[str],
+) -> bytes:
+    """Build deterministic domain-separated signing payload for active `.cache/*_lease.json` files."""
+    payload = {
+        "domain": SUDO_LEASE_SIGN_NAMESPACE,
+        "expires_at": str(expires_at or ""),
+        "granted_at": str(granted_at or ""),
+        "homunculus_root": str(fw_root.resolve()),
+        "items": sorted(str(x).strip().replace("\\", "/") for x in items if str(x).strip()),
+        "ring": str(ring),
+        "seal_digest": str(seal_digest or ""),
+    }
+    return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
 def _is_iso_expired(expires_at: str) -> bool:
     raw = (expires_at or '').strip()
     if not raw:
@@ -1576,25 +1643,40 @@ def _read_sudo_lease(fw_root: Path) -> dict[str, Any] | None:
         return _read_sudo_lease_unlocked(lease_path)
 
 
-def _read_ring1_leased_scopes_unlocked(r1_path: Path) -> set[str]:
+def _read_ring1_lease_unlocked(r1_path: Path) -> dict[str, Any] | None:
     if not r1_path.is_file():
-        return set()
+        return None
     try:
         payload = json.loads(r1_path.read_text(encoding="utf-8"))
         if not isinstance(payload, dict) or _is_iso_expired(str(payload.get("expires_at", ""))):
-            return set()
-        scopes = payload.get("leased_scopes", [])
-        return {str(s).strip().replace("\\", "/") for s in scopes if str(s).strip()}
+            return None
+        return payload
     except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _read_ring1_lease(fw_root: Path) -> dict[str, Any] | None:
+    r1_path = fw_root / RING1_LEASE_REL
+    if not r1_path.is_file():
+        return None
+    with acquire_file_lock(r1_path, shared=True):
+        return _read_ring1_lease_unlocked(r1_path)
+
+
+def _read_ring1_leased_scopes_unlocked(r1_path: Path) -> set[str]:
+    payload = _read_ring1_lease_unlocked(r1_path)
+    if not payload:
         return set()
+    scopes = payload.get("leased_scopes", [])
+    return {str(s).strip().replace("\\", "/") for s in scopes if str(s).strip()}
 
 
 def _read_ring1_leased_scopes(fw_root: Path) -> set[str]:
-    r1_path = fw_root / RING1_LEASE_REL
-    if not r1_path.is_file():
+    payload = _read_ring1_lease(fw_root)
+    if not payload:
         return set()
-    with acquire_file_lock(r1_path, shared=True):
-        return _read_ring1_leased_scopes_unlocked(r1_path)
+    scopes = payload.get("leased_scopes", [])
+    return {str(s).strip().replace("\\", "/") for s in scopes if str(s).strip()}
 
 
 def _cleanup_empty_fw_cache_dir(fw_root: Path) -> None:
@@ -1623,20 +1705,100 @@ def _matches_enforced_roots(
     return bool(allow_cfg_override_wildcard or not is_temp_scope)
 
 
+_SIGNING_MODE_RANK: dict[str, int] = {"off": 0, "optional": 1, "required": 2}
+_SSH_PUBKEY_LINE_RE = re.compile(
+    r"^(ssh-ed25519|sk-ssh-ed25519@openssh\.com|ecdsa-sha2-nistp\d+|sk-ecdsa-sha2-nistp256@openssh\.com|ssh-rsa)\s+([A-Za-z0-9+/=]+)(?:\s+.*)?$"
+)
+
+
+def _resolve_policy_config_dir(
+    policy_info: dict[str, Any] | None = None,
+    config_dir: str | Path | None = None,
+) -> Path:
+    if config_dir is not None:
+        return Path(config_dir).expanduser().resolve()
+    cfg_override = os.environ.get("HOMUNCULUS_SUDO_CONFIG_DIR", "").strip()
+    if cfg_override:
+        return Path(cfg_override).expanduser().resolve()
+    if policy_info and policy_info.get("uid_enforced") and pwd is not None and hasattr(os, "getuid"):
+        pol_src = str(policy_info.get("source", "")).strip()
+        if pol_src and pol_src.startswith("/etc/homunculus"):
+            return Path("/etc/homunculus")
+        try:
+            return Path(pwd.getpwuid(os.getuid()).pw_dir).resolve() / ".config" / "homunculus"
+        except KeyError:
+            pass
+    return Path.home() / ".config" / "homunculus"
+
+
+def _select_signing_key_for_roots(
+    data: dict[str, Any],
+    roots_to_check: tuple[Path, ...],
+) -> str:
+    per_root = data.get("per_root_signing_keys")
+    if isinstance(per_root, dict) and per_root:
+        best_len = -1
+        best_key = ""
+        for raw_root, raw_key in per_root.items():
+            try:
+                rp = Path(str(raw_root)).expanduser().resolve()
+            except OSError:
+                continue
+            rp_s = str(rp)
+            if any(r == rp or rp in r.parents for r in roots_to_check) and len(rp_s) > best_len:
+                best_len = len(rp_s)
+                best_key = str(raw_key or "").strip()
+        if best_key:
+            return best_key
+    return str(data.get("signing_key_path", "")).strip()
+
+
+def _extract_seal_signing_fields(
+    data: dict[str, Any],
+    cfg_dir: Path,
+    roots_to_check: tuple[Path, ...],
+) -> dict[str, Any]:
+    mode = str(data.get("seal_signing", "off")).strip().lower()
+    if mode not in VALID_SEAL_SIGNING_MODES:
+        mode = "off"
+    env_sign = os.environ.get("HOMUNCULUS_SEAL_SIGNING", "").strip().lower()
+    if env_sign in _SIGNING_MODE_RANK and _SIGNING_MODE_RANK[env_sign] > _SIGNING_MODE_RANK[mode]:
+        mode = env_sign
+
+    storage = str(data.get("signature_storage", "local_config")).strip().lower()
+    if storage not in VALID_SIGNATURE_STORAGE_MODES:
+        storage = "local_config"
+    principal = str(data.get("signer_principal", DEFAULT_SIGNER_PRINCIPAL)).strip() or DEFAULT_SIGNER_PRINCIPAL
+    signing_key = _select_signing_key_for_roots(data, roots_to_check)
+    raw_as = str(data.get("allowed_signers_path", "")).strip()
+    allowed_signers = str(Path(raw_as).expanduser().resolve()) if raw_as else str(cfg_dir / ALLOWED_SIGNERS_FILENAME)
+    raw_ss = str(data.get("seal_signatures_path", "")).strip()
+    seal_sigs = str(Path(raw_ss).expanduser().resolve()) if raw_ss else str(cfg_dir / SEAL_SIGNATURES_FILENAME)
+    return {
+        "seal_signing": mode,
+        "signature_storage": storage,
+        "signer_principal": principal,
+        "signing_key_path": signing_key,
+        "allowed_signers_path": allowed_signers,
+        "seal_signatures_path": seal_sigs,
+    }
+
+
 def resolve_sudo_policy(
     homunculus_root: str | Path | None = None,
     *,
     target_root: str | Path | None = None,
 ) -> dict[str, Any]:
     """
-    Resolve active Ring-0 sudo privilege policy (`'scoped_lease'` vs `'tty_turnkey'`).
+    Resolve active Ring-0 sudo privilege policy (`'scoped_lease'` vs `'tty_turnkey'`)
+    and opt-in OpenSSH seal signing settings (`seal_signing`: `'off'|'optional'|'required'`).
 
     Security Invariant:
-      1. On POSIX, inspects real kernel UID home (`pwd.getpwuid(os.getuid()).pw_dir`) first so
-         `HOME=/tmp/fake` environment spoofing CANNOT bypass a workstation `tty_turnkey` lock
-         for any root covered by `enforced_roots` (checking both `homunculus_root` and optional
-         `target_root` such as an Engineering `memory_root`).
-      2. `HOMUNCULUS_SUDO_POLICY` can only ELEVATE (`scoped_lease -> tty_turnkey`), never downgrade.
+      1. On POSIX, checks root-owned `/etc/homunculus/sudo_policy.json` (0644/0444, uid=0) first,
+         then real kernel UID home (`pwd.getpwuid(os.getuid()).pw_dir`) so `HOME=/tmp/fake` spoofing
+         CANNOT bypass an enforced workstation policy.
+      2. `HOMUNCULUS_SUDO_POLICY` and `HOMUNCULUS_SEAL_SIGNING` can only ELEVATE, never downgrade.
+      3. Fresh clones, CI, and `bwrap --tmpfs $HOME` sandboxes default cleanly to `seal_signing: 'off'`.
     """
     fw_root = resolve_homunculus_root(homunculus_root) if homunculus_root else Path(__file__).resolve().parent.parent
     fw_resolved = fw_root.resolve()
@@ -1648,6 +1810,35 @@ def resolve_sudo_policy(
     else:
         roots_to_check = (fw_resolved,)
     is_temp_scope = all((r == temp_root) or (temp_root in r.parents) for r in roots_to_check)
+    env_pol = os.environ.get("HOMUNCULUS_SUDO_POLICY", "").strip().lower()
+
+    # 0. Optional root-owned POSIX workstation/system policy (`/etc/homunculus/sudo_policy.json`)
+    if os.name == "posix":
+        etc_pol_file = Path("/etc/homunculus/sudo_policy.json")
+        try:
+            if etc_pol_file.is_file():
+                st_etc = etc_pol_file.stat()
+                if getattr(st_etc, "st_uid", -1) == 0 and (st_etc.st_mode & 0o022) == 0:
+                    data_etc = json.loads(etc_pol_file.read_text(encoding="utf-8"))
+                    pol_etc = str(data_etc.get("sudo_policy", "")).strip().lower()
+                    if pol_etc in VALID_SUDO_POLICIES and _matches_enforced_roots(
+                        roots_to_check,
+                        data_etc.get("enforced_roots"),
+                        is_temp_scope=is_temp_scope,
+                        allow_cfg_override_wildcard=False,
+                    ):
+                        if env_pol == "tty_turnkey":
+                            pol_etc = "tty_turnkey"
+                        sign_fields = _extract_seal_signing_fields(data_etc, etc_pol_file.parent, roots_to_check)
+                        return {
+                            "policy": pol_etc,
+                            "source": str(etc_pol_file),
+                            "uid_enforced": True,
+                            "protect_builtin_ring1": bool(data_etc.get("protect_builtin_ring1", False)),
+                            **sign_fields,
+                        }
+        except (OSError, json.JSONDecodeError):
+            pass
 
     # 1. Unspoofable kernel UID workstation policy check (POSIX)
     if pwd is not None and hasattr(os, "getuid"):
@@ -1665,13 +1856,15 @@ def resolve_sudo_policy(
                         allow_cfg_override_wildcard=False,
                     )
                     if applies:
-                        if os.environ.get("HOMUNCULUS_SUDO_POLICY", "").strip().lower() == "tty_turnkey":
+                        if env_pol == "tty_turnkey":
                             pol = "tty_turnkey"
+                        sign_fields = _extract_seal_signing_fields(data, uid_pol_file.parent, roots_to_check)
                         return {
                             "policy": pol,
                             "source": str(uid_pol_file),
                             "uid_enforced": True,
                             "protect_builtin_ring1": bool(data.get("protect_builtin_ring1", False)),
+                            **sign_fields,
                         }
         except (KeyError, OSError, json.JSONDecodeError):
             pass
@@ -1683,35 +1876,392 @@ def resolve_sudo_policy(
     policy = "scoped_lease"
     source = "cleanroom_default"
     protect_r1 = False
+    data2: dict[str, Any] = {}
     if pol_path.is_file():
         try:
-            data2 = json.loads(pol_path.read_text(encoding="utf-8"))
-            p2 = str(data2.get("sudo_policy", "")).strip().lower()
+            parsed2 = json.loads(pol_path.read_text(encoding="utf-8"))
+            p2 = str(parsed2.get("sudo_policy", "")).strip().lower()
             if p2 in VALID_SUDO_POLICIES:
                 applies2 = _matches_enforced_roots(
                     roots_to_check,
-                    data2.get("enforced_roots"),
+                    parsed2.get("enforced_roots"),
                     is_temp_scope=is_temp_scope,
                     allow_cfg_override_wildcard=bool(cfg_dir_override),
                 )
                 if applies2:
                     policy = p2
                     source = str(pol_path)
-                    protect_r1 = bool(data2.get("protect_builtin_ring1", False))
+                    protect_r1 = bool(parsed2.get("protect_builtin_ring1", False))
+                    data2 = parsed2
         except (OSError, json.JSONDecodeError):
             pass
 
-    env_pol = os.environ.get("HOMUNCULUS_SUDO_POLICY", "").strip().lower()
     if env_pol == "tty_turnkey" and policy != "tty_turnkey":
         policy = "tty_turnkey"
         source = "env:HOMUNCULUS_SUDO_POLICY"
 
+    sign_fields2 = _extract_seal_signing_fields(data2, cfg_dir, roots_to_check)
     return {
         "policy": policy,
         "source": source,
         "uid_enforced": False,
         "protect_builtin_ring1": protect_r1,
+        **sign_fields2,
     }
+
+
+def _stat_sig_linearizable(path_str: str, now_ns: int | None = None) -> tuple[Any, ...]:
+    if not path_str:
+        return ("absent",)
+    try:
+        st = os.stat(path_str)
+    except OSError:
+        return ("missing", path_str)
+    cur_ns = now_ns if now_ns is not None else time.time_ns()
+    if abs(cur_ns - st.st_mtime_ns) < 50_000_000 or abs(cur_ns - st.st_ctime_ns) < 50_000_000:
+        return ("recent", path_str, cur_ns)
+    return (
+        path_str,
+        st.st_dev,
+        st.st_ino,
+        st.st_size,
+        st.st_mtime_ns,
+        st.st_ctime_ns,
+        st.st_mode & 0o777,
+    )
+
+
+def get_seal_signing_state_token(
+    homunculus_root: str | Path | None = None,
+    *,
+    target_root: str | Path | None = None,
+    policy_info: dict[str, Any] | None = None,
+) -> tuple[Any, ...]:
+    """Return a linearizable cache-key tuple capturing active SSH seal-signing policy & store stat state."""
+    pol = policy_info if policy_info is not None else resolve_sudo_policy(homunculus_root, target_root=target_root)
+    mode = str(pol.get("seal_signing", "off"))
+    src = str(pol.get("source", ""))
+    src_path = src if (src and not src.startswith(("cleanroom_default", "env:"))) else ""
+    now_ns = time.time_ns()
+    return (
+        mode,
+        str(pol.get("signature_storage", "local_config")),
+        str(pol.get("signer_principal", DEFAULT_SIGNER_PRINCIPAL)),
+        bool(pol.get("protect_builtin_ring1", False)),
+        _stat_sig_linearizable(src_path, now_ns),
+        _stat_sig_linearizable(str(pol.get("allowed_signers_path", "")), now_ns) if mode != "off" else ("off",),
+        _stat_sig_linearizable(str(pol.get("seal_signatures_path", "")), now_ns) if mode != "off" else ("off",),
+    )
+
+
+def _validate_and_parse_ssh_pubkey_file(key_arg: str | Path) -> tuple[Path, str, str]:
+    """Validate an OpenSSH `.pub` key path (strictly refusing private key files) and return `(pub_path, key_type, b64)`."""
+    raw = str(key_arg or "").strip()
+    if not raw:
+        raise KernelPrivilegeError("SSH_PUBKEY_REQUIRED", "No SSH `.pub` signing key path specified.")
+    cand = Path(raw).expanduser()
+    if cand.suffix.lower() != ".pub":
+        pub_cand = Path(f"{cand}.pub")
+        if pub_cand.is_file():
+            cand = pub_cand
+        else:
+            raise KernelPrivilegeError(
+                "SSH_PUBKEY_REQUIRED",
+                f"`{raw}` is not a `.pub` public key path (Homunculus never reads private key files).",
+            )
+    cand = cand.resolve()
+    if not cand.is_file():
+        raise KernelPrivilegeError("SSH_PUBKEY_NOT_FOUND", f"OpenSSH public key file not found: `{cand}`.")
+    try:
+        st = cand.stat()
+        if st.st_size > 16384:
+            raise KernelPrivilegeError("SSH_PUBKEY_INVALID", f"Public key `{cand}` exceeds 16 KB safety cap.")
+        txt = cand.read_text(encoding="utf-8", errors="strict")
+    except KernelPrivilegeError:
+        raise
+    except (OSError, UnicodeDecodeError) as exc:
+        raise KernelPrivilegeError("SSH_PUBKEY_INVALID", f"Unable to read `.pub` key `{cand}`: {exc}") from exc
+
+    if "PRIVATE KEY" in txt.upper():
+        raise KernelPrivilegeError(
+            "PRIVATE_KEY_READ_FORBIDDEN",
+            f"Refusing `{cand}`: appears to contain private key material instead of an OpenSSH public key.",
+        )
+    for line in txt.splitlines():
+        ln = line.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        m = _SSH_PUBKEY_LINE_RE.match(ln)
+        if m:
+            return cand, m.group(1), m.group(2)
+    raise KernelPrivilegeError(
+        "SSH_PUBKEY_INVALID",
+        f"No valid OpenSSH public key record found in `{cand}` (expected e.g. `ssh-ed25519 AAAA...`).",
+    )
+
+
+def sign_payload_openssh(
+    payload_bytes: bytes,
+    *,
+    namespace: str,
+    signing_key_pub_path: str | Path,
+) -> str:
+    """Sign `payload_bytes` using `ssh-keygen -Y sign` via `SSH_AUTH_SOCK` (`*.pub`) or tty fallback (`0` private-key reads)."""
+    pub_path, _ktype, _kb64 = _validate_and_parse_ssh_pubkey_file(signing_key_pub_path)
+    ssh_keygen = shutil.which("ssh-keygen")
+    if not ssh_keygen:
+        raise KernelPrivilegeError(
+            "SSH_KEYGEN_UNAVAILABLE",
+            "`ssh-keygen` binary not found in PATH; install OpenSSH or keep `seal_signing=off`.",
+        )
+
+    proc = subprocess.run(
+        [ssh_keygen, "-Y", "sign", "-q", "-f", str(pub_path), "-n", namespace],
+        input=payload_bytes,
+        capture_output=True,
+        timeout=15,
+        check=False,
+    )
+    last_err = proc.stderr.decode("utf-8", errors="replace").strip()
+    if proc.returncode != 0:
+        in_sbx = (
+            os.environ.get("HOMUNCULUS_SANDBOX_ACTIVE", "").strip() == "1"
+            or os.environ.get("HOMUNCULUS_FORCE_NONTTY", "").strip() == "1"
+        )
+        stem_path = pub_path.with_suffix("")
+        if not in_sbx and os.path.isfile(stem_path):
+            # Pass path directly to ssh-keygen (OpenSSH reads key or prompts /dev/tty; Python never opens stem_path)
+            proc2 = subprocess.run(
+                [ssh_keygen, "-Y", "sign", "-q", "-f", str(stem_path), "-n", namespace],
+                input=payload_bytes,
+                capture_output=True,
+                timeout=30,
+                check=False,
+            )
+            if proc2.returncode == 0:
+                proc = proc2
+            else:
+                err2 = proc2.stderr.decode("utf-8", errors="replace").strip()
+                if err2:
+                    last_err = err2
+
+    if proc.returncode != 0:
+        raise KernelPrivilegeError(
+            "SSH_SEAL_SIGN_FAILED",
+            f"`ssh-keygen -Y sign` (`{namespace}`) failed for `{pub_path.name}`: {last_err or 'ensure key is loaded in ssh-agent (`ssh-add`)'}.",
+        )
+    sig_text = proc.stdout.decode("utf-8", errors="strict").strip()
+    if not (
+        sig_text.startswith("-----BEGIN SSH SIGNATURE-----")
+        and sig_text.endswith("-----END SSH SIGNATURE-----")
+    ):
+        raise KernelPrivilegeError(
+            "SSH_SEAL_SIGN_FAILED",
+            f"`ssh-keygen -Y sign` returned malformed SSHSIG payload for `{namespace}`.",
+        )
+    return sig_text
+
+
+def verify_payload_openssh(
+    payload_bytes: bytes,
+    *,
+    signature_armored: str,
+    namespace: str,
+    allowed_signers_path: str | Path,
+    principal: str = DEFAULT_SIGNER_PRINCIPAL,
+) -> tuple[bool, str]:
+    """Verify an armored `SSHSIG` blob via `ssh-keygen -Y verify` against `allowed_signers`."""
+    sig_clean = (signature_armored or "").strip()
+    if not (
+        sig_clean.startswith("-----BEGIN SSH SIGNATURE-----")
+        and sig_clean.endswith("-----END SSH SIGNATURE-----")
+    ):
+        return False, "missing or malformed SSHSIG signature header"
+
+    as_path = Path(allowed_signers_path).expanduser().resolve()
+    if not as_path.is_file() or as_path.stat().st_size == 0:
+        return False, f"missing or empty allowed_signers file `{as_path}`"
+
+    ssh_keygen = shutil.which("ssh-keygen")
+    if not ssh_keygen:
+        return False, "`ssh-keygen` binary not found in PATH"
+
+    with tempfile.TemporaryDirectory(prefix="hom_sshsig_") as tmp_dir:
+        if os.name == "posix":
+            try:
+                os.chmod(tmp_dir, 0o700)
+            except OSError:
+                pass
+        sig_file = Path(tmp_dir) / "seal.sig"
+        sig_file.write_text(sig_clean + "\n", encoding="utf-8")
+        if os.name == "posix":
+            try:
+                sig_file.chmod(0o600)
+            except OSError:
+                pass
+        proc = subprocess.run(
+            [
+                ssh_keygen,
+                "-Y",
+                "verify",
+                "-f",
+                str(as_path),
+                "-I",
+                principal,
+                "-n",
+                namespace,
+                "-s",
+                str(sig_file),
+            ],
+            input=payload_bytes,
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+    if proc.returncode == 0:
+        return True, "verified"
+    err_txt = proc.stderr.decode("utf-8", errors="replace").strip() or f"ssh-keygen exit {proc.returncode}"
+    return False, err_txt
+
+
+def record_detached_seal_signature(
+    seal_file_path: Path,
+    *,
+    namespace: str,
+    principal: str,
+    payload_bytes: bytes,
+    ssh_signature: str,
+    signatures_store_path: Path,
+) -> None:
+    """Persist an out-of-tree `SSHSIG` seal signature in `0444` `~/.config/homunculus/seal_signatures.json`."""
+    store = Path(signatures_store_path).expanduser().resolve()
+    store.parent.mkdir(parents=True, exist_ok=True)
+    seal_key = str(Path(seal_file_path).resolve())
+    payload_sha = hashlib.sha256(payload_bytes).hexdigest()
+    with acquire_file_lock(store, shared=False):
+        obj: dict[str, Any] = {"schema_version": "1.0", "signatures": {}}
+        if store.is_file():
+            try:
+                loaded = json.loads(store.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict) and isinstance(loaded.get("signatures"), dict):
+                    obj = loaded
+            except (OSError, json.JSONDecodeError):
+                pass
+        sigs = dict(obj.get("signatures") or {})
+        sigs[seal_key] = {
+            "namespace": namespace,
+            "principal": principal,
+            "payload_sha256": payload_sha,
+            "signed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "ssh_signature": ssh_signature,
+        }
+        obj["signatures"] = sigs
+        if store.exists() and os.name == "posix":
+            try:
+                store.chmod(0o600)
+            except OSError:
+                pass
+        _atomic_write_json_mode(store, obj, mode=0o444)
+
+
+def load_detached_seal_signature(seal_file_path: Path, *, signatures_store_path: Path) -> str:
+    store = Path(signatures_store_path).expanduser().resolve()
+    if not store.is_file():
+        return ""
+    seal_key = str(Path(seal_file_path).resolve())
+    try:
+        loaded = json.loads(store.read_text(encoding="utf-8"))
+        sigs = loaded.get("signatures", {})
+        if isinstance(sigs, dict):
+            entry = sigs.get(seal_key)
+            if isinstance(entry, dict):
+                return str(entry.get("ssh_signature", "")).strip()
+    except (OSError, json.JSONDecodeError):
+        return ""
+    return ""
+
+
+def sign_seal_document(
+    seal_file_path: Path,
+    payload_bytes: bytes,
+    *,
+    namespace: str,
+    policy_info: dict[str, Any],
+) -> dict[str, Any]:
+    """Sign a sealed manifest (`kernel_seal.json` or `governance_seal.json`) according to `policy_info`."""
+    mode = str(policy_info.get("seal_signing", "off")).strip().lower()
+    if mode == "off":
+        return {"signed": False, "mode": "off", "storage": "none", "inline_signature": ""}
+
+    key_pub = str(policy_info.get("signing_key_path", "")).strip()
+    storage = str(policy_info.get("signature_storage", "local_config")).strip().lower()
+    principal = str(policy_info.get("signer_principal", DEFAULT_SIGNER_PRINCIPAL)).strip() or DEFAULT_SIGNER_PRINCIPAL
+
+    try:
+        sig_armored = sign_payload_openssh(payload_bytes, namespace=namespace, signing_key_pub_path=key_pub)
+    except KernelPrivilegeError as exc:
+        if mode == "optional":
+            return {
+                "signed": False,
+                "mode": "optional_skipped",
+                "storage": storage,
+                "inline_signature": "",
+                "warning": exc.detail,
+            }
+        raise
+
+    if storage == "inline":
+        return {"signed": True, "mode": mode, "storage": "inline", "inline_signature": sig_armored}
+
+    record_detached_seal_signature(
+        seal_file_path,
+        namespace=namespace,
+        principal=principal,
+        payload_bytes=payload_bytes,
+        ssh_signature=sig_armored,
+        signatures_store_path=Path(policy_info["seal_signatures_path"]),
+    )
+    return {"signed": True, "mode": mode, "storage": "local_config", "inline_signature": ""}
+
+
+def verify_seal_document_signature(
+    seal_file_path: Path,
+    payload_bytes: bytes,
+    *,
+    inline_signature: str,
+    namespace: str,
+    policy_info: dict[str, Any],
+) -> tuple[bool, str]:
+    """Verify inline or out-of-tree `SSHSIG` seal signature according to `policy_info`."""
+    mode = str(policy_info.get("seal_signing", "off")).strip().lower()
+    if mode == "off":
+        return True, "off"
+
+    sig_to_check = (inline_signature or "").strip()
+    if not sig_to_check:
+        sig_to_check = load_detached_seal_signature(
+            seal_file_path,
+            signatures_store_path=Path(policy_info.get("seal_signatures_path", "")),
+        )
+    if not sig_to_check:
+        if mode == "optional":
+            return True, "optional_unsigned"
+        return False, f"missing SSH seal signature (`{namespace}`) required by workstation sudo_policy.json"
+
+    as_path = Path(policy_info.get("allowed_signers_path", ""))
+    if not as_path.is_file():
+        if mode == "optional":
+            return True, "optional_no_allowed_signers"
+        return False, f"missing allowed_signers trust file `{as_path}`"
+
+    principal = str(policy_info.get("signer_principal", DEFAULT_SIGNER_PRINCIPAL)).strip() or DEFAULT_SIGNER_PRINCIPAL
+    return verify_payload_openssh(
+        payload_bytes,
+        signature_armored=sig_to_check,
+        namespace=namespace,
+        allowed_signers_path=as_path,
+        principal=principal,
+    )
 
 
 def _derive_turnkey_digest(raw_code: str, salt_hex: str, kdf_alg: str = "auto") -> tuple[str, str]:
@@ -1735,14 +2285,7 @@ def _derive_turnkey_digest(raw_code: str, salt_hex: str, kdf_alg: str = "auto") 
 
 
 def _resolve_turnkey_store_path(policy_info: dict[str, Any], config_dir: str | Path | None = None) -> Path:
-    if config_dir is not None:
-        return Path(config_dir).expanduser().resolve() / SUDO_TURNKEYS_FILENAME
-    if policy_info.get("uid_enforced") and pwd is not None and hasattr(os, "getuid"):
-        real_home = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
-        return real_home / ".config" / "homunculus" / SUDO_TURNKEYS_FILENAME
-    cfg_override = os.environ.get("HOMUNCULUS_SUDO_CONFIG_DIR", "").strip()
-    base = Path(cfg_override).expanduser().resolve() if cfg_override else (Path.home() / ".config" / "homunculus")
-    return base / SUDO_TURNKEYS_FILENAME
+    return _resolve_policy_config_dir(policy_info, config_dir=config_dir) / SUDO_TURNKEYS_FILENAME
 
 
 def enroll_remote_turnkeys(
@@ -1896,6 +2439,7 @@ _TTY_CHALLENGE_ACTIONS: frozenset[str] = frozenset(
         "--sudo-unlock",
         "--sudo-seal",
         "--set-sudo-policy",
+        "--enroll-seal-signer",
         "--unlock-memory-rules",
         "--seal-governance",
         "--set-tier",
@@ -2088,6 +2632,8 @@ def verify_kernel_seal(homunculus_root: str | Path | None = None) -> dict[str, A
         }
 
     violations: list[str] = []
+    pol_info = resolve_sudo_policy(fw_root)
+    sign_tok = get_seal_signing_state_token(fw_root, policy_info=pol_info)
     lease_data = _read_sudo_lease(fw_root)
     leased_set: set[str] = set()
     if lease_data and isinstance(lease_data.get("leased_files"), list):
@@ -2102,13 +2648,12 @@ def verify_kernel_seal(homunculus_root: str | Path | None = None) -> dict[str, A
     cached_seal = None if seal_recent else _KERNEL_SEAL_JSON_MEMO.get(seal_full)
 
     ring1_builtin_entries: dict[str, Any] = {}
-    if cached_seal is not None and cached_seal[0] == seal_sig:
-        entries = cached_seal[1]
-        try:
-            with open(seal_full, "r", encoding="utf-8") as _rfh:
-                ring1_builtin_entries = dict(json.load(_rfh).get("ring1_builtin_entries") or {})
-        except Exception:
-            ring1_builtin_entries = {}
+    expected_seal_digest = ""
+    if cached_seal is not None and cached_seal[0] == seal_sig and cached_seal[1] == sign_tok:
+        entries = cached_seal[2]
+        ring1_builtin_entries = cached_seal[3]
+        expected_seal_digest = cached_seal[4]
+        violations.extend(cached_seal[5])
     else:
         try:
             with open(seal_full, "r", encoding="utf-8") as sfh:
@@ -2119,6 +2664,7 @@ def verify_kernel_seal(homunculus_root: str | Path | None = None) -> dict[str, A
                 "code": "KERNEL_TAMPER_BLOCKED",
                 "sealed": True,
                 "homunculus_root": fw_str,
+                "seal_signing": pol_info.get("seal_signing", "off"),
                 "leased_files": sorted(leased_set),
                 "violations": [f"{KERNEL_SEAL_REL}: unreadable or corrupt JSON ({exc})"],
             }
@@ -2131,6 +2677,7 @@ def verify_kernel_seal(homunculus_root: str | Path | None = None) -> dict[str, A
                 "code": "KERNEL_TAMPER_BLOCKED",
                 "sealed": True,
                 "homunculus_root": fw_str,
+                "seal_signing": pol_info.get("seal_signing", "off"),
                 "leased_files": sorted(leased_set),
                 "violations": [f"{KERNEL_SEAL_REL}: missing `entries` or `seal_digest`"],
             }
@@ -2140,7 +2687,49 @@ def verify_kernel_seal(homunculus_root: str | Path | None = None) -> dict[str, A
                 f"{KERNEL_SEAL_REL}: seal_digest mismatch (expected {expected_seal_digest[:12]}, got {computed_seal_digest[:12]})"
             )
         else:
-            _KERNEL_SEAL_JSON_MEMO[seal_full] = (seal_sig, entries)
+            ok_sig, sig_detail = verify_seal_document_signature(
+                Path(seal_full),
+                canonical_kernel_seal_signing_bytes(seal_obj),
+                inline_signature=str(seal_obj.get("ssh_signature", "")),
+                namespace=KERNEL_SEAL_SIGN_NAMESPACE,
+                policy_info=pol_info,
+            )
+            sig_violations: list[str] = []
+            if not ok_sig:
+                sig_violations.append(f"{KERNEL_SEAL_REL}: invalid or missing SSH seal signature ({sig_detail})")
+                violations.extend(sig_violations)
+            _KERNEL_SEAL_JSON_MEMO[seal_full] = (
+                seal_sig,
+                sign_tok,
+                entries,
+                ring1_builtin_entries,
+                expected_seal_digest,
+                sig_violations,
+            )
+
+    # Under seal_signing=required, active Ring-0 sudo leases must carry a valid homunculus.lease.v1 signature
+    if leased_set and lease_data and pol_info.get("seal_signing") == "required":
+        lease_ok = (str(lease_data.get("seal_digest", "")).strip() == expected_seal_digest)
+        lease_err = "seal_digest mismatch on active lease"
+        if lease_ok:
+            lease_payload_bytes = canonical_lease_signing_bytes(
+                fw_root,
+                "RING0",
+                expected_seal_digest,
+                str(lease_data.get("granted_at", "")),
+                str(lease_data.get("expires_at", "")),
+                sorted(leased_set),
+            )
+            lease_ok, lease_err = verify_payload_openssh(
+                lease_payload_bytes,
+                signature_armored=str(lease_data.get("ssh_signature", "")),
+                namespace=SUDO_LEASE_SIGN_NAMESPACE,
+                allowed_signers_path=pol_info.get("allowed_signers_path", ""),
+                principal=pol_info.get("signer_principal", DEFAULT_SIGNER_PRINCIPAL),
+            )
+        if not lease_ok:
+            violations.append(f"{SUDO_LEASE_REL}: missing or invalid SSH lease signature ({lease_err})")
+            leased_set = set()
 
     # Single-pass C-level scandir across Ring-0 checking mode, size, SHA-256, missing files & unsealed injections
     seen_rels: set[str] = set()
@@ -2185,8 +2774,34 @@ def verify_kernel_seal(homunculus_root: str | Path | None = None) -> dict[str, A
         if rel_p not in seen_rels and rel_p not in leased_set:
             violations.append(f"{rel_p}: sealed Ring-0 file missing from disk")
 
-    if ring1_builtin_entries and resolve_sudo_policy(fw_root).get('protect_builtin_ring1'):
-        leased_r1_scopes = _read_ring1_leased_scopes(fw_root)
+    if ring1_builtin_entries and pol_info.get('protect_builtin_ring1'):
+        r1_lease_data = _read_ring1_lease(fw_root)
+        leased_r1_scopes = (
+            {str(s).strip().replace("\\", "/") for s in r1_lease_data.get("leased_scopes", []) if str(s).strip()}
+            if r1_lease_data
+            else set()
+        )
+        if leased_r1_scopes and r1_lease_data and pol_info.get("seal_signing") == "required":
+            r1_ok = (str(r1_lease_data.get("seal_digest", "")).strip() == expected_seal_digest)
+            r1_err = "seal_digest mismatch on Ring-1 lease"
+            if r1_ok:
+                r1_ok, r1_err = verify_payload_openssh(
+                    canonical_lease_signing_bytes(
+                        fw_root,
+                        "RING1",
+                        expected_seal_digest,
+                        str(r1_lease_data.get("granted_at", "")),
+                        str(r1_lease_data.get("expires_at", "")),
+                        sorted(leased_r1_scopes),
+                    ),
+                    signature_armored=str(r1_lease_data.get("ssh_signature", "")),
+                    namespace=SUDO_LEASE_SIGN_NAMESPACE,
+                    allowed_signers_path=pol_info.get("allowed_signers_path", ""),
+                    principal=pol_info.get("signer_principal", DEFAULT_SIGNER_PRINCIPAL),
+                )
+            if not r1_ok:
+                violations.append(f"{RING1_LEASE_REL}: missing or invalid SSH lease signature ({r1_err})")
+                leased_r1_scopes = set()
         for r1_rel, r1_meta in ring1_builtin_entries.items():
             if any(r1_rel == sc or r1_rel.startswith(sc + '/') for sc in leased_r1_scopes):
                 continue
@@ -2212,6 +2827,7 @@ def verify_kernel_seal(homunculus_root: str | Path | None = None) -> dict[str, A
             "code": "KERNEL_TAMPER_BLOCKED",
             "sealed": True,
             "homunculus_root": fw_str,
+            "seal_signing": pol_info.get("seal_signing", "off"),
             "leased_files": sorted(leased_set),
             "violations": violations,
         }
@@ -2219,6 +2835,7 @@ def verify_kernel_seal(homunculus_root: str | Path | None = None) -> dict[str, A
         "status": "PASS",
         "sealed": True,
         "homunculus_root": fw_str,
+        "seal_signing": pol_info.get("seal_signing", "off"),
         "entry_count": len(entries),
         "leased_files": sorted(leased_set),
         "violations": [],
@@ -2357,6 +2974,13 @@ def sudo_unlock_files(
 
     lease_path = fw_root / SUDO_LEASE_REL
     from datetime import timedelta as _td
+    cur_seal_digest = ""
+    seal_manifest = fw_root / KERNEL_SEAL_REL
+    if seal_manifest.is_file():
+        try:
+            cur_seal_digest = str(json.loads(seal_manifest.read_text(encoding="utf-8")).get("seal_digest", "")).strip()
+        except (OSError, json.JSONDecodeError):
+            cur_seal_digest = ""
     with acquire_file_lock(lease_path, shared=False):
         existing_lease = _read_sudo_lease_unlocked(lease_path) or {}
         merged_files = sorted(set(existing_lease.get("leased_files", [])) | set(normalized_targets))
@@ -2368,6 +2992,8 @@ def sudo_unlock_files(
             "reason": clean_reason,
             "leased_files": merged_files,
         }
+        if cur_seal_digest:
+            lease_payload["seal_digest"] = cur_seal_digest
         if tk_meta is not None:
             exp_utc = now_utc + _td(minutes=int(tk_meta.get("ttl_minutes", 45)))
             lease_payload["expires_at"] = exp_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -2376,6 +3002,24 @@ def sudo_unlock_files(
             lease_payload["expires_at"] = existing_lease["expires_at"]
         if existing_lease.get("authorized_via_turnkey") and "authorized_via_turnkey" not in lease_payload:
             lease_payload["authorized_via_turnkey"] = existing_lease["authorized_via_turnkey"]
+        if pol_info.get("seal_signing") in ("optional", "required") and cur_seal_digest:
+            try:
+                lease_sig = sign_payload_openssh(
+                    canonical_lease_signing_bytes(
+                        fw_root,
+                        "RING0",
+                        cur_seal_digest,
+                        lease_payload["granted_at"],
+                        str(lease_payload.get("expires_at", "")),
+                        merged_files,
+                    ),
+                    namespace=SUDO_LEASE_SIGN_NAMESPACE,
+                    signing_key_pub_path=pol_info.get("signing_key_path", ""),
+                )
+                lease_payload["ssh_signature"] = lease_sig
+            except KernelPrivilegeError:
+                if pol_info.get("seal_signing") == "required":
+                    raise
         _atomic_write_json_mode(lease_path, lease_payload, mode=0o644)
 
     unlocked_existing = 0
@@ -2413,6 +3057,10 @@ def sudo_seal_kernel(
     if len(clean_reason) < 6:
         raise KernelPrivilegeError("SUDO_REASON_REQUIRED", "`--sudo-seal` requires a meaningful `--reason` (>= 6 chars).")
 
+    # Fail fast before re-locking files if required SSH signing key is missing or invalid
+    if pol_info.get("seal_signing") == "required":
+        _validate_and_parse_ssh_pubkey_file(pol_info.get("signing_key_path", ""))
+
     entries: dict[str, dict[str, Any]] = {}
     locked_r0 = 0
     for p in iter_ring_files(fw_root, "RING0"):
@@ -2440,7 +3088,7 @@ def sudo_seal_kernel(
             }
 
     seal_digest = _compute_kernel_seal_digest(entries)
-    seal_payload = {
+    seal_payload: dict[str, Any] = {
         "schema_version": "1.1",
         "ring": "RING0",
         "sealed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -2451,6 +3099,15 @@ def sudo_seal_kernel(
         "ring1_builtin_entries": ring1_builtin_entries,
     }
     seal_path = fw_root / KERNEL_SEAL_REL
+    sig_meta = sign_seal_document(
+        seal_path,
+        canonical_kernel_seal_signing_bytes(seal_payload),
+        namespace=KERNEL_SEAL_SIGN_NAMESPACE,
+        policy_info=pol_info,
+    )
+    if sig_meta.get("inline_signature"):
+        seal_payload["ssh_signature"] = sig_meta["inline_signature"]
+
     lease_path = fw_root / SUDO_LEASE_REL
     r1_lease_path = fw_root / RING1_LEASE_REL
     with acquire_file_lock(lease_path, shared=False):
@@ -2474,6 +3131,8 @@ def sudo_seal_kernel(
         "homunculus_root": str(fw_root),
         "seal_file": str(seal_path),
         "seal_digest": seal_digest,
+        "ssh_signed": bool(sig_meta.get("signed")),
+        "signature_storage": sig_meta.get("storage", "none"),
         "ring0_files_sealed": locked_r0,
         "ring1_files_locked": locked_r1,
         "reason": clean_reason,
@@ -2562,6 +3221,13 @@ def set_scope_lock_state(
     pol_info = resolve_sudo_policy(fw_root)
     if ring_cls == 'RING1' and scope_dir.name in BUILTIN_RING1_SKILLS and pol_info.get('protect_builtin_ring1'):
         r1_file = fw_root / RING1_LEASE_REL
+        cur_seal_digest = ""
+        seal_manifest = fw_root / KERNEL_SEAL_REL
+        if seal_manifest.is_file():
+            try:
+                cur_seal_digest = str(json.loads(seal_manifest.read_text(encoding="utf-8")).get("seal_digest", "")).strip()
+            except (OSError, json.JSONDecodeError):
+                cur_seal_digest = ""
         if not lock:
             from datetime import timedelta as _td
             tk_meta = _require_interactive_tty_if_needed(
@@ -2571,24 +3237,63 @@ def set_scope_lock_state(
                 cur_scopes = sorted(_read_ring1_leased_scopes_unlocked(r1_file) | {scope_rel})
                 now_u = datetime.now(timezone.utc)
                 ttl_m = int(tk_meta.get('ttl_minutes', 45)) if tk_meta else 45
-                _atomic_write_json_mode(
-                    r1_file,
-                    {
-                        'schema_version': '1.0',
-                        'leased_scopes': cur_scopes,
-                        'expires_at': (now_u + _td(minutes=ttl_m)).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                    },
-                    mode=0o644,
-                )
+                r1_payload: dict[str, Any] = {
+                    'schema_version': '1.0',
+                    'leased_scopes': cur_scopes,
+                    'granted_at': now_u.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                    'expires_at': (now_u + _td(minutes=ttl_m)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                }
+                if cur_seal_digest:
+                    r1_payload['seal_digest'] = cur_seal_digest
+                if pol_info.get("seal_signing") in ("optional", "required") and cur_seal_digest:
+                    try:
+                        r1_payload['ssh_signature'] = sign_payload_openssh(
+                            canonical_lease_signing_bytes(
+                                fw_root,
+                                "RING1",
+                                cur_seal_digest,
+                                r1_payload['granted_at'],
+                                r1_payload['expires_at'],
+                                cur_scopes,
+                            ),
+                            namespace=SUDO_LEASE_SIGN_NAMESPACE,
+                            signing_key_pub_path=pol_info.get("signing_key_path", ""),
+                        )
+                    except KernelPrivilegeError:
+                        if pol_info.get("seal_signing") == "required":
+                            raise
+                _atomic_write_json_mode(r1_file, r1_payload, mode=0o644)
         else:
             with acquire_file_lock(r1_file, shared=False):
+                prev_r1 = _read_ring1_lease_unlocked(r1_file) or {}
                 rem_scopes = sorted(_read_ring1_leased_scopes_unlocked(r1_file) - {scope_rel})
                 if rem_scopes:
-                    _atomic_write_json_mode(
-                        r1_file,
-                        {'schema_version': '1.0', 'leased_scopes': rem_scopes},
-                        mode=0o644,
-                    )
+                    rem_payload: dict[str, Any] = {
+                        'schema_version': '1.0',
+                        'leased_scopes': rem_scopes,
+                        'granted_at': str(prev_r1.get('granted_at', datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))),
+                        'expires_at': str(prev_r1.get('expires_at', '')),
+                    }
+                    if cur_seal_digest:
+                        rem_payload['seal_digest'] = cur_seal_digest
+                    if pol_info.get("seal_signing") in ("optional", "required") and cur_seal_digest:
+                        try:
+                            rem_payload['ssh_signature'] = sign_payload_openssh(
+                                canonical_lease_signing_bytes(
+                                    fw_root,
+                                    "RING1",
+                                    cur_seal_digest,
+                                    rem_payload['granted_at'],
+                                    rem_payload['expires_at'],
+                                    rem_scopes,
+                                ),
+                                namespace=SUDO_LEASE_SIGN_NAMESPACE,
+                                signing_key_pub_path=pol_info.get("signing_key_path", ""),
+                            )
+                        except KernelPrivilegeError:
+                            if pol_info.get("seal_signing") == "required":
+                                raise
+                    _atomic_write_json_mode(r1_file, rem_payload, mode=0o644)
                 elif r1_file.is_file():
                     r1_file.unlink()
                     _cleanup_empty_fw_cache_dir(fw_root)
@@ -2608,52 +3313,233 @@ def set_scope_lock_state(
 
 
 def set_workstation_sudo_policy(
-    policy: str,
+    policy: str | None = None,
     *,
     homunculus_root: str | Path | None = None,
     enforced_roots: list[str] | None = None,
     protect_builtin_ring1: bool | None = None,
+    seal_signing: str | None = None,
+    signature_storage: str | None = None,
+    signing_key: str | Path | None = None,
+    allowed_signers: str | Path | None = None,
+    signer_principal: str | None = None,
     config_dir: str | Path | None = None,
+    _skip_tty_check: bool = False,
 ) -> dict[str, Any]:
     """Configure out-of-tree workstation `~/.config/homunculus/sudo_policy.json` and lock it `0444`."""
-    pol_norm = (policy or "").strip().lower()
-    if pol_norm not in VALID_SUDO_POLICIES:
-        raise KernelPrivilegeError("INVALID_SUDO_POLICY", f"Unsupported sudo policy `{policy}` (expected {VALID_SUDO_POLICIES}).")
-
     fw_root = resolve_homunculus_root(homunculus_root) if homunculus_root else Path(__file__).resolve().parent.parent
     cur_pol = resolve_sudo_policy(fw_root)
-    if cur_pol.get("policy") == "tty_turnkey":
+    if not _skip_tty_check and cur_pol.get("policy") == "tty_turnkey":
         _require_interactive_tty_if_needed(fw_root, cur_pol, "--set-sudo-policy")
 
-    if config_dir is not None:
-        target_dir = Path(config_dir).expanduser().resolve()
-    else:
-        cfg_override = os.environ.get("HOMUNCULUS_SUDO_CONFIG_DIR", "").strip()
-        target_dir = Path(cfg_override).expanduser().resolve() if cfg_override else (Path.home() / ".config" / "homunculus")
+    target_dir = _resolve_policy_config_dir(cur_pol, config_dir=config_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
     pol_file = target_dir / "sudo_policy.json"
+
+    existing: dict[str, Any] = {}
+    if pol_file.is_file():
+        try:
+            loaded = json.loads(pol_file.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                existing = loaded
+        except (OSError, json.JSONDecodeError):
+            existing = {}
+
+    raw_pol = policy if policy is not None else str(existing.get("sudo_policy", cur_pol.get("policy", "scoped_lease")))
+    pol_norm = (raw_pol or "").strip().lower()
+    if pol_norm not in VALID_SUDO_POLICIES:
+        raise KernelPrivilegeError("INVALID_SUDO_POLICY", f"Unsupported sudo policy `{raw_pol}` (expected {VALID_SUDO_POLICIES}).")
+
+    payload: dict[str, Any] = dict(existing)
+    payload["schema_version"] = "1.1"
+    payload["sudo_policy"] = pol_norm
+    payload["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    if enforced_roots is not None:
+        payload["enforced_roots"] = [str(Path(r).expanduser().resolve()) for r in enforced_roots]
+    if protect_builtin_ring1 is not None:
+        payload["protect_builtin_ring1"] = bool(protect_builtin_ring1)
+
+    if seal_signing is not None:
+        ss_norm = seal_signing.strip().lower()
+        if ss_norm not in VALID_SEAL_SIGNING_MODES:
+            raise KernelPrivilegeError(
+                "INVALID_SEAL_SIGNING_MODE",
+                f"Unsupported seal_signing mode `{seal_signing}` (expected {VALID_SEAL_SIGNING_MODES}).",
+            )
+        payload["seal_signing"] = ss_norm
+    if signature_storage is not None:
+        st_norm = signature_storage.strip().lower()
+        if st_norm not in VALID_SIGNATURE_STORAGE_MODES:
+            raise KernelPrivilegeError(
+                "INVALID_SIGNATURE_STORAGE",
+                f"Unsupported signature_storage `{signature_storage}` (expected {VALID_SIGNATURE_STORAGE_MODES}).",
+            )
+        payload["signature_storage"] = st_norm
+    if signer_principal is not None:
+        pr_clean = signer_principal.strip()
+        if not pr_clean or " " in pr_clean:
+            raise KernelPrivilegeError("INVALID_SIGNER_PRINCIPAL", f"Invalid principal `{signer_principal}`.")
+        payload["signer_principal"] = pr_clean
+    if signing_key is not None and str(signing_key).strip():
+        pub_p, _kt, _kb = _validate_and_parse_ssh_pubkey_file(signing_key)
+        payload["signing_key_path"] = str(pub_p)
+    if allowed_signers is not None and str(allowed_signers).strip():
+        payload["allowed_signers_path"] = str(Path(allowed_signers).expanduser().resolve())
+
+    eff_ss = str(payload.get("seal_signing", "off")).strip().lower()
+    if eff_ss == "required" and not str(payload.get("signing_key_path", "")).strip():
+        raise KernelPrivilegeError(
+            "SSH_PUBKEY_REQUIRED",
+            "Setting `seal_signing=required` requires `--signing-key <path.pub>` or `--enroll-seal-signer`.",
+        )
+
     if pol_file.exists():
         try:
             pol_file.chmod(0o644)
         except OSError:
             pass
-
-    payload: dict[str, Any] = {
-        "schema_version": "1.0",
-        "sudo_policy": pol_norm,
-        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    }
-    if enforced_roots is not None:
-        payload["enforced_roots"] = [str(Path(r).expanduser().resolve()) for r in enforced_roots]
-    if protect_builtin_ring1 is not None:
-        payload["protect_builtin_ring1"] = bool(protect_builtin_ring1)
     pol_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     pol_file.chmod(0o444)
     return {
         "status": "POLICY_LOCKED",
         "sudo_policy": pol_norm,
+        "seal_signing": str(payload.get("seal_signing", "off")),
+        "signature_storage": str(payload.get("signature_storage", "local_config")),
+        "signing_key_path": str(payload.get("signing_key_path", "")),
+        "allowed_signers_path": str(payload.get("allowed_signers_path", target_dir / ALLOWED_SIGNERS_FILENAME)),
         "policy_file": str(pol_file),
         "enforced_roots": payload.get("enforced_roots", []),
+    }
+
+
+def enroll_seal_signer(
+    *,
+    signing_key: str | Path,
+    seal_signing: str = "required",
+    signature_storage: str = "local_config",
+    signer_principal: str = DEFAULT_SIGNER_PRINCIPAL,
+    allowed_signers: str | Path | None = None,
+    homunculus_root: str | Path | None = None,
+    memory_root: str | Path | None = None,
+    config_dir: str | Path | None = None,
+    sign_existing_seals: bool = True,
+) -> dict[str, Any]:
+    """
+    Enroll an OpenSSH `.pub` key into `allowed_signers` (`0444`), verify live signing/verify round-trip,
+    optionally sign existing clean seals in `local_config` mode, and lock `sudo_policy.json` (`0444`).
+    """
+    ss_norm = (seal_signing or "required").strip().lower()
+    if ss_norm not in VALID_SEAL_SIGNING_MODES or ss_norm == "off":
+        raise KernelPrivilegeError(
+            "INVALID_SEAL_SIGNING_MODE",
+            "`--enroll-seal-signer` requires `--seal-signing` in ('optional', 'required').",
+        )
+    st_norm = (signature_storage or "local_config").strip().lower()
+    if st_norm not in VALID_SIGNATURE_STORAGE_MODES:
+        raise KernelPrivilegeError(
+            "INVALID_SIGNATURE_STORAGE",
+            f"Unsupported `--signature-storage` `{signature_storage}` (expected {VALID_SIGNATURE_STORAGE_MODES}).",
+        )
+    pr_clean = (signer_principal or DEFAULT_SIGNER_PRINCIPAL).strip()
+    if not pr_clean or " " in pr_clean:
+        raise KernelPrivilegeError("INVALID_SIGNER_PRINCIPAL", f"Invalid `--signer-principal` `{signer_principal}`.")
+
+    fw_root = resolve_homunculus_root(homunculus_root) if homunculus_root else Path(__file__).resolve().parent.parent
+    cur_pol = resolve_sudo_policy(fw_root, target_root=memory_root)
+    if cur_pol.get("policy") == "tty_turnkey":
+        _require_interactive_tty_if_needed(fw_root, cur_pol, "--enroll-seal-signer", target_root=memory_root)
+
+    pub_path, key_type, key_b64 = _validate_and_parse_ssh_pubkey_file(signing_key)
+    target_dir = _resolve_policy_config_dir(cur_pol, config_dir=config_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    as_path = Path(allowed_signers).expanduser().resolve() if allowed_signers else (target_dir / ALLOWED_SIGNERS_FILENAME)
+    sigs_path = target_dir / SEAL_SIGNATURES_FILENAME
+
+    namespaces = f"{KERNEL_SEAL_SIGN_NAMESPACE},{GOVERNANCE_SEAL_SIGN_NAMESPACE},{SUDO_LEASE_SIGN_NAMESPACE}"
+    as_line = f'{pr_clean} namespaces="{namespaces}" {key_type} {key_b64}\n'
+    if as_path.exists():
+        try:
+            as_path.chmod(0o644)
+        except OSError:
+            pass
+    as_path.parent.mkdir(parents=True, exist_ok=True)
+    as_path.write_text(as_line, encoding="utf-8")
+    as_path.chmod(0o444)
+
+    # Pre-lock live signing + verification round-trip probe before mutating sudo_policy.json
+    probe_payload = b"homunculus-enroll-selftest-v1"
+    probe_sig = sign_payload_openssh(
+        probe_payload,
+        namespace=KERNEL_SEAL_SIGN_NAMESPACE,
+        signing_key_pub_path=pub_path,
+    )
+    ok_probe, probe_detail = verify_payload_openssh(
+        probe_payload,
+        signature_armored=probe_sig,
+        namespace=KERNEL_SEAL_SIGN_NAMESPACE,
+        allowed_signers_path=as_path,
+        principal=pr_clean,
+    )
+    if not ok_probe:
+        raise KernelPrivilegeError(
+            "SSH_SIGNER_SELF_TEST_FAILED",
+            f"Live OpenSSH verify self-test failed against `{as_path}`: {probe_detail}",
+        )
+
+    signed_existing: list[str] = []
+    if sign_existing_seals and st_norm == "local_config":
+        eff_pol = {
+            "seal_signing": ss_norm,
+            "signature_storage": "local_config",
+            "signer_principal": pr_clean,
+            "signing_key_path": str(pub_path),
+            "allowed_signers_path": str(as_path),
+            "seal_signatures_path": str(sigs_path),
+        }
+        k_seal = fw_root / KERNEL_SEAL_REL
+        if k_seal.is_file():
+            k_obj = json.loads(k_seal.read_text(encoding="utf-8"))
+            sign_seal_document(
+                k_seal,
+                canonical_kernel_seal_signing_bytes(k_obj),
+                namespace=KERNEL_SEAL_SIGN_NAMESPACE,
+                policy_info=eff_pol,
+            )
+            signed_existing.append(str(k_seal))
+        if memory_root is not None:
+            g_seal = Path(memory_root).expanduser().resolve() / "Directory" / "governance_seal.json"
+            if g_seal.is_file():
+                g_obj = json.loads(g_seal.read_text(encoding="utf-8"))
+                sign_seal_document(
+                    g_seal,
+                    canonical_governance_seal_signing_bytes(g_obj),
+                    namespace=GOVERNANCE_SEAL_SIGN_NAMESPACE,
+                    policy_info=eff_pol,
+                )
+                signed_existing.append(str(g_seal))
+
+    pol_res = set_workstation_sudo_policy(
+        None,
+        homunculus_root=fw_root,
+        seal_signing=ss_norm,
+        signature_storage=st_norm,
+        signing_key=pub_path,
+        allowed_signers=as_path,
+        signer_principal=pr_clean,
+        config_dir=target_dir,
+        _skip_tty_check=True,
+    )
+    return {
+        "status": "SIGNER_ENROLLED",
+        "seal_signing": ss_norm,
+        "signature_storage": st_norm,
+        "signer_principal": pr_clean,
+        "signing_key_path": str(pub_path),
+        "allowed_signers_path": str(as_path),
+        "seal_signatures_path": str(sigs_path),
+        "policy_file": pol_res["policy_file"],
+        "signed_existing_seals": signed_existing,
     }
 
 
@@ -2797,6 +3683,38 @@ def main(argv: list[str] | None = None) -> int:
         help="Require TTY or single-use remote turnkey to unlock built-in Ring-1 skills (`teach-me`, `doc-and-card-studio`, `visual-studio`).",
     )
     parser.add_argument(
+        "--enroll-seal-signer",
+        action="store_true",
+        help="Enroll an OpenSSH `.pub` key (`--signing-key`) into `0444` `allowed_signers` for `ssh-keygen -Y` seal signatures.",
+    )
+    parser.add_argument(
+        "--seal-signing",
+        choices=VALID_SEAL_SIGNING_MODES,
+        default=None,
+        help="Set OpenSSH seal signature enforcement mode (`off`, `optional`, or `required`).",
+    )
+    parser.add_argument(
+        "--signature-storage",
+        choices=VALID_SIGNATURE_STORAGE_MODES,
+        default=None,
+        help="Where SSH seal signatures live (`local_config` out-of-tree or `inline` inside seal manifests).",
+    )
+    parser.add_argument(
+        "--signing-key",
+        default=None,
+        help="Path to OpenSSH `.pub` public key used for `ssh-keygen -Y sign` via `ssh-agent` (`0` private-key reads).",
+    )
+    parser.add_argument(
+        "--allowed-signers",
+        default=None,
+        help="Optional custom path to OpenSSH `allowed_signers` trust file.",
+    )
+    parser.add_argument(
+        "--signer-principal",
+        default=None,
+        help=f"Signer principal identity in `allowed_signers` (default: `{DEFAULT_SIGNER_PRINCIPAL}`).",
+    )
+    parser.add_argument(
         "--enroll-remote-turnkeys",
         type=int,
         nargs="?",
@@ -2858,6 +3776,8 @@ def main(argv: list[str] | None = None) -> int:
         or args.unlock_scope
         or args.lock_scope
         or args.set_sudo_policy
+        or args.enroll_seal_signer
+        or (args.seal_signing is not None and not args.set_sudo_policy)
         or args.enroll_remote_turnkeys is not None
     ):
         try:
@@ -2870,6 +3790,7 @@ def main(argv: list[str] | None = None) -> int:
                 elif not args.quiet:
                     print(
                         f"[{v_res['status']}] Kernel Seal Check | Sealed: {v_res.get('sealed')} | "
+                        f"Seal Signing: {v_res.get('seal_signing', 'off')} | "
                         f"Leased: {len(v_res.get('leased_files', []))} | Root: {v_res['homunculus_root']}"
                     )
                 return 0
@@ -2888,14 +3809,40 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"  TK-{c_idx:02d}: {c_val}")
                 return 0
 
-            if args.set_sudo_policy:
+            if args.enroll_seal_signer:
+                if not args.signing_key:
+                    raise KernelPrivilegeError("SSH_PUBKEY_REQUIRED", "`--enroll-seal-signer` requires `--signing-key <path.pub>`.")
+                enr_res = enroll_seal_signer(
+                    signing_key=args.signing_key,
+                    seal_signing=args.seal_signing or "required",
+                    signature_storage=args.signature_storage or "local_config",
+                    signer_principal=args.signer_principal or DEFAULT_SIGNER_PRINCIPAL,
+                    allowed_signers=args.allowed_signers,
+                    homunculus_root=fw_root,
+                    memory_root=args.memory_root,
+                )
+                if args.json:
+                    print(json.dumps(enr_res, indent=2))
+                else:
+                    print(
+                        f"[SIGNER_ENROLLED] {enr_res['seal_signing']} ({enr_res['signature_storage']}) | "
+                        f"Principal: {enr_res['signer_principal']} | Signed Existing: {len(enr_res['signed_existing_seals'])} -> {enr_res['policy_file']}"
+                    )
+                return 0
+
+            if args.set_sudo_policy or args.seal_signing is not None:
                 p_res = set_workstation_sudo_policy(
                     args.set_sudo_policy,
                     homunculus_root=fw_root,
                     enforced_roots=args.enforced_roots,
                     protect_builtin_ring1=True if args.protect_builtin_ring1 else None,
+                    seal_signing=args.seal_signing,
+                    signature_storage=args.signature_storage,
+                    signing_key=args.signing_key,
+                    allowed_signers=args.allowed_signers,
+                    signer_principal=args.signer_principal,
                 )
-                print(json.dumps(p_res, indent=2) if args.json else f"[POLICY_LOCKED] {p_res['sudo_policy']} -> {p_res['policy_file']}")
+                print(json.dumps(p_res, indent=2) if args.json else f"[POLICY_LOCKED] {p_res['sudo_policy']} (seal_signing={p_res['seal_signing']}) -> {p_res['policy_file']}")
                 return 0
 
             if args.sudo_unlock:
