@@ -66,42 +66,43 @@ Never use a monolithic parser for unrelated domains. Invoke the specific telemet
    - Treat all quarantined content as `[QUARANTINED — DO NOT CITE AS FACT]`. Only promote an item out of Quarantine after verifying it via `verify_claims.py` (`claim-verification`) against primary source telemetry.
 2. **Lessons Learned, Procedural Playbooks, `TIER0`–`TIER5` Gravity & Sectional Rebuild Blueprints (`<Project>_Lessons_Learned.md` & `<Project>_Playbooks.md`)**:
    - Maintain two structured sections in `<Project>_Lessons_Learned.md` plus portable procedural workflows (`PB-xx`) in `<Project>_Playbooks.md` (`authoritative: false`):
-     1. **`Subsystem Rebuild & Invariant Matrix` (`<!-- SUBSYSTEM-INVARIANTS:START/END -->`)**: Lists `Must-Keep Invariants (Chesterton's Fence)` alongside `Retired Bloat / Anti-Patterns (Never Re-Add)` per module or assembly so sectional rebuilds and Pre-Mutation Advisories never re-introduce retired bugs or strip load-bearing guards. Before modifying any script or module, run `--preflight <script.py>` (which combines `scripts/script_contracts.json`, `SUBSYSTEM-INVARIANTS`, and Top-3 1-line radar capsules and records `.cache/preflight_state.json`), `--recall "<query>"` (`<= 600` tokens; `100%` non-numeric semantic & identifier recall across local and same-`entity:` sibling projects, with `0%` cross-entity bleed), or `--invariants [<subsystem_query>]` (and never read `> 30` lines of `0444` `Archive/*_Lessons_Archive.md` directly—use `--lesson-id LL-xxx` or `--playbook-id PB-xxx`):
+     1. **`Subsystem Rebuild & Invariant Matrix` (`<!-- SUBSYSTEM-INVARIANTS:START/END -->`)**: Lists `Must-Keep Invariants (Chesterton's Fence)` alongside `Retired Bloat / Anti-Patterns (Never Re-Add)` per module or assembly so sectional rebuilds and Pre-Mutation Advisories never re-introduce retired bugs or strip load-bearing guards. Before modifying any script or module, run `--preflight <script.py>` (which derives module `--scope`, combines `scripts/script_contracts.json`, `SUBSYSTEM-INVARIANTS`, and Top-K radar capsules under a `<= 12,000`-char cold-load ceiling, and records `.cache/preflight_state.json`), `--recall "<query>" [--scope <kind:name>]` (`<= 7,200`-char packet ceiling; `100%` non-numeric semantic & identifier recall across local and same-`entity:` sibling projects, with `0%` cross-entity bleed and `[SCOPE_SUPPRESSED: N]` isolation), or `--invariants [<subsystem_query>]` (and never read `> 30` lines of `0444` `Archive/*_Lessons_Archive.md` directly—use `--lesson-id LL-xxx` or `--playbook-id PB-xxx`):
         ```bash
         python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
-          --memory-root <memory_root> --project <Project> --preflight <script.py>
+          --memory-root <memory_root> --project <Project> --preflight <script.py> [--scope <kind:name>]
         python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
-          --memory-root <memory_root> --project <Project> --recall "<query>" [--top-k 3]
+          --memory-root <memory_root> --project <Project> --recall "<query>" [--scope <kind:name>] [--top-k 3]
         python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
           --memory-root <memory_root> --project <Project> --lesson-id LL-xxx [--playbook-id PB-xxx]
         ```
-     2. **Chronological Post-Mortem, ADR & Procedural Playbook Ledger (`LL-xx` / `ADR-xx` / `PB-xx`)**: Record every root-cause post-mortem (`LL-xx`) and Architectural Decision Record (`ADR-xx`) immediately after sandbox or bug diagnosis via `--add-lesson [--tier TIER0..TIER5]` (which checks `Cosine >= 0.72` pre-write deduplication before adding, scrubs filler, appends additive `SUBSYSTEM-INVARIANTS` rows, and keeps `<= 3` `TIER0` + `<= 7` `TIER2` active sections in `<Project>_Lessons_Learned.md` while graduating `TIER3`–`TIER5` narratives to `Archive/<Project>_Lessons_Archive.md`), and record repeatable multi-step workflows (`Trigger -> Ordered Execution Procedure -> Verification Gate`) in `<Project>_Playbooks.md` via `--add-playbook` / `--update-playbook`:
+     2. **Chronological Post-Mortem, ADR & Procedural Playbook Ledger (`LL-xx` / `ADR-xx` / `PB-xx`)**: Record every root-cause post-mortem (`LL-xx`) and Architectural Decision Record (`ADR-xx`) immediately after sandbox or bug diagnosis via `--add-lesson [--tier TIER0..TIER5] [--scope <kind:name>]` (which checks `Cosine >= 0.72` pre-write deduplication before adding, scrubs filler, normalizes and upserts `SUBSYSTEM-INVARIANTS` rows 1-to-1 per subsystem, and keeps `<= 3` `TIER0` + `<= 7` unscoped `TIER2` active sections in `<Project>_Lessons_Learned.md` while graduating `TIER3`–`TIER5` narratives to `Archive/<Project>_Lessons_Archive.md`), and record repeatable multi-step workflows (`Trigger -> Ordered Execution Procedure -> Verification Gate`) in `<Project>_Playbooks.md` via `--add-playbook` / `--update-playbook`:
         ```bash
         python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
           --memory-root <memory_root> --project <Project> --add-lesson \
           --symptom "<Observed failure (<=120w)>" --root-cause "<Verified root cause (<=120w)>" \
           --guardrail "<Permanent invariant enforced (<=140w)>" --files "<repo_rel_file1>[,<file2>]" \
-          [--receipt "<VRF-... / SBX-...>"] [--tier TIER2] [--force-new] [--subsystem "<Module>" --must-keep "<Invariant>" --retired-bloat "<Anti-pattern>"]
+          [--receipt "<VRF-... / SBX-...>"] [--tier TIER2] [--scope "<kind:name>"] [--force-new] \
+          [--subsystem "<Module>" --must-keep "<Invariant>" --retired-bloat "<Anti-pattern>"]
         # Reinforce an existing TIER0-TIER4 lesson when catching a recurring anti-pattern variant:
         python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
           --memory-root <memory_root> --project <Project> --reinforce-lesson <LL-xxx> \
-          --files "<repo_rel_file>" --retired-bloat "<Newly blocked variant>" [--must-keep "<Updated invariant>"]
+          --files "<repo_rel_file>" --retired-bloat "<Newly blocked variant>" [--must-keep "<Updated invariant>"] [--scope "<kind:name>"]
         # Record or update a portable procedural playbook (PB-xx) in <Project>_Playbooks.md:
         python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
           --memory-root <memory_root> --project <Project> --add-playbook [--playbook-id PB-xxx] [--title "<Workflow>"] \
           --trigger "<When to invoke (<=100w)>" --steps "<1. Step A -> 2. Step B (<=180w)>" \
-          --verification-gate "<Exit/pass criteria (<=120w)>" --files "<repo_rel_file1>[,<file2>]" [--tier TIER2] [--force-new]
+          --verification-gate "<Exit/pass criteria (<=120w)>" --files "<repo_rel_file1>[,<file2>]" [--tier TIER2] [--scope "<kind:name>"] [--force-new]
         python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
           --memory-root <memory_root> --project <Project> --update-playbook <PB-xxx> \
-          [--steps "<Updated steps>"] [--verification-gate "<Updated gate>"] [--files "<files>"]
+          [--steps "<Updated steps>"] [--verification-gate "<Updated gate>"] [--files "<files>"] [--scope "<kind:name>"]
         python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
           --memory-root <memory_root> --project <Project> --compact-memory
         python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
           --memory-root <memory_root> --project <Project> --repair-memory
         ```
      3. **Memory Preservation, Situational Adaptation & Protected Governance Seal (`Rules 1–8`)**:
-        - **Situational Adaptation & Obsolete-System Triage**: Express `TIER0`–`TIER4` guardrails as transferable principles bound to `1–4` live files (`Active Operational Binding`); treat symptom narratives as inert anti-examples. Never leave retired-system scaffolding in active tiers—repurpose in place or retire to `TIER5` (`--set-tier <ID> TIER5 --user-confirmed --reason "<Why + Active Replacement>"`), which stamps inline `Retirement Provenance` and prunes the active Quick-Lookup row.
-        - **Protected Rule & Archive Surfaces (`0444` Lock + `v1.1` Seal)**: `memory/AGENTS.md` (`<= 180 words` / `<= 2200 B`), `Profile/Decision_Profile.md` (`<= 60 lines`), `Standards_and_Specs/*.md` (including `Governance_and_Constraint_Architecture.md`), and `Projects/*/Archive/*_Lessons_Archive.md` (with monotonic `retired_tier5_hashes`) are locked `0444` via `--lock-memory-rules` and SHA-256 hash-sealed in `Directory/governance_seal.json` alongside every project's `SUBSYSTEM-INVARIANTS` block (`<= 420` lines / `<= 10` active sections in `_Lessons_Learned.md`) and hash-chained `Directory/governance_audit_log.jsonl`. Modifying any protected rule/standard, removing a `TIER1` invariant, demoting `TIER0`, or retiring to `TIER5` requires halting for a **3-Part Governance Advisory** (Chesterton's Fence + Blast Radius + Diff) and explicit user confirmation (`--unlock-memory-rules` $\rightarrow$ edit $\rightarrow$ `--seal-governance --user-confirmed --reason "..."` $\rightarrow$ `--lock-memory-rules`).
+        - **Situational Adaptation & Obsolete-System Triage**: Express `TIER0`–`TIER4` guardrails as transferable principles bound to `1–4` live files (`Active Operational Binding`); treat symptom narratives as inert anti-examples. Never leave retired-system scaffolding in active tiers—repurpose in place or retire to `TIER5` (`--set-tier <ID> TIER5 --user-confirmed --reason "<Why + Active Replacement>" [--remote-turnkey "<PASS>"]`), which stamps inline `Retirement Provenance` and prunes the active Quick-Lookup row.
+        - **Protected Rule & Archive Surfaces (`0444` Lock + `v1.1` Seal + `tty_turnkey` Gate)**: `memory/AGENTS.md` (`<= 180 words` / `<= 2,200 B`), `Profile/Decision_Profile.md` (`<= 60 lines`), `Standards_and_Specs/*.md` (including `Governance_and_Constraint_Architecture.md`), and `Projects/*/Archive/*_Lessons_Archive.md` (with monotonic `retired_tier5_hashes`) are locked `0444` via `--lock-memory-rules` and SHA-256 hash-sealed in `Directory/governance_seal.json` alongside every project's `SUBSYSTEM-INVARIANTS` block (`<= 320` active section lines / `<= 12` sections in `_Lessons_Learned.md`) and hash-chained `Directory/governance_audit_log.jsonl`. Modifying any protected rule/standard, removing a `TIER1` invariant, demoting `TIER0`, or retiring to `TIER5` requires halting for a **3-Part Governance Advisory** (Chesterton's Fence + Blast Radius + Diff), explicit user confirmation, and interactive `/dev/tty` or `--remote-turnkey` authorization (`--unlock-memory-rules` $\rightarrow$ edit $\rightarrow$ `--seal-governance --user-confirmed --reason "..."` $\rightarrow$ `--lock-memory-rules`).
 3. **Single-Writer Task Umbrellas (`Tasks/<Entity>_Tasks.md`)**:
    - Record all `- [ ]` / `- [x]` checkboxes exclusively inside `Tasks/<Entity>_Tasks.md`, query open tasks via `--tasks [--umbrella <Entity>]`, and refresh rollup counts via `--sync-tasks`.
 
@@ -160,7 +161,7 @@ Before completing any memory initialization, project onboarding, or pre-commit w
    - `CHECKBOX_IN_PROJECT_HUB` (zero `- [ ]` checkboxes leaked into `Projects/<Project>/<Project>.md`).
    - `BROKEN_MEMORY_LINK` (all relative POSIX markdown links resolve on disk).
    - `MISSING_ENTITY_FRONTMATTER` (every project hub declares `entity:`, `compartment:`, and `project_type:`).
-   - `MEMORY_RULE_GOVERNANCE_BREACH` / `UNLOCKED_GOVERNANCE_SURFACE` / `MEMORY_RULE_BLOAT_CEILING` / `OBSOLETE_MEMORY_ANCHOR` (verifies `Directory/governance_seal.json`, `Directory/governance_audit_log.jsonl` hash chain, `0444` lock state, rule word/line ceilings, and zero retired-system scaffolding in active `TIER0`–`TIER4` tiers).
+   - `MEMORY_RULE_GOVERNANCE_BREACH` / `UNLOCKED_GOVERNANCE_SURFACE` / `MEMORY_RULE_BLOAT_CEILING` / `OBSOLETE_MEMORY_ANCHOR` / `SCORING_DOC_CONFIG_DRIFT` / `STALE_CLI_FLAG_IN_ACTIVE_MEMORY` / `DUTY_CHAR_BUDGET_EXCEEDED` / `EXTERNAL_EXTENSION_MARKED_AUTHORITATIVE` (verifies `Directory/governance_seal.json`, `Directory/governance_audit_log.jsonl` hash chain, `0444` lock state, rule/duty-char ceilings, config-vs-doc scoring parity, live CLI flag parity, and `D-2A` external extension firewalls).
 3. Defer full multi-project visual/index rebuilds (`--sync-visuals` and `--export-canvas`) to `pre-commit-gate` (`X -> Y -> Z`) rather than running them after intermediate mid-session edits.
 
 ---

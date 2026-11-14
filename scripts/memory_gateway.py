@@ -26,26 +26,27 @@ Provides the official `MEMORY_SDK_V1` syscall boundary between User-Space skills
   Callers       : Ring 1 consumer skills, Ring 2 side-loaded add-ons, `inspect_hardware_ecosystem.py`, `test_v030_memory_platform.py`
   Callees       : `homunculus_paths.py`, `sync_memory.py` (lazy Ring-0 loader), `verify_claims.py` (subprocess promotion gate)
   Contract      : `scripts/script_contracts.json` [`memory_gateway.py`]
-  CLI Flags     : --intent, --domain, --files, --lenses, --depth, --record-telemetry, --items, --no-telemetry, --addon, --no-create, --doc, --target, --sources, --name, --require-depth, --symptom, --root-cause, --guardrail, --trigger, --steps, --verification-gate, --lesson-id, --anchor, --receipt, --subsystem, --must-keep, --retired-bloat, --tier, --force-new, --playbook-id, --title, --task, --slot, --body, --body-file, --authoritative, --vrf-receipt, --telemetry-sha256, --manifest-file, --allow-uninitialized, --workspace, --homunculus-root, --memory-root, --project, --entity, --json
+  CLI Flags     : --intent, --domain, --files, --lenses, --depth, --scope, --record-telemetry, --items, --no-telemetry, --addon, --no-create, --doc, --target, --sources, --name, --require-depth, --symptom, --root-cause, --guardrail, --trigger, --steps, --verification-gate, --lesson-id, --anchor, --receipt, --subsystem, --must-keep, --retired-bloat, --tier, --force-new, --playbook-id, --title, --task, --slot, --body, --body-file, --authoritative, --vrf-receipt, --telemetry-sha256, --manifest-file, --allow-uninitialized, --workspace, --homunculus-root, --memory-root, --project, --entity, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - class MemoryGatewayError (#L91-L97)            | def _validate_safe_identifier (#L100-L117)
-    - def _enforce_gateway_kernel_seal (#L120-L139)  | def _load_sync_memory (#L142-L190)
-    - def resolve_memory_root (#L193-L245)           | def _infer_active_domains (#L248-L290)
-    - def _compartment_allows_source (#L293-L304)    | def _score_fabric_entry (#L307-L334)
-    - def _parse_alias_list (#L337-L345)             | def _resolve_Fabric_project (#L348-L481)
-    - def get_context_pack (#L484-L812)              | def hydrate_items (#L815-L1062)
-    - def _format_context_pack_human (#L1065-L1102)  | def _locate_verify_claims_script (#L1115-L1136)
-    - def resolve_staging_dir (#L1139-L1197)         | def _strip_unpromoted_banners (#L1200-L1208)
-    - def promote_document (#L1211-L1499)            | def record_lesson (#L1502-L1555)
-    - def reinforce_lesson (#L1558-L1594)            | def record_playbook (#L1597-L1643)
-    - def queue_task (#L1646-L1756)                  | def upsert_extension_slot (#L1759-L1882)
-    - def upsert_hardware_manifest (#L1885-L1953)    | def main (#L1956-L2275)
+    - class MemoryGatewayError (#L92-L98)            | def _validate_safe_identifier (#L101-L118)
+    - def _enforce_gateway_kernel_seal (#L121-L140)  | def _load_sync_memory (#L143-L191)
+    - def resolve_memory_root (#L194-L246)           | def _infer_active_domains (#L249-L291)
+    - def _compartment_allows_source (#L294-L305)    | def _score_fabric_entry (#L308-L335)
+    - def _parse_alias_list (#L338-L346)             | def _resolve_Fabric_project (#L349-L482)
+    - def get_context_pack (#L485-L817)              | def hydrate_items (#L820-L1067)
+    - def _format_context_pack_human (#L1070-L1107)  | def _locate_verify_claims_script (#L1120-L1141)
+    - def resolve_staging_dir (#L1144-L1202)         | def _strip_unpromoted_banners (#L1205-L1213)
+    - def promote_document (#L1216-L1547)            | def record_lesson (#L1550-L1605)
+    - def reinforce_lesson (#L1608-L1644)            | def record_playbook (#L1647-L1695)
+    - def queue_task (#L1698-L1808)                  | def upsert_extension_slot (#L1811-L1934)
+    - def upsert_hardware_manifest (#L1937-L2005)    | def main (#L2008-L2335)
 === END NAVIGATION MAP ===
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -489,6 +490,7 @@ def get_context_pack(
     files: list[str] | None = None,
     lenses: str | list[str] = "auto",
     depth: str = "standard",
+    scope: str = "",
     entity: str = "",
     record_telemetry: bool = False,
     memory_root: str | Path | None = None,
@@ -759,6 +761,7 @@ def get_context_pack(
             query=eff_query,
             target_files=clean_files or None,
             top_k=eff_topk,
+            scope=scope,
         )
         top_matches_out: list[dict[str, Any]] = []
         for tm in recall_res.get("top_matches", []):
@@ -788,6 +791,8 @@ def get_context_pack(
             "tier1_invariants": recall_res.get("matched_invariants", []),
             "matches": top_matches_out,
             "suppressed_tier5_ids": recall_res.get("suppressed_tier5_ids", []),
+            "scope_suppressed_count": recall_res.get("scope_suppressed_count", 0),
+            "scope_suppressed_ids": recall_res.get("scope_suppressed_ids", []),
             "decision_packet": recall_res.get("content", "") if depth_norm != "radar" else "",
         }
 
@@ -1223,6 +1228,7 @@ def promote_document(
     steps: str = "",
     verification_gate: str = "",
     files: list[str] | None = None,
+    scope: str = "",
     entity: str = "",
     memory_root: str | Path | None = None,
     workspace: str | Path | None = None,
@@ -1279,109 +1285,130 @@ def promote_document(
     env_raw = proj_fab.get("envelope", {})
     target_comp = str(env_raw.get("compartment", "public" if not canonical_proj else "private"))
 
-    doc_text = doc_p.read_text(encoding="utf-8", errors="ignore")
-    doc_fm, doc_body = sm.parse_stdlib_frontmatter(doc_text)
+    with homunculus_paths.acquire_file_lock(doc_p, shared=True, direct_target=True):
+        pre_bytes = doc_p.read_bytes()
+        pre_sha256 = hashlib.sha256(pre_bytes).hexdigest()
+        doc_text = pre_bytes.decode("utf-8", errors="ignore")
+        doc_fm, doc_body = sm.parse_stdlib_frontmatter(doc_text)
 
-    doc_ent = str(doc_fm.get("entity", "")).strip()
-    if doc_ent and doc_ent.lower() not in ("", "shared", resolved_ent.lower()):
-        raise MemoryGatewayError(
-            "CROSS_ENTITY_CONTAMINATION",
-            f"Document `{doc_p.name}` declares `entity: {doc_ent}`, which conflicts with target entity `{resolved_ent}`.",
-        )
-    doc_comp = str(doc_fm.get("compartment", "")).strip()
-    if doc_comp and not _compartment_allows_source(target_comp, doc_comp):
-        raise MemoryGatewayError(
-            "COMPARTMENT_ELEVATION_BLOCKED",
-            f"Document `{doc_p.name}` (`compartment: {doc_comp}`) cannot be promoted into `{target_comp}` destination.",
-        )
-    if require_depth.strip():
-        actual_depth = str(doc_fm.get("depth") or doc_fm.get("brief_depth") or "").strip()
-        if actual_depth.lower() != require_depth.strip().lower():
+        doc_ent = str(doc_fm.get("entity", "")).strip()
+        if doc_ent and doc_ent.lower() not in ("", "shared", resolved_ent.lower()):
             raise MemoryGatewayError(
-                "INSUFFICIENT_BRIEF_DEPTH",
-                f"Document `{doc_p.name}` has depth `{actual_depth or 'unset'}` (required: `{require_depth.strip()}`).",
+                "CROSS_ENTITY_CONTAMINATION",
+                f"Document `{doc_p.name}` declares `entity: {doc_ent}`, which conflicts with target entity `{resolved_ent}`.",
+            )
+        doc_comp = str(doc_fm.get("compartment", "")).strip()
+        if doc_comp and not _compartment_allows_source(target_comp, doc_comp):
+            raise MemoryGatewayError(
+                "COMPARTMENT_ELEVATION_BLOCKED",
+                f"Document `{doc_p.name}` (`compartment: {doc_comp}`) cannot be promoted into `{target_comp}` destination.",
+            )
+        if require_depth.strip():
+            actual_depth = str(doc_fm.get("depth") or doc_fm.get("brief_depth") or "").strip()
+            if actual_depth.lower() != require_depth.strip().lower():
+                raise MemoryGatewayError(
+                    "INSUFFICIENT_BRIEF_DEPTH",
+                    f"Document `{doc_p.name}` has depth `{actual_depth or 'unset'}` (required: `{require_depth.strip()}`).",
+                )
+
+        # Resolve authoritative sources (excluding circular self-target, Quarantine/, and Lessons_*)
+        src_paths: list[str] = []
+        if sources:
+            for s_in in sources:
+                sp = Path(str(s_in).replace("\\", "/")).expanduser().resolve()
+                if sp == doc_p:
+                    continue
+                if not sp.exists():
+                    raise MemoryGatewayError("SOURCE_NOT_FOUND", f"Specified `--sources` path not found: {sp}")
+                src_paths.append(str(sp))
+        else:
+            pack_env = get_context_pack(
+                project=canonical_proj or "general",
+                lenses="envelope",
+                depth="radar",
+                entity=resolved_ent,
+                memory_root=mem_root,
+                homunculus_root=fw_path,
+            )["envelope"]
+            for ap in pack_env.get("authoritative_sources", []):
+                if Path(ap).resolve() != doc_p and Path(ap).exists():
+                    src_paths.append(str(Path(ap).resolve()))
+            mounted_r = str(env_raw.get("mounted_repo", "")).strip()
+            if mounted_r and Path(mounted_r).is_dir():
+                for r_cand in ("BOM.md", "README.md", "Assembly_Guide.md"):
+                    rcp = Path(mounted_r) / r_cand
+                    if rcp.is_file() and rcp.resolve() != doc_p:
+                        src_paths.append(str(rcp.resolve()))
+
+        if not src_paths:
+            raise MemoryGatewayError(
+                "MISSING_AUTHORITATIVE_SOURCES",
+                "Promotion requires at least one authoritative `--sources` file (zero primary sources resolved).",
             )
 
-    # Resolve authoritative sources (excluding circular self-target, Quarantine/, and Lessons_*)
-    src_paths: list[str] = []
-    if sources:
-        for s_in in sources:
-            sp = Path(str(s_in).replace("\\", "/")).expanduser().resolve()
-            if sp == doc_p:
-                continue
-            if not sp.exists():
-                raise MemoryGatewayError("SOURCE_NOT_FOUND", f"Specified `--sources` path not found: {sp}")
-            src_paths.append(str(sp))
-    else:
-        pack_env = get_context_pack(
-            project=canonical_proj or "general",
-            lenses="envelope",
-            depth="radar",
-            entity=resolved_ent,
-            memory_root=mem_root,
-            homunculus_root=fw_path,
-        )["envelope"]
-        for ap in pack_env.get("authoritative_sources", []):
-            if Path(ap).resolve() != doc_p and Path(ap).exists():
-                src_paths.append(str(Path(ap).resolve()))
-        mounted_r = str(env_raw.get("mounted_repo", "")).strip()
-        if mounted_r and Path(mounted_r).is_dir():
-            for r_cand in ("BOM.md", "README.md", "Assembly_Guide.md"):
-                rcp = Path(mounted_r) / r_cand
-                if rcp.is_file() and rcp.resolve() != doc_p:
-                    src_paths.append(str(rcp.resolve()))
+        vc_script = _locate_verify_claims_script(fw_path)
+        vc_cmd = [
+            sys.executable,
+            str(vc_script),
+            "--target",
+            str(doc_p),
+            "--sources",
+            *src_paths,
+            "--fail-on-tbd",
+            "--memory-root",
+            str(mem_root),
+            "--entity",
+            resolved_ent,
+            "--json",
+        ]
+        if canonical_proj:
+            vc_cmd.extend(["--project-dir", str(mem_root / "Projects" / canonical_proj)])
 
-    if not src_paths:
-        raise MemoryGatewayError(
-            "MISSING_AUTHORITATIVE_SOURCES",
-            "Promotion requires at least one authoritative `--sources` file (zero primary sources resolved).",
-        )
+        proc = subprocess.run(vc_cmd, capture_output=True, text=True, check=False)
+        try:
+            vc_report = json.loads(proc.stdout) if proc.stdout.strip() else {}
+        except Exception:
+            vc_report = {}
 
-    vc_script = _locate_verify_claims_script(fw_path)
-    vc_cmd = [
-        sys.executable,
-        str(vc_script),
-        "--target",
-        str(doc_p),
-        "--sources",
-        *src_paths,
-        "--fail-on-tbd",
-        "--memory-root",
-        str(mem_root),
-        "--entity",
-        resolved_ent,
-        "--json",
-    ]
-    if canonical_proj:
-        vc_cmd.extend(["--project-dir", str(mem_root / "Projects" / canonical_proj)])
+        post_sha256 = hashlib.sha256(doc_p.read_bytes()).hexdigest()
+        vrf_target_sha = str(vc_report.get("target_sha256", "")).strip()
+        if post_sha256 != pre_sha256 or (vrf_target_sha and vrf_target_sha != pre_sha256):
+            raise MemoryGatewayError(
+                "TOCTOU_MUTATION_BLOCKED",
+                f"Document `{doc_p.name}` changed on disk during promotion verification (`{pre_sha256[:12]}`).",
+            )
 
-    proc = subprocess.run(vc_cmd, capture_output=True, text=True, check=False)
-    try:
-        vc_report = json.loads(proc.stdout) if proc.stdout.strip() else {}
-    except Exception:
-        vc_report = {}
+        tbd_cnt = int(vc_report.get("tbd_count", 0) or 0)
+        unbacked_cnt = int(vc_report.get("unbacked_count", 0) or 0)
+        vrf_token = str(vc_report.get("vrf_token", "")).strip()
 
-    tbd_cnt = int(vc_report.get("tbd_count", 0) or 0)
-    unbacked_cnt = int(vc_report.get("unbacked_count", 0) or 0)
-    vrf_token = str(vc_report.get("vrf_token", "")).strip()
+        if tbd_cnt > 0 or proc.returncode == 2:
+            raise MemoryGatewayError(
+                "UNRESOLVED_TBD_BLOCKED",
+                f"`verify_claims.py` blocked promotion of `{doc_p.name}`: `{tbd_cnt}` unresolved `[TBD]` marker(s) remain.",
+            )
+        if proc.returncode != 0 or unbacked_cnt > 0 or not _VRF_TOKEN_RE.match(vrf_token):
+            detail_msg = (proc.stderr.strip() or f"unbacked_count={unbacked_cnt}, rc={proc.returncode}, vrf={vrf_token or 'none'}")
+            raise MemoryGatewayError(
+                "UNVERIFIED_CLAIM_BLOCKED",
+                f"`verify_claims.py` rejected promotion of `{doc_p.name}` ({detail_msg[:260]}).",
+            )
+        if vrf_target_sha != pre_sha256:
+            raise MemoryGatewayError(
+                "TOCTOU_MUTATION_BLOCKED",
+                f"`verify_claims.py` report omitted or mismatched `target_sha256` for `{doc_p.name}` (`{pre_sha256[:12]}`).",
+            )
 
-    if tbd_cnt > 0 or proc.returncode == 2:
-        raise MemoryGatewayError(
-            "UNRESOLVED_TBD_BLOCKED",
-            f"`verify_claims.py` blocked promotion of `{doc_p.name}`: `{tbd_cnt}` unresolved `[TBD]` marker(s) remain.",
-        )
-    if proc.returncode != 0 or unbacked_cnt > 0 or not _VRF_TOKEN_RE.match(vrf_token):
-        detail_msg = (proc.stderr.strip() or f"unbacked_count={unbacked_cnt}, rc={proc.returncode}, vrf={vrf_token or 'none'}")
-        raise MemoryGatewayError(
-            "UNVERIFIED_CLAIM_BLOCKED",
-            f"`verify_claims.py` rejected promotion of `{doc_p.name}` ({detail_msg[:260]}).",
-        )
-
+    eff_scope = (scope or str(doc_fm.get("scope", ""))).strip()
     if surf == "lessons-learned":
-        eff_sym = symptom.strip() or str(doc_fm.get("title") or doc_p.stem)
-        eff_rc = root_cause.strip() or f"Verified study/extension root-cause analysis promoted from `{doc_p.name}`."
-        body_no_banner = _strip_unpromoted_banners(doc_body)
-        eff_gr = guardrail.strip() or sm._truncate_markdown_safe(" ".join(body_no_banner.split()), 320)
+        eff_sym = symptom.strip()
+        eff_rc = root_cause.strip()
+        eff_gr = guardrail.strip()
+        if not eff_sym or not eff_rc or not eff_gr:
+            raise MemoryGatewayError(
+                "EXPLICIT_LESSON_FIELDS_REQUIRED",
+                "`promote-doc --target lessons-learned` requires explicit `--symptom`, `--root-cause`, and `--guardrail` flags.",
+            )
         l_res = record_lesson(
             canonical_proj,
             symptom=eff_sym,
@@ -1389,17 +1416,22 @@ def promote_document(
             guardrail=eff_gr,
             files=files,
             receipt=vrf_token,
+            scope=eff_scope,
             entity=resolved_ent,
             memory_root=mem_root,
             homunculus_root=fw_path,
         )
-        return l_res | {"promoted_from": str(doc_p), "vrf_receipt": vrf_token, "target_surface": surf}
+        return l_res | {"promoted_from": str(doc_p), "vrf_receipt": vrf_token, "target_surface": surf, "target_sha256": pre_sha256}
 
     if surf == "playbook":
-        eff_trig = trigger.strip() or str(doc_fm.get("title") or doc_p.stem)
-        body_no_banner = _strip_unpromoted_banners(doc_body)
-        eff_steps = steps.strip() or sm._truncate_markdown_safe(" ".join(body_no_banner.split()), 400)
-        eff_gate = verification_gate.strip() or f"Verified via `verify_claims.py` (`{vrf_token}`)."
+        eff_trig = trigger.strip()
+        eff_steps = steps.strip()
+        eff_gate = verification_gate.strip()
+        if not eff_trig or not eff_steps or not eff_gate:
+            raise MemoryGatewayError(
+                "EXPLICIT_PLAYBOOK_FIELDS_REQUIRED",
+                "`promote-doc --target playbook` requires explicit `--trigger`, `--steps`, and `--verification-gate` flags.",
+            )
         pb_res = record_playbook(
             canonical_proj,
             title=str(doc_fm.get("title") or doc_p.stem),
@@ -1408,11 +1440,12 @@ def promote_document(
             verification_gate=eff_gate,
             files=files,
             receipt=vrf_token,
+            scope=eff_scope,
             entity=resolved_ent,
             memory_root=mem_root,
             homunculus_root=fw_path,
         )
-        return pb_res | {"promoted_from": str(doc_p), "vrf_receipt": vrf_token, "target_surface": surf}
+        return pb_res | {"promoted_from": str(doc_p), "vrf_receipt": vrf_token, "target_surface": surf, "target_sha256": pre_sha256}
 
     raw_dest_stem = (name.strip() or doc_p.stem)
     if raw_dest_stem.lower().endswith(".md"):
@@ -1425,6 +1458,16 @@ def promote_document(
             "CHECKBOX_IN_PROJECT_EXTENSION",
             "Promoted extension/standard notes cannot contain `- [ ]` / `- [x]` checkboxes (use `queue-task` for tasks).",
         )
+
+    raw_ext_refs = str(doc_fm.get("external_references", "")).strip()
+    has_ext_refs = bool(raw_ext_refs and raw_ext_refs.lower() not in ("[]", "none", "null", "false", "0"))
+    has_ext_marker = (
+        has_ext_refs
+        or ("[EXTERNAL SCIENCE]" in doc_text)
+        or ("[EXTERNAL-REF:" in doc_text)
+        or (str(doc_fm.get("epistemic_tag", "")).strip().upper() == "EXTERNAL")
+        or (str(doc_fm.get("external", "")).strip().lower() == "true")
+    )
 
     if surf == "standards":
         dest_dir = mem_root / "Standards_and_Specs"
@@ -1446,6 +1489,7 @@ def promote_document(
         dest_dir = mem_root / "Projects" / canonical_proj / "Extensions"
         dest_dir.mkdir(parents=True, exist_ok=True)
         dest_p = dest_dir / f"{safe_stem}.md"
+        is_non_auth_src = str(doc_fm.get("authoritative", "")).strip().lower() == "false"
         out_fm_updates = {
             "project": canonical_proj,
             "title": str(doc_fm.get("title") or safe_stem.replace("_", " ")),
@@ -1453,11 +1497,14 @@ def promote_document(
             "addon_id": str(doc_fm.get("addon_id") or "promoted-doc"),
             "entity": resolved_ent,
             "compartment": target_comp,
-            "authoritative": "true",
+            "authoritative": "false" if (has_ext_marker or is_non_auth_src) else "true",
             "status": "PROMOTED_ENGINEERING_EXTENSION",
             "vrf_receipt": vrf_token,
             "last_synced": sm.today_iso(),
         }
+        if has_ext_marker:
+            out_fm_updates["epistemic_tag"] = "EXTERNAL"
+            out_fm_updates["external"] = "true"
 
     if doc_text.startswith("---\n"):
         rebuilt = sm.update_frontmatter_fields(doc_text, out_fm_updates)
@@ -1495,7 +1542,8 @@ def promote_document(
         "destination": str(dest_p),
         "destination_rel": dest_p.relative_to(mem_root).as_posix(),
         "vrf_receipt": vrf_token,
-        "authoritative": True,
+        "target_sha256": pre_sha256,
+        "authoritative": out_fm_updates.get("authoritative", "true") == "true",
     }
 
 
@@ -1513,6 +1561,7 @@ def record_lesson(
     must_keep: str = "",
     retired_bloat: str = "",
     tier: str = "TIER2",
+    scope: str = "",
     force_new: bool = False,
     entity: str = "",
     memory_root: str | Path | None = None,
@@ -1547,6 +1596,7 @@ def record_lesson(
         must_keep=must_keep,
         retired_bloat=retired_bloat,
         tier=tier_u,
+        scope=scope,
         force_new=force_new,
     )
     if res.get("status") != "PASS":
@@ -1606,6 +1656,7 @@ def record_playbook(
     files: list[str] | None = None,
     receipt: str = "",
     tier: str = "TIER2",
+    scope: str = "",
     force_new: bool = False,
     entity: str = "",
     memory_root: str | Path | None = None,
@@ -1635,6 +1686,7 @@ def record_playbook(
         files=files,
         receipt=receipt,
         tier=tier_u,
+        scope=scope,
         force_new=force_new,
     )
     if res.get("status") != "PASS":
@@ -1984,6 +2036,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Comma-separated lenses (`auto` or subset of `envelope,architecture,telemetry,standards,guardrails,companions`).",
     )
     p_ctx.add_argument("--depth", default="standard", choices=VALID_DEPTHS, help="Context detail budget (`radar`, `standard`, `deep`).")
+    p_ctx.add_argument("--scope", default="", help="Optional active scope filter (e.g. `skill:teach-me`, `workflow:release`).")
     p_ctx.add_argument("--record-telemetry", action="store_true", help="Opt-in to recording drill-down telemetry on deep packs.")
 
     p_hyd = sub.add_parser("hydrate", help="O(1) deep hydration for LL-*, PB-*, Standard:*, Hub:*, Hardware:*, Software:*, or Extension:*.")
@@ -2010,6 +2063,7 @@ def main(argv: list[str] | None = None) -> int:
     p_prm.add_argument("--steps", default="", help="Optional steps override when `--target playbook`.")
     p_prm.add_argument("--verification-gate", default="", help="Optional verification gate override when `--target playbook`.")
     p_prm.add_argument("--files", default="", help="Optional comma-separated touched repo files.")
+    p_prm.add_argument("--scope", default="", help="Optional lesson/playbook isolation scope (e.g. `skill:teach-me`).")
 
     p_rll = sub.add_parser("record-lesson", help="Transactionally record a TIER2-TIER4 root-cause lesson.")
     _add_common(p_rll)
@@ -2024,6 +2078,7 @@ def main(argv: list[str] | None = None) -> int:
     p_rll.add_argument("--must-keep", default="", help="Optional Must-Keep invariant clause.")
     p_rll.add_argument("--retired-bloat", default="", help="Optional Never-Re-Add clause.")
     p_rll.add_argument("--tier", default="TIER2", help="Lesson tier (`TIER2`–`TIER4`).")
+    p_rll.add_argument("--scope", default="", help="Optional lesson isolation scope (e.g. `skill:teach-me`).")
     p_rll.add_argument("--force-new", action="store_true", help="Bypass near-duplicate consolidation.")
 
     p_rnf = sub.add_parser("reinforce-lesson", help="Transactionally reinforce an existing lesson.")
@@ -2046,6 +2101,7 @@ def main(argv: list[str] | None = None) -> int:
     p_rpb.add_argument("--files", default="", help="Comma-separated touched files.")
     p_rpb.add_argument("--receipt", default="", help="Verification receipt.")
     p_rpb.add_argument("--tier", default="TIER2", help="Playbook tier (`TIER2`–`TIER4`).")
+    p_rpb.add_argument("--scope", default="", help="Optional playbook isolation scope (e.g. `skill:teach-me`).")
     p_rpb.add_argument("--force-new", action="store_true", help="Bypass near-duplicate check.")
 
     p_qtk = sub.add_parser("queue-task", help="Queue a deduplicated open `- [ ]` task in `Tasks/<Entity>_Tasks.md`.")
@@ -2080,6 +2136,7 @@ def main(argv: list[str] | None = None) -> int:
                 files=f_list,
                 lenses=args.lenses,
                 depth=args.depth,
+                scope=args.scope,
                 entity=args.entity,
                 record_telemetry=bool(args.record_telemetry),
                 memory_root=args.memory_root,
@@ -2140,6 +2197,7 @@ def main(argv: list[str] | None = None) -> int:
                 steps=args.steps,
                 verification_gate=args.verification_gate,
                 files=f_list,
+                scope=args.scope,
                 entity=args.entity,
                 memory_root=args.memory_root,
                 workspace=args.workspace,
@@ -2163,6 +2221,7 @@ def main(argv: list[str] | None = None) -> int:
                 must_keep=args.must_keep,
                 retired_bloat=args.retired_bloat,
                 tier=args.tier,
+                scope=args.scope,
                 force_new=args.force_new,
                 entity=args.entity,
                 memory_root=args.memory_root,
@@ -2203,6 +2262,7 @@ def main(argv: list[str] | None = None) -> int:
                 files=f_list,
                 receipt=args.receipt,
                 tier=args.tier,
+                scope=args.scope,
                 force_new=args.force_new,
                 entity=args.entity,
                 memory_root=args.memory_root,

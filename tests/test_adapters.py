@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,55 +23,77 @@ import build_adapters  # noqa: E402
 
 class TestAdapters(unittest.TestCase):
     def test_reference_repo_adapters_exist_and_contain_governing_priority_law(self) -> None:
-        generated = build_adapters.build_reference_adapters_in_repo(REPO_ROOT)
-        total_files = sum(len(v) for v in generated.values())
-        self.assertGreaterEqual(total_files, 10)
+        with tempfile.TemporaryDirectory() as tmp:
+            fw_copy = Path(tmp) / "HomunculusRef"
+            fw_copy.mkdir(parents=True, exist_ok=True)
+            for sub in ("rules", "skills", "addons", "scripts", "templates"):
+                if (REPO_ROOT / sub).exists():
+                    shutil.copytree(REPO_ROOT / sub, fw_copy / sub)
+            if (REPO_ROOT / "homunculus_safety.json").is_file():
+                shutil.copy2(REPO_ROOT / "homunculus_safety.json", fw_copy / "homunculus_safety.json")
 
-        agents_md = REPO_ROOT / "adapters" / "agents_md" / "AGENTS.md"
-        claude_md = REPO_ROOT / "adapters" / "claude_code" / "CLAUDE.md"
-        claude_settings = REPO_ROOT / "adapters" / "claude_code" / "settings.json"
-        agy_hooks = REPO_ROOT / "adapters" / "antigravity" / "hooks.json"
-        cowork_readme = REPO_ROOT / "adapters" / "claude_cowork" / "README.md"
-        cursor_rules_dir = REPO_ROOT / "adapters" / "cursor" / "rules"
+            generated = build_adapters.build_reference_adapters_in_repo(fw_copy)
+            total_files = sum(len(v) for v in generated.values())
+            self.assertGreaterEqual(total_files, 10)
 
-        for p in (agents_md, claude_md, claude_settings, agy_hooks, cowork_readme):
-            self.assertTrue(p.exists(), f"Missing generated adapter file: {p}")
+            adapters_dir = fw_copy / "adapters"
+            agents_md = adapters_dir / "agents_md" / "AGENTS.md"
+            claude_md = adapters_dir / "claude_code" / "CLAUDE.md"
+            claude_settings = adapters_dir / "claude_code" / "settings.json"
+            agy_hooks = adapters_dir / "antigravity" / "hooks.json"
+            cowork_readme = adapters_dir / "claude_cowork" / "README.md"
+            cursor_rules_dir = adapters_dir / "cursor" / "rules"
 
-        agents_text = agents_md.read_text(encoding="utf-8")
-        claude_text = claude_md.read_text(encoding="utf-8")
-        self.assertLessEqual(len(agents_md.read_bytes()), 22_500)
-        self.assertEqual(agents_text.count("# Global Rule:"), 3)
-        self.assertFalse(agents_text.startswith("---\n"))
-        self.assertFalse(claude_text.startswith("---\n"))
-        self.assertNotIn("trigger: always_on", agents_text)
-        self.assertNotIn("trigger: always_on", claude_text)
-        self.assertIn("1. Accuracy & Truth", agents_text)
-        self.assertIn("2. Efficiency", agents_text)
-        self.assertNotIn("2. Portability", agents_text)
-        self.assertIn("addons/", agents_text)
+            for p in (agents_md, claude_md, claude_settings, agy_hooks, cowork_readme):
+                self.assertTrue(p.exists(), f"Missing generated adapter file: {p}")
 
-        # Verify pre-commit.sh uses valid sync_memory.py flags (--memory-root ... --audit) and voice addon uses --workspace
-        pre_commit_sh = (REPO_ROOT / "templates" / "hooks" / "pre-commit.sh").read_text(encoding="utf-8")
-        self.assertIn("--memory-root", pre_commit_sh)
-        self.assertIn("--audit", pre_commit_sh)
-        self.assertNotIn("--vault", pre_commit_sh)
+            agents_text = agents_md.read_text(encoding="utf-8")
+            claude_text = claude_md.read_text(encoding="utf-8")
+            self.assertLessEqual(len(agents_md.read_bytes()), 22_500)
+            self.assertEqual(agents_text.count("# Global Rule:"), 3)
+            self.assertFalse(agents_text.startswith("---\n"))
+            self.assertFalse(claude_text.startswith("---\n"))
+            self.assertNotIn("trigger: always_on", agents_text)
+            self.assertNotIn("trigger: always_on", claude_text)
+            self.assertIn("1. Accuracy & Truth", agents_text)
+            self.assertIn("2. Efficiency", agents_text)
+            self.assertNotIn("2. Portability", agents_text)
+            self.assertIn("addons/", agents_text)
 
-        voice_skill_path = REPO_ROOT / "addons" / "author-voice-cadence" / "SKILL.md"
-        if voice_skill_path.is_file():
-            voice_skill = voice_skill_path.read_text(encoding="utf-8")
-            self.assertIn("build_adapters.py --workspace", voice_skill)
-            self.assertNotIn("build_adapters.py --target", voice_skill)
+            # Verify parity between fresh reference adapter build and committed REPO_ROOT/adapters
+            for gen_p in sorted(adapters_dir.rglob("*")):
+                if gen_p.is_file():
+                    rel_gen = gen_p.relative_to(fw_copy)
+                    live_p = REPO_ROOT / rel_gen
+                    self.assertTrue(live_p.is_file(), f"Missing committed adapter file: {rel_gen}")
+                    self.assertEqual(
+                        gen_p.read_bytes(),
+                        live_p.read_bytes(),
+                        f"Adapter parity drift on {rel_gen}; run build_adapters.py --build-repo-adapters",
+                    )
 
-        settings_payload = json.loads(claude_settings.read_text(encoding="utf-8"))
-        self.assertEqual(settings_payload.get("hooks"), {})
+            # Verify pre-commit.sh uses valid sync_memory.py flags (--memory-root ... --audit) and voice addon uses --workspace
+            pre_commit_sh = (REPO_ROOT / "templates" / "hooks" / "pre-commit.sh").read_text(encoding="utf-8")
+            self.assertIn("--memory-root", pre_commit_sh)
+            self.assertIn("--audit", pre_commit_sh)
+            self.assertNotIn("--vault", pre_commit_sh)
 
-        mdc_files = sorted(cursor_rules_dir.glob("homunculus-*.mdc"))
-        self.assertEqual(len(mdc_files), 3)
-        for mdc in mdc_files:
-            content = mdc.read_text(encoding="utf-8")
-            self.assertTrue(content.startswith("---\n"))
-            self.assertIn("alwaysApply: true", content)
-            self.assertNotIn("trigger: always_on", content)
+            voice_skill_path = REPO_ROOT / "addons" / "author-voice-cadence" / "SKILL.md"
+            if voice_skill_path.is_file():
+                voice_skill = voice_skill_path.read_text(encoding="utf-8")
+                self.assertIn("build_adapters.py --workspace", voice_skill)
+                self.assertNotIn("build_adapters.py --target", voice_skill)
+
+            settings_payload = json.loads(claude_settings.read_text(encoding="utf-8"))
+            self.assertEqual(settings_payload.get("hooks"), {})
+
+            mdc_files = sorted(cursor_rules_dir.glob("homunculus-*.mdc"))
+            self.assertEqual(len(mdc_files), 3)
+            for mdc in mdc_files:
+                content = mdc.read_text(encoding="utf-8")
+                self.assertTrue(content.startswith("---\n"))
+                self.assertIn("alwaysApply: true", content)
+                self.assertNotIn("trigger: always_on", content)
 
     def test_workspace_adapter_wiring_and_git_hooks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -360,6 +383,17 @@ class TestAdapters(unittest.TestCase):
             rep = audit_skill_hygiene.run_audit(fw_copy, fw_copy / "rules", fw_copy / "skills")
             hazard_codes = {h["code"] for h in rep["turn_waste_hazards"]}
             self.assertIn("ACTIVE_POST_TOOL_HOOK", hazard_codes)
+
+    def test_v032_out_of_tree_agents_md_budget_and_claude_permissions_deny(self) -> None:
+        out_bytes = build_adapters.check_out_of_tree_agents_md_budget(REPO_ROOT, prefix_len=48, max_bytes=22_500)
+        self.assertLessEqual(out_bytes, 22_500)
+
+        claude_settings = json.loads((REPO_ROOT / "adapters" / "claude_code" / "settings.json").read_text(encoding="utf-8"))
+        deny_rules = claude_settings.get("permissions", {}).get("deny", [])
+        self.assertIn("Read(.env)", deny_rules)
+        self.assertIn("Read(**/*.pem)", deny_rules)
+        self.assertIn("Read(**/*.key)", deny_rules)
+        self.assertEqual(claude_settings.get("hooks", {}), {})
 
 
 if __name__ == "__main__":

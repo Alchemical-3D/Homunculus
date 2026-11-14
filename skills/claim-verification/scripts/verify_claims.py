@@ -33,22 +33,23 @@ Exit codes:
   Contract      : `scripts/script_contracts.json` [`verify_claims.py`]
   CLI Flags     : --target, --draft, --sources, --dump-whitelist, --fail-on-tbd, --strict-provenance, --require-anchors, --require-git-clean-sources, --memory-root, --project-dir, --entity, --transcript, --skip-freshness-check, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _installed_homunculus_script_basenames (#L110-L123) | def normalize_counted_noun (#L445-L463)
-    - def canonicalize_unit (#L466-L496)             | def parse_num (#L499-L500)
-    - def strip_non_claim_regions (#L503-L566)       | def normalize_fastener (#L569-L573)
-    - def normalize_designator (#L576-L577)          | def normalize_source_relpath (#L618-L630)
-    - def _blank_preserving_newlines (#L647-L648)    | def quarantine_unverified_source_zones (#L651-L681)
-    - class GitWorktreeCache (#L684-L762)            | def inspect_source_provenance (#L765-L864)
-    - def _is_sibling_derivative_of_target (#L871-L884) | def _is_lessons_learned_source (#L887-L912)
-    - def collect_source_files (#L915-L1014)         | def map_qualifier_group (#L1017-L1022)
-    - class SourceFileInfo (#L1025-L1247)            | def _canonicalize_entity_token (#L1289-L1299)
-    - def detect_entities_in_text (#L1302-L1324)     | class SourceIndex (#L1327-L1968)
-    - def _dim_name_to_vec (#L2007-L2012)            | def _format_dim_vec (#L2015-L2027)
-    - def _safe_eval_arith_with_dim (#L2030-L2079)   | def verify_calc_marker (#L2082-L2172)
-    - def _candidate_agy_brain_roots (#L2178-L2191)  | def resolve_subagent_transcript_path (#L2194-L2230)
-    - def attest_subagent_transcript (#L2233-L2456)  | def audit_target (#L2479-L3552)
-    - def format_whitelist_summary (#L3555-L3573)    | def verify_target_inprocess (#L3576-L3598)
-    - def verify_multiple_targets_inprocess (#L3601-L3630) | def main (#L3633-L3864)
+    - def _installed_homunculus_script_basenames (#L111-L124) | def normalize_counted_noun (#L446-L464)
+    - def canonicalize_unit (#L467-L497)             | def parse_num (#L500-L501)
+    - def strip_non_claim_regions (#L504-L567)       | def normalize_fastener (#L570-L574)
+    - def normalize_designator (#L577-L578)          | def normalize_source_relpath (#L619-L631)
+    - def _blank_preserving_newlines (#L648-L649)    | def quarantine_unverified_source_zones (#L652-L682)
+    - class GitWorktreeCache (#L685-L763)            | def inspect_source_provenance (#L766-L870)
+    - def _is_sibling_derivative_of_target (#L877-L890) | def _has_non_authoritative_frontmatter_fields (#L893-L909)
+    - def _is_non_authoritative_md_source (#L912-L924) | def _is_lessons_learned_source (#L927-L940)
+    - def collect_source_files (#L943-L1051)         | def map_qualifier_group (#L1054-L1059)
+    - class SourceFileInfo (#L1062-L1284)            | def _canonicalize_entity_token (#L1326-L1336)
+    - def detect_entities_in_text (#L1339-L1361)     | class SourceIndex (#L1364-L2007)
+    - def _dim_name_to_vec (#L2046-L2051)            | def _format_dim_vec (#L2054-L2066)
+    - def _safe_eval_arith_with_dim (#L2069-L2118)   | def verify_calc_marker (#L2121-L2211)
+    - def _candidate_agy_brain_roots (#L2217-L2230)  | def resolve_subagent_transcript_path (#L2233-L2269)
+    - def attest_subagent_transcript (#L2272-L2495)  | def audit_target (#L2518-L3592)
+    - def format_whitelist_summary (#L3595-L3614)    | def verify_target_inprocess (#L3617-L3653)
+    - def verify_multiple_targets_inprocess (#L3656-L3685) | def main (#L3688-L3965)
 === END NAVIGATION MAP ===
 """
 
@@ -795,6 +796,11 @@ def inspect_source_provenance(fp: str, text: str, git_cache: Optional[GitWorktre
     if code:
         reasons.append(f"DIRTY_GIT_WORKTREE({code})")
 
+    if os.path.splitext(abs_fp)[1].lower() == ".md" and text.lstrip("\ufeff").startswith("---"):
+        fm_prov, _, _ = homunculus_paths.parse_frontmatter_full(text[:4096].lstrip("\ufeff"), coerce_bools=True)
+        if _has_non_authoritative_frontmatter_fields(fm_prov):
+            reasons.append("NON_AUTHORITATIVE_EXTERNAL_SOURCE")
+
     is_exempt_spec = bool(EXEMPT_PROVENANCE_FRONTMATTER_RE.search(text[:500])) or (
         os.path.basename(abs_fp) == "SKILL.md"
     )
@@ -884,8 +890,42 @@ def _is_sibling_derivative_of_target(
     return cand_dir == t_dir and (c_low == t_stem or c_low == f"{t_stem}_card")
 
 
+def _has_non_authoritative_frontmatter_fields(fm: Dict[str, object]) -> bool:
+    if not fm:
+        return False
+    auth_val = fm.get("authoritative")
+    if auth_val is False or str(auth_val or "").strip().lower() == "false":
+        return True
+    if str(fm.get("status", "")).strip().upper() == "NON_AUTHORITATIVE_REFERENCE":
+        return True
+    if str(fm.get("epistemic_tag", "")).strip().upper() == "EXTERNAL":
+        return True
+    ext_flag = fm.get("external")
+    if ext_flag is True or str(ext_flag or "").strip().lower() == "true":
+        return True
+    ext_ref = str(fm.get("external_references", "")).strip()
+    if ext_ref and ext_ref.lower() not in ("[]", "none", "null", "false", "0"):
+        return True
+    return False
+
+
+def _is_non_authoritative_md_source(fp: str) -> bool:
+    """Return True if a Markdown file's frontmatter declares `authoritative: false`, `epistemic_tag: EXTERNAL`, or non-empty `external_references`."""
+    if os.path.splitext(fp)[1].lower() != ".md" or not os.path.isfile(fp):
+        return False
+    try:
+        with open(fp, "rb") as fh:
+            head = fh.read(4096).decode("utf-8", errors="ignore")
+        if not head.lstrip("\ufeff").startswith("---"):
+            return False
+        fm, _, _ = homunculus_paths.parse_frontmatter_full(head.lstrip("\ufeff"), coerce_bools=True)
+        return _has_non_authoritative_frontmatter_fields(fm)
+    except OSError:
+        return False
+
+
 def _is_lessons_learned_source(fp: str) -> bool:
-    """Return True if the file is a historical Lessons Learned ledger (`*_Lessons_Learned.md`), explicitly `authoritative: false`, inside `Quarantine/`, or inside `study_briefs/`."""
+    """Return True if the file is a historical Lessons Learned ledger (`*_Lessons_Learned.md`), inside `Quarantine/`, or inside `study_briefs/`."""
     bname_low = os.path.basename(fp).lower()
     parts_low = [seg.lower() for seg in os.path.abspath(fp).split(os.sep)]
     if "quarantine" in parts_low or "study_briefs" in parts_low or "addon_staging" in parts_low:
@@ -897,24 +937,13 @@ def _is_lessons_learned_source(fp: str) -> bool:
         or bname_low in ("lessons_learned_template.md", "project_playbooks.md")
     ):
         return True
-    if bname_low.endswith(".md") and os.path.isfile(fp):
-        try:
-            with open(fp, "rb") as fh:
-                head = fh.read(512).decode("utf-8", errors="ignore")
-            if head.startswith("---") and re.search(
-                r"^(?:authoritative:\s*false|status:\s*['\"]?NON_AUTHORITATIVE_REFERENCE['\"]?)\b",
-                head,
-                re.IGNORECASE | re.MULTILINE,
-            ):
-                return True
-        except OSError:
-            pass
     return False
 
 
 def collect_source_files(
     paths: List[str],
     target_path: Optional[str] = None,
+    excluded_nonauth_out: Optional[List[str]] = None,
 ) -> Tuple[List[str], List[str], List[str]]:
     collected: List[str] = []
     excluded_circular: List[str] = []
@@ -962,6 +991,10 @@ def collect_source_files(
             if _is_lessons_learned_source(p):
                 excluded_lessons.append(p)
                 continue
+            if _is_non_authoritative_md_source(p):
+                if excluded_nonauth_out is not None:
+                    excluded_nonauth_out.append(p)
+                continue
             if rp not in seen:
                 seen.add(rp)
                 collected.append(p)
@@ -1007,6 +1040,10 @@ def collect_source_files(
                             continue
                         if _is_lessons_learned_source(fp):
                             excluded_lessons.append(fp)
+                            continue
+                        if _is_non_authoritative_md_source(fp):
+                            if excluded_nonauth_out is not None:
+                                excluded_nonauth_out.append(fp)
                             continue
                         if rp not in seen:
                             seen.add(rp)
@@ -1330,11 +1367,13 @@ class SourceIndex:
         source_files: List[str],
         excluded_circular: Optional[List[str]] = None,
         excluded_lessons: Optional[List[str]] = None,
+        excluded_nonauth: Optional[List[str]] = None,
     ) -> None:
         self.file_hashes: List[Tuple[str, str]] = []
         self.provenance_warnings: List[Dict[str, object]] = []
         self.excluded_circular: List[str] = excluded_circular or []
         self.excluded_lessons: List[str] = excluded_lessons or []
+        self.excluded_nonauth: List[str] = excluded_nonauth or []
         self.file_infos: Dict[str, SourceFileInfo] = {}
         self.num_units: Set[Tuple[float, str]] = set()
         self.entity_num_units: Dict[str, Set[Tuple[float, str]]] = {}
@@ -3541,6 +3580,7 @@ def audit_target(
         "source_hashes": [{"file": fp, "sha256_10": h} for fp, h in idx.file_hashes],
         "excluded_circular_sources": idx.excluded_circular,
         "excluded_lessons_learned_sources": idx.excluded_lessons,
+        "excluded_non_authoritative_sources": idx.excluded_nonauth,
         "provenance_warning_count": len(idx.provenance_warnings),
         "provenance_warnings": idx.provenance_warnings,
         "supported_count": len(supported),
@@ -3563,6 +3603,7 @@ def format_whitelist_summary(idx: SourceIndex) -> Dict[str, object]:
         "sources_checked": len(idx.file_hashes),
         "source_entities": file_entities,
         "excluded_lessons_learned_sources": idx.excluded_lessons,
+        "excluded_non_authoritative_sources": idx.excluded_nonauth,
         "provenance_warning_count": len(idx.provenance_warnings),
         "provenance_warnings": idx.provenance_warnings,
         "fasteners": sorted(idx.fasteners),
@@ -3581,21 +3622,35 @@ def verify_target_inprocess(
     """In-process fast-path (`Pairing B`) for `teach_brief.py` and parent orchestrators (skips duplicate process startup)."""
     if not os.path.isfile(target_path):
         raise FileNotFoundError(f"[EXTRACTION BLOCKED — ABORTED] Target file not found: {target_path}")
-    with open(target_path, "r", encoding="utf-8", errors="replace") as f:
-        target_text = f.read()
-    source_files, excluded_circular, excluded_lessons = collect_source_files(
-        sources,
-        target_path,
-    )
-    if not source_files:
-        raise ValueError("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.")
-    idx = SourceIndex(
-        source_files,
-        excluded_circular=excluded_circular,
-        excluded_lessons=excluded_lessons,
-    )
-    t_dir = os.path.dirname(os.path.abspath(target_path))
-    return audit_target(target_text, idx, target_dir=t_dir, default_entity=entity)
+    with homunculus_paths.acquire_file_lock(target_path, shared=True, direct_target=True):
+        with open(target_path, "rb") as f:
+            raw_bytes = f.read()
+        pre_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+        target_text = raw_bytes.decode("utf-8", errors="replace")
+        excluded_nonauth: List[str] = []
+        source_files, excluded_circular, excluded_lessons = collect_source_files(
+            sources,
+            target_path,
+            excluded_nonauth_out=excluded_nonauth,
+        )
+        if not source_files:
+            raise ValueError("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.")
+        idx = SourceIndex(
+            source_files,
+            excluded_circular=excluded_circular,
+            excluded_lessons=excluded_lessons,
+            excluded_nonauth=excluded_nonauth,
+        )
+        t_dir = os.path.dirname(os.path.abspath(target_path))
+        rep = audit_target(target_text, idx, target_dir=t_dir, default_entity=entity)
+        with open(target_path, "rb") as f2:
+            post_sha256 = hashlib.sha256(f2.read()).hexdigest()
+        if post_sha256 != pre_sha256:
+            raise ValueError(
+                f"TOCTOU_MUTATION_BLOCKED: Target file '{target_path}' mutated during verification ({pre_sha256[:12]} != {post_sha256[:12]})."
+            )
+        rep["target_sha256"] = pre_sha256
+        return rep
 
 
 def verify_multiple_targets_inprocess(
@@ -3702,34 +3757,78 @@ def main() -> int:
     try:
         target_text = ""
         target_label = "<whitelist>"
-        if not args.dump_whitelist:
-            if args.target == "-":
-                target_text = sys.stdin.read()
-                target_label = "<stdin>"
-            else:
-                if not os.path.isfile(args.target):
-                    print(f"[EXTRACTION BLOCKED — ABORTED] Target file not found: {args.target}", file=sys.stderr)
-                    return 1
-                with open(args.target, "r", encoding="utf-8", errors="replace") as f:
-                    target_text = f.read()
+        target_sha256 = ""
+        excluded_nonauth: List[str] = []
+
+        is_file_target = bool(not args.dump_whitelist and args.target != "-")
+        if is_file_target and not os.path.isfile(args.target):
+            print(f"[EXTRACTION BLOCKED — ABORTED] Target file not found: {args.target}", file=sys.stderr)
+            return 1
+
+        if is_file_target:
+            with homunculus_paths.acquire_file_lock(args.target, shared=True, direct_target=True):
+                with open(args.target, "rb") as f:
+                    raw_target_bytes = f.read()
+                target_sha256 = hashlib.sha256(raw_target_bytes).hexdigest()
+                target_text = raw_target_bytes.decode("utf-8", errors="replace")
                 target_label = args.target
 
-        source_files, excluded_circular, excluded_lessons = collect_source_files(
-            args.sources,
-            args.target if args.target else None,
-        )
-        if not source_files:
-            print("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.", file=sys.stderr)
-            return 1
+                source_files, excluded_circular, excluded_lessons = collect_source_files(
+                    args.sources,
+                    args.target,
+                    excluded_nonauth_out=excluded_nonauth,
+                )
+                if not source_files:
+                    print("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.", file=sys.stderr)
+                    return 1
+                idx = SourceIndex(
+                    source_files,
+                    excluded_circular=excluded_circular,
+                    excluded_lessons=excluded_lessons,
+                    excluded_nonauth=excluded_nonauth,
+                )
+                t_dir = os.path.dirname(os.path.abspath(args.target))
+                def_ent = args.entity or (os.path.basename(os.path.normpath(args.project_dir)) if args.project_dir else "")
+                report = audit_target(target_text, idx, target_dir=t_dir, default_entity=def_ent)
+                with open(args.target, "rb") as f_post:
+                    post_sha256 = hashlib.sha256(f_post.read()).hexdigest()
+                if post_sha256 != target_sha256:
+                    msg_toctou = (
+                        f"TOCTOU_MUTATION_BLOCKED: Target `{args.target}` mutated during verification "
+                        f"({target_sha256[:12]} != {post_sha256[:12]})."
+                    )
+                    if args.json:
+                        print(json.dumps({"status": "FAIL", "code": "TOCTOU_MUTATION_BLOCKED", "detail": msg_toctou}, indent=2))
+                    else:
+                        print(f"[{msg_toctou}]", file=sys.stderr)
+                    return 1
+                report["target_sha256"] = target_sha256
+        else:
+            if not args.dump_whitelist and args.target == "-":
+                target_text = sys.stdin.read()
+                target_label = "<stdin>"
+                target_sha256 = hashlib.sha256(target_text.encode("utf-8", errors="replace")).hexdigest()
+            source_files, excluded_circular, excluded_lessons = collect_source_files(
+                args.sources,
+                args.target if args.target else None,
+                excluded_nonauth_out=excluded_nonauth,
+            )
+            if not source_files:
+                print("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.", file=sys.stderr)
+                return 1
+            idx = SourceIndex(
+                source_files,
+                excluded_circular=excluded_circular,
+                excluded_lessons=excluded_lessons,
+                excluded_nonauth=excluded_nonauth,
+            )
+            if not args.dump_whitelist:
+                def_ent = args.entity or (os.path.basename(os.path.normpath(args.project_dir)) if args.project_dir else "")
+                report = audit_target(target_text, idx, target_dir=None, default_entity=def_ent)
+                report["target_sha256"] = target_sha256
     except Exception as exc:
         print(f"[EXTRACTION BLOCKED — ABORTED] {exc}", file=sys.stderr)
         return 1
-
-    idx = SourceIndex(
-        source_files,
-        excluded_circular=excluded_circular,
-        excluded_lessons=excluded_lessons,
-    )
 
     if args.dump_whitelist:
         wl = format_whitelist_summary(idx)
@@ -3758,9 +3857,6 @@ def main() -> int:
         if args.strict_provenance and wl["provenance_warning_count"] > 0:
             return 3
         return 0
-    t_dir = os.path.dirname(os.path.abspath(args.target)) if (args.target and args.target != "-") else None
-    def_ent = args.entity or (os.path.basename(os.path.normpath(args.project_dir)) if args.project_dir else "")
-    report = audit_target(target_text, idx, target_dir=t_dir, default_entity=def_ent)
 
     if args.transcript:
         transcript_errs = attest_subagent_transcript(args.transcript, target_text)
@@ -3801,6 +3897,11 @@ def main() -> int:
             print(
                 f"Auto-Excluded Lessons-Learned Ledgers (Failed-Attempt Quarantine): "
                 f"{', '.join(os.path.basename(fp) for fp in report['excluded_lessons_learned_sources'])}"
+            )
+        if report.get("excluded_non_authoritative_sources"):
+            print(
+                f"Auto-Excluded Non-Authoritative / External Sources: "
+                f"{', '.join(os.path.basename(fp) for fp in report['excluded_non_authoritative_sources'])}"
             )
 
         if report["provenance_warnings"]:

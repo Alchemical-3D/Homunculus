@@ -670,6 +670,37 @@ class TestCoreSkills(unittest.TestCase):
             )
             self.assertEqual(p_tx_ok.returncode, 0, p_tx_ok.stdout + p_tx_ok.stderr)
 
+    def test_v032_verify_claims_sha256_pin_and_hardened_bwrap_flags(self) -> None:
+        import hashlib
+
+        sys.path.insert(0, str(SANDBOX_RUNNER.parent))
+        import sandbox_runner  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            src = tdir / "src.md"
+            tgt = tdir / "tgt.md"
+            src.write_text("# Spec\n- Supply voltage: 24 V\n", encoding="utf-8")
+            tgt.write_text("# Draft\n- Supply voltage: 24 V (`src.md#L2-L2`).\n", encoding="utf-8")
+            exp_sha = hashlib.sha256(tgt.read_bytes()).hexdigest()
+
+            proc = subprocess.run(
+                [sys.executable, str(VERIFY_CLAIMS), "--target", str(tgt), "--sources", str(src), "--json"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            rep = json.loads(proc.stdout)
+            self.assertEqual(rep.get("target_sha256"), exp_sha)
+
+            cmd_isolated = sandbox_runner.build_bwrap_command("echo ok", str(tdir), [], [], allow_net=False)
+            for req_flag in ("--unshare-all", "--new-session", "--clearenv", "--tmpfs"):
+                self.assertIn(req_flag, cmd_isolated)
+            self.assertNotIn("--share-net", cmd_isolated)
+
+            cmd_net = sandbox_runner.build_bwrap_command("echo ok", str(tdir), [], [], allow_net=True)
+            self.assertIn("--share-net", cmd_net)
+
 
 if __name__ == "__main__":
     unittest.main()

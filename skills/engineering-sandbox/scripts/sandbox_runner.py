@@ -19,17 +19,19 @@ Linux Bubblewrap (`bwrap`) mount namespace where:
   Callers       : Track-2 verification workflow (`co-engineering-partner.md`), `pre-commit-gate`, `test_core_skills.py`
   Callees       : `homunculus_paths.py` (`ensure_directory_fresh` Gate 0), `verify_claims.py` & `audit_repo_docs.py` (in `_audit_arm_deliverables`)
   Contract      : `scripts/script_contracts.json` [`sandbox_runner.py`]
-  CLI Flags     : --mode, --target-dir, --workspace, --writable-dir, --cwd, --spec, --faults, --cmd, --fault-case, --allow-noop-setup, --timeout, --report-dir, --keep-overlay, --keep-failed-cow, --blind-dir, --visible-dir, --blind-transcript, --visible-transcript, --compare-source, --repo-root, --prepare, --json
+  CLI Flags     : --mode, --target-dir, --workspace, --writable-dir, --cwd, --spec, --faults, --cmd, --fault-case, --allow-noop-setup, --timeout, --report-dir, --keep-overlay, --keep-failed-cow, --blind-dir, --visible-dir, --blind-transcript, --visible-transcript, --compare-source, --repo-root, --prepare, --allow-net, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _resolve_default_cache_root (#L53-L64)     | def sha256_file (#L131-L139)
-    - def snapshot_tree_manifest (#L145-L202)        | def diff_manifests (#L205-L218)
-    - def build_unified_diff (#L221-L259)            | def clone_cow_directory (#L262-L296)
-    - def run_in_bwrap (#L299-L387)                  | def check_bwrap_available (#L390-L400)
-    - def _strip_json_arg (#L403-L409)               | def _candidate_agy_brain_roots (#L412-L425)
-    - def resolve_transcript_path (#L428-L463)       | def parse_transcript_telemetry (#L466-L608)
-    - def _resolve_overlay_path (#L611-L619)         | def _collect_md_files (#L622-L630)
-    - def _audit_arm_deliverables (#L633-L751)       | def evaluate_ab_comparison (#L754-L983)
-    - def main (#L986-L1763)
+    - def _resolve_default_cache_root (#L60-L71)     | def sha256_file (#L138-L146)
+    - def snapshot_tree_manifest (#L152-L209)        | def diff_manifests (#L212-L225)
+    - def build_unified_diff (#L228-L266)            | def clone_cow_directory (#L269-L303)
+    - def _resolve_real_home (#L326-L332)            | def build_sanitized_sandbox_env (#L335-L361)
+    - def _is_path_equal_or_within (#L364-L375)      | def build_bwrap_command (#L378-L433)
+    - def _is_bwrap_usable (#L436-L464)              | def run_in_bwrap (#L467-L536)
+    - def check_bwrap_available (#L539-L542)         | def _strip_json_arg (#L545-L551)
+    - def _candidate_agy_brain_roots (#L554-L567)    | def resolve_transcript_path (#L570-L605)
+    - def parse_transcript_telemetry (#L608-L750)    | def _resolve_overlay_path (#L753-L761)
+    - def _collect_md_files (#L764-L772)             | def _audit_arm_deliverables (#L775-L893)
+    - def evaluate_ab_comparison (#L896-L1125)       | def main (#L1128-L1917)
 === END NAVIGATION MAP ===
 """
 
@@ -49,6 +51,11 @@ import sys
 import time
 import uuid
 from typing import Dict, List, Optional, Tuple
+
+try:
+    import pwd
+except ImportError:  # pragma: no cover - Windows compatibility
+    pwd = None  # type: ignore[assignment]
 
 def _resolve_default_cache_root() -> str:
     if os.environ.get("HOMUNCULUS_SANDBOX_CACHE"):
@@ -296,6 +303,167 @@ def clone_cow_directory(src: str, dst: str) -> None:
     )
 
 
+_BWRAP_USABLE_CACHE: Optional[bool] = None
+_SANDBOX_ENV_ALLOWLIST: Tuple[str, ...] = (
+    "PATH",
+    "LANG",
+    "LC_ALL",
+    "TERM",
+    "PYTHONPATH",
+    "SYSTEMROOT",
+    "COMSPEC",
+    "PATHEXT",
+    "WINDIR",
+)
+_STRIPPED_HOMUNCULUS_ENV_KEYS: frozenset[str] = frozenset(
+    {
+        "HOMUNCULUS_SIMULATE_TTY_FOR_TMP_TEST",
+        "HOMUNCULUS_TEST_TTY_DEVICE",
+    }
+)
+
+
+def _resolve_real_home() -> str:
+    if pwd is not None and hasattr(os, "getuid"):
+        try:
+            return os.path.realpath(pwd.getpwuid(os.getuid()).pw_dir)
+        except KeyError:
+            pass
+    return os.path.abspath(os.path.expanduser("~"))
+
+
+def build_sanitized_sandbox_env(
+    base_env: Optional[Dict[str, str]] = None,
+    *,
+    home_dir: str,
+    tmp_dir: str,
+) -> Dict[str, str]:
+    """Construct an allowlisted minimal sandbox environment (`--clearenv` equivalent)."""
+    src = base_env if base_env is not None else os.environ
+    env: Dict[str, str] = {}
+    for k in _SANDBOX_ENV_ALLOWLIST:
+        val = src.get(k)
+        if val is not None:
+            env[k] = val
+    for k, val in src.items():
+        if k.startswith("HOMUNCULUS_") and k not in _STRIPPED_HOMUNCULUS_ENV_KEYS:
+            env[k] = val
+    if "PATH" not in env:
+        env["PATH"] = os.defpath
+    env["HOME"] = home_dir
+    env["USERPROFILE"] = home_dir
+    env["TMPDIR"] = tmp_dir
+    env["TEMP"] = tmp_dir
+    env["TMP"] = tmp_dir
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["AGY_SANDBOX_ACTIVE"] = "1"
+    env["HOMUNCULUS_SANDBOX_ACTIVE"] = "1"
+    return env
+
+
+def _is_path_equal_or_within(path: str, parents: List[str]) -> bool:
+    p_norm = os.path.abspath(path)
+    for par in parents:
+        if not par:
+            continue
+        par_norm = os.path.abspath(par)
+        try:
+            if os.path.commonpath([p_norm, par_norm]) == par_norm:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def build_bwrap_command(
+    shell_cmd: str,
+    cwd: str,
+    target_binds: List[Tuple[str, str]],
+    writable_dirs: List[str],
+    ro_binds: Optional[List[str]] = None,
+    *,
+    allow_net: bool = False,
+    env_map: Optional[Dict[str, str]] = None,
+    real_home: Optional[str] = None,
+) -> List[str]:
+    """Assemble hardened `bwrap` invocation (`--unshare-all --new-session --clearenv --tmpfs <HOME>`)."""
+    resolved_home = os.path.abspath(real_home) if real_home else _resolve_real_home()
+    bwrap_cmd: List[str] = [
+        "bwrap",
+        "--ro-bind", "/", "/",
+        "--dev", "/dev",
+        "--proc", "/proc",
+        "--tmpfs", "/tmp",
+        "--unshare-all",
+        "--new-session",
+        "--die-with-parent",
+        "--clearenv",
+    ]
+    if allow_net:
+        bwrap_cmd.append("--share-net")
+    if resolved_home and resolved_home not in ("/", "/tmp"):
+        bwrap_cmd.extend(["--tmpfs", resolved_home])
+
+    # Apply target / writable / extra read-only binds AFTER `--tmpfs <resolved_home>` and `--tmpfs /tmp`
+    bound_dests: List[str] = []
+    for clone_dir, real_dir in target_binds:
+        bwrap_cmd.extend(["--bind", clone_dir, real_dir])
+        bound_dests.append(real_dir)
+    for wdir in writable_dirs:
+        bwrap_cmd.extend(["--bind", wdir, wdir])
+        bound_dests.append(wdir)
+    for rpath in (ro_binds or []):
+        if rpath and os.path.exists(rpath):
+            bwrap_cmd.extend(["--ro-bind", rpath, rpath])
+            bound_dests.append(rpath)
+
+    if HOMUNCULUS_ROOT and os.path.isdir(HOMUNCULUS_ROOT):
+        needs_fw_ro = (
+            _is_path_equal_or_within(HOMUNCULUS_ROOT, [resolved_home, "/tmp"])
+            and not _is_path_equal_or_within(HOMUNCULUS_ROOT, bound_dests)
+        )
+        if needs_fw_ro:
+            bwrap_cmd.extend(["--ro-bind", HOMUNCULUS_ROOT, HOMUNCULUS_ROOT])
+
+    clean_env = build_sanitized_sandbox_env(env_map, home_dir=resolved_home, tmp_dir="/tmp")
+    for k in sorted(clean_env):
+        bwrap_cmd.extend(["--setenv", k, clean_env[k]])
+
+    bwrap_cmd.extend(["--chdir", cwd, "bash", "-c", shell_cmd])
+    return bwrap_cmd
+
+
+def _is_bwrap_usable() -> bool:
+    global _BWRAP_USABLE_CACHE
+    if os.environ.get("HOMUNCULUS_FORCE_COW_FALLBACK", "").strip() == "1":
+        return False
+    if _BWRAP_USABLE_CACHE is not None:
+        return _BWRAP_USABLE_CACHE
+    if not (shutil.which("bwrap") and sys.platform.startswith("linux")):
+        _BWRAP_USABLE_CACHE = False
+        return False
+    try:
+        proc = subprocess.run(
+            [
+                "bwrap",
+                "--ro-bind", "/", "/",
+                "--dev", "/dev",
+                "--proc", "/proc",
+                "--tmpfs", "/tmp",
+                "--unshare-all",
+                "--new-session",
+                "true",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        _BWRAP_USABLE_CACHE = proc.returncode == 0
+    except OSError:
+        _BWRAP_USABLE_CACHE = False
+    return _BWRAP_USABLE_CACHE
+
+
 def run_in_bwrap(
     shell_cmd: str,
     cwd: str,
@@ -303,30 +471,29 @@ def run_in_bwrap(
     writable_dirs: List[str],
     timeout_sec: int,
     ro_binds: Optional[List[str]] = None,
+    *,
+    allow_net: bool = False,
 ) -> Tuple[int, str, str, bool]:
     """
     Cross-OS sandbox command runner:
-    - Tier 1 (Linux with `bwrap`): Bubblewrap read-only rootfs + CoW bind mounts.
-    - Tier 2/3 (macOS / Windows / fallback POSIX without `bwrap`): Executes inside the isolated
-      CoW clone directory with `HOME`/`TMPDIR` redirected to an ephemeral sandbox scratch folder
-      and target paths remapped to the CoW clone, paired with pre/post host SHA-256 verification.
+    - Tier 1 (Linux with functional `bwrap`): Bubblewrap read-only rootfs (`--unshare-all --new-session --clearenv --tmpfs $HOME`) + CoW bind mounts.
+    - Tier 2/3 (macOS / Windows / nested-container fallback without userns): Executes inside the isolated
+      CoW clone directory with `HOME`/`TMPDIR` redirected to an ephemeral sandbox scratch folder,
+      sanitized allowlisted environment, and target paths remapped to the CoW clone, paired with pre/post host SHA-256 verification.
     """
-    if not shutil.which("bwrap") or not sys.platform.startswith("linux"):
+    if not _is_bwrap_usable():
         remapped_cmd = shell_cmd
         remapped_cwd = cwd
         for clone_dir, real_dir in target_binds:
             remapped_cmd = remapped_cmd.replace(real_dir, clone_dir)
             if os.path.abspath(cwd) == os.path.abspath(real_dir):
                 remapped_cwd = clone_dir
-        isolated_tmp = os.path.join(writable_dirs[0] if writable_dirs else os.path.dirname(remapped_cwd), "_sbx_tmp")
+        sbx_base = writable_dirs[0] if writable_dirs else os.path.dirname(remapped_cwd)
+        isolated_tmp = os.path.join(sbx_base, "_sbx_tmp")
+        isolated_home = os.path.join(sbx_base, "_sbx_home")
         os.makedirs(isolated_tmp, exist_ok=True)
-        env = os.environ.copy()
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-        env["TMPDIR"] = isolated_tmp
-        env["TEMP"] = isolated_tmp
-        env["TMP"] = isolated_tmp
-        env["AGY_SANDBOX_ACTIVE"] = "1"
-        env["HOMUNCULUS_SANDBOX_ACTIVE"] = "1"
+        os.makedirs(isolated_home, exist_ok=True)
+        env = build_sanitized_sandbox_env(home_dir=isolated_home, tmp_dir=isolated_tmp)
         cmd_arg = ["bash", "-c", remapped_cmd] if shutil.which("bash") else remapped_cmd
         try:
             proc = subprocess.run(
@@ -345,32 +512,14 @@ def run_in_bwrap(
             err = exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
             return 124, out, err + f"\n[TIMEOUT after {timeout_sec}s]", True
 
-    bwrap_cmd: List[str] = [
-        "bwrap",
-        "--ro-bind", "/", "/",
-        "--dev", "/dev",
-        "--proc", "/proc",
-        "--tmpfs", "/tmp",
-        "--unshare-pid",
-        "--die-with-parent",
-    ]
-    # Apply writable directory binds after `--ro-bind / /` and `--tmpfs /tmp`
-    for clone_dir, real_dir in target_binds:
-        bwrap_cmd.extend(["--bind", clone_dir, real_dir])
-    for wdir in writable_dirs:
-        bwrap_cmd.extend(["--bind", wdir, wdir])
-    for rpath in (ro_binds or []):
-        if rpath and os.path.exists(rpath):
-            bwrap_cmd.extend(["--ro-bind", rpath, rpath])
-
-    bwrap_cmd.extend([
-        "--chdir", cwd,
-        "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
-        "--setenv", "TMPDIR", "/tmp",
-        "--setenv", "AGY_SANDBOX_ACTIVE", "1",
-        "--setenv", "HOMUNCULUS_SANDBOX_ACTIVE", "1",
-        "bash", "-c", shell_cmd,
-    ])
+    bwrap_cmd = build_bwrap_command(
+        shell_cmd=shell_cmd,
+        cwd=cwd,
+        target_binds=target_binds,
+        writable_dirs=writable_dirs,
+        ro_binds=ro_binds,
+        allow_net=allow_net,
+    )
 
     try:
         proc = subprocess.run(
@@ -388,15 +537,8 @@ def run_in_bwrap(
 
 
 def check_bwrap_available() -> Tuple[bool, str]:
-    if shutil.which("bwrap") and sys.platform.startswith("linux"):
-        proc = subprocess.run(
-            ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "true"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if proc.returncode == 0:
-            return True, "ok (Tier-1 Linux Bubblewrap)"
+    if _is_bwrap_usable():
+        return True, "ok (Tier-1 Linux Bubblewrap)"
     return True, f"ok (Cross-OS CoW fallback on {sys.platform})"
 
 
@@ -1109,6 +1251,11 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--allow-net",
+        action="store_true",
+        help="Opt-in network access inside Linux Bubblewrap (`--share-net`). Disabled by default under `--unshare-all`.",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Print full JSON report to stdout instead of the compact 5-block summary.",
@@ -1144,6 +1291,7 @@ def main() -> int:
 
     control_expectations: Dict[int, Dict[str, object]] = {}
     fault_expectations: Dict[int, Dict[str, object]] = {}
+    spec_allow_net = False
     if args.spec:
         spec_path = os.path.abspath(os.path.expanduser(args.spec))
         if not os.path.isfile(spec_path):
@@ -1155,6 +1303,7 @@ def main() -> int:
         except Exception as exc:
             print(f"[EXTRACTION BLOCKED — ABORTED] Invalid JSON in --spec {spec_path}: {exc}", file=sys.stderr)
             return 2
+        spec_allow_net = bool(spec_obj.get("allow_net", False))
         def _norm_cmd(val: object) -> str:
             if isinstance(val, list):
                 return shlex.join(str(x) for x in val)
@@ -1197,6 +1346,8 @@ def main() -> int:
                 args.fault_cases.append(flt.replace("<HOMUNCULUS_ROOT>", HOMUNCULUS_ROOT).strip())
         if not args.target_dirs and spec_obj.get("workspace"):
             args.target_dirs.append(str(spec_obj["workspace"]))
+
+    effective_allow_net = bool(args.allow_net or spec_allow_net)
 
     has_ab_dirs = bool(args.blind_dir and args.visible_dir)
     if not args.target_dirs:
@@ -1364,6 +1515,7 @@ def main() -> int:
                 target_binds=primary_binds,
                 writable_dirs=writable_dirs,
                 timeout_sec=args.timeout,
+                allow_net=effective_allow_net,
             )
             all_stdout.append(f"=== [CMD {c_idx}] (rc={rc}) {cmd_str} ===\n{out}")
             all_stderr.append(f"=== [CMD {c_idx}] (rc={rc}) {cmd_str} ===\n{err}")
@@ -1491,6 +1643,7 @@ def main() -> int:
                     target_binds=f_binds,
                     writable_dirs=writable_dirs,
                     timeout_sec=args.timeout,
+                    allow_net=effective_allow_net,
                 )
                 all_stdout.append(f"=== [FAULT {f_idx} SETUP] (rc={setup_rc}) {setup_cmd} ===\n{s_out}")
                 all_stderr.append(f"=== [FAULT {f_idx} SETUP] (rc={setup_rc}) {setup_cmd} ===\n{s_err}")
@@ -1564,6 +1717,7 @@ def main() -> int:
                     target_binds=f_binds,
                     writable_dirs=writable_dirs,
                     timeout_sec=args.timeout,
+                    allow_net=effective_allow_net,
                 )
             all_stdout.append(f"=== [FAULT {f_idx} VALIDATOR] (rc={v_rc}) {validator_cmd} ===\n{v_out}")
             all_stderr.append(f"=== [FAULT {f_idx} VALIDATOR] (rc={v_rc}) {validator_cmd} ===\n{v_err}")

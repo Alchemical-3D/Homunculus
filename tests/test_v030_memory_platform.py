@@ -1029,9 +1029,15 @@ class TestV030Milestone3Ring0Sudo(unittest.TestCase):
                     fw, ["rules/co-engineering-partner.md"], reason="approved scoped edit"
                 )
                 self.assertEqual(lease_res["status"], "SUDO_LEASE_ACTIVE")
+                hook_env = {
+                    k: v
+                    for k, v in os.environ.items()
+                    if k not in ("HOMUNCULUS_ROOT", "HOMUNCULUS_MEMORY_ROOT", "HOMUNCULUS_SUDO_CONFIG_DIR")
+                }
                 hook_proc = subprocess.run(
                     ["bash", str(fw / "templates" / "hooks" / "pre-commit.sh")],
                     cwd=str(fw),
+                    env=hook_env,
                     capture_output=True,
                     text=True,
                     check=False,
@@ -1753,6 +1759,181 @@ class TestV031Ring0TeachMeAndTurnkeyUpgrades(unittest.TestCase):
             self.assertNotIn("zeta", ext_entry["bm25_tf"])
             self.assertNotIn("omega", ext_entry["bm25_tf"])
             self.assertIn("verifiedlocalanchorbore4mm", ext_entry["bm25_tf"])
+
+    def test_v032_d2a_external_promotion_explicit_fields_and_governance_turnkeys(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="hom_v032_") as tmp:
+            tdir = Path(tmp)
+            fw = tdir / "fw"
+            shutil.copytree(
+                REPO_ROOT,
+                fw,
+                ignore=shutil.ignore_patterns(".git", "__pycache__", ".cache", "*.pyc"),
+            )
+            cfg_dir = tdir / "sudo_cfg"
+            env = dict(os.environ)
+            env["HOMUNCULUS_ROOT"] = str(fw)
+            env["HOMUNCULUS_SUDO_CONFIG_DIR"] = str(cfg_dir)
+            env.pop("HOMUNCULUS_SANDBOX_ACTIVE", None)
+            env.pop("HOMUNCULUS_FORCE_NONTTY", None)
+            env["HOMUNCULUS_SUDO_POLICY"] = "scoped_lease"
+            p_tk = subprocess.run(
+                [sys.executable, str(fw / "scripts" / "homunculus_paths.py"), "--homunculus-root", str(fw), "--enroll-remote-turnkeys", "3", "--json"],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(p_tk.returncode, 0, p_tk.stdout + p_tk.stderr)
+            codes = json.loads(p_tk.stdout)["plaintext_codes"]
+
+            subprocess.run(
+                [sys.executable, str(fw / "scripts" / "homunculus_paths.py"), "--homunculus-root", str(fw), "--sudo-seal", "--reason", "initial test seal"],
+                env=dict(env, HOMUNCULUS_SIMULATE_TTY_FOR_TMP_TEST="1"),
+                check=True,
+                capture_output=True,
+            )
+            mem_dir = tdir / "memory"
+            repo = tdir / "Scoped_Repo"
+            (repo / "skills" / "teach-me" / "scripts").mkdir(parents=True)
+            (repo / "scripts").mkdir(parents=True)
+            (repo / "skills" / "teach-me" / "scripts" / "teach_brief.py").write_text("def run():\n    pass\n", encoding="utf-8")
+            (repo / "scripts" / "app.py").write_text("def main():\n    pass\n", encoding="utf-8")
+            bom = repo / "BOM.md"
+            bom.write_text("# BOM\n- Bore: 4 mm\n- Heater power: 48 W\n", encoding="utf-8")
+
+            sync_memory.init_memory_root(mem_dir, mode="headless", default_entity="Org_Alpha")
+            sync_memory.init_project(mem_dir, "Scoped_App", repo, project_type="software", entity="Org_Alpha")
+
+            # 1. D-1A scope isolation via memory_gateway.get_context_pack
+            l_sc = memory_gateway.record_lesson(
+                "Scoped_App",
+                symptom="Study brief writer escaped brief directory boundary.",
+                root_cause="Relative path validation skipped staging checks.",
+                guardrail="Attest brief paths inside staging root.",
+                files=["skills/teach-me/scripts/teach_brief.py"],
+                scope="skill:teach-me",
+                memory_root=mem_dir,
+                homunculus_root=fw,
+            )
+            pack_hidden = memory_gateway.get_context_pack(
+                project="Scoped_App",
+                intent="study brief writer directory boundary",
+                files=["scripts/app.py"],
+                memory_root=mem_dir,
+                homunculus_root=fw,
+            )
+            self.assertEqual(pack_hidden["guardrails"]["scope_suppressed_count"], 1)
+            self.assertIn(l_sc["lesson_id"], pack_hidden["guardrails"]["scope_suppressed_ids"])
+            pack_shown = memory_gateway.get_context_pack(
+                project="Scoped_App",
+                intent="study brief writer directory boundary",
+                scope="skill:teach-me",
+                memory_root=mem_dir,
+                homunculus_root=fw,
+            )
+            self.assertEqual(pack_shown["guardrails"]["scope_suppressed_count"], 0)
+            self.assertTrue(any(m["id"] == l_sc["lesson_id"] for m in pack_shown["guardrails"]["matches"]))
+
+            # 2. D-2A external extension firewall + explicit fields gate on lessons-learned / playbook
+            ext_doc = tdir / "external_note.md"
+            ext_doc.write_text(
+                "---\n"
+                "title: External Heating Study\n"
+                "entity: Org_Alpha\n"
+                "external_references: ['HANDBOOK-A']\n"
+                "---\n"
+                "# External Study\n"
+                "- Heater power: 48 W (`BOM.md#L3-L3`).\n"
+                "- [EXTERNAL SCIENCE] Reference baseline [EXTERNAL-REF: HANDBOOK-A].\n",
+                encoding="utf-8",
+            )
+            prom_ext = memory_gateway.promote_document(
+                ext_doc,
+                target_surface="project-extension",
+                project="Scoped_App",
+                sources=[bom],
+                name="ext_heat",
+                memory_root=mem_dir,
+                homunculus_root=fw,
+            )
+            self.assertFalse(prom_ext["authoritative"])
+            dest_p = Path(prom_ext["destination"])
+            dest_txt = dest_p.read_text(encoding="utf-8")
+            self.assertTrue('authoritative: "false"' in dest_txt or "authoritative: false" in dest_txt, dest_txt)
+            self.assertIn("EXTERNAL", dest_txt)
+            fab = sync_memory.load_entity_context_fabric(mem_dir, "Org_Alpha", force_rebuild=True)
+            self.assertFalse(any("ext_heat" in s for s in fab["projects"]["Scoped_App"]["envelope"]["authoritative_sources"]))
+            self.assertEqual(fab["projects"]["Scoped_App"]["extensions"][0]["epistemic_tag"], "EXTERNAL")
+
+            # Tampering authoritative -> true on external extension triggers EXTERNAL_EXTENSION_MARKED_AUTHORITATIVE
+            tampered_txt = dest_txt.replace('authoritative: "false"', 'authoritative: "true"').replace("authoritative: false", "authoritative: true")
+            dest_p.write_text(tampered_txt, encoding="utf-8")
+            aud_ext = sync_memory.audit_memory(mem_dir)
+            self.assertIn("EXTERNAL_EXTENSION_MARKED_AUTHORITATIVE", {v["code"] for v in aud_ext["violations"]})
+            dest_p.write_text(dest_txt, encoding="utf-8")
+
+            with self.assertRaises(memory_gateway.MemoryGatewayError) as exc_ll:
+                memory_gateway.promote_document(
+                    ext_doc,
+                    target_surface="lessons-learned",
+                    project="Scoped_App",
+                    sources=[bom],
+                    files=["BOM.md"],
+                    memory_root=mem_dir,
+                    homunculus_root=fw,
+                )
+            self.assertEqual(exc_ll.exception.code, "EXPLICIT_LESSON_FIELDS_REQUIRED")
+            with self.assertRaises(memory_gateway.MemoryGatewayError) as exc_pb:
+                memory_gateway.promote_document(
+                    ext_doc,
+                    target_surface="playbook",
+                    project="Scoped_App",
+                    sources=[bom],
+                    files=["BOM.md"],
+                    memory_root=mem_dir,
+                    homunculus_root=fw,
+                )
+            self.assertEqual(exc_pb.exception.code, "EXPLICIT_PLAYBOOK_FIELDS_REQUIRED")
+
+            # 3. Governance tty_turnkey + remote turnkey + <=2 reserve warning on isolated cloned fw
+            subprocess.run(
+                [sys.executable, str(fw / "scripts" / "homunculus_paths.py"), "--homunculus-root", str(fw), "--set-sudo-policy", "tty_turnkey", "--enforced-roots", str(fw), str(mem_dir)],
+                env=dict(env, HOMUNCULUS_SIMULATE_TTY_FOR_TMP_TEST="1"),
+                check=True,
+                capture_output=True,
+            )
+            sync_memory_fw = fw / "skills" / "project-memory" / "scripts" / "sync_memory.py"
+            env_tty_nontty = dict(env, HOMUNCULUS_SUDO_POLICY="tty_turnkey", HOMUNCULUS_FORCE_NONTTY="1")
+            for sub_args in (
+                ["--unlock-memory-rules"],
+                ["--seal-governance", "--user-confirmed", "--reason", "Test seal"],
+                ["--project", "Scoped_App", "--set-tier", l_sc["lesson_id"], "TIER0", "--user-confirmed"],
+            ):
+                p_blk = subprocess.run(
+                    [sys.executable, str(sync_memory_fw), "--memory-root", str(mem_dir), *sub_args, "--json"],
+                    capture_output=True,
+                    text=True,
+                    env=env_tty_nontty,
+                )
+                self.assertNotEqual(p_blk.returncode, 0, sub_args)
+                self.assertIn("HUMAN_TERMINAL_REQUIRED", p_blk.stdout + p_blk.stderr)
+
+            env_tty = dict(env, HOMUNCULUS_SUDO_POLICY="tty_turnkey")
+            p_unlk = subprocess.run(
+                [sys.executable, str(sync_memory_fw), "--memory-root", str(mem_dir), "--unlock-memory-rules", "--remote-turnkey", codes[0], "--json"],
+                capture_output=True,
+                text=True,
+                env=env_tty,
+            )
+            self.assertEqual(p_unlk.returncode, 0, p_unlk.stdout + p_unlk.stderr)
+            self.assertIn("SUDO_TURNKEY_LOW_RESERVE", p_unlk.stderr)
+            p_seal = subprocess.run(
+                [sys.executable, str(sync_memory_fw), "--memory-root", str(mem_dir), "--seal-governance", "--user-confirmed", "--reason", "Turnkey seal", "--remote-turnkey", codes[1], "--json"],
+                capture_output=True,
+                text=True,
+                env=env_tty,
+            )
+            self.assertEqual(p_seal.returncode, 0, p_seal.stdout + p_seal.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

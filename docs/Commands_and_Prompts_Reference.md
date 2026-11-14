@@ -93,17 +93,17 @@ Your AI runs `sync_memory.py` automatically when managing project notes, or you 
 | `--entity <NAME>` | `Default_Entity` | Tags the project with an owner or client name so separate clients never mix. |
 | `--project <NAME>` | `None` | Selects which project to read, update, hand off, or resume. |
 | `--section <SECTION>` | `all` | Prints a targeted section (`all`, `concept`, `inventory`, `specs`, `hazards`, `architecture`, `tbd`, `tasks`, `lessons`, `handoff`, `hardware`, `software`) with inline task transclusion. |
-| `--sync-software` / `--sync-hardware` | `False` | Refreshes the project's software or hardware summary tables from your repo files. |
+| `--sync-software [--test-receipt "<STR>"]` / `--sync-hardware` | `False` | Refreshes `<Project>_Software.md` (including AST `def test_*` suites & optional test receipt) or `<Project>_Hardware.md` from live repo files. |
 | `--sync-tree` / `--sync-trees` / `--check-stale` | `False` | Updates one project's file map (`--sync-tree --project <P>`), batch-updates all projects (`--sync-trees`), or checks for repo changes (`--check-stale`). |
-| `--preflight <SCRIPT>` / `--recall "<QUERY>"` | `None` | Prints a `<= 600`-token front-of-decision memory & contract packet before editing code (`--lesson-id <ID>` pulls full lesson details). |
-| `--add-lesson` / `--reinforce-lesson <ID>` | `False` | Logs a verified root-cause post-mortem (`--files "<repo_rel_path>"`) or reinforces an existing lesson invariant (`--retired-bloat` / `--must-keep`). |
+| `--preflight <SCRIPT>` / `--recall "<QUERY>"` | `None` | Prints a character-budgeted front-of-decision memory & contract packet (`<= 7,200` chars `--recall` / `<= 12,000` chars `--preflight`; optional `--scope <kind:name>`) before editing code (`--lesson-id <ID>` pulls full lesson details). |
+| `--add-lesson` / `--reinforce-lesson <ID>` | `False` | Logs a verified root-cause post-mortem (`--files "<repo_rel_path>"`, optional `--scope <kind:name>`) or reinforces an existing lesson invariant (`--retired-bloat` / `--must-keep` via 1-row/subsystem normalized upsert). |
 | `--save-handoff` | `False` | Saves your stopping point, blockers, commit-lesson disposition (`--lesson-disposition`), and next-session discussion points (`--stopped-at`, `--next-steps`, `--discussion`, or `--handoff-file`). |
-| `--kickstart` | `False` | Loads your saved stopping point and checks if any repository files changed while you were away. |
+| `--kickstart` | `False` | Loads your saved stopping point (`<= 12,000`-char cold-load budget) and checks if any repository files changed while you were away. |
 | `--create-project-template <NAME>` | `None` | Saves a reusable document template inside `Projects/<Project>/Templates/`. |
 | `--tasks` / `--umbrella <FILTER>` | `False` | Lists all open `- [ ]` tasks across `Tasks/*.md` (or filtered to a specific client/domain umbrella). |
 | `--tbd-ledger` | `False` | Scans all `Projects/<P>/<P>.md` hubs and prints a consolidated ledger of open `[TBD: ...]` and `[CONFLICT]` items. |
 | `--sync-visuals` / `--export-canvas` | `False` | Refreshes `README.md` project index, task rollups, Obsidian `.base`/`graph.json` views, and optional `.canvas` topology map (`--canvas-out-dir`). |
-| `--audit` *(or `--check`)* | `False` | Checks all memory notes for broken links, `0444` governance seal integrity, telemetry freshness, and cross-client isolation (`--verify-checkpoints` enforces strict commit parity). |
+| `--audit` *(or `--check`)* | `False` | Checks all memory notes for broken links, `0444` governance seal integrity, scoring/CLI parity, `duty_char_telemetry` budgets, external extension firewalls, and cross-client isolation (`--verify-checkpoints` enforces strict commit parity; `--remote-turnkey` unlocks headless governance transitions). |
 
 ```bash
 # 1. Initialize project memory and onboard a project:

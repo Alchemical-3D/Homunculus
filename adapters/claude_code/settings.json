@@ -1,5 +1,19 @@
 {
   "schema_version": "1.0.0",
-  "description": "Homunculus Claude Code settings (zero per-edit PostToolUse hooks; deferred pre-commit-gate).",
+  "description": "Homunculus Claude Code settings (zero per-edit PostToolUse hooks; deferred pre-commit-gate; static credential read deny-list).",
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/id_rsa*)",
+      "Read(**/id_ed25519*)",
+      "Read(**/client_secret*.json)",
+      "Read(**/*oauth*token*.json)"
+    ]
+  },
   "hooks": {}
 }

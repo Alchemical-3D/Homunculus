@@ -147,6 +147,70 @@ class TestDataSafety(unittest.TestCase):
         )
         self.assertIn("data-and-credential-safety", str(chk_res["overlapping_rules"]))
 
+    def test_v032_zip_containers_batch_git_blobs_and_smuggling_tokens(self) -> None:
+        import codecs
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            pub_repo = root / "pub_zip"
+            pub_repo.mkdir()
+            audit_data_boundary.load_boundary_config(None, repo_root=pub_repo)
+
+            # Clean .xlsx and .3mf containers pass cleanly
+            clean_xlsx = pub_repo / "clean.xlsx"
+            with zipfile.ZipFile(clean_xlsx, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("xl/sharedStrings.xml", "<sst><si><t>clean hardware qty</t></si></sst>")
+            clean_3mf = pub_repo / "clean.3mf"
+            with zipfile.ZipFile(clean_3mf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("3D/3dmodel.model", "<model unit='millimeter'></model>")
+            self.assertEqual(audit_data_boundary.audit_worktree(pub_repo, "public"), [])
+
+            # Expanded secret patterns & BiDi inside .xlsx / .3mf ZIP XML/model members
+            gl_tok = "glpat-" + ("AbCdEf1234" * 2) + "99"
+            pypi_tok = "pypi-AgEIcHlwaS5vcmc" + ("XyZ01234" * 2)
+            npm_tok = "npm_" + ("Q1w2E3r4T5y6" * 2)
+            wh_url = "https://hooks." + "slack.com/services/T111111/B222222/SecretHook99"
+            bidi_char = "\u202e"
+
+            bad_xlsx = pub_repo / "secrets.xlsx"
+            with zipfile.ZipFile(bad_xlsx, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("xl/sharedStrings.xml", f"<sst><si><t>{gl_tok} {pypi_tok} {npm_tok}</t></si></sst>")
+            bad_3mf = pub_repo / "smuggled.3mf"
+            with zipfile.ZipFile(bad_3mf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("3D/3dmodel.model", f"<model><meta>{wh_url} hidden{bidi_char}exe</meta></model>")
+
+            joined = "\n".join(audit_data_boundary.audit_worktree(pub_repo, "public"))
+            self.assertIn("gitlab_pat_token", joined)
+            self.assertIn("pypi_api_token", joined)
+            self.assertIn("npm_access_token", joined)
+            self.assertIn("webhook_secret_url", joined)
+            self.assertIn("UNICODE_BIDI_OR_TAG_SMUGGLING", joined)
+
+            # Corrupt container triggers ARCHIVE_BOMB_OR_CORRUPT_CONTAINER
+            corrupt_xlsx = pub_repo / "corrupt.xlsx"
+            corrupt_xlsx.write_bytes(b"NOT_A_ZIP_HEADER_0000")
+            c_findings = "\n".join(audit_data_boundary.audit_worktree(pub_repo, "public"))
+            self.assertIn("ARCHIVE_BOMB_OR_CORRUPT_CONTAINER", c_findings)
+            corrupt_xlsx.unlink()
+            bad_xlsx.unlink()
+            bad_3mf.unlink()
+
+            # Verify staged git cat-file --batch inspection on UTF-16LE and .xlsx blobs
+            git_repo = root / "git_staged"
+            git_repo.mkdir()
+            subprocess.run(["git", "-C", str(git_repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(git_repo), "config", "user.name", "Tester"], check=True)
+            subprocess.run(["git", "-C", str(git_repo), "config", "user.email", "test@example.com"], check=True)
+            (git_repo / "utf16_staged.txt").write_bytes(codecs.BOM_UTF16_LE + f"TOKEN={gl_tok}\n".encode("utf-16-le"))
+            with zipfile.ZipFile(git_repo / "staged.xlsx", "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("xl/sharedStrings.xml", f"<sst><si><t>{npm_tok}</t></si></sst>")
+            subprocess.run(["git", "-C", str(git_repo), "add", "utf16_staged.txt", "staged.xlsx"], check=True)
+            audit_data_boundary.load_boundary_config(None, repo_root=git_repo)
+            staged_findings = "\n".join(audit_data_boundary.audit_staged(git_repo, "public"))
+            self.assertIn("gitlab_pat_token", staged_findings)
+            self.assertIn("npm_access_token", staged_findings)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -879,6 +879,32 @@ class TestProjectMemory(unittest.TestCase):
             self.assertGreaterEqual(len(rec["top_matches"]), 1)
             self.assertEqual(rec["top_matches"][0]["id"], "LL-04")
 
+            # Verify >= 4-term pure-text specificity parity prevents partial-overlap TIER2 from beating exact TIER3
+            sync_memory.add_project_lesson(
+                mem_root,
+                "OmegaRepo",
+                lesson_id="LL-05",
+                symptom="Pump purge bypass solenoid diversion assembly overheats on vacuum cycle",
+                root_cause="Bypass orifice cavitation occurs under continuous thermal load",
+                guardrail="Size bypass orifice for laminar nitrogen sweep across manifold",
+                anchor="[`OmegaRepo.md`](OmegaRepo.md)",
+                tier="TIER2",
+            )
+            rec_t3_pure = sync_memory.recall_project_memory(
+                mem_root,
+                "OmegaRepo",
+                "single pump pilot solenoid diversion vacuum diaphragm backpressure",
+            )
+            self.assertGreaterEqual(len(rec_t3_pure["top_matches"]), 1)
+            self.assertEqual(rec_t3_pure["top_matches"][0]["id"], "LL-04")
+            rec_t2_pure = sync_memory.recall_project_memory(
+                mem_root,
+                "OmegaRepo",
+                "pump purge bypass solenoid diversion orifice cavitation laminar nitrogen",
+            )
+            self.assertGreaterEqual(len(rec_t2_pure["top_matches"]), 1)
+            self.assertEqual(rec_t2_pure["top_matches"][0]["id"], "LL-05")
+
             # 2. TIER5 demotion must require a Governing Event (--user-confirmed + --reason) and stamp Retirement Provenance
             blocked_t5 = sync_memory.set_lesson_tier(mem_root, "OmegaRepo", "LL-04", "TIER5")
             self.assertEqual(blocked_t5["status"], "FAIL")
@@ -2011,6 +2037,264 @@ class TestProjectMemory(unittest.TestCase):
 
             aud = sync_memory.audit_memory(mem_root)
             self.assertEqual(aud["status"], "PASS", msg=str(aud["violations"]))
+
+    def test_v032_d1a_scope_isolation_and_normalized_invariant_upsert(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            mem_root = base / "memory"
+            repo = base / "repos" / "Scope_App"
+            (repo / "skills" / "teach-me" / "scripts").mkdir(parents=True)
+            (repo / "scripts").mkdir(parents=True)
+            brief_py = repo / "skills" / "teach-me" / "scripts" / "teach_brief.py"
+            brief_py.write_text("#!/usr/bin/env python3\ndef build_brief() -> None:\n    pass\n", encoding="utf-8")
+            core_py = repo / "scripts" / "core_router.py"
+            core_py.write_text("#!/usr/bin/env python3\ndef route_task() -> None:\n    pass\n", encoding="utf-8")
+
+            sync_memory.init_memory_root(mem_root, mode="headless", default_entity="Scope_Org")
+            sync_memory.init_project(mem_root, "Scope_App", repo, project_type="software", entity="Scope_Org")
+
+            res_sc = sync_memory.add_project_lesson(
+                mem_root,
+                "Scope_App",
+                symptom="Brief scaffolder wrote drafts directly outside brief staging directory.",
+                root_cause="Subagent path allowlist skipped study briefs root containment.",
+                guardrail="Restrict brief scaffolder output strictly inside brief staging directory.",
+                files=["skills/teach-me/scripts/teach_brief.py"],
+                subsystem="teach_brief.py",
+                must_keep="Attest brief scaffolder write containment inside staging paths.",
+                retired_bloat="Writing raw temp outputs outside staging paths.",
+                scope="skill:teach-me",
+            )
+            self.assertEqual(res_sc["status"], "PASS", res_sc)
+            sc_id = res_sc["lesson_id"]
+
+            # Upsert onto the SAME normalized subsystem key (`**teach_brief.py**` -> `teach_brief.py`) merges into 1 row
+            res_sc2 = sync_memory.add_project_lesson(
+                mem_root,
+                "Scope_App",
+                symptom="Duplicate brief heading truncated compound modifier phrase.",
+                root_cause="Headline clipper cut before trailing head noun.",
+                guardrail="Preserve trailing head nouns on brief slug formatting.",
+                files=["skills/teach-me/scripts/teach_brief.py"],
+                subsystem="**teach_brief.py**",
+                must_keep="Snap long compound modifiers cleanly before trailing nouns.",
+                retired_bloat="Hard-clipping headline phrases mid-noun.",
+                scope="skill:teach-me",
+            )
+            self.assertEqual(res_sc2["status"], "PASS", res_sc2)
+
+            pb_sc = sync_memory.add_project_playbook(
+                mem_root,
+                "Scope_App",
+                title="Teach Brief Workflow",
+                trigger="When generating an on-the-fly study brief explanation.",
+                steps="1. Init brief slug cleanly. 2. Attest execution containment.",
+                verification_gate="Brief verifier exits zero.",
+                files=["skills/teach-me/scripts/teach_brief.py"],
+                scope="skill:teach-me",
+            )
+            self.assertEqual(pb_sc["status"], "PASS", pb_sc)
+            pb_id = pb_sc["playbook_id"]
+
+            res_gl = sync_memory.add_project_lesson(
+                mem_root,
+                "Scope_App",
+                symptom="Core router dropped fallback directory sync on clean exit.",
+                root_cause="Router exited before refreshing tree stamps.",
+                guardrail="Always sync core router state on mutating paths.",
+                files=["scripts/core_router.py"],
+            )
+            self.assertEqual(res_gl["status"], "PASS", res_gl)
+            gl_id = res_gl["lesson_id"]
+
+            ll_text = (mem_root / "Projects" / "Scope_App" / "Scope_App_Lessons_Learned.md").read_text(encoding="utf-8")
+            pb_text = (mem_root / "Projects" / "Scope_App" / "Scope_App_Playbooks.md").read_text(encoding="utf-8")
+            self.assertIn("- **Scope:** `skill:teach-me`", ll_text)
+            self.assertIn("- **Scope:** `skill:teach-me`", pb_text)
+            inv_blk = sync_memory.extract_marker_block(ll_text, "SUBSYSTEM-INVARIANTS")
+            teach_rows = [ln for ln in inv_blk.splitlines() if "teach_brief.py" in ln]
+            self.assertEqual(len(teach_rows), 1, f"Expected 1 merged invariant row for teach_brief.py: {teach_rows}")
+            self.assertIn("[scope: skill:teach-me]", teach_rows[0])
+
+            # Build index & verify scoped items are suppressed on unrelated query
+            sync_memory.build_memory_index(mem_root)
+            rec_unrel = sync_memory.recall_project_memory(
+                mem_root,
+                "Scope_App",
+                query="core router brief scaffolder staging containment",
+                target_files=["scripts/core_router.py"],
+            )
+            self.assertGreaterEqual(rec_unrel["scope_suppressed_count"], 2, rec_unrel)
+            self.assertIn(sc_id, rec_unrel["scope_suppressed_ids"])
+            self.assertIn("[SCOPE_SUPPRESSED:", rec_unrel["content"])
+            unrel_ids = {m["id"] for m in rec_unrel["top_matches"]}
+            self.assertNotIn(sc_id, unrel_ids)
+            self.assertNotIn(pb_id, unrel_ids)
+            self.assertIn(gl_id, unrel_ids)
+
+            # Unlock paths: (1) explicit --scope, (2) --files path, (3) --preflight path, (4) query mention, (5) exact ID
+            rec_scope = sync_memory.recall_project_memory(
+                mem_root, "Scope_App", query="brief scaffolder staging containment", scope="skill:teach-me"
+            )
+            self.assertEqual(rec_scope["scope_suppressed_count"], 0)
+            self.assertIn(sc_id, {m["id"] for m in rec_scope["top_matches"]})
+
+            rec_files = sync_memory.recall_project_memory(
+                mem_root,
+                "Scope_App",
+                query="brief scaffolder staging containment",
+                target_files=["skills/teach-me/scripts/teach_brief.py"],
+            )
+            self.assertEqual(rec_files["scope_suppressed_count"], 0)
+            self.assertIn(sc_id, {m["id"] for m in rec_files["top_matches"]})
+
+            pf_brief = sync_memory.preflight_script_edit(mem_root, "Scope_App", "skills/teach-me/scripts/teach_brief.py")
+            self.assertEqual(pf_brief["status"], "PASS")
+            self.assertEqual(pf_brief["recall"]["scope_suppressed_count"], 0)
+            self.assertTrue(pf_brief["recall"]["matched_invariants"])
+
+            rec_q = sync_memory.recall_project_memory(
+                mem_root, "Scope_App", query="skill:teach-me brief workflow"
+            )
+            self.assertEqual(rec_q["scope_suppressed_count"], 0)
+            self.assertTrue({sc_id, pb_id} & {m["id"] for m in rec_q["top_matches"]})
+
+            rec_exact = sync_memory.recall_project_memory(mem_root, "Scope_App", query=sc_id)
+            self.assertEqual(rec_exact["top_matches"][0]["id"], sc_id)
+
+    def test_v032_d3a_stemmer_globs_m1_kickstart_duty_budgets_and_audit_parity(self) -> None:
+        self.assertEqual(sync_memory._stem_token("rule"), sync_memory._stem_token("rules"))
+        self.assertEqual(sync_memory._stem_token("bore"), sync_memory._stem_token("bores"))
+        self.assertEqual(sync_memory._stem_token("tune"), sync_memory._stem_token("tuning"))
+        self.assertEqual(sync_memory._stem_token("speed"), "speed")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            mem_root = base / "memory"
+            repo = base / "repos" / "Budget_App"
+            (repo / "rules").mkdir(parents=True)
+            (repo / "scripts").mkdir(parents=True)
+            (repo / "tests").mkdir(parents=True)
+            (repo / "rules" / "core_rule.md").write_text("# Core Rule\nObey priority hierarchy.\n", encoding="utf-8")
+            (repo / "scripts" / "engine.py").write_text(
+                "#!/usr/bin/env python3\n"
+                "import argparse\n"
+                "def main():\n"
+                "    p = argparse.ArgumentParser()\n"
+                "    p.add_argument('--audit')\n"
+                "if __name__ == '__main__':\n"
+                "    main()\n",
+                encoding="utf-8",
+            )
+            (repo / "tests" / "test_engine.py").write_text(
+                "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n",
+                encoding="utf-8",
+            )
+
+            sync_memory.init_memory_root(mem_root, mode="headless", default_entity="Budget_Org")
+            sync_memory.init_project(mem_root, "Budget_App", repo, project_type="software", entity="Budget_Org")
+
+            # Preserve `*` glob in subsystem names and verify M-1 cold vs post-kickstart TIER0 banner
+            r_t0 = sync_memory.add_project_lesson(
+                mem_root,
+                "Budget_App",
+                symptom="Global rules exceeded byte truncation cap.",
+                root_cause="Oversized markdown rule text bypassed compact checks.",
+                guardrail="Enforce compact rule sizing across all rules markdown files.",
+                files=["rules/core_rule.md"],
+                tier="TIER0",
+                subsystem="rules/*.md Routing",
+                must_keep="Keep rules/*.md compact below byte ceilings.",
+                retired_bloat="Middle Agent.md duplication.",
+            )
+            self.assertEqual(r_t0["status"], "PASS", r_t0)
+
+            for i in range(4):
+                r_extra = sync_memory.add_project_lesson(
+                    mem_root,
+                    "Budget_App",
+                    symptom=f"Engine queue latency spike on batch mode iteration alpha{i} with distinct subsystem{i}.",
+                    root_cause=f"Unindexed cache serialization bottleneck in module variant beta{i}.",
+                    guardrail=f"Cache index structures deterministically in engine component gamma{i}. " + ("detailword " * 18),
+                    files=["scripts/engine.py"],
+                    tier="TIER2",
+                    force_new=True,
+                )
+                self.assertEqual(r_extra["status"], "PASS", r_extra)
+
+            sync_memory.build_memory_index(mem_root)
+            ll_txt = (mem_root / "Projects" / "Budget_App" / "Budget_App_Lessons_Learned.md").read_text(encoding="utf-8")
+            self.assertIn("**rules/*.md Routing**", ll_txt)
+            # Clear any existing kickstart marker in temp just in case
+            mk = sync_memory._kickstart_marker_path(mem_root)
+            if mk.exists():
+                mk.unlink()
+
+            rec_cold = sync_memory.recall_project_memory(
+                mem_root, "Budget_App", query="engine cache latency bottleneck"
+            )
+            self.assertFalse(rec_cold["kickstart_seen_in_session"])
+            self.assertNotIn("(Already Loaded at Session Start)", rec_cold["content"])
+            self.assertLessEqual(rec_cold["packet_char_count"], 7200)
+
+            ks_res = sync_memory.kickstart_project(mem_root, "Budget_App")
+            self.assertLessEqual(ks_res["kickstart_char_count"], 12000)
+            self.assertTrue(sync_memory._has_kickstart_marker(mem_root, "Budget_App"))
+            self.assertEqual(mk.stat().st_mode & 0o777, 0o600)
+
+            rec_warm = sync_memory.recall_project_memory(
+                mem_root, "Budget_App", query="engine cache latency bottleneck"
+            )
+            self.assertTrue(rec_warm["kickstart_seen_in_session"])
+            if rec_warm["tier0_unmatched_ids"]:
+                self.assertIn("(Already Loaded at Session Start)", rec_warm["content"])
+
+            # Verify --sync-software --test-receipt persists & preserves AUTO-SOFTWARE-TESTS
+            sw1 = sync_memory.sync_software_telemetry(
+                mem_root, "Budget_App", repo_override=repo, test_receipt="Ran 99 tests OK (budget)"
+            )
+            self.assertEqual(sw1["status"], "PASS")
+            self.assertEqual(sw1["test_methods_counted"], 1)
+            sw_md = (mem_root / "Projects" / "Budget_App" / "Budget_App_Software.md").read_text(encoding="utf-8")
+            self.assertIn("<!-- AUTO-SOFTWARE-TESTS:START -->", sw_md)
+            self.assertIn("Ran 99 tests OK (budget)", sw_md)
+            sw2 = sync_memory.sync_software_telemetry(mem_root, "Budget_App", repo_override=repo)
+            self.assertEqual(sw2["status"], "PASS")
+            self.assertIn(
+                "Ran 99 tests OK (budget)",
+                (mem_root / "Projects" / "Budget_App" / "Budget_App_Software.md").read_text(encoding="utf-8"),
+            )
+
+            # Verify audit_memory catches SCORING_DOC_CONFIG_DRIFT & STALE_CLI_FLAG_IN_ACTIVE_MEMORY
+            ref_doc = mem_root / "Projects" / "Budget_App" / "Budget_App_Memory_Weight_and_Scoring_Reference.md"
+            ref_doc.write_text("# Stale\npacket_token_ceiling: 1800\n", encoding="utf-8")
+            r_stale = sync_memory.add_project_lesson(
+                mem_root,
+                "Budget_App",
+                symptom="Invocation failed without explicit mode.",
+                root_cause="Wrong operator CLI flag selected during audit.",
+                guardrail="Execute sync_memory.py --nonexistent-stale-flag --audit before commit.",
+                files=["scripts/engine.py"],
+                force_new=True,
+            )
+            self.assertEqual(r_stale["status"], "PASS")
+            aud_bad = sync_memory.audit_memory(mem_root)
+            codes_bad = {v["code"] for v in aud_bad["violations"]}
+            self.assertIn("SCORING_DOC_CONFIG_DRIFT", codes_bad)
+            self.assertIn("STALE_CLI_FLAG_IN_ACTIVE_MEMORY", codes_bad)
+
+            # Fix both and verify audit_memory passes cleanly
+            ref_doc.write_text(sync_memory.render_scoring_reference_markdown(), encoding="utf-8")
+            ll_fixed_p = mem_root / "Projects" / "Budget_App" / "Budget_App_Lessons_Learned.md"
+            ll_fixed_p.write_text(
+                ll_fixed_p.read_text(encoding="utf-8").replace("--nonexistent-stale-flag --audit", "--audit"),
+                encoding="utf-8",
+            )
+            aud_clean = sync_memory.audit_memory(mem_root)
+            self.assertEqual(
+                [v for v in aud_clean["violations"] if v["code"] in ("SCORING_DOC_CONFIG_DRIFT", "STALE_CLI_FLAG_IN_ACTIVE_MEMORY")],
+                [],
+            )
 
 
 if __name__ == "__main__":

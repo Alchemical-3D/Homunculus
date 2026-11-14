@@ -36,6 +36,8 @@ last_synced: "{{DATE}}"
 
 ## 3. Deterministic Test & Verification Receipts
 
-| Test Suite / Gate | Command | Last Verified Result | Receipt / Anchor |
+<!-- AUTO-SOFTWARE-TESTS:START -->
+| Test Suite File | Test Class(es) | AST Test Methods | SHA-256 Prefix |
 | :--- | :--- | :--- | :--- |
-| *(No verified test receipt recorded yet)* | `python3 -m unittest discover -s tests -v` | — | — |
+| *(No `test_*.py` suites indexed yet)* | — | `0` | — |
+<!-- AUTO-SOFTWARE-TESTS:END -->

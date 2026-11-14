@@ -28,19 +28,20 @@ Modes:
   Contract      : `scripts/script_contracts.json` [`audit_data_boundary.py`]
   CLI Flags     : repo_pos, --repo, --config, --compartment, --staged, --push-stdin, --remote-name, --remote-url, --worktree, --all-in-root
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - class BoundaryPolicy (#L111-L125)              | def _reset_policy (#L131-L133)
-    - def load_boundary_config (#L136-L235)          | def classify_compartment (#L238-L265)
-    - def active_filename_rules (#L268-L274)         | def active_content_rules (#L277-L281)
-    - def _should_block_os_user_paths (#L284-L287)   | def _should_block_affiliate_params (#L290-L293)
-    - def _active_forbidden_hashes (#L296-L302)      | def redact_snippet (#L305-L315)
-    - def scan_filenames (#L318-L326)                | def detect_text_encoding (#L329-L355)
-    - def decode_candidate_text_bytes (#L358-L368)   | def scan_raw_bytes_complete (#L371-L407)
-    - def check_symlink_escape (#L410-L418)          | def _scan_git_tree_entries_with_paths (#L421-L470)
-    - def scan_git_tree_entries (#L473-L478)         | def _find_forbidden_hash_token (#L484-L519)
-    - def scan_text_lines (#L522-L569)               | def parse_unified_diff_added_lines (#L572-L596)
-    - def scan_git_binary_flagged_blobs (#L599-L616) | def audit_staged (#L619-L642)
-    - def verify_remote_and_author_for_push (#L645-L696) | def audit_push_stdin (#L699-L760)
-    - def audit_worktree (#L763-L799)                | def main (#L802-L868)
+    - class BoundaryPolicy (#L131-L145)              | def _reset_policy (#L151-L153)
+    - def load_boundary_config (#L156-L255)          | def classify_compartment (#L258-L285)
+    - def active_filename_rules (#L288-L294)         | def active_content_rules (#L297-L301)
+    - def _should_block_os_user_paths (#L304-L307)   | def _should_block_affiliate_params (#L310-L313)
+    - def _active_forbidden_hashes (#L316-L322)      | def redact_snippet (#L325-L335)
+    - def scan_filenames (#L338-L346)                | def detect_text_encoding (#L349-L375)
+    - def decode_candidate_text_bytes (#L378-L388)   | def scan_zip_container_source (#L391-L446)
+    - def scan_raw_bytes_complete (#L449-L487)       | def check_symlink_escape (#L490-L498)
+    - def _scan_git_tree_entries_with_paths (#L501-L550) | def scan_git_tree_entries (#L553-L558)
+    - def _find_forbidden_hash_token (#L564-L599)    | def scan_text_lines (#L602-L649)
+    - def parse_unified_diff_added_lines (#L652-L676) | def scan_git_binary_flagged_blobs (#L679-L746)
+    - def audit_staged (#L749-L772)                  | def verify_remote_and_author_for_push (#L775-L826)
+    - def audit_push_stdin (#L829-L890)              | def audit_worktree (#L893-L932)
+    - def main (#L935-L1001)
 === END NAVIGATION MAP ===
 """
 
@@ -48,6 +49,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -55,6 +57,8 @@ import re
 import subprocess
 import sys
 from typing import Any, Iterable
+import zipfile
+import zlib
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -66,6 +70,12 @@ ZERO_OID = "0" * 40
 MAX_FULL_SCAN_BYTES = 16 * 1024 * 1024
 STREAM_WINDOW_BYTES = 4 * 1024 * 1024
 STREAM_OVERLAP_BYTES = 4096  # Strictly 4-byte aligned for UTF-16 / UTF-32
+ZIP_INSPECT_EXTS: tuple[str, ...] = (".xlsx", ".docx", ".3mf")
+ZIP_TEXT_MEMBER_EXTS: tuple[str, ...] = (".xml", ".rels", ".model", ".txt", ".json", ".vml")
+ZIP_MAX_ENTRIES = 2000
+ZIP_MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
+ZIP_MAX_COMPRESSION_RATIO = 100.0
+ZIP_RATIO_MIN_BYTES = 64 * 1024
 STEP_NUMERIC_ENTITY_RE = re.compile(r"^#\d+\s*=\s*[A-Z0-9_]+\([0-9.,E+\-\s#()*]*\);\s*$")
 
 # Allowed placeholder usernames in documentation examples
@@ -81,18 +91,28 @@ UNIVERSAL_BAD_FILENAME_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("chrome_devtools_port_file", re.compile(r"(^|/)DevToolsActivePort$")),
 )
 
-# Universal Secret Content Patterns (All Compartments)
+# Universal Secret & Smuggling Content Patterns (All Compartments)
 UNIVERSAL_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("google_oauth_client_secret", re.compile(r"GOCSPX-[A-Za-z0-9_-]{12,}")),
     ("google_oauth_refresh_token", re.compile(r"(?<![A-Za-z0-9])1//[0-9A-Za-z_-]{25,}")),
     ("google_oauth_access_token", re.compile(r"ya29\.[A-Za-z0-9._-]{25,}")),
     ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
     ("json_refresh_or_client_secret", re.compile(r'"(?:refresh_token|client_secret)"\s*:\s*"[A-Za-z0-9._/-]{12,}"')),
-    ("github_pat_token", re.compile(r"(?:gh[pousr]_[A-Za-z0-9_]{25,}|github_pat_[A-Za-z0-9_]{25,})")),
+    ("github_pat_token", re.compile(r"(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})")),
+    ("gitlab_pat_token", re.compile(r"glpat-[A-Za-z0-9._-]{20,}")),
+    ("npm_access_token", re.compile(r"\bnpm_[A-Za-z0-9]{24,}\b")),
+    ("pypi_api_token", re.compile(r"pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{16,}")),
     ("api_secret_key", re.compile(r"(?<![A-Za-z0-9])sk-(?:proj-|ant-)?[A-Za-z0-9_-]{24,}")),
     ("aws_access_key", re.compile(r"(?<![A-Z0-9])AKIA[0-9A-Z]{16}(?![A-Z0-9])")),
     ("slack_token", re.compile(r"xox[baprs]-[0-9A-Za-z-]{16,}")),
+    (
+        "webhook_secret_url",
+        re.compile(
+            r"https://(?:hooks\.slack\.com/services/[A-Za-z0-9/_-]+|(?:discord\.com|discordapp\.com)/api/webhooks/\d+/[A-Za-z0-9._-]+)"
+        ),
+    ),
     ("pem_or_openssh_private_key", re.compile(r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----")),
+    ("UNICODE_BIDI_OR_TAG_SMUGGLING", re.compile(r"[\u202a-\u202e\u2066-\u2069\U000e0000-\U000e007f]")),
 )
 
 RE_POSIX_HOME = homunculus_paths.RE_POSIX_HOME
@@ -368,8 +388,68 @@ def decode_candidate_text_bytes(raw: bytes) -> str | None:
     return body.decode(enc, errors="replace")
 
 
+def scan_zip_container_source(
+    rel: str,
+    source: Path | bytes | bytearray | memoryview,
+    compartment: str,
+) -> list[str]:
+    """Stream XML/.rels/.model members inside .xlsx/.docx/.3mf ZIP containers with anti-zip-bomb guards."""
+    findings: list[str] = []
+    zip_target: Path | io.BytesIO = source if isinstance(source, Path) else io.BytesIO(bytes(source))
+    try:
+        with zipfile.ZipFile(zip_target, "r") as zf:
+            infos = zf.infolist()
+            if len(infos) > ZIP_MAX_ENTRIES:
+                return [
+                    f"[ARCHIVE_BOMB_OR_CORRUPT_CONTAINER] {rel}: Entry count {len(infos)} exceeds limit ({ZIP_MAX_ENTRIES})."
+                ]
+            declared_total = 0
+            actual_total = 0
+            for info in infos:
+                if info.is_dir():
+                    continue
+                declared_total += max(0, int(info.file_size))
+                if declared_total > ZIP_MAX_UNCOMPRESSED_BYTES:
+                    return [
+                        f"[ARCHIVE_BOMB_OR_CORRUPT_CONTAINER] {rel}: Total declared uncompressed bytes ({declared_total}) exceeds limit ({ZIP_MAX_UNCOMPRESSED_BYTES})."
+                    ]
+                if info.file_size > ZIP_RATIO_MIN_BYTES:
+                    comp_sz = max(1, int(info.compress_size))
+                    ratio = float(info.file_size) / float(comp_sz)
+                    if ratio > ZIP_MAX_COMPRESSION_RATIO:
+                        return [
+                            f"[ARCHIVE_BOMB_OR_CORRUPT_CONTAINER] {rel}::{info.filename}: Compression ratio {ratio:.1f}x exceeds safe limit ({ZIP_MAX_COMPRESSION_RATIO}x)."
+                        ]
+                member_lower = info.filename.lower()
+                if not member_lower.endswith(ZIP_TEXT_MEMBER_EXTS):
+                    continue
+                buf = bytearray()
+                comp_sz_m = max(1, int(info.compress_size))
+                with zf.open(info, "r") as mfh:
+                    while True:
+                        chunk = mfh.read(65536)
+                        if not chunk:
+                            break
+                        actual_total += len(chunk)
+                        if actual_total > ZIP_MAX_UNCOMPRESSED_BYTES:
+                            return [
+                                f"[ARCHIVE_BOMB_OR_CORRUPT_CONTAINER] {rel}: Streaming decompressed size exceeds {ZIP_MAX_UNCOMPRESSED_BYTES} bytes."
+                            ]
+                        buf.extend(chunk)
+                        if len(buf) > ZIP_RATIO_MIN_BYTES and (len(buf) / comp_sz_m) > ZIP_MAX_COMPRESSION_RATIO:
+                            return [
+                                f"[ARCHIVE_BOMB_OR_CORRUPT_CONTAINER] {rel}::{info.filename}: Actual streamed compression ratio exceeds {ZIP_MAX_COMPRESSION_RATIO}x."
+                            ]
+                findings.extend(scan_raw_bytes_complete(f"{rel}::{info.filename}", bytes(buf), compartment))
+    except (zipfile.BadZipFile, zlib.error, RuntimeError, EOFError, ValueError, OSError) as exc:
+        findings.append(f"[ARCHIVE_BOMB_OR_CORRUPT_CONTAINER] {rel}: Invalid or unreadable archive container ({exc}).")
+    return findings
+
+
 def scan_raw_bytes_complete(rel: str, raw_blob: bytes, compartment: str) -> list[str]:
     """Scan an entire byte blob without skipping middle bytes, using 4-byte-aligned overlapping windows when > MAX_FULL_SCAN_BYTES."""
+    if rel.lower().endswith(ZIP_INSPECT_EXTS):
+        return scan_zip_container_source(rel, raw_blob, compartment)
     if len(raw_blob) <= MAX_FULL_SCAN_BYTES:
         decoded = decode_candidate_text_bytes(raw_blob)
         if decoded is None:
@@ -603,16 +683,66 @@ def scan_git_binary_flagged_blobs(
     blob_oids: dict[str, str],
     compartment: str,
 ) -> list[str]:
-    """Scan UTF-16/UTF-32 blobs that git diff treated as 'Binary files differ'."""
-    findings: list[str] = []
+    """Scan UTF-16/UTF-32 and Office/CAD ZIP blobs that git diff treated as binary via batched `git cat-file --batch`."""
+    oid_to_rels: dict[str, list[str]] = {}
+    ordered_oids: list[str] = []
     for rel in candidate_paths:
         if rel in diff_seen_paths:
             continue
         oid = blob_oids.get(rel)
         if not oid:
             continue
-        raw_blob = subprocess.check_output(["git", "-C", str(repo_root), "cat-file", "blob", oid])
-        findings.extend(scan_raw_bytes_complete(rel, raw_blob, compartment))
+        if oid not in oid_to_rels:
+            oid_to_rels[oid] = []
+            ordered_oids.append(oid)
+        oid_to_rels[oid].append(rel)
+
+    if not ordered_oids:
+        return []
+
+    findings: list[str] = []
+    proc = subprocess.Popen(
+        ["git", "-C", str(repo_root), "cat-file", "--batch"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
+    try:
+        proc.stdin.write(("".join(f"{oid}\n" for oid in ordered_oids)).encode("utf-8"))
+        proc.stdin.close()
+        for oid in ordered_oids:
+            header_raw = proc.stdout.readline()
+            if not header_raw:
+                raise subprocess.CalledProcessError(1, "git cat-file --batch", output=b"", stderr=proc.stderr.read())
+            header = header_raw.decode("utf-8", errors="replace").strip()
+            parts = header.split()
+            if len(parts) >= 2 and parts[1] == "missing":
+                continue
+            if len(parts) < 3:
+                raise ValueError(f"Unexpected `git cat-file --batch` header: {header!r}")
+            blob_size = int(parts[2])
+            raw_blob = proc.stdout.read(blob_size)
+            if len(raw_blob) != blob_size:
+                raise EOFError(f"Truncated blob payload for {oid} (expected {blob_size}, got {len(raw_blob)}).")
+            # Consume trailing LF separator after each batch object
+            proc.stdout.read(1)
+            for rel in oid_to_rels[oid]:
+                findings.extend(scan_raw_bytes_complete(rel, raw_blob, compartment))
+        rc = proc.wait()
+        if rc != 0:
+            err_txt = proc.stderr.read().decode("utf-8", errors="replace")
+            raise subprocess.CalledProcessError(rc, "git cat-file --batch", stderr=err_txt)
+    finally:
+        for pipe in (proc.stdin, proc.stdout, proc.stderr):
+            if pipe is not None:
+                try:
+                    pipe.close()
+                except OSError:
+                    pass
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
     return findings
 
 
@@ -785,6 +915,9 @@ def audit_worktree(repo_root: Path, compartment: str) -> list[str]:
                 findings.append(err)
             continue
         if not full.is_file():
+            continue
+        if rel.lower().endswith(ZIP_INSPECT_EXTS):
+            findings.extend(scan_zip_container_source(rel, full, compartment))
             continue
         try:
             with full.open("rb") as fh:

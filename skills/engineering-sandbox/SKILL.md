@@ -15,7 +15,7 @@ This skill governs isolated verification of Track-2 deliverables (parsers, valid
    - **Track 1 (Exempt)**: Read-only research scouts and read-only CLI telemetry runs launch immediately without sandbox gating.
    - **Track 2 (Mandatory Sandbox Gate)**: Any new or modified validator, parser, data-mutating script, rule, or skill must pass a sandbox gate before promotion from `[SANDBOX-PENDING]` to `[SOLVED]`.
 2. **Cross-OS Isolation Backend Detection (`Windows, macOS & Linux`)**:
-   - **Linux (`bwrap` + CoW)**: `bwrap` (`Bubblewrap`) read-only rootfs bind + Btrfs/XFS `--reflink=auto` Copy-on-Write scratch workspace + `--unshare-pid` + pre/post host SHA-256 verification.
+   - **Linux (`bwrap` + CoW)**: `bwrap` (`Bubblewrap`) read-only rootfs bind + Btrfs/XFS `--reflink=auto` Copy-on-Write scratch workspace + `--unshare-all --new-session --clearenv --tmpfs <HOME>` (offline by default; pass `--allow-net` or spec `"allow_net": true` for `--share-net`) + allowlisted environment + pre/post host SHA-256 verification. Falls back cleanly to isolated temp CoW containment when nested user namespaces are unavailable.
    - **macOS (APFS CoW)**: APFS `cp -c` Copy-on-Write clone (or isolated temp clone) inside an isolated temporary workspace + `HOME`/`TMPDIR` redirection + pre/post host SHA-256 verification.
    - **Windows / Fallback POSIX (Isolated Tempfile Workspace)**: Isolated `tempfile` workspace tree clone + environment containment + pre/post host SHA-256 verification (`Live Host Mutations: 0`).
 3. **Manual Subagent Sandbox Trigger Gate**:
@@ -33,7 +33,7 @@ python3 <HOMUNCULUS_ROOT>/skills/engineering-sandbox/scripts/sandbox_runner.py -
 ```
 
 ### Gate 1 — Deterministic OS Dry-Run + Adversarial `+faults` Injection
-Execute positive controls (`--cmd` or `--spec` `controls`) and adversarial fault-injection cases (`--fault-case "<setup> :: <validator>"` or `--spec` `faults` + `--faults`) inside an isolated CoW workspace:
+Execute positive controls (`--cmd` or `--spec` `controls`) and adversarial fault-injection cases (`--fault-case "<setup> :: <validator>"` or `--spec` `faults` + `--faults`) inside an isolated CoW workspace (network isolated by default via `--unshare-all`; pass `--allow-net` or `"allow_net": true` in `--spec` only when required):
 
 ```bash
 python3 <HOMUNCULUS_ROOT>/skills/engineering-sandbox/scripts/sandbox_runner.py \

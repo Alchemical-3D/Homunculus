@@ -22,74 +22,80 @@ Key Architectural Guarantees:
   Callers       : `homunculus_paths.py` (`ensure_directory_fresh`), `pre-commit.sh`, `post-worktree-sync.sh`, `pre-commit-gate` (Stage X), `test_project_memory.py`, `test_claim_verification.py`
   Callees       : `homunculus_paths.py` (`parse_frontmatter_full`, `ensure_directory_fresh`), `inspect_hardware_ecosystem.py` (`--sync-manifest` subprocess)
   Contract      : `scripts/script_contracts.json` [`sync_memory.py`]
-  CLI Flags     : --memory-root, --vault, --init-memory, --init-vault, --mode, --convert-mode, --default-entity, --eject-templates, --init-project, --project, --section, --invariants, --add-lesson, --reinforce-lesson, --add-playbook, --update-playbook, --playbook-id, --title, --trigger, --steps, --verification-gate, --force-new, --lesson-disposition, --verify-checkpoints, --lesson-id, --symptom, --root-cause, --guardrail, --anchor, --subsystem, --must-keep, --retired-bloat, --repo-path, --type, --entity, --compartment, --sync-hardware, --sync-software, --sync-tree, --sync-trees, --check-stale, --save-handoff, --stopped-at, --receipt, --blockers, --next-steps, --discussion, --handoff-file, --kickstart, --create-project-template, --tasks, --recommend, --umbrella, --tbd-ledger, --sync-tasks, --sync-directory, --sync-visuals, --export-canvas, --canvas-out-dir, --tier, --set-tier, --reason, --user-confirmed, --compact-memory, --keep-tier2, --preflight, --recall, --files, --top-k, --include-tier5, --repair-memory, --lock-memory-rules, --unlock-memory-rules, --seal-governance, --rebind-station, --dry-run, --audit, --check, --json
+  CLI Flags     : --memory-root, --vault, --init-memory, --init-vault, --mode, --convert-mode, --default-entity, --eject-templates, --init-project, --project, --section, --invariants, --add-lesson, --reinforce-lesson, --add-playbook, --update-playbook, --playbook-id, --title, --trigger, --steps, --verification-gate, --force-new, --lesson-disposition, --verify-checkpoints, --lesson-id, --symptom, --root-cause, --guardrail, --anchor, --subsystem, --must-keep, --retired-bloat, --repo-path, --type, --entity, --compartment, --sync-hardware, --sync-software, --sync-tree, --sync-trees, --check-stale, --save-handoff, --stopped-at, --receipt, --blockers, --next-steps, --discussion, --handoff-file, --kickstart, --create-project-template, --tasks, --recommend, --umbrella, --tbd-ledger, --sync-tasks, --sync-directory, --sync-visuals, --export-canvas, --canvas-out-dir, --tier, --set-tier, --reason, --user-confirmed, --compact-memory, --keep-tier2, --preflight, --recall, --files, --top-k, --include-tier5, --repair-memory, --lock-memory-rules, --unlock-memory-rules, --seal-governance, --rebind-station, --dry-run, --audit, --scope, --test-receipt, --remote-turnkey, --check, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def clear_inprocess_memory_caches (#L164-L171) | def _stat_settled_signature (#L174-L209)
-    - def _get_cached_file_snapshot (#L212-L257)     | def today_iso (#L260-L261)
-    - def atomic_write_text (#L264-L294)             | def sanitize_entity_filename (#L297-L300)
-    - def parse_stdlib_frontmatter (#L303-L306)      | def update_frontmatter_fields (#L309-L337)
-    - def replace_marker_block (#L340-L351)          | def extract_marker_block (#L354-L363)
-    - def get_git_worktree_state (#L366-L385)        | def _sanitize_handoff_checkboxes (#L388-L408)
-    - def render_template (#L411-L429)               | def get_git_head_sha (#L432-L437)
-    - def _collect_structural_tree_entries (#L453-L541) | def build_repo_auto_tree (#L544-L566)
-    - def build_ascii_directory_tree (#L569-L611)    | def init_memory_root (#L614-L675)
-    - def _hex_to_obsidian_rgb (#L678-L679)          | def _detect_memory_mode (#L682-L691)
-    - def sync_obsidian_visual_brain (#L694-L1009)   | def _write_obsidian_extras (#L1012-L1015)
-    - def convert_memory_mode (#L1018-L1040)         | def init_project (#L1043-L1177)
-    - def resolve_project_repo_state (#L1180-L1262)  | def _resolve_project_repo (#L1265-L1272)
-    - def rebind_station_paths (#L1275-L1373)        | def _extract_markdown_sections (#L1407-L1440)
-    - def _extract_project_tasks_from_umbrella (#L1443-L1469) | def query_project_section (#L1472-L1609)
-    - def _detect_step_unit_scale (#L1615-L1635)     | def _parse_step_metrics (#L1638-L1671)
-    - def _parse_stl_metrics (#L1674-L1699)          | def _sync_clean_bom_into_hardware_note (#L1703-L1745)
-    - def sync_hardware_telemetry (#L1748-L1890)     | def _inspect_python_module (#L1896-L1931)
-    - def sync_software_telemetry (#L1934-L2046)     | def sync_project_tree (#L2049-L2088)
-    - def sync_all_project_trees (#L2091-L2154)      | def check_project_staleness (#L2157-L2181)
-    - def save_session_handoff (#L2184-L2353)        | def _extract_compact_invariant_table (#L2356-L2379)
-    - def query_subsystem_invariants (#L2382-L2503)  | def _norm_worktree_cat (#L2589-L2595)
-    - def _truncate_markdown_safe (#L2598-L2616)     | def _write_protected_archive (#L2619-L2633)
-    - def _resolve_preflight_receipts (#L2636-L2668) | def _compute_lessons_digest (#L2671-L2705)
-    - def _compute_retired_tier5_hashes (#L2708-L2738) | def _scrub_lesson_fluff (#L2741-L2751)
-    - def _extract_invariant_covered_ll_ids (#L2754-L2768) | def _adjust_relative_links (#L2771-L2809)
-    - def _format_lesson_heading (#L2812-L2816)      | def _parse_lesson_sections (#L2819-L2895)
-    - def _render_lesson_file (#L2898-L2907)         | def _ensure_archive_file (#L2910-L2940)
-    - def _validate_and_format_lesson_anchor (#L2944-L3111) | def _ensure_playbooks_file (#L3114-L3145)
-    - def _check_near_duplicate_entry (#L3148-L3185) | def find_bare_numeric_shorthands (#L3243-L3329)
-    - def add_project_lesson (#L3332-L3539)          | def reinforce_project_lesson (#L3543-L3636)
-    - def add_project_playbook (#L3639-L3776)        | def update_project_playbook (#L3779-L3901)
-    - def _sync_quick_lookup_table_tier (#L3904-L3922) | def _collect_protected_governance_files (#L3925-L3940)
-    - def _compute_invariant_row_hashes (#L3943-L3952) | def _compute_governance_state_snapshot (#L3955-L3980)
-    - def _compute_seal_root_digest (#L3983-L3997)   | def set_memory_rules_lock_state (#L4000-L4038)
-    - def _append_governance_audit_entry (#L4041-L4114) | def seal_memory_governance (#L4117-L4180)
-    - def _build_gov_seal_cache_key (#L4186-L4225)   | def verify_governance_seal (#L4228-L4435)
-    - def compact_project_lessons (#L4438-L4563)     | def set_lesson_tier (#L4566-L4759)
-    - def _stem_token (#L4809-L4834)                 | def _strip_numeric_and_extract_ids (#L4860-L4876)
-    - def _tokenize_for_bm25 (#L4879-L4928)          | def _char_ngrams (#L4931-L4953)
-    - def _extract_word_trigrams (#L4956-L4970)      | def _cosine_sim (#L4973-L4988)
-    - def _extract_file_tokens (#L4991-L4998)        | def _extract_qualified_and_bare_files (#L5001-L5025)
-    - def _split_lesson_fields (#L5028-L5104)        | def _build_dynamic_evidence_snippet (#L5107-L5139)
-    - def _build_1line_capsule (#L5142-L5185)        | def _load_hit_telemetry (#L5188-L5209)
-    - def _save_hit_telemetry (#L5212-L5219)         | def _compute_activity_modifier (#L5226-L5270)
-    - def _evaluate_promotion_signals (#L5273-L5299) | def _parse_lessons_with_line_spans (#L5302-L5417)
-    - def _compute_project_scoring_vectors (#L5420-L5515) | def build_memory_index (#L5518-L5841)
-    - def check_manual_memory_edits (#L5844-L5950)   | def repair_project_memory (#L5953-L6025)
-    - def query_lesson_by_id (#L6028-L6215)          | def _hydrate_entity_vectors_from_markdown (#L6218-L6362)
-    - def _load_entity_index_with_vectors (#L6365-L6442) | def _infer_fabric_domain_tags (#L6476-L6484)
-    - def _parse_md_table_rows_in_range (#L6487-L6529) | def _parse_h2_sections_with_spans (#L6532-L6569)
-    - def _frontmatter_end_line (#L6572-L6577)       | def _classify_hub_section_key (#L6580-L6594)
-    - def _resolve_context_fabric_cache_paths (#L6597-L6604) | def load_entity_context_fabric (#L6607-L7139)
-    - def _load_lesson_fields_on_demand (#L7142-L7182) | def _select_mmr_candidates (#L7185-L7232)
-    - def recall_project_memory (#L7235-L8101)       | def preflight_script_edit (#L8104-L8205)
-    - def kickstart_project (#L8208-L8336)           | def create_project_template (#L8339-L8379)
-    - def _count_hub_open_tbd_items (#L8382-L8416)   | def _extract_compact_handoff_pulse (#L8419-L8487)
-    - def sync_task_rollups (#L8490-L8617)           | def query_open_tasks (#L8620-L8759)
-    - def query_tbd_ledger (#L8765-L8910)            | def sync_root_project_index (#L8913-L8955)
-    - def _strip_last_synced_line (#L8958-L8960)     | def sync_directory_trees (#L8963-L9188)
-    - def audit_memory (#L9195-L9731)                | def main (#L9734-L10588)
+    - def clear_inprocess_memory_caches (#L170-L177) | def _stat_settled_signature (#L180-L215)
+    - def _get_cached_file_snapshot (#L218-L263)     | def today_iso (#L266-L267)
+    - def atomic_write_text (#L270-L300)             | def sanitize_entity_filename (#L303-L306)
+    - def parse_stdlib_frontmatter (#L309-L312)      | def update_frontmatter_fields (#L315-L343)
+    - def replace_marker_block (#L346-L357)          | def extract_marker_block (#L360-L369)
+    - def get_git_worktree_state (#L372-L391)        | def _sanitize_handoff_checkboxes (#L394-L414)
+    - def render_template (#L417-L435)               | def get_git_head_sha (#L438-L443)
+    - def _collect_structural_tree_entries (#L459-L547) | def build_repo_auto_tree (#L550-L572)
+    - def build_ascii_directory_tree (#L575-L617)    | def init_memory_root (#L620-L681)
+    - def _hex_to_obsidian_rgb (#L684-L685)          | def _detect_memory_mode (#L688-L697)
+    - def sync_obsidian_visual_brain (#L700-L1015)   | def _write_obsidian_extras (#L1018-L1021)
+    - def convert_memory_mode (#L1024-L1046)         | def init_project (#L1049-L1183)
+    - def resolve_project_repo_state (#L1186-L1268)  | def _resolve_project_repo (#L1271-L1278)
+    - def rebind_station_paths (#L1281-L1379)        | def _extract_markdown_sections (#L1413-L1446)
+    - def _extract_project_tasks_from_umbrella (#L1449-L1475) | def query_project_section (#L1478-L1615)
+    - def _detect_step_unit_scale (#L1621-L1641)     | def _parse_step_metrics (#L1644-L1677)
+    - def _parse_stl_metrics (#L1680-L1705)          | def _sync_clean_bom_into_hardware_note (#L1709-L1751)
+    - def sync_hardware_telemetry (#L1754-L1896)     | def _inspect_python_module (#L1902-L1937)
+    - def sync_software_telemetry (#L1940-L2118)     | def sync_project_tree (#L2121-L2160)
+    - def sync_all_project_trees (#L2163-L2226)      | def check_project_staleness (#L2229-L2253)
+    - def save_session_handoff (#L2256-L2425)        | def _extract_compact_invariant_table (#L2428-L2451)
+    - def query_subsystem_invariants (#L2454-L2575)  | def _normalize_memory_scope (#L2644-L2651)
+    - def render_scoring_reference_markdown (#L2654-L2708) | def _norm_worktree_cat (#L2733-L2739)
+    - def _truncate_markdown_safe (#L2742-L2760)     | def _write_protected_archive (#L2763-L2777)
+    - def _resolve_preflight_receipts (#L2780-L2812) | def _compute_lessons_digest (#L2815-L2849)
+    - def _compute_retired_tier5_hashes (#L2852-L2882) | def _scrub_lesson_fluff (#L2885-L2895)
+    - def _extract_invariant_covered_ll_ids (#L2898-L2912) | def _adjust_relative_links (#L2915-L2953)
+    - def _extract_inline_scope (#L2956-L2965)       | def _norm_subsystem_key (#L2968-L2972)
+    - def _merge_invariant_clauses (#L2975-L2988)    | def _upsert_subsystem_invariant_row (#L2991-L3048)
+    - def _format_lesson_heading (#L3051-L3055)      | def _parse_lesson_sections (#L3058-L3137)
+    - def _render_lesson_file (#L3140-L3149)         | def _ensure_archive_file (#L3152-L3182)
+    - def _validate_and_format_lesson_anchor (#L3186-L3353) | def _ensure_playbooks_file (#L3356-L3387)
+    - def _check_near_duplicate_entry (#L3390-L3427) | def find_bare_numeric_shorthands (#L3485-L3571)
+    - def add_project_lesson (#L3574-L3789)          | def reinforce_project_lesson (#L3793-L3892)
+    - def add_project_playbook (#L3895-L4039)        | def update_project_playbook (#L4042-L4175)
+    - def _sync_quick_lookup_table_tier (#L4178-L4196) | def _collect_protected_governance_files (#L4199-L4214)
+    - def _compute_invariant_row_hashes (#L4217-L4226) | def _compute_governance_state_snapshot (#L4229-L4254)
+    - def _compute_seal_root_digest (#L4257-L4271)   | def _enforce_governance_tty_gate (#L4274-L4297)
+    - def set_memory_rules_lock_state (#L4300-L4349) | def _append_governance_audit_entry (#L4352-L4425)
+    - def seal_memory_governance (#L4428-L4496)      | def _build_gov_seal_cache_key (#L4502-L4541)
+    - def verify_governance_seal (#L4544-L4751)      | def compact_project_lessons (#L4754-L4879)
+    - def set_lesson_tier (#L4882-L5085)             | def _stem_token (#L5132-L5159)
+    - def _strip_numeric_and_extract_ids (#L5197-L5213) | def _tokenize_for_bm25 (#L5216-L5265)
+    - def _char_ngrams (#L5268-L5290)                | def _extract_word_trigrams (#L5293-L5307)
+    - def _cosine_sim (#L5310-L5325)                 | def _extract_file_tokens (#L5328-L5335)
+    - def _extract_qualified_and_bare_files (#L5338-L5362) | def _split_lesson_fields (#L5365-L5444)
+    - def _build_dynamic_evidence_snippet (#L5447-L5479) | def _build_1line_capsule (#L5482-L5527)
+    - def _load_hit_telemetry (#L5530-L5551)         | def _save_hit_telemetry (#L5554-L5561)
+    - def _compute_activity_modifier (#L5568-L5612)  | def _evaluate_promotion_signals (#L5615-L5641)
+    - def _parse_lessons_with_line_spans (#L5644-L5760) | def _compute_project_scoring_vectors (#L5763-L5858)
+    - def build_memory_index (#L5861-L6188)          | def check_manual_memory_edits (#L6191-L6297)
+    - def repair_project_memory (#L6300-L6372)       | def query_lesson_by_id (#L6375-L6562)
+    - def _hydrate_entity_vectors_from_markdown (#L6565-L6709) | def _load_entity_index_with_vectors (#L6712-L6789)
+    - def _infer_fabric_domain_tags (#L6823-L6831)   | def _parse_md_table_rows_in_range (#L6834-L6876)
+    - def _parse_h2_sections_with_spans (#L6879-L6916) | def _frontmatter_end_line (#L6919-L6924)
+    - def _classify_hub_section_key (#L6927-L6941)   | def _resolve_context_fabric_cache_paths (#L6944-L6951)
+    - def load_entity_context_fabric (#L6954-L7494)  | def _load_lesson_fields_on_demand (#L7497-L7537)
+    - def _select_mmr_candidates (#L7540-L7587)      | def _kickstart_marker_path (#L7590-L7594)
+    - def _record_kickstart_marker (#L7597-L7617)    | def _has_kickstart_marker (#L7620-L7632)
+    - def recall_project_memory (#L7635-L8608)       | def preflight_script_edit (#L8611-L8775)
+    - def kickstart_project (#L8778-L8952)           | def create_project_template (#L8955-L8995)
+    - def _count_hub_open_tbd_items (#L8998-L9032)   | def _extract_compact_handoff_pulse (#L9035-L9103)
+    - def sync_task_rollups (#L9106-L9233)           | def query_open_tasks (#L9236-L9375)
+    - def query_tbd_ledger (#L9381-L9526)            | def sync_root_project_index (#L9529-L9571)
+    - def _strip_last_synced_line (#L9574-L9576)     | def sync_directory_trees (#L9579-L9804)
+    - def audit_memory (#L9811-L10554)               | def main (#L10557-L11436)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
 
 import argparse
+import ast
 import datetime as dt
 import hashlib
 import json
@@ -1935,12 +1941,13 @@ def sync_software_telemetry(
     memory_root: Path,
     project_name: str,
     repo_override: Path | None = None,
+    test_receipt: str = "",
 ) -> dict[str, Any]:
     """
     Single-Responsibility Software Telemetry Synchronizer (`--sync-software`).
-    Scans runtime entrypoints (`.py`, `.sh`, `.ps1`, `.ts`, `.js`, `.rs`, `.go`) and
-    configuration schemas (`.json`, `.toml`) and updates `<Project>_Software.md`
-    without touching hardware CAD/pinout tables.
+    Scans runtime entrypoints (`.py`, `.sh`, `.ps1`, `.ts`, `.js`, `.rs`, `.go`),
+    configuration schemas (`.json`, `.toml`), and AST `def test_*` suites (`tests/test_*.py` / `test_*.py`),
+    and updates `<Project>_Software.md` without touching hardware CAD/pinout tables.
     """
     memory_root = memory_root.resolve()
     hub_path, mounted_repo, fm, res_stage = resolve_project_repo_state(memory_root, project_name, repo_override)
@@ -1974,9 +1981,15 @@ def sync_software_telemetry(
         "| Schema / Config File | Format | Top-Level Keys / Contract Version | SHA-256 Prefix |",
         "| :--- | :--- | :--- | :--- |",
     ]
+    test_rows: list[str] = [
+        "| Test File | Test Classes | AST test_* Count | SHA-256 Prefix |",
+        "| :--- | :--- | :---: | :---: |",
+    ]
     hash_inputs: list[str] = []
     mod_count = 0
     schema_count = 0
+    test_file_count = 0
+    test_method_count = 0
 
     code_exts = {
         ".py": "Python 3.10+",
@@ -2006,6 +2019,33 @@ def sync_software_telemetry(
                     lines = len(fpath.read_text(encoding="utf-8", errors="ignore").splitlines())
                     summary = "Executable Script / Source"
                 mod_rows.append(f"| `{rel_path}` | `{code_exts[ext]}` | {summary} | `{lines}` | `{sha_prefix}` |")
+                is_test_py = ext == ".py" and fname.startswith("test_") and (
+                    rel_path == fname or rel_path.startswith("tests/") or "/tests/" in rel_path
+                )
+                if is_test_py:
+                    test_file_count += 1
+                    try:
+                        tree = ast.parse(fpath.read_text(encoding="utf-8", errors="ignore"))
+                        cls_names = [
+                            n.name for n in tree.body if isinstance(n, ast.ClassDef)
+                        ] or [
+                            n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef)
+                        ]
+                        t_cnt = sum(
+                            1
+                            for n in ast.walk(tree)
+                            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name.startswith("test_")
+                        )
+                    except SyntaxError:
+                        cls_names = []
+                        t_cnt = 0
+                    test_method_count += t_cnt
+                    cls_cell = ", ".join(f"`{cn}`" for cn in cls_names[:8])
+                    if len(cls_names) > 8:
+                        cls_cell += f" *(+{len(cls_names) - 8})*"
+                    if not cls_cell:
+                        cls_cell = "—"
+                    test_rows.append(f"| `{rel_path}` | {cls_cell} | `{t_cnt}` | `{sha_prefix}` |")
             elif ext == ".json" and not fname.startswith("."):
                 schema_count += 1
                 raw_bytes = fpath.read_bytes()
@@ -2025,11 +2065,40 @@ def sync_software_telemetry(
         mod_rows.append("| *(No software modules found in repository)* | — | — | — | — |")
     if schema_count == 0:
         schema_rows.append("| *(No JSON/config schemas found in repository)* | — | — | — |")
+    if test_file_count == 0:
+        test_rows.append("| *(No `test_*.py` suites indexed yet)* | — | `0` | — |")
+
+    sw_text = sw_path.read_text(encoding="utf-8")
+    receipt_clean = (test_receipt or "").strip()
+    if receipt_clean:
+        test_rows.append("")
+        test_rows.append(f"**Latest Verified Test Receipt (`{today_iso()}`):** {receipt_clean}")
+    else:
+        prev_test_blk = extract_marker_block(sw_text, "AUTO-SOFTWARE-TESTS")
+        for pln in prev_test_blk.splitlines():
+            if pln.strip().startswith("**Latest Verified Test Receipt"):
+                test_rows.append("")
+                test_rows.append(pln.strip())
+                break
 
     inv_sha = hashlib.sha256("\n".join(hash_inputs).encode("utf-8")).hexdigest()[:12]
-    sw_text = sw_path.read_text(encoding="utf-8")
     sw_text = replace_marker_block(sw_text, "AUTO-SOFTWARE-MODULES", "\n".join(mod_rows))
     sw_text = replace_marker_block(sw_text, "AUTO-SOFTWARE-SCHEMAS", "\n".join(schema_rows))
+    tests_inner = "\n".join(test_rows)
+    if "<!-- AUTO-SOFTWARE-TESTS:START -->" in sw_text:
+        sw_text = replace_marker_block(sw_text, "AUTO-SOFTWARE-TESTS", tests_inner)
+    else:
+        s3_match = re.search(r"(?m)^##\s+3\..*$", sw_text)
+        wrapped = f"<!-- AUTO-SOFTWARE-TESTS:START -->\n{tests_inner.rstrip()}\n<!-- AUTO-SOFTWARE-TESTS:END -->"
+        if s3_match:
+            after_pos = s3_match.end()
+            next_h2 = re.search(r"(?m)^##\s+\d+\.", sw_text[after_pos:])
+            if next_h2:
+                sw_text = sw_text[:after_pos] + f"\n\n{wrapped}\n\n" + sw_text[after_pos + next_h2.start():]
+            else:
+                sw_text = sw_text[:after_pos] + f"\n\n{wrapped}\n"
+        else:
+            sw_text = sw_text.rstrip() + f"\n\n---\n\n## 3. Deterministic Test & Verification Receipts\n\n{wrapped}\n"
     sw_text = update_frontmatter_fields(sw_text, {"inventory_sha256": inv_sha, "last_synced": today_iso()})
     sw_path.write_text(sw_text, encoding="utf-8")
     ent_sw = str(fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
@@ -2042,6 +2111,9 @@ def sync_software_telemetry(
         "software_note": str(sw_path),
         "modules_indexed": mod_count,
         "schemas_indexed": schema_count,
+        "test_files_indexed": test_file_count,
+        "test_methods_counted": test_method_count,
+        "test_receipt": receipt_clean,
         "inventory_sha256": inv_sha,
     }
 
@@ -2513,6 +2585,7 @@ MEMORY_SCORING_CONFIG: dict[str, Any] = {
         "TIER5": 0.0,
     },
     "tier4_high_evidence_weight": 0.85,
+    "tier2_specificity_parity_gate": 0.80,
     "tier5_opt_in_weight": 0.25,
     "project_idf_blend": 0.70,
     "entity_idf_blend": 0.30,
@@ -2532,10 +2605,8 @@ MEMORY_SCORING_CONFIG: dict[str, Any] = {
     "activity_mod_ceiling": 1.25,
     "activity_halflife_days": 30.0,
     "near_duplicate_cosine_gate": 0.72,
-    "tier0_top3_gate_sat": 0.45,
     "tier0_active_r_base_gate": 0.24,
     "tier5_suppressed_gate_sat": 0.35,
-    "numeric_query_weight": 0.0,
     "adaptive_topk_base": 3,
     "adaptive_topk_max": 6,
     "adaptive_topk_r_base_gate": 0.33,
@@ -2543,7 +2614,11 @@ MEMORY_SCORING_CONFIG: dict[str, Any] = {
     "s6_hydrate_r_base_gate": 0.48,
     "s6_hydrate_max_chars": 1350,
     "s2_evidence_snippet_chars": 155,
-    "packet_token_ceiling": 1800,
+    "duty_char_budgets": {
+        "radar": 2200,
+        "packet": 7200,
+        "cold_load": 12000,
+    },
     "rank1_tier1_must_keep_chars": 850,
     "rank1_tier1_never_add_chars": 450,
     "rank2_tier1_must_keep_chars": 520,
@@ -2556,12 +2631,81 @@ MEMORY_SCORING_CONFIG: dict[str, Any] = {
     "playbook_field_max_words": (100, 180, 120),
     "agents_md_max_words": 180,
     "agents_md_max_bytes": 2200,
+    "decision_profile_max_lines": 60,
     "lessons_active_max_lines": 320,
     "lessons_active_max_sections": 12,
 }
 
 VALID_MEMORY_TIERS = ("TIER0", "TIER1", "TIER2", "TIER3", "TIER4", "TIER5")
 TIER_GRAVITY_WEIGHTS: dict[str, float] = dict(MEMORY_SCORING_CONFIG["tier_weights"])
+_SCOPE_VALID_RE = re.compile(r"^[a-z0-9_.-]+:[a-z0-9_.-]+$")
+
+
+def _normalize_memory_scope(scope: str) -> tuple[str, str | None]:
+    """Validate and normalize optional `<kind>:<name>` scope tag (`''` when unscoped)."""
+    raw = (scope or "").strip().lower()
+    if not raw:
+        return "", None
+    if not _SCOPE_VALID_RE.match(raw):
+        return "", f"INVALID_MEMORY_SCOPE: `{scope}` must match `^[a-z0-9_.-]+:[a-z0-9_.-]+$` (e.g., `skill:teach-me`, `subsys:audit_memory`)."
+    return raw, None
+
+
+def render_scoring_reference_markdown(ref_date: str | None = None) -> str:
+    """Render the canonical Markdown weight/scoring reference table directly from `MEMORY_SCORING_CONFIG`."""
+    c = MEMORY_SCORING_CONFIG
+    tw = c["tier_weights"]
+    db = c["duty_char_budgets"]
+    lw = c["lesson_field_max_words"]
+    pw = c["playbook_field_max_words"]
+    ds = ref_date or today_iso()
+    return "\n".join([
+        "---",
+        'title: "Homunculus Memory Weight, Scoring & Headroom Reference"',
+        'project: "Homunculus"',
+        'parent_note: "Homunculus"',
+        'entity: "Alchemical-3D"',
+        'compartment: "private"',
+        "authoritative: false",
+        f'last_synced: "{ds}"',
+        "---",
+        "",
+        "# ⚖️ Homunculus — Memory Weight, Scoring & Headroom Reference",
+        "",
+        "> **Maintainer Reference Only (`authoritative: false`)**: Auto-rendered reference chart reflecting active constants in `MEMORY_SCORING_CONFIG` (`skills/project-memory/scripts/sync_memory.py`). Excluded from `verify_claims.py` quantitative whitelists (`authoritative: false`) and parity-checked by `--audit` (`SCORING_DOC_CONFIG_DRIFT`).",
+        "",
+        "---",
+        "",
+        "## 1. Gravity Tier Multipliers & Gates (`TIER0`–`TIER5`)",
+        "",
+        "| Tier | Active Multiplier | Storage Location | Entry / Suppression Gate |",
+        "| :--- | :---: | :--- | :--- |",
+        f"| `TIER0` | `{tw['TIER0']:.1f}` | `<Project>_Lessons_Learned.md` (`<= 3` sections) | Shown in `[TIER0 Pinned Project Laws]` (`<= {c['tier0_pinned_chars']}` chars); enters active match when `r_base >= {c['tier0_active_r_base_gate']:.2f}` or exact ID queried. |",
+        f"| `TIER1` | `{tw['TIER1']:.1f}` | `SUBSYSTEM-INVARIANTS` table | Rendered in `[TIER1 Subsystem Invariants]` (`Rank #1`: `{c['rank1_tier1_must_keep_chars']}` / `{c['rank1_tier1_never_add_chars']}` chars; `Rank #2`: `{c['rank2_tier1_must_keep_chars']}` / `{c['rank2_tier1_never_add_chars']}` chars). |",
+        f"| `TIER2` | `{tw['TIER2']:.2f}` | `<Project>_Lessons_Learned.md` (`<= 9` sections) | Active dev-cycle full-context lessons (`r_base >= {c['r_base_floor']:.2f}`; `>= 4`-term pure-text boost tapers below `max(bm25_norm, qcov) = {c['tier2_specificity_parity_gate']:.2f}`). |",
+        f"| `TIER3` | `{tw['TIER3']:.1f}` | `Archive/<Project>_Lessons_Archive.md` (`0444`) | Graduated invariant-backed lessons (`r_base >= {c['r_base_floor']:.2f}`). |",
+        f"| `TIER4` | `{tw['TIER4']:.1f}` (`{c['tier4_high_evidence_weight']:.2f}` high-evidence) | `Archive/<Project>_Lessons_Archive.md` (`0444`) | Isolated polish / edge-case history (`r_base >= {c['r_base_floor']:.2f}`). |",
+        f"| `TIER5` | `{tw['TIER5']:.1f}` (`{c['tier5_opt_in_weight']:.2f}` opt-in) | `Archive/<Project>_Lessons_Archive.md` (`0444`, sealed) | Excluded by default; emits zero-value-leak `[TIER5_SUPPRESSED]` ID-only footer when `bm25_sat >= {c['tier5_suppressed_gate_sat']:.2f}`. |",
+        "",
+        "---",
+        "",
+        "## 2. Hybrid Retrieval Formula & Duty Char Budgets",
+        "",
+        "| Parameter | Config Key | Locked Value | Purpose |",
+        "| :--- | :--- | :---: | :--- |",
+        f"| Project / Entity IDF Blend | `project_idf_blend` / `entity_idf_blend` | `{c['project_idf_blend']:.2f}` / `{c['entity_idf_blend']:.2f}` | `{c['project_idf_blend']:.2f}` project IDF + `{c['entity_idf_blend']:.2f}` same-entity smoothed IDF. |",
+        f"| BM25 `k1` / `b` / `sat_k` | `bm25_k1` / `bm25_b` / `bm25_sat_k` | `{c['bm25_k1']}` / `{c['bm25_b']}` / `{c['bm25_sat_k']}` | Saturation curve `bm25_sat = raw / (raw + {c['bm25_sat_k']})`. |",
+        f"| `R_base` Component Weights | `r_base_*_weight` | `{c['r_base_bm25_weight']:.2f}` / `{c['r_base_ngram_weight']:.2f}` / `{c['r_base_file_weight']:.2f}` | BM25 / N-gram / FileGraph (`{c['r_base_no_file_bm25_weight']}` / `{c['r_base_no_file_ngram_weight']}` when `q_files` empty; floor `{c['r_base_floor']:.2f}`). |",
+        f"| Same-Entity Sibling Inheritance | `sibling_*_weight` | `{c['sibling_project_weight']:.2f}` / `{c['sibling_explicit_project_weight']:.2f}` | Intra-ecosystem sibling transfer (`{c['sibling_project_weight']:.2f}` implicit, `{c['sibling_explicit_project_weight']:.2f}` explicit companion, floor `{c['sibling_r_base_floor']:.2f}`). |",
+        f"| Telemetry Activity Modifier | `activity_mod_*` | `{c['activity_mod_floor']:.2f}` – `{c['activity_mod_ceiling']:.2f}` | `TIER2`–`TIER4` recency (`{c['activity_halflife_days']}d` halflife) + reinforcement (`TIER0`/`TIER1` locked at `1.00`). |",
+        f"| Adaptive Top-K / Hydration | `adaptive_topk_*` / `s6_hydrate_*` | `{c['adaptive_topk_base']}`–`{c['adaptive_topk_max']}` (`r_base >= {c['adaptive_topk_r_base_gate']:.2f}`) | Adaptive Top-K (`rel >= {c['adaptive_topk_rel_gate']:.2f}`); full hydration `r_base >= {c['s6_hydrate_r_base_gate']:.2f}` (max `{c['s6_hydrate_max_chars']}` chars; S2 `{c['s2_evidence_snippet_chars']}` chars). |",
+        f"| Duty Char Budgets | `duty_char_budgets` | `{db['radar']}` / `{db['packet']}` / `{db['cold_load']}` chars | Hard char ceilings: `radar <= {db['radar']}`, `packet <= {db['packet']}`, `cold_load <= {db['cold_load']}` (`--recall`/`--preflight`/`--kickstart`/`--audit`). |",
+        f"| Capsule Character Budget | `capsule_*_chars` | `{c['capsule_symptom_chars']}` / `{c['capsule_guardrail_chars']}` / `{c['capsule_max_chars']}` | Guardrail-First 1-line capsule (`Symptom <= {c['capsule_symptom_chars']}` -> `Guardrail <= {c['capsule_guardrail_chars']}`, max `{c['capsule_max_chars']}` chars). |",
+        f"| Pre-Write Deduplication Gate | `near_duplicate_cosine_gate` | `{c['near_duplicate_cosine_gate']:.2f}` | Blocks duplicate `LL-*`/`PB-*` (`Cosine >= {c['near_duplicate_cosine_gate']:.2f}`) and redirects to `--reinforce-lesson` / `--update-playbook`. |",
+        f"| Lesson / Playbook Word Caps | `lesson_field_max_words` / `playbook_field_max_words` | `{lw[0]}/{lw[1]}/{lw[2]}w` / `{pw[0]}/{pw[1]}/{pw[2]}w` | Active prose field word caps on `--add-lesson` & `--add-playbook` (`authoritative: false` for playbooks). |",
+        f"| Active Governance Ceilings | `agents_md_max_*` / `decision_profile_max_lines` / `lessons_active_*` | `{c['agents_md_max_words']}w`/`{c['agents_md_max_bytes']}B` / `{c['decision_profile_max_lines']}L` / `{c['lessons_active_max_lines']}L`/`{c['lessons_active_max_sections']}` | `memory/AGENTS.md <= {c['agents_md_max_words']}`w (`{c['agents_md_max_bytes']}` B), `Decision_Profile.md <= {c['decision_profile_max_lines']}`L, `_Lessons_Learned.md <= {c['lessons_active_max_lines']}`L (`<= {c['lessons_active_max_sections']}` sections). |",
+        "",
+    ])
 
 _FLUFF_CLAUSE_RE = re.compile(
     r"(?i)\b(?:initially we thought|after discussing with the user|we tried several approaches|"
@@ -2663,7 +2807,7 @@ def _resolve_preflight_receipts(memory_root: Path, project_name: str, target_fil
         changed = True
     if changed:
         try:
-            pfile.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            atomic_write_text(pfile, json.dumps(data, indent=2, sort_keys=True) + "\n", mode=0o600)
         except OSError:
             pass
 
@@ -2809,6 +2953,101 @@ def _adjust_relative_links(text: str, source_dir: Path, target_dir: Path) -> str
     return "\n".join(out_lines)
 
 
+def _extract_inline_scope(body_or_lines: str | list[str]) -> str:
+    """Extract normalized `<kind>:<name>` scope tag from `- **Scope:**` bullet or `[scope: ...]` marker."""
+    text = "\n".join(body_or_lines) if isinstance(body_or_lines, list) else (body_or_lines or "")
+    m_b = re.search(r"^\s*-\s*\*\*Scope:\*\*\s*`?([a-z0-9_.-]+:[a-z0-9_.-]+)`?", text, re.IGNORECASE | re.MULTILINE)
+    if m_b:
+        return m_b.group(1).strip().lower()
+    m_i = re.search(r"\[scope:\s*([a-z0-9_.-]+:[a-z0-9_.-]+)\]", text, re.IGNORECASE)
+    if m_i:
+        return m_i.group(1).strip().lower()
+    return ""
+
+
+def _norm_subsystem_key(raw: str) -> str:
+    """Normalize a subsystem cell key for 1-row-per-subsystem upserts while preserving `*` globs."""
+    s = re.sub(r"\[scope:\s*[^\]]+\]", "", raw or "", flags=re.IGNORECASE)
+    s = re.sub(r"\*{2,}", "", s).replace("`", "")
+    return _WHITESPACE_RUN_RE.sub(" ", s).strip().lower()
+
+
+def _merge_invariant_clauses(cur_val: str, new_val: str) -> str:
+    """Merge non-empty invariant clauses cleanly into a single `; `-joined table cell."""
+    nv = (new_val or "").strip()
+    if not nv or nv == "—":
+        return cur_val.strip() or "—"
+    cv = (cur_val or "").strip()
+    if not cv or cv == "—":
+        return nv
+    if nv.lower() in cv.lower():
+        return cv
+    existing = [p.strip().lower() for p in re.split(r"\s*;\s*", cv) if p.strip()]
+    if nv.lower() in existing:
+        return cv
+    return f"{cv}; {nv}"
+
+
+def _upsert_subsystem_invariant_row(
+    inv_block: str,
+    sub_label: str,
+    must_keep: str,
+    retired_bloat: str,
+    anchor_val: str,
+    lesson_id: str,
+    scope: str = "",
+) -> str:
+    """Upsert 1 normalized row per subsystem into `SUBSYSTEM-INVARIANTS` instead of duplicating subsystem rows."""
+    clean_base = re.sub(r"\[scope:\s*[^\]]+\]", "", (sub_label or ""), flags=re.IGNORECASE).replace("|", "\\|").strip()
+    clean_base = re.sub(r"\*{2,}", "", clean_base).strip()
+    mk_clean = (must_keep.strip() or "—").replace("|", "\\|")
+    rb_clean = (retired_bloat.strip() or "—").replace("|", "\\|")
+    eff_scope, _ = _normalize_memory_scope(scope)
+    target_key = _norm_subsystem_key(clean_base)
+    inv_lines = inv_block.splitlines()
+
+    if target_key:
+        for idx, ln in enumerate(inv_lines):
+            s = ln.strip()
+            if not s.startswith("|") or s.startswith("| ---") or s.startswith("| :---") or "Subsystem" in s.split("|")[1:2]:
+                continue
+            parts = [c.strip() for c in re.split(r"(?<!\\)\|", s.strip("|"))]
+            if len(parts) < 4:
+                continue
+            hdr_low = parts[0].lower()
+            if hdr_low.startswith(("---", ":---", "subsystem")):
+                continue
+            if _norm_subsystem_key(parts[0]) == target_key:
+                cur_scope = _extract_inline_scope(parts[0])
+                use_scope = eff_scope or cur_scope
+                base_disp = re.sub(r"\[scope:\s*[^\]]+\]", "", parts[0], flags=re.IGNORECASE).strip()
+                if not base_disp.startswith("**"):
+                    base_disp = f"**{base_disp}**"
+                sub_cell = f"{base_disp} [scope: {use_scope}]" if use_scope else base_disp
+                merged_mk = _merge_invariant_clauses(parts[1], mk_clean)
+                merged_rb = _merge_invariant_clauses(parts[2], rb_clean)
+                cur_anc = parts[3].strip()
+                new_anc = f"{anchor_val} (`{lesson_id}`)"
+                if lesson_id not in cur_anc:
+                    if anchor_val in cur_anc:
+                        merged_anc = f"{cur_anc} (`{lesson_id}`)"
+                    else:
+                        merged_anc = f"{cur_anc}; {new_anc}" if cur_anc and cur_anc != "—" else new_anc
+                else:
+                    merged_anc = cur_anc
+                inv_lines[idx] = f"| {sub_cell} | {merged_mk} | {merged_rb} | {merged_anc} |"
+                return "\n".join(inv_lines)
+
+    scope_suffix = f" [scope: {eff_scope}]" if eff_scope else ""
+    new_row = f"| **{clean_base}**{scope_suffix} | {mk_clean} | {rb_clean} | {anchor_val} (`{lesson_id}`) |"
+    insert_idx = len(inv_lines)
+    for idx, ln in enumerate(inv_lines):
+        if ln.strip().startswith("|"):
+            insert_idx = idx + 1
+    inv_lines.insert(insert_idx, new_row)
+    return "\n".join(inv_lines)
+
+
 def _format_lesson_heading(lid: str, tier: str, title: str) -> str:
     r"""Render canonical `### \`LL-xxx\` / \`PB-xxx\` [TIERx] — <Title>` heading."""
     clean_title = re.sub(r"\s*\[(TIER[0-5])\]\s*", " ", title).strip()
@@ -2820,7 +3059,7 @@ def _parse_lesson_sections(md_text: str, default_tier: str = "TIER2") -> tuple[s
     """
     Split a Lessons Learned or Archive Markdown file into `(prefix_text, sections_list, suffix_text)`.
     Each entry in `sections_list` is:
-      `{"id": str, "tier": str, "title": str, "heading": str, "body_lines": list[str]}`
+      `{"id": str, "tier": str, "title": str, "heading": str, "body_lines": list[str], "scope": str}`
     """
     lines = md_text.splitlines()
     first_sec_idx: int | None = None
@@ -2866,6 +3105,7 @@ def _parse_lesson_sections(md_text: str, default_tier: str = "TIER2") -> tuple[s
                 if cur_sec is not None:
                     while cur_sec["body_lines"] and not cur_sec["body_lines"][-1].strip():
                         cur_sec["body_lines"].pop()
+                    cur_sec["scope"] = _extract_inline_scope(cur_sec["body_lines"])
                     sections.append(cur_sec)
                 lid = m_h.group(1) or m_h.group(2) or ""
                 tier_found = m_h.group(3)
@@ -2882,6 +3122,7 @@ def _parse_lesson_sections(md_text: str, default_tier: str = "TIER2") -> tuple[s
                     "title": clean_title,
                     "heading": _format_lesson_heading(lid, tier_val, clean_title),
                     "body_lines": [],
+                    "scope": "",
                 }
                 continue
         if cur_sec is not None:
@@ -2890,6 +3131,7 @@ def _parse_lesson_sections(md_text: str, default_tier: str = "TIER2") -> tuple[s
     if cur_sec is not None:
         while cur_sec["body_lines"] and not cur_sec["body_lines"][-1].strip():
             cur_sec["body_lines"].pop()
+        cur_sec["scope"] = _extract_inline_scope(cur_sec["body_lines"])
         sections.append(cur_sec)
 
     return prefix_text, sections, suffix_text
@@ -3345,17 +3587,22 @@ def add_project_lesson(
     tier: str = "TIER2",
     force_new: bool = False,
     repo_override: Path | None = None,
+    scope: str = "",
 ) -> dict[str, Any]:
     """
     Deterministic Lesson & Invariant Writer (`--add-lesson`):
     Scrubs conversational fluff, enforces `#3-Lite` near-duplicate consolidation (`Cosine >= 0.72` -> `--reinforce-lesson`),
     appends a new root-cause post-mortem (`Symptom -> Root Cause -> Permanent Guardrail`) tagged with `TIER0`–`TIER5`
-    (default `TIER2`), optionally updates `SUBSYSTEM-INVARIANTS`, and enforces the Full-Context Dev-Cycle Window.
+    (default `TIER2`) + optional `D-1A` `--scope`, optionally upserts `SUBSYSTEM-INVARIANTS` (`1` row/subsystem),
+    and enforces the Full-Context Dev-Cycle Window.
     """
     memory_root = memory_root.resolve()
     tier_norm = tier.strip().upper() if tier else "TIER2"
     if tier_norm not in VALID_MEMORY_TIERS:
         raise ValueError(f"Invalid memory tier `{tier}` (must be one of {VALID_MEMORY_TIERS}).")
+    scope_norm, scope_err = _normalize_memory_scope(scope)
+    if scope_err:
+        return {"status": "FAIL", "code": "INVALID_MEMORY_SCOPE", "project": project_name, "detail": scope_err}
 
     hub_path, mounted_repo, fm, _stage = resolve_project_repo_state(memory_root, project_name, repo_override)
     canonical_proj = hub_path.stem
@@ -3367,9 +3614,10 @@ def add_project_lesson(
         anchor_val, verified_files = _validate_and_format_lesson_anchor(
             memory_root, hub_path, mounted_repo, fm, files, anchor, receipt
         )
-        clean_sym = _scrub_lesson_fluff(symptom, max_words=120, field_name="symptom")
-        clean_rc = _scrub_lesson_fluff(root_cause, max_words=120, field_name="root-cause")
-        clean_gr = _scrub_lesson_fluff(guardrail, max_words=140, field_name="guardrail")
+        max_w_sym, max_w_rc, max_w_gr = MEMORY_SCORING_CONFIG["lesson_field_max_words"]
+        clean_sym = _scrub_lesson_fluff(symptom, max_words=int(max_w_sym), field_name="symptom")
+        clean_rc = _scrub_lesson_fluff(root_cause, max_words=int(max_w_rc), field_name="root-cause")
+        clean_gr = _scrub_lesson_fluff(guardrail, max_words=int(max_w_gr), field_name="guardrail")
     except ValueError as exc:
         code_str = str(exc).split(":", 1)[0].strip() if ":" in str(exc) else "INVALID_LESSON_INPUT"
         return {"status": "FAIL", "code": code_str, "project": canonical_proj, "detail": str(exc)}
@@ -3425,22 +3673,21 @@ def add_project_lesson(
         else:
             lid = "LL-01"
 
-    # Optionally update or append a row inside `<!-- SUBSYSTEM-INVARIANTS:START/END -->`
+    # Optionally upsert 1 normalized row per subsystem inside `<!-- SUBSYSTEM-INVARIANTS:START/END -->`
     invariant_updated = False
     if subsystem.strip() and (must_keep.strip() or retired_bloat.strip()):
         inv_block = extract_marker_block(text, "SUBSYSTEM-INVARIANTS")
         if inv_block:
-            clean_sub = subsystem.strip().replace("|", "\\|")
-            clean_mk = (must_keep.strip() or "—").replace("|", "\\|")
-            clean_rb = (retired_bloat.strip() or "—").replace("|", "\\|")
-            new_inv_row = f"| **{clean_sub}** | {clean_mk} | {clean_rb} | {anchor_val} (`{lid}`) |"
-            inv_lines = inv_block.splitlines()
-            insert_idx = len(inv_lines)
-            for idx, ln in enumerate(inv_lines):
-                if ln.strip().startswith("|"):
-                    insert_idx = idx + 1
-            inv_lines.insert(insert_idx, new_inv_row)
-            text = replace_marker_block(text, "SUBSYSTEM-INVARIANTS", "\n".join(inv_lines))
+            updated_inv = _upsert_subsystem_invariant_row(
+                inv_block,
+                subsystem.strip(),
+                must_keep,
+                retired_bloat,
+                anchor_val,
+                lid,
+                scope=scope_norm,
+            )
+            text = replace_marker_block(text, "SUBSYSTEM-INVARIANTS", updated_inv)
             invariant_updated = True
 
     # Append 1-line summary to table and full-context section to target tier location
@@ -3470,8 +3717,10 @@ def add_project_lesson(
             lines.insert(ledger_table_end, new_row)
             text = "\n".join(lines) + "\n"
 
+    scope_line = f"- **Scope:** `{scope_norm}`\n" if scope_norm else ""
     section_entry = (
         f"\n### `{lid}` [{tier_norm}] — {_truncate_markdown_safe(clean_sym, 110)} (`{timestamp}`)\n"
+        f"{scope_line}"
         f"- **Symptom / Trap:** {clean_sym}\n"
         f"- **Root Cause:** {clean_rc}\n"
         f"- **Verified Resolution & Permanent Guardrail:** {clean_gr} ({anchor_val}).\n"
@@ -3531,6 +3780,7 @@ def add_project_lesson(
         "lessons_file": str(lessons_path),
         "lesson_id": lid,
         "tier": tier_norm,
+        "scope": scope_norm,
         "invariant_updated": invariant_updated,
         "subsystem_updated": invariant_updated,
         "promotion_candidates": promotion_candidates,
@@ -3550,16 +3800,20 @@ def reinforce_project_lesson(
     files: list[str] | None = None,
     receipt: str = "",
     repo_override: Path | None = None,
+    scope: str = "",
 ) -> dict[str, Any]:
     """
     Option 4D (`--reinforce-lesson <LL-ID>`):
       - Reinforces an existing `TIER0`–`TIER4` lesson when a recurring anti-pattern or variant is fixed.
       - Rejects `TIER5` retired lessons (`CANNOT_REINFORCE_RETIRED_TIER5`).
-      - Appends/updates `SUBSYSTEM-INVARIANTS` (`Must-Keep` / `Never Re-Add`), increments `regression_near_misses`
+      - Upserts 1 normalized row per subsystem in `SUBSYSTEM-INVARIANTS`, increments `regression_near_misses`
         in `.cache/hit_telemetry.json` (`Issue 3C` Signal 2), resolves preflight receipts, and advances
         `checkpoint_lessons_digest` withoutTouching `0444` `Archive/` files.
     """
     memory_root = memory_root.resolve()
+    scope_norm, scope_err = _normalize_memory_scope(scope)
+    if scope_err:
+        return {"status": "FAIL", "code": "INVALID_MEMORY_SCOPE", "project": project_name, "detail": scope_err}
     hub_path, mounted_repo, fm, _st = resolve_project_repo_state(memory_root, project_name, repo_override)
     canonical_proj = hub_path.stem
     ll_path = hub_path.parent / f"{canonical_proj}_Lessons_Learned.md"
@@ -3599,20 +3853,21 @@ def reinforce_project_lesson(
         code_str = str(exc).split(":", 1)[0].strip() if ":" in str(exc) else "INVALID_LESSON_FILE"
         return {"status": "FAIL", "code": code_str, "project": canonical_proj, "detail": str(exc)}
 
+    eff_scope = scope_norm or str(matched.get("scope", ""))
     l_txt = ll_path.read_text(encoding="utf-8")
     inv_block = extract_marker_block(l_txt, "SUBSYSTEM-INVARIANTS")
-    sub_label = (subsystem.strip() or ", ".join(verified_files) or canonical_proj).replace("|", "\\|")
-    mk_clean = (must_keep.strip() or "—").replace("|", "\\|")
-    rb_clean = (retired_bloat.strip() or "—").replace("|", "\\|")
-    new_row = f"| **{sub_label}** | {mk_clean} | {rb_clean} | {anchor_val} (`{matched['id']}`) |"
+    sub_label = subsystem.strip() or ", ".join(verified_files) or canonical_proj
     if inv_block:
-        inv_lines = inv_block.splitlines()
-        ins_at = len(inv_lines)
-        for idx_i, iln in enumerate(inv_lines):
-            if iln.strip().startswith("|"):
-                ins_at = idx_i + 1
-        inv_lines.insert(ins_at, new_row)
-        l_txt = replace_marker_block(l_txt, "SUBSYSTEM-INVARIANTS", "\n".join(inv_lines))
+        updated_inv = _upsert_subsystem_invariant_row(
+            inv_block,
+            sub_label,
+            must_keep,
+            retired_bloat,
+            anchor_val,
+            matched["id"],
+            scope=eff_scope,
+        )
+        l_txt = replace_marker_block(l_txt, "SUBSYSTEM-INVARIANTS", updated_inv)
     l_txt = update_frontmatter_fields(l_txt, {"last_synced": today_iso()})
     atomic_write_text(ll_path, l_txt)
 
@@ -3631,6 +3886,7 @@ def reinforce_project_lesson(
         "project": canonical_proj,
         "lesson_id": matched["id"],
         "tier": matched["tier"],
+        "scope": eff_scope,
         "regression_near_misses": h_entry["regression_near_misses"],
         "promotion_signals": promo_sigs,
     }
@@ -3650,6 +3906,7 @@ def add_project_playbook(
     tier: str = "TIER2",
     force_new: bool = False,
     repo_override: Path | None = None,
+    scope: str = "",
 ) -> dict[str, Any]:
     """
     Option #5B (`--add-playbook`):
@@ -3663,6 +3920,9 @@ def add_project_playbook(
     tier_norm = tier.strip().upper() if tier else "TIER2"
     if tier_norm not in VALID_MEMORY_TIERS:
         raise ValueError(f"Invalid memory tier `{tier}` (must be one of {VALID_MEMORY_TIERS}).")
+    scope_norm, scope_err = _normalize_memory_scope(scope)
+    if scope_err:
+        return {"status": "FAIL", "code": "INVALID_MEMORY_SCOPE", "project": project_name, "detail": scope_err}
 
     hub_path, mounted_repo, fm, _stage = resolve_project_repo_state(memory_root, project_name, repo_override)
     canonical_proj = hub_path.stem
@@ -3744,8 +4004,10 @@ def add_project_playbook(
         text = "\n".join(lines) + "\n"
 
     heading_title = _truncate_markdown_safe(title.strip(), 110) if title.strip() else _truncate_markdown_safe(clean_trig, 110)
+    scope_line = f"- **Scope:** `{scope_norm}`\n" if scope_norm else ""
     sec_block = (
         f"\n### `{pbid}` [{tier_norm}] — {heading_title} (`{timestamp}`)\n"
+        f"{scope_line}"
         f"- **Trigger / Task Pattern:** {clean_trig}\n"
         f"- **Ordered Execution Procedure:** {clean_steps}\n"
         f"- **Verification Gate:** {clean_gate} ({anchor_val}).\n"
@@ -3771,6 +4033,7 @@ def add_project_playbook(
         "playbooks_file": str(pb_path),
         "playbook_id": pbid,
         "tier": tier_norm,
+        "scope": scope_norm,
         "advisories": pb_advisories,
         "last_synced": timestamp,
     }
@@ -3788,6 +4051,7 @@ def update_project_playbook(
     receipt: str = "",
     tier: str = "",
     repo_override: Path | None = None,
+    scope: str = "",
 ) -> dict[str, Any]:
     """
     Option #5B + #3-Lite (`--update-playbook <PB-ID>`):
@@ -3795,6 +4059,9 @@ def update_project_playbook(
     duplicating sections, increments activity telemetry, and refreshes the entity memory index.
     """
     memory_root = memory_root.resolve()
+    scope_norm, scope_err = _normalize_memory_scope(scope)
+    if scope_err:
+        return {"status": "FAIL", "code": "INVALID_MEMORY_SCOPE", "project": project_name, "detail": scope_err}
     hub_path, mounted_repo, fm, _stage = resolve_project_repo_state(memory_root, project_name, repo_override)
     canonical_proj = hub_path.stem
     pb_path = hub_path.parent / f"{canonical_proj}_Playbooks.md"
@@ -3851,14 +4118,20 @@ def update_project_playbook(
     if new_tier not in VALID_MEMORY_TIERS:
         return {"status": "FAIL", "code": "INVALID_TIER", "project": canonical_proj, "detail": f"Invalid tier `{tier}`."}
 
+    eff_scope = scope_norm or str(matched.get("scope", ""))
     matched["tier"] = new_tier
+    matched["scope"] = eff_scope
     matched["title"] = f"{_truncate_markdown_safe(new_trig, 110)} (`{timestamp}`)"
     matched["heading"] = _format_lesson_heading(matched["id"], new_tier, matched["title"])
-    matched["body_lines"] = [
+    new_body_lines: list[str] = []
+    if eff_scope:
+        new_body_lines.append(f"- **Scope:** `{eff_scope}`")
+    new_body_lines.extend([
         f"- **Trigger / Task Pattern:** {new_trig}",
         f"- **Ordered Execution Procedure:** {new_steps}",
         f"- **Verification Gate:** {new_gate} ({anchor_val}).",
-    ]
+    ])
+    matched["body_lines"] = new_body_lines
 
     # Update summary row in prefix_t
     pbid_esc = re.escape(matched["id"])
@@ -3895,6 +4168,7 @@ def update_project_playbook(
         "project": canonical_proj,
         "playbook_id": matched["id"],
         "tier": new_tier,
+        "scope": eff_scope,
         "playbooks_file": str(pb_path),
         "regression_near_misses": h_entry["regression_near_misses"],
         "last_synced": timestamp,
@@ -3997,9 +4271,45 @@ def _compute_seal_root_digest(
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def set_memory_rules_lock_state(memory_root: Path, lock: bool) -> dict[str, Any]:
+def _enforce_governance_tty_gate(
+    memory_root: Path,
+    action_label: str,
+    remote_turnkey: str = "",
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Enforce `tty_turnkey` / `--remote-turnkey` protection on privileged memory governance actions."""
+    pol_info = homunculus_paths.resolve_sudo_policy(HOMUNCULUS_ROOT, target_root=memory_root)
+    try:
+        tk_receipt = homunculus_paths._require_interactive_tty_if_needed(
+            HOMUNCULUS_ROOT,
+            pol_info,
+            action_label,
+            remote_turnkey=remote_turnkey,
+            target_root=memory_root,
+        )
+        return None, tk_receipt
+    except homunculus_paths.KernelPrivilegeError as exc:
+        return {
+            "status": "FAIL",
+            "code": exc.code,
+            "policy": pol_info.get("policy"),
+            "policy_source": pol_info.get("source"),
+            "detail": exc.detail,
+        }, None
+
+
+def set_memory_rules_lock_state(
+    memory_root: Path,
+    lock: bool,
+    remote_turnkey: str = "",
+    _skip_tty_check: bool = False,
+) -> dict[str, Any]:
     """Toggle `0444` read-only OS protection across Protected Memory Rule Surfaces + seal/audit files."""
     memory_root = memory_root.resolve()
+    tk_receipt: dict[str, Any] | None = None
+    if not lock and not _skip_tty_check:
+        tty_err, tk_receipt = _enforce_governance_tty_gate(memory_root, "--unlock-memory-rules", remote_turnkey=remote_turnkey)
+        if tty_err is not None:
+            return tty_err
     targets = _collect_protected_governance_files(memory_root)
     seal_file = memory_root / "Directory" / "governance_seal.json"
     log_file = memory_root / "Directory" / "governance_audit_log.jsonl"
@@ -4035,6 +4345,7 @@ def set_memory_rules_lock_state(memory_root: Path, lock: bool) -> dict[str, Any]
         "mode_octal": oct(mode),
         "files_updated": len(updated),
         "files": updated,
+        **({"turnkey_receipt": tk_receipt} if tk_receipt else {}),
     }
 
 
@@ -4119,11 +4430,12 @@ def seal_memory_governance(
     reason: str,
     user_confirmed: bool = False,
     lock_after: bool = True,
+    remote_turnkey: str = "",
 ) -> dict[str, Any]:
     """
     Create or refresh `Directory/governance_seal.json` after an approved Memory Governance Event (`Rules 6 & 7`).
-    Requires `--user-confirmed` and a non-empty `--reason`, appends to hash-chained `governance_audit_log.jsonl`,
-    and locks all Protected Governance Surfaces (`0444`) when `lock_after=True`.
+    Requires `--user-confirmed` and a non-empty `--reason`, enforces `tty_turnkey` when active,
+    appends to hash-chained `governance_audit_log.jsonl`, and locks Protected Governance Surfaces (`0444`).
     """
     memory_root = memory_root.resolve()
     if not user_confirmed or not reason.strip():
@@ -4135,6 +4447,9 @@ def seal_memory_governance(
                 "`--user-confirmed` and a non-empty `--reason \"<Approved rationale>\"`."
             ),
         }
+    tty_err, tk_receipt = _enforce_governance_tty_gate(memory_root, "--seal-governance", remote_turnkey=remote_turnkey)
+    if tty_err is not None:
+        return tty_err
     dir_root = memory_root / "Directory"
     dir_root.mkdir(parents=True, exist_ok=True)
     seal_file = dir_root / "governance_seal.json"
@@ -4167,7 +4482,7 @@ def seal_memory_governance(
     if seal_file.is_file() and (seal_file.stat().st_mode & 0o222) == 0:
         seal_file.chmod(0o644)
     atomic_write_text(seal_file, json.dumps(seal_obj, indent=2, sort_keys=True) + "\n")
-    lock_res = set_memory_rules_lock_state(memory_root, lock=lock_after)
+    lock_res = set_memory_rules_lock_state(memory_root, lock=lock_after, _skip_tty_check=True)
     return {
         "status": "PASS",
         "seal_file": str(seal_file),
@@ -4177,6 +4492,7 @@ def seal_memory_governance(
         "projects_invariants_sealed": len(snap["project_invariants"]),
         "locked": lock_after,
         "files_locked": lock_res["files_updated"],
+        **({"turnkey_receipt": tk_receipt} if tk_receipt else {}),
     }
 
 
@@ -4571,6 +4887,7 @@ def set_lesson_tier(
     reason: str = "",
     user_confirmed: bool = False,
     repo_override: Path | None = None,
+    remote_turnkey: str = "",
 ) -> dict[str, Any]:
     r"""
     Bidirectional Single-Source Tier Promoter / Demoter (`--set-tier <LL-xxx> <TIER0..TIER5>`):
@@ -4678,6 +4995,15 @@ def set_lesson_tier(
             ),
         }
 
+    if old_tier == "TIER0" or t_tier in ("TIER0", "TIER5"):
+        tty_err, _tk_rec = _enforce_governance_tty_gate(
+            memory_root,
+            f"--set-tier:{canonical_id}->{t_tier}",
+            remote_turnkey=remote_turnkey,
+        )
+        if tty_err is not None:
+            return tty_err
+
     dest_is_main = t_tier in ("TIER0", "TIER1", "TIER2")
     found_sec["tier"] = t_tier
     found_sec["heading"] = _format_lesson_heading(canonical_id, t_tier, found_sec["title"])
@@ -4763,6 +5089,12 @@ _BM25_STOPWORDS = frozenset({
     "the", "and", "for", "with", "that", "this", "from", "into", "when", "where",
     "were", "was", "are", "is", "be", "to", "of", "in", "on", "at", "by", "an",
     "or", "as", "it", "its", "not", "via", "only", "all", "any", "can", "will",
+    "how", "does", "do", "did", "why", "what", "who", "which", "after", "before",
+    "during", "while", "about", "over", "under", "between", "through", "again",
+    "further", "then", "once", "here", "there", "some", "such", "no", "nor", "too",
+    "very", "just", "should", "would", "could", "have", "has", "had", "having",
+    "been", "being", "each", "both", "few", "more", "most", "other", "same", "than",
+    "also", "make", "made", "use", "used", "using",
 })
 
 _FILE_TOKEN_RE = re.compile(
@@ -4797,20 +5129,13 @@ _DECOMPOUND_MAP: dict[str, tuple[str, str]] = {
     "readonly": ("read", "only"),
 }
 
-_LOW_SPEC_GENERIC_TOKENS = frozenset({
-    "check", "mode", "config", "schema", "file", "files", "system", "data",
-    "test", "update", "rule", "rules", "code", "path", "state", "run", "pass",
-})
-_AMBIGUOUS_DOC_BNAMES = frozenset({
-    "skill.md", "readme.md", "bom.md", "assembly_guide.md", "print_settings.md", "hooks.json",
-})
-
-
 def _stem_token(w: str) -> str:
-    """Lightweight deterministic non-numeric English/identifier stemmer unifying silent-e, -ied/-y, and -ation/-tion."""
+    """Lightweight deterministic non-numeric English/identifier stemmer unifying silent-e, -ied/-y, -ed/-ing, and -ation/-tion."""
     w = w.lower().strip("_-")
     if len(w) <= 3:
         return w
+    _has_v = lambda s: any(c in "aeiouy" for c in s)
+    _collapse = lambda s: s[:-1] if len(s) >= 4 and s[-1] == s[-2] and s[-1].isalpha() and s[-1] not in "lsz" else s
     if w.endswith("ies") and len(w) > 4:
         w = w[:-3] + "y"
     elif w.endswith("ied") and len(w) > 4:
@@ -4819,19 +5144,31 @@ def _stem_token(w: str) -> str:
         w = w[:-5] + "at"
     elif w.endswith("tion") and len(w) > 5:
         w = w[:-3]
-    elif w.endswith("ing") and len(w) > 5:
-        w = w[:-3]
-    elif w.endswith("ed") and len(w) > 4:
+    elif w.endswith("ing") and len(w) > 5 and _has_v(w[:-3]):
+        w = _collapse(w[:-3])
+    elif w.endswith("ed") and not w.endswith("eed") and len(w) > 4 and _has_v(w[:-2]):
+        w = _collapse(w[:-2])
+    elif w.endswith(("ches", "shes", "xes", "zes", "sses")) and len(w) > 4:
         w = w[:-2]
-    elif w.endswith("es") and len(w) > 4 and not w.endswith(("ches", "shes", "xes", "zes", "ses")):
-        w = w[:-2]
-    elif w.endswith("s") and not w.endswith("ss") and len(w) > 4:
+    elif w.endswith("s") and not w.endswith(("ss", "us", "is")) and len(w) > 3:
         w = w[:-1]
-    if len(w) >= 5 and w.endswith("e") and not w.endswith(("ee", "ie", "ye", "oe")):
+    if len(w) >= 4 and w.endswith("e") and not w.endswith(("ee", "ie", "ye", "oe")) and _has_v(w[:-1]):
         w = w[:-1]
     if len(w) >= 5 and w.endswith("y") and w[-2] not in "aeiou":
         w = w[:-1]
     return w
+
+
+_LOW_SPEC_GENERIC_TOKENS = frozenset(_stem_token(w) for w in (
+    "check", "mode", "config", "schema", "file", "files", "system", "data",
+    "test", "update", "rule", "rules", "code", "path", "state", "run", "pass",
+    "work", "full", "symptom", "trap", "root", "cause", "guardrail", "verify",
+    "verified", "resolution", "issue", "problem", "error", "project", "lesson",
+    "section",
+))
+_AMBIGUOUS_DOC_BNAMES = frozenset({
+    "skill.md", "readme.md", "bom.md", "assembly_guide.md", "print_settings.md", "hooks.json",
+})
 
 
 _BM25_UNIT_STOPWORDS = frozenset({
@@ -5050,6 +5387,9 @@ def _split_lesson_fields(
             continue
         low = s.lower()
         is_top_bullet = (not ln.startswith("  ")) and s.startswith("- ")
+        if is_top_bullet and low.startswith(("- **scope:", "- scope:")):
+            cur_zone = None
+            continue
         if is_top_bullet and any(k in low for k in ("symptom", "trigger / task pattern", "trap:")):
             cur_zone = "sym"
             c = _MD_LINK_UNWRAP_RE.sub(r"\1", _BOLD_BULLET_PREFIX_RE.sub("", s)).strip()
@@ -5170,6 +5510,8 @@ def _build_1line_capsule(sec: dict[str, Any], max_chars: int | None = None) -> s
     if not guardrail_snippet:
         for ln in sec.get("body_lines", []):
             s = ln.strip()
+            if s.lower().startswith(("- **scope:", "- scope:")):
+                continue
             if s.startswith("- ") or s.startswith("1. "):
                 cleaned = _LIST_ITEM_PREFIX_RE.sub("", s)
                 guardrail_snippet = _WHITESPACE_RUN_RE.sub(" ", cleaned).strip()
@@ -5210,13 +5552,13 @@ def _load_hit_telemetry(memory_root: Path) -> dict[str, Any]:
 
 
 def _save_hit_telemetry(memory_root: Path, data: dict[str, Any]) -> None:
+    cache_file = memory_root / ".cache" / "hit_telemetry.json"
     try:
-        cache_dir = memory_root / ".cache"
+        cache_dir = cache_file.parent
         cache_dir.mkdir(parents=True, exist_ok=True)
-        cache_file = cache_dir / "hit_telemetry.json"
-        atomic_write_text(cache_file, json.dumps(data, indent=2, sort_keys=True) + "\n")
-    except OSError:
-        pass
+        atomic_write_text(cache_file, json.dumps(data, indent=2, sort_keys=True) + "\n", mode=0o600)
+    except OSError as exc:
+        print(f"[TELEMETRY_WRITE_FAILED] {cache_file}: {exc}", file=sys.stderr)
 
 
 _ISO_DATE_EXACT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -5400,6 +5742,7 @@ def _parse_lessons_with_line_spans(
         rec_out: dict[str, Any] = {
             "id": item["id"],
             "tier": item["tier"],
+            "scope": _extract_inline_scope(item["body_lines"]),
             "location": item["location"],
             "file": item["file"],
             "line_range": f"#L{item['start_line']}-L{item['end_line']}",
@@ -5618,9 +5961,11 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                     s = ln.strip()
                     if not s.startswith("|") or re.match(r"^\|\s*[-:]+\s*\|", s):
                         continue
-                    cells = [c.strip() for c in s.strip("|").split("|")]
+                    cells = [c.strip() for c in re.split(r"(?<!\\)\|", s.strip("|"))]
                     if len(cells) >= 3 and "Subsystem" not in cells[0] and "Must-Keep" not in cells[1]:
-                        sub_name = re.sub(r"\*+", "", cells[0]).strip()
+                        inv_scope = _extract_inline_scope(cells[0])
+                        sub_raw = re.sub(r"\[scope:\s*[^\]]+\]", "", cells[0], flags=re.IGNORECASE)
+                        sub_name = re.sub(r"\*{2,}", "", sub_raw).strip()
                         mk_val = cells[1]
                         rb_val = cells[2]
                         gov_val = cells[3] if len(cells) >= 4 else ""
@@ -5628,6 +5973,7 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                         invariants_list.append({
                             "subsystem": sub_name,
                             "tier": "TIER1",
+                            "scope": inv_scope,
                             "must_keep": mk_val,
                             "retired_bloat": rb_val,
                             "governing_lls": sorted(_extract_invariant_covered_ll_ids(gov_val)),
@@ -5730,7 +6076,7 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
             slim_projects_payload[p_k] = pv_copy
 
         vectors_digest = hashlib.sha256(
-            json.dumps({"v": "1.2", "sources": source_sha256_map}, sort_keys=True).encode("utf-8")
+            json.dumps({"v": "1.3", "sources": source_sha256_map}, sort_keys=True).encode("utf-8")
         ).hexdigest()[:16]
         vectors_cache_rel = f".cache/{ent_safe}_scoring_vectors.json"
         avg_doc_len = (total_doc_len / total_docs) if total_docs > 0 else 1.0
@@ -5769,7 +6115,7 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
         written_indexes.append(str(idx_json_path))
 
         vectors_obj = {
-            "schema_version": "1.2",
+            "schema_version": "1.3",
             "entity": ent,
             "vectors_digest": vectors_digest,
             "doc_freq": doc_freq,
@@ -5823,8 +6169,9 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                 t_files = ", ".join(f"`{f}`" for f in l_item["touched_files"][:3]) or "—"
                 rel_link = f"../{l_item['file']}{l_item['line_range']}"
                 cap_clean = l_item["capsule_1line"].replace("|", "\\|")
+                scope_lbl = f" (`{l_item['scope']}`)" if l_item.get("scope") else ""
                 r_lines.append(
-                    f"| **`{l_item['id']}`** | `{l_item['tier']}` | [`{os.path.basename(l_item['file'])}{l_item['line_range']}`]({rel_link}) | {t_files} | {cap_clean} |"
+                    f"| **`{l_item['id']}`** | `{l_item['tier']}`{scope_lbl} | [`{os.path.basename(l_item['file'])}{l_item['line_range']}`]({rel_link}) | {t_files} | {cap_clean} |"
                 )
             r_lines.append("")
         rendered_router = "\n".join(r_lines).rstrip() + "\n"
@@ -6346,7 +6693,7 @@ def _hydrate_entity_vectors_from_markdown(
     if vectors_digest:
         vec_cache_path = memory_root / ".cache" / f"{ent_safe}_scoring_vectors.json"
         vectors_obj = {
-            "schema_version": "1.2",
+            "schema_version": "1.3",
             "entity": ent,
             "vectors_digest": vectors_digest,
             "doc_freq": doc_freq,
@@ -6363,7 +6710,7 @@ def _hydrate_entity_vectors_from_markdown(
 
 
 def _load_entity_index_with_vectors(memory_root: Path, ent: str) -> dict[str, Any]:
-    """Load slim `Directory/<Entity_Safe>_memory_index.json` and attach `.cache/` `v1.2` scoring vectors (with linearizable memoization)."""
+    """Load slim `Directory/<Entity_Safe>_memory_index.json` and attach `.cache/` `v1.3` scoring vectors (with linearizable memoization)."""
     ent_safe = sanitize_entity_filename(ent)
     idx_path = memory_root / "Directory" / f"{ent_safe}_memory_index.json"
     if not idx_path.is_file():
@@ -6399,7 +6746,7 @@ def _load_entity_index_with_vectors(memory_root: Path, ent: str) -> dict[str, An
     if vec_cache_path.is_file() and expected_digest:
         try:
             vec_obj = json.loads(vec_cache_path.read_text(encoding="utf-8"))
-            if vec_obj.get("schema_version") == "1.2" and vec_obj.get("vectors_digest") == expected_digest:
+            if vec_obj.get("schema_version") == "1.3" and vec_obj.get("vectors_digest") == expected_digest:
                 idx_data["doc_freq"] = vec_obj.get("doc_freq", {})
                 v_projs = vec_obj.get("projects", {})
                 for p_name, p_data in idx_data.get("projects", {}).items():
@@ -7038,17 +7385,27 @@ def load_entity_context_fabric(
             efm_end = _frontmatter_end_line(elines)
             addon_id = str(efm.get("addon_id", ef.stem)).strip() or ef.stem
             e_comp = str(efm.get("compartment", p_comp)).strip() or p_comp
+            raw_ebody = "\n".join(elines[efm_end:]).strip()
+            ext_refs_raw = str(efm.get("external_references", "")).strip()
+            has_ext_refs = bool(ext_refs_raw and ext_refs_raw not in ("[]", "none", "null"))
+            is_external_ext = bool(
+                has_ext_refs
+                or str(efm.get("epistemic_tag", "")).strip().upper() == "EXTERNAL"
+                or efm.get("external") is True
+                or str(efm.get("external", "")).strip().lower() == "true"
+                or "[EXTERNAL SCIENCE]" in raw_ebody.upper()
+                or "[EXTERNAL-REF:" in raw_ebody.upper()
+            )
             vrf_rec = str(efm.get("vrf_receipt", "")).strip()
             tel_sha = str(efm.get("telemetry_sha256", "")).strip()
             has_proof = bool(
                 re.fullmatch(r"VRF-[0-9a-f]{12}", vrf_rec)
                 or re.fullmatch(r"[0-9a-f]{12,64}", tel_sha)
             )
-            # Fail-closed anti-poisoning (`LL-021`): only treat an extension as authoritative when proof is stamped!
-            e_auth = bool(efm.get("authoritative") is True and has_proof)
+            # Fail-closed anti-poisoning (`LL-021`): only treat an extension as authoritative when proof is stamped and non-external!
+            e_auth = bool(efm.get("authoritative") is True and has_proof and not is_external_ext)
             if e_auth:
                 verified_ext_sources.append(rel_ef)
-            raw_ebody = "\n".join(elines[efm_end:]).strip()
             ebody_no_theory = re.sub(
                 r"<!--\s*FIRST-PRINCIPLES-THEORY:START\s*-->[\s\S]*?<!--\s*FIRST-PRINCIPLES-THEORY:END\s*-->",
                 " ",
@@ -7059,8 +7416,6 @@ def load_entity_context_fabric(
                 ln_e for ln_e in ebody_no_theory.splitlines()
                 if "[EXTERNAL SCIENCE]" not in ln_e.upper() and "[EXTERNAL-REF:" not in ln_e.upper()
             ).strip()
-            ext_refs_raw = str(efm.get("external_references", "")).strip()
-            has_ext_refs = bool(ext_refs_raw and ext_refs_raw not in ("[]", "none", "null"))
             clean_eb = _WHITESPACE_RUN_RE.sub(" ", _MD_LINK_UNWRAP_RE.sub(r"\1", ebody)).strip()
             e_title = str(efm.get("title", ef.stem.replace("_", " ")))
             extensions_out.append({
@@ -7070,7 +7425,7 @@ def load_entity_context_fabric(
                 "title": e_title,
                 "compartment": e_comp,
                 "authoritative": e_auth,
-                "epistemic_tag": "EXTERNAL" if has_ext_refs else "LOCAL_VERIFIED",
+                "epistemic_tag": "EXTERNAL" if is_external_ext else "LOCAL_VERIFIED",
                 "vrf_receipt": vrf_rec,
                 "telemetry_sha256": tel_sha,
                 "start_line": max(1, efm_end + 1),
@@ -7232,6 +7587,51 @@ def _select_mmr_candidates(cands: list[dict[str, Any]], k: int) -> list[dict[str
     return selected
 
 
+def _kickstart_marker_path(memory_root: Path) -> Path:
+    """Return user- and memory-root-scoped `0600` temp marker path for M-1 cold-recall detection (`0` writes in memory)."""
+    uid = os.getuid() if hasattr(os, "getuid") else "u"
+    m_hash = hashlib.sha256(os.path.abspath(os.fspath(memory_root)).encode("utf-8")).hexdigest()[:12]
+    return Path(tempfile.gettempdir()) / f"homunculus_kickstart_{uid}_{m_hash}.json"
+
+
+def _record_kickstart_marker(memory_root: Path, project_name: str, head_sha: str = "") -> None:
+    """Record a session kickstart marker in `tempfile.gettempdir()` (`0600`, non-fatal on read-only `/tmp`)."""
+    mpath = _kickstart_marker_path(memory_root)
+    now_ts = time.time()
+    payload: dict[str, Any] = {"memory_root": os.path.abspath(os.fspath(memory_root)), "projects": {}}
+    if mpath.is_file():
+        try:
+            old = json.loads(mpath.read_text(encoding="utf-8"))
+            if isinstance(old, dict) and isinstance(old.get("projects"), dict):
+                payload["projects"] = {
+                    k: v
+                    for k, v in old["projects"].items()
+                    if isinstance(v, dict) and (now_ts - float(v.get("ts", 0.0))) <= 43200.0
+                }
+        except Exception:
+            pass
+    payload["projects"][project_name] = {"ts": now_ts, "head": head_sha}
+    try:
+        atomic_write_text(mpath, json.dumps(payload, sort_keys=True) + "\n", mode=0o600)
+    except OSError:
+        pass
+
+
+def _has_kickstart_marker(memory_root: Path, project_name: str, ttl_sec: int = 43200) -> bool:
+    """Return True if `--kickstart` ran for `(memory_root, project_name)` within the current session TTL."""
+    mpath = _kickstart_marker_path(memory_root)
+    if not mpath.is_file():
+        return False
+    try:
+        data = json.loads(mpath.read_text(encoding="utf-8"))
+        entry = (data.get("projects") or {}).get(project_name)
+        if not isinstance(entry, dict):
+            return False
+        return (time.time() - float(entry.get("ts", 0.0))) <= float(ttl_sec)
+    except Exception:
+        return False
+
+
 def recall_project_memory(
     memory_root: Path,
     project_name: str,
@@ -7241,18 +7641,25 @@ def recall_project_memory(
     include_tier5: bool = False,
     repo_override: Path | None = None,
     preflight_primary_script: str = "",
+    scope: str = "",
 ) -> dict[str, Any]:
     """
-    Front-of-Decision Multiplicative `TIER0`–`TIER5` Memory Recall (`17_Combo_C9_HeldT0` + Option A):
+    Front-of-Decision Multiplicative `TIER0`–`TIER5` Memory Recall (`17_Combo_C9_HeldT0` + Option A + `D-1A`/`D-3A`):
       - `N1`: `100%` non-numeric semantic & identifier recall (`0.0` weight on numbers/dates/magnitudes).
       - `BM25F` field-zone weighting (`2.5x` Heading/ID/Files, `1.5x` Symptom+Guardrail+`TIER1`, `1.0x` Root Cause),
         damped relative BM25 norm, query IDF coverage, and word-level 3-gram fuzzy matching (`Dice >= 0.52`).
-      - Option A Two-Lane `TIER0` Routing: `TIER0` laws sort by relevance (`[:3]`, never cannibalizing `Top-K` slots);
-        active matches (`r_base >= 0.24` or primary file hit) expand, while unmatched `TIER0`s emit ID-only
-        `[TIER0 Unmatched (Already Loaded at Session Start): <IDs>]` (`0` chars of unrelated prose distraction).
-      - `S3` Adaptive `Top-K (3..6)` + `S5` Facet/File MMR + Archive Anti-Amnesia Slot + `S6_Budgeted` (`<= 1,350c`)
-        on-demand disk hydration (stamped `[GUARDRAIL CONTEXT ONLY]`) + `<= 1,400` token 4-pass Anti-Bombing Budgeter.
+      - Option A Two-Lane `TIER0` Routing + `M-1`: `TIER0` laws sort by relevance (`[:3]`, never cannibalizing `Top-K` slots);
+        active matches expand, while unmatched `TIER0`s emit ID-only when `--kickstart` ran in session or `<= 220`-char cold capsules otherwise.
+      - `D-1A` Scope Isolation + `D-3A` Duty Char Budgets (`<= 7,200` chars packet ceiling) + `S6_Budgeted` (`<= 1,350c`).
     """
+    scope_norm, scope_err = _normalize_memory_scope(scope)
+    if scope_err:
+        return {
+            "status": "FAIL",
+            "code": "INVALID_MEMORY_SCOPE",
+            "project": project_name,
+            "detail": scope_err,
+        }
     memory_root = Path(os.path.abspath(os.fspath(memory_root)))
     hub_path, _repo_dir, fm = _resolve_project_repo(memory_root, project_name, repo_override)
     canonical_proj = hub_path.stem
@@ -7289,8 +7696,18 @@ def recall_project_memory(
         f"{p_low_self}_software.md",
         f"{p_low_self}_hardware.md",
     }
+    corpus_generic_tokens: set[str] = set(_LOW_SPEC_GENERIC_TOKENS)
+    if proj_total_docs >= 10:
+        for tok_k, df_v in proj_doc_freq.items():
+            if float(df_v) / float(proj_total_docs) >= 0.55:
+                corpus_generic_tokens.add(tok_k)
+    if ent_total_docs >= 12:
+        for tok_k, df_v in ent_doc_freq.items():
+            if float(df_v) / float(ent_total_docs) >= 0.50:
+                corpus_generic_tokens.add(tok_k)
+
     q_tf = _tokenize_for_bm25(query)
-    q_non_gen = {qt for qt in q_tf if qt not in _LOW_SPEC_GENERIC_TOKENS}
+    q_non_gen = {qt for qt in q_tf if qt not in corpus_generic_tokens}
     explicit_ids_queried = {m.group(1).lower() for m in _LESSON_ID_WHOLE_RE.finditer(query or "")}
     q_ngrams = _char_ngrams(query) if explicit_ids_queried else {}
     qw_tris = _extract_word_trigrams(query or "", unique_words=False)
@@ -7307,6 +7724,52 @@ def recall_project_memory(
             q_qual.add(f"{parts_tf[-2].lower()}/{parts_tf[-1].lower()}")
     pf_primary_base = os.path.basename(preflight_primary_script.strip()).lower() if preflight_primary_script.strip() else ""
 
+    active_scopes: set[str] = set()
+    if scope_norm:
+        active_scopes.add(scope_norm)
+    for scope_txt in raw_tf_list + ([preflight_primary_script] if preflight_primary_script.strip() else []) + [query or ""]:
+        for sm_m in re.finditer(r"(?:^|[/\s`\"'(])(skills|addons)/([a-z0-9_.-]+)(?:/|\b)", scope_txt, re.IGNORECASE):
+            s_pref = "skill" if sm_m.group(1).lower() == "skills" else "addon"
+            active_scopes.add(f"{s_pref}:{sm_m.group(2).lower()}")
+    contract_cands = list(raw_tf_list)
+    if preflight_primary_script.strip():
+        contract_cands.append(preflight_primary_script.strip())
+    contract_cands.extend(sorted(q_bare))
+    for sc_cand in contract_cands:
+        if not sc_cand:
+            continue
+        sc_info = homunculus_paths.load_script_contract(HOMUNCULUS_ROOT, Path(sc_cand))
+        if sc_info:
+            sc_rel = str(sc_info.get("script_rel_path", ""))
+            for sm_r in re.finditer(r"(skills|addons)/([a-z0-9_.-]+)/", sc_rel, re.IGNORECASE):
+                s_pref = "skill" if sm_r.group(1).lower() == "skills" else "addon"
+                active_scopes.add(f"{s_pref}:{sm_r.group(2).lower()}")
+            ow_m = str(sc_info.get("owning_module", "")).strip().lower()
+            if ow_m:
+                active_scopes.add(ow_m)
+                if ":" not in ow_m:
+                    active_scopes.update({f"skill:{ow_m}", f"addon:{ow_m}", f"subsys:{ow_m}", f"module:{ow_m}"})
+
+    q_low_for_scope = (query or "").lower()
+    scope_suppressed_ids: list[str] = []
+
+    def _note_scope_suppressed(item_id: str) -> None:
+        if item_id and item_id not in scope_suppressed_ids:
+            scope_suppressed_ids.append(item_id)
+
+    def _scope_unlocked(item_scope: str, *, exact_id_hit: bool = False, extra_ids: list[str] | tuple[str, ...] = ()) -> bool:
+        sc_low = (item_scope or "").strip().lower()
+        if not sc_low or exact_id_hit:
+            return True
+        if extra_ids and any(eid.lower() in explicit_ids_queried for eid in extra_ids):
+            return True
+        if sc_low in active_scopes or sc_low in q_low_for_scope:
+            return True
+        s_name = sc_low.split(":", 1)[1] if ":" in sc_low else sc_low
+        if len(s_name) >= 3 and re.search(rf"(?<![a-z0-9_]){re.escape(s_name)}(?![a-z0-9_])", q_low_for_scope):
+            return True
+        return False
+
     k1 = float(MEMORY_SCORING_CONFIG["bm25_k1"])
     b = float(MEMORY_SCORING_CONFIG["bm25_b"])
     sat_k = float(MEMORY_SCORING_CONFIG["bm25_sat_k"])
@@ -7317,12 +7780,19 @@ def recall_project_memory(
     matched_invariants: list[dict[str, Any]] = []
     inv_boosted_lls: set[str] = set()
     for inv in invariants:
+        inv_scope = str(inv.get("scope", "")).strip().lower()
+        inv_gov = inv.get("governing_lls", [])
+        if not _scope_unlocked(inv_scope, extra_ids=inv_gov):
+            if not inv_gov:
+                sub_lbl = re.sub(r"\*{2,}", "", str(inv.get("subsystem", ""))).split("(")[0].replace("`", "").strip()
+                _note_scope_suppressed(f"T1:{sub_lbl}" if sub_lbl else "T1:scoped")
+            continue
         inv_tf = inv.get("bm25_tf", {})
         inv_sub_tf = inv.get("sub_tf") or _tokenize_for_bm25(str(inv.get("subsystem", "")))
         inv_files = {x.lower() for x in inv.get("touched_files", [])} - self_companion_ignore
         file_hit = bool(q_bare & inv_files)
         sub_hits = sum(2 for k in q_tf if k in inv_sub_tf)
-        non_gen_inv_hits = sum(1 for k in q_tf if k in inv_tf and k not in _LOW_SPEC_GENERIC_TOKENS)
+        non_gen_inv_hits = sum(1 for k in q_tf if k in inv_tf and k not in corpus_generic_tokens)
         tok_hits = sum(1 for k in q_tf if k in inv_tf)
         if file_hit or sub_hits >= 2 or non_gen_inv_hits >= 2 or (len(q_tf) <= 2 and tok_hits >= 1):
             ps = (10 if file_hit else 0) + sub_hits + non_gen_inv_hits
@@ -7441,7 +7911,7 @@ def recall_project_memory(
         idf_e = math.log(1.0 + (ent_total_docs - df_e + 0.5) / (df_e + 0.5))
         q_idf_map[qt] = w_p_idf * idf_p + w_e_idf * idf_e
     total_q_idf = sum(q_idf_map.values()) or 1.0
-    total_ng_q_idf = sum(v for k, v in q_idf_map.items() if k not in _LOW_SPEC_GENERIC_TOKENS) or 1.0
+    total_ng_q_idf = sum(v for k, v in q_idf_map.items() if k not in corpus_generic_tokens) or 1.0
 
     raw_bm25_scores: list[float] = []
     q_idf_covs: list[float] = []
@@ -7469,7 +7939,7 @@ def recall_project_memory(
                 continue
             idf = q_idf_map[q_tok]
             matched_idf += idf
-            if q_tok not in _LOW_SPEC_GENERIC_TOKENS:
+            if q_tok not in corpus_generic_tokens:
                 ng_hits += 1
                 matched_ng_idf += idf
                 if idf > best_ng_i:
@@ -7514,12 +7984,17 @@ def recall_project_memory(
     ):
         l_tier = str(l_item.get("tier", "TIER3"))
         lid_str = str(l_item.get("id", ""))
+        l_scope = str(l_item.get("scope", "")).strip().lower()
         is_exact_id = lid_str.lower() in explicit_ids_queried
         bm25_sat = (raw_b / (raw_b + sat_k)) if raw_b > 0 else 0.0
 
         if l_tier == "TIER5" and not include_tier5:
             if bm25_sat >= float(MEMORY_SCORING_CONFIG["tier5_suppressed_gate_sat"]) or is_exact_id:
                 suppressed_tier5_ids.append(lid_str)
+            continue
+
+        if not _scope_unlocked(l_scope, exact_id_hit=is_exact_id):
+            _note_scope_suppressed(lid_str)
             continue
 
         bm25_norm = ((raw_b / max_bm25) * rel_conf) if raw_b > 0 else 0.0
@@ -7593,7 +8068,13 @@ def recall_project_memory(
         else:
             w_tier = TIER_GRAVITY_WEIGHTS.get(l_tier, 1.0)
 
-        base_eff_w = (1.0 + (w_tier - 1.0) * min(1.0, bm25_sat / 0.45)) if w_tier > 1.0 else w_tier
+        spec_gate = float(MEMORY_SCORING_CONFIG.get("tier2_specificity_parity_gate", 0.80))
+        rel_cov_gate = (
+            min(1.0, (max(bm25_norm, qcov) / spec_gate) ** 2)
+            if (len(q_non_gen) >= 4 and overlap == 0.0 and spec_gate > 0.0)
+            else 1.0
+        )
+        base_eff_w = (1.0 + (w_tier - 1.0) * min(1.0, bm25_sat / 0.45) * rel_cov_gate) if w_tier > 1.0 else w_tier
         effective_w = base_eff_w * activity_mod
         if is_exact_id:
             effective_w = max(effective_w, 3.0)
@@ -7691,7 +8172,7 @@ def recall_project_memory(
             idf_e = math.log(1.0 + (ent_total_docs - df_e + 0.5) / (df_e + 0.5))
             sib_q_idf[qt] = w_p_idf * idf_p + w_e_idf * idf_e
         sib_tot_idf = sum(sib_q_idf.values()) or 1.0
-        sib_ng_tot_idf = sum(v for k, v in sib_q_idf.items() if k not in _LOW_SPEC_GENERIC_TOKENS) or 1.0
+        sib_ng_tot_idf = sum(v for k, v in sib_q_idf.items() if k not in corpus_generic_tokens) or 1.0
 
         sib_raw_bm25: list[float] = []
         sib_qcovs: list[float] = []
@@ -7716,7 +8197,7 @@ def recall_project_memory(
                     continue
                 idf = sib_q_idf[q_tok]
                 s_m_idf += idf
-                if q_tok not in _LOW_SPEC_GENERIC_TOKENS:
+                if q_tok not in corpus_generic_tokens:
                     s_ngh += 1
                     s_ng_idf += idf
                     if idf > s_best_ng:
@@ -7741,8 +8222,12 @@ def recall_project_memory(
         ):
             s_tier = str(s_item.get("tier", "TIER3"))
             s_id = str(s_item.get("id", ""))
+            s_scope = str(s_item.get("scope", "")).strip().lower()
             s_exact = s_id.lower() in explicit_ids_queried
             if s_tier in ("TIER4", "TIER5") and not s_exact:
+                continue
+            if not _scope_unlocked(s_scope, exact_id_hit=s_exact):
+                _note_scope_suppressed(s_id)
                 continue
             s_sat = (s_raw_b / (s_raw_b + sat_k)) if s_raw_b > 0 else 0.0
             s_norm = ((s_raw_b / sib_max_b) * sib_rel_conf) if s_raw_b > 0 else 0.0
@@ -7754,6 +8239,8 @@ def recall_project_memory(
             else:
                 s_cos_adj = sw_dice_adj
             s_ov, s_matched_files = _compute_file_overlap(s_item)
+            if not is_explicit_sib and not s_exact and not (s_ngh >= 1 or s_ov > 0.0):
+                continue
             if len(q_tf) >= 3 and not s_exact:
                 if len(q_non_gen) >= 1 and s_ngh == 0 and s_ov == 0.0 and s_cos_adj < 0.40:
                     continue
@@ -7766,7 +8253,7 @@ def recall_project_memory(
             if s_r_base < sib_floor and not s_exact:
                 continue
             if s_tier == "TIER0":
-                if s_sat < 0.60 and not s_exact:
+                if (s_sat < 0.60 or not (s_ngh >= 1 or s_ov > 0.0)) and not s_exact:
                     continue
                 sw_tier = 2.0
             else:
@@ -7884,7 +8371,7 @@ def recall_project_memory(
     t0_ids_str = ", ".join(t0_ledger_parts) if t0_ledger_parts else "none"
 
     t1_sub_names = (
-        ", ".join(inv["subsystem"].split("(")[0].replace("`", "").strip(" *") for inv in top_invariants)
+        ", ".join(re.sub(r"\*{2,}", "", inv["subsystem"].split("(")[0].replace("`", "")).strip() for inv in top_invariants)
         if top_invariants
         else "none"
     )
@@ -7901,6 +8388,8 @@ def recall_project_memory(
         f"`T0`: `{t0_ids_str}` | `T1`: `{t1_sub_names}` | "
         f"`Hits`: `{hits_str}` | `Suppressed`: `{supp_str}`"
     )
+
+    kickstart_seen = _has_kickstart_marker(memory_root, canonical_proj)
 
     # Pre-fetch on-demand disk slices only for selected Top-K + active TIER0s (never TIER5 unless include_tier5)
     hyd_max_cfg = int(MEMORY_SCORING_CONFIG.get("s6_hydrate_max_chars", 1350))
@@ -7958,8 +8447,14 @@ def recall_project_memory(
                     )
                     lines_p.append(f"    • [{p0['id']}] ({p0['location']} | R_base={p0['r_base']:.2f}): {t0_cap}")
         if unmatched_t0:
-            held_csv = ", ".join(p["id"] for p in unmatched_t0)
-            lines_p.append(f"  [TIER0 Unmatched (Already Loaded at Session Start): {held_csv}]")
+            if kickstart_seen:
+                held_csv = ", ".join(p["id"] for p in unmatched_t0)
+                lines_p.append(f"  [TIER0 Unmatched (Already Loaded at Session Start): {held_csv}]")
+            else:
+                lines_p.append("  [TIER0 Unmatched (Cold Session Baseline — --kickstart not run yet)]:")
+                for p_cold in unmatched_t0:
+                    c_cap = _truncate_markdown_safe(p_cold["capsule_1line"], 220)
+                    lines_p.append(f"    • [{p_cold['id']}] ({p_cold['location']}): {c_cap}")
 
         if top_invariants:
             lines_p.append("  [TIER1 Subsystem Invariants (`SUBSYSTEM-INVARIANTS`)]:")
@@ -8048,6 +8543,11 @@ def recall_project_memory(
                 f"values withheld to prevent spec resurrection — inspect via `sync_memory.py --project {canonical_proj} --lesson-id {first_sid}` only if auditing history)."
             )
 
+        if scope_suppressed_ids:
+            sc_csv = ", ".join(scope_suppressed_ids[:5])
+            sc_more = f", +{len(scope_suppressed_ids) - 5} more" if len(scope_suppressed_ids) > 5 else ""
+            lines_p.append(f"  [SCOPE_SUPPRESSED: {len(scope_suppressed_ids)} ({sc_csv}{sc_more})]")
+
         if promotion_alerts:
             lines_p.append("  [Issue 3C True Friction Promotion Candidates]:")
             for pa in promotion_alerts[:2]:
@@ -8063,26 +8563,28 @@ def recall_project_memory(
     r2_rb = int(MEMORY_SCORING_CONFIG["rank2_tier1_never_add_chars"])
     cap_def = int(MEMORY_SCORING_CONFIG.get("capsule_max_chars", 460))
     s2_def = int(MEMORY_SCORING_CONFIG.get("s2_evidence_snippet_chars", 155))
-    tok_ceil = int(MEMORY_SCORING_CONFIG["packet_token_ceiling"])
+    duty_budgets = MEMORY_SCORING_CONFIG.get("duty_char_budgets", {})
+    pkt_char_ceil = int(duty_budgets.get("packet", 7200))
 
-    # 4-Pass Progressive Anti-Bombing Budgeter: strictly enforces `packet_token_estimate <= 1800` under any mega-lesson/banner load
+    # Progressive Anti-Bombing Character Budgeter (`D-3A`): strictly enforces `len(packet_text) <= duty_char_budgets["packet"]`
     packet_text = _assemble_packet(r1_mk, r1_rb, r2_mk, r2_rb, cap_def, {1, 2}, True, hyd_max_cfg, s2_def)
-    tok_est = int(len(packet_text.split()) * 1.3)
-    if tok_est > tok_ceil:
+    if len(packet_text) > pkt_char_ceil:
         packet_text = _assemble_packet(r1_mk, r1_rb, 460, 260, 420, {1, 2}, False, 1150, 130)
-        tok_est = int(len(packet_text.split()) * 1.3)
-    if tok_est > tok_ceil:
+    if len(packet_text) > pkt_char_ceil:
         packet_text = _assemble_packet(720, 380, 320, 200, 340, {1}, False, 850, 95)
-        tok_est = int(len(packet_text.split()) * 1.3)
-    if tok_est > tok_ceil:
+    if len(packet_text) > pkt_char_ceil:
         packet_text = _assemble_packet(480, 240, 160, 100, 180, set(), False, 0, 0)
-        tok_est = int(len(packet_text.split()) * 1.3)
+    if len(packet_text) > pkt_char_ceil:
+        packet_text = _assemble_packet(320, 180, 0, 0, 140, set(), False, 0, 0)
+    pkt_chars = len(packet_text)
+    tok_est = int(len(packet_text.split()) * 1.3)
 
     return {
         "status": "PASS",
         "project": canonical_proj,
         "entity": ent,
         "query": query,
+        "scope": scope_norm,
         "target_files": file_list,
         "manual_edits_detected": manual_chk["manual_edits_detected"],
         "manual_edit_report": manual_chk,
@@ -8092,9 +8594,14 @@ def recall_project_memory(
             {k: v for k, v in p.items() if not k.startswith("_")} for p in active_t0
         ],
         "tier0_unmatched_ids": [p["id"] for p in unmatched_t0],
+        "kickstart_seen_in_session": kickstart_seen,
         "suppressed_tier5_ids": suppressed_tier5_ids,
+        "scope_suppressed_count": len(scope_suppressed_ids),
+        "scope_suppressed_ids": scope_suppressed_ids,
         "promotion_alerts": promotion_alerts,
         "ledger_memory_line": ledger_memory_line,
+        "packet_char_count": pkt_chars,
+        "duty_budget_chars": pkt_char_ceil,
         "packet_token_estimate": tok_est,
         "header": f"=== 🧠 Front-of-Decision Memory Recall [{canonical_proj}]: {len(top_matches)} Radar Capsule(s) ===",
         "content": packet_text,
@@ -8106,6 +8613,7 @@ def preflight_script_edit(
     project_name: str,
     script_query: str,
     repo_override: Path | None = None,
+    scope: str = "",
 ) -> dict[str, Any]:
     """
     Unified Pre-Edit Contract & Memory Radar Gate (`--preflight <script.py>` — Decisions 4A, 4B, 4C):
@@ -8113,8 +8621,17 @@ def preflight_script_edit(
       2. Loads the TIER1 clean-room contract from `scripts/script_contracts.json` (`must_keep_invariants`,
          `retired_anti_patterns`, `coupled_functional_1hop`, `coupled_data_contracts`, `required_tests`).
       3. Records a preflight receipt in `.cache/preflight_state.json` bound to `(script_rel_path, pre_edit_blob_sha256, session_date)`.
-      4. Runs `recall_project_memory()` for `<script.py>` + coupled 1-hop scripts and returns a unified packet.
+      4. Derives effective `D-1A` scope (`skill:<mod>` / `addon:<mod>` for skill/addon scripts), calls `recall_project_memory()`,
+         and enforces `duty_char_budgets["cold_load"]` (`<= 12,000` chars).
     """
+    scope_norm, scope_err = _normalize_memory_scope(scope)
+    if scope_err:
+        return {
+            "status": "FAIL",
+            "code": "INVALID_MEMORY_SCOPE",
+            "project": project_name,
+            "detail": scope_err,
+        }
     memory_root = memory_root.resolve()
     hub_path, mounted_repo, _fm, _stage = resolve_project_repo_state(memory_root, project_name, repo_override)
     canonical_proj = hub_path.stem
@@ -8160,6 +8677,20 @@ def preflight_script_edit(
     else:
         contract = homunculus_paths.load_script_contract(HOMUNCULUS_ROOT, Path(q_base))
 
+    effective_scope = scope_norm
+    if not effective_scope:
+        rel_cands: list[str] = []
+        if contract.get("script_rel_path"):
+            rel_cands.append(str(contract["script_rel_path"]).replace("\\", "/"))
+        if matched_script is not None:
+            rel_cands.append(matched_script.as_posix())
+        for rel_c in rel_cands:
+            m_sc = re.search(r"(?:^|/)(skills|addons)/([a-z0-9_.-]+)/", rel_c, re.IGNORECASE)
+            if m_sc:
+                s_pref = "skill" if m_sc.group(1).lower() == "skills" else "addon"
+                effective_scope = f"{s_pref}:{m_sc.group(2).lower()}"
+                break
+
     coupled_1hop = [os.path.basename(p) for p in contract.get("coupled_functional_1hop", [])]
     recall_files = [q_base] + coupled_1hop[:4]
     recall_res = recall_project_memory(
@@ -8170,6 +8701,7 @@ def preflight_script_edit(
         top_k=None,
         repo_override=repo_override,
         preflight_primary_script=q_base,
+        scope=effective_scope,
     )
 
     c_lines: list[str] = []
@@ -8192,14 +8724,52 @@ def preflight_script_edit(
             f"Blob SHA: {pf_receipt['pre_edit_blob_sha256']} | Date: {pf_receipt['session_date']}"
         )
 
-    combined_content = ("\n".join(c_lines) + "\n\n" if c_lines else "") + recall_res["content"]
+    cold_budget = int(MEMORY_SCORING_CONFIG.get("duty_char_budgets", {}).get("cold_load", 12000))
+    c_block = "\n".join(c_lines)
+    rec_body = recall_res.get("content", "")
+    combined_content = (c_block + "\n\n" if c_block else "") + rec_body
+    if len(combined_content) > cold_budget:
+        compact_c: list[str] = []
+        if contract:
+            compact_c.append(f"<SCRIPT_CONTRACT script=\"{q_base}\" module=\"{contract.get('owning_module', 'unknown')}\">")
+            for mk in contract.get("must_keep_invariants", [])[:4]:
+                compact_c.append(f"  + [MUST-KEEP] {_truncate_markdown_safe(str(mk), 180)}")
+            for rb in contract.get("retired_anti_patterns", [])[:3]:
+                compact_c.append(f"  - [NEVER-ADD] {_truncate_markdown_safe(str(rb), 160)}")
+            if contract.get("coupled_functional_1hop"):
+                compact_c.append("  * [1-Hop]: " + ", ".join(contract["coupled_functional_1hop"][:3]))
+            compact_c.append("</SCRIPT_CONTRACT>")
+        if pf_receipt:
+            compact_c.append(
+                f"[PREFLIGHT_RECEIPT_RECORDED] {pf_receipt['script_rel_path']} | "
+                f"Blob SHA: {pf_receipt['pre_edit_blob_sha256']} | Date: {pf_receipt['session_date']}"
+            )
+        c_block = "\n".join(compact_c)
+        combined_content = (c_block + "\n\n" if c_block else "") + rec_body
+    if len(combined_content) > cold_budget:
+        prefix_c = c_block + "\n\n" if c_block else ""
+        if len(prefix_c) >= cold_budget:
+            combined_content = _truncate_markdown_safe(combined_content, cold_budget)
+        else:
+            avail_rec = cold_budget - len(prefix_c)
+            end_tag = "\n</MEMORY_DECISION_PACKET>"
+            if avail_rec > len(end_tag) + 40 and "</MEMORY_DECISION_PACKET>" in rec_body:
+                rec_trim = _truncate_markdown_safe(rec_body.replace(end_tag, ""), avail_rec - len(end_tag))
+                rec_body = rec_trim + end_tag
+            else:
+                rec_body = _truncate_markdown_safe(rec_body, avail_rec)
+            combined_content = prefix_c + rec_body
+
     return {
         "status": "PASS",
         "project": canonical_proj,
         "script": q_base,
+        "effective_scope": effective_scope,
         "contract": contract,
         "preflight_receipt": pf_receipt,
         "recall": recall_res,
+        "preflight_char_count": len(combined_content),
+        "duty_budget_chars": cold_budget,
         "header": f"=== 🛡️ Pre-Edit Contract & Memory Preflight [{canonical_proj} :: {q_base}] ===",
         "content": combined_content,
     }
@@ -8209,6 +8779,7 @@ def kickstart_project(
     memory_root: Path,
     project_name: str,
     repo_override: Path | None = None,
+    read_only: bool = False,
 ) -> dict[str, Any]:
     """
     Turn-1 Cold-Resume Verification Oracle (`--kickstart`):
@@ -8294,11 +8865,14 @@ def kickstart_project(
             drift_reasons.append(f"TREE_HASH_CHANGED ({saved_tree} -> {live_tree})")
 
         # Auto-heal AUTO-TREE and Directory/*.md on Turn-1 kickstart AFTER recording drift truth
-        trees_refresh = {"status": "SKIPPED"}
-        if hasattr(homunculus_paths, "ensure_directory_fresh"):
+        trees_refresh = {"status": "SKIPPED_READ_ONLY" if read_only else "SKIPPED"}
+        if not read_only and hasattr(homunculus_paths, "ensure_directory_fresh"):
             trees_refresh = homunculus_paths.ensure_directory_fresh(memory_root_override=memory_root)
         status_str = "DRIFT_DETECTED" if drift_detected else "VERIFIED_MATCH"
         repo_path_str = str(mounted_repo)
+
+    if not read_only:
+        _record_kickstart_marker(memory_root, hub_path.stem, head_sha=live_head)
 
     t0_str = ", ".join(t0_ids_list) if t0_ids_list else "none"
     ledger_memory_line = (
@@ -8306,6 +8880,46 @@ def kickstart_project(
         f"T0: {t0_str} | T1: {inv_row_count} rows | "
         f"Checkpoint: {status_str} ({live_head})"
     )
+
+    cold_budget = int(MEMORY_SCORING_CONFIG.get("duty_char_budgets", {}).get("cold_load", 12000))
+    ho_disp = handoff_block or "(No SESSION-HANDOFF block recorded yet; run --save-handoff)"
+    inv_disp = subsystem_invariants or "(No SUBSYSTEM-INVARIANTS block recorded yet)"
+
+    def _kick_chars(ho_txt: str, t0_list: list[dict[str, str]], inv_txt: str) -> int:
+        header_est = (
+            len(f"[KICKSTART: {status_str}] Project: {project_name} (entity: {fm.get('entity', 'Default_Entity')} | compartment: {fm.get('compartment', 'private')})\n")
+            + len(f"  Checkpoint HEAD: {saved_head} (Live: {live_head}) | Checkpoint Tree: {saved_tree} (Live: {live_tree}) | Live Worktree: {live_worktree}\n")
+            + len("--- SESSION-HANDOFF ---\n\n-----------------------\n")
+            + len(ledger_memory_line) + 160
+        )
+        t0_chars = sum(len(f"  • [{t['id']}] ({t['location']}): {t['capsule_1line']}\n") for t in t0_list)
+        return header_est + len(ho_txt) + t0_chars + len(inv_txt)
+
+    kc_chars = _kick_chars(ho_disp, tier0_pinned_laws, inv_disp)
+    if kc_chars > cold_budget and "\n\nDetailed Rebuild Blueprints Available" in inv_disp:
+        inv_disp = inv_disp.split("\n\nDetailed Rebuild Blueprints Available", 1)[0].rstrip()
+        kc_chars = _kick_chars(ho_disp, tier0_pinned_laws, inv_disp)
+    if kc_chars > cold_budget and "|" in inv_disp:
+        inv_trimmed_lines: list[str] = []
+        for rln in inv_disp.splitlines():
+            rs = rln.strip()
+            if rs.startswith("|") and not re.match(r"^\|\s*[-:]+\s*\|", rs) and "Subsystem" not in rs:
+                cells_k = [c.strip() for c in re.split(r"(?<!\\)\|", rs.strip("|"))]
+                cells_k = [_truncate_markdown_safe(c, 160) for c in cells_k]
+                inv_trimmed_lines.append("| " + " | ".join(cells_k) + " |")
+            else:
+                inv_trimmed_lines.append(rln)
+        inv_disp = "\n".join(inv_trimmed_lines)
+        kc_chars = _kick_chars(ho_disp, tier0_pinned_laws, inv_disp)
+    if kc_chars > cold_budget:
+        excess = kc_chars - cold_budget
+        new_ho_lim = max(400, len(ho_disp) - excess)
+        ho_disp = _truncate_markdown_safe(ho_disp, new_ho_lim)
+        kc_chars = _kick_chars(ho_disp, tier0_pinned_laws, inv_disp)
+    if kc_chars > cold_budget:
+        excess = kc_chars - cold_budget
+        inv_disp = _truncate_markdown_safe(inv_disp, max(200, len(inv_disp) - excess))
+        kc_chars = _kick_chars(ho_disp, tier0_pinned_laws, inv_disp)
 
     return {
         "status": status_str,
@@ -8330,8 +8944,10 @@ def kickstart_project(
         "drift_detected": drift_detected,
         "drift_reasons": drift_reasons,
         "trees_auto_refreshed": trees_refresh.get("status", "SKIPPED"),
-        "session_handoff": handoff_block or "(No SESSION-HANDOFF block recorded yet; run --save-handoff)",
-        "subsystem_invariants": subsystem_invariants or "(No SUBSYSTEM-INVARIANTS block recorded yet)",
+        "session_handoff": ho_disp,
+        "subsystem_invariants": inv_disp,
+        "kickstart_char_count": kc_chars,
+        "duty_budget_chars": cold_budget,
         "ledger_memory_line": ledger_memory_line,
     }
 
@@ -9307,6 +9923,26 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
                     ),
                 })
             elif fm.get("authoritative") is True:
+                ext_refs_v = str(fm.get("external_references", "")).strip()
+                has_ext_refs_v = bool(ext_refs_v and ext_refs_v.lower() not in ("[]", "none", "null"))
+                is_ext_marked = bool(
+                    has_ext_refs_v
+                    or str(fm.get("epistemic_tag", "")).strip().upper() == "EXTERNAL"
+                    or fm.get("external") is True
+                    or str(fm.get("external", "")).strip().lower() == "true"
+                    or "[EXTERNAL SCIENCE]" in text.upper()
+                    or "[EXTERNAL-REF:" in text.upper()
+                )
+                if is_ext_marked:
+                    violations.append({
+                        "code": "EXTERNAL_EXTENSION_MARKED_AUTHORITATIVE",
+                        "file": str(md_file),
+                        "line": 1,
+                        "detail": (
+                            f"Extension note `{md_file.name}` contains external references or `[EXTERNAL*]` markers "
+                            "and cannot be marked `authoritative: true` (`D-2A` Promotion Firewall)."
+                        ),
+                    })
                 vrf_r = str(fm.get("vrf_receipt", "")).strip()
                 tel_s = str(fm.get("telemetry_sha256", "")).strip()
                 if not (re.fullmatch(r"VRF-[0-9a-f]{12}", vrf_r) or re.fullmatch(r"[0-9a-f]{12,64}", tel_s)):
@@ -9512,26 +10148,28 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
         ag_words = len(ag_raw.split())
         ag_bytes = len(ag_raw.encode("utf-8"))
         max_ag_w = int(MEMORY_SCORING_CONFIG["agents_md_max_words"])
-        if ag_words > max_ag_w or ag_bytes > 2200:
+        max_ag_b = int(MEMORY_SCORING_CONFIG["agents_md_max_bytes"])
+        if ag_words > max_ag_w or ag_bytes > max_ag_b:
             violations.append({
                 "code": "MEMORY_RULE_BLOAT_CEILING",
                 "file": str(agents_md_path),
                 "line": 1,
                 "detail": (
                     f"`memory/AGENTS.md` has `{ag_words}` words (`{ag_bytes}` B), exceeding the directory-scoped "
-                    f"rule ceiling (`<= {max_ag_w}` words / `<= 2200` B)."
+                    f"rule ceiling (`<= {max_ag_w}` words / `<= {max_ag_b}` B)."
                 ),
             })
 
     dec_prof_path = memory_root / "Profile" / "Decision_Profile.md"
     if dec_prof_path.is_file():
         dp_lines = len(dec_prof_path.read_text(encoding="utf-8", errors="ignore").splitlines())
-        if dp_lines > 60:
+        max_dp_l = int(MEMORY_SCORING_CONFIG["decision_profile_max_lines"])
+        if dp_lines > max_dp_l:
             violations.append({
                 "code": "MEMORY_RULE_BLOAT_CEILING",
                 "file": str(dec_prof_path),
                 "line": 1,
-                "detail": f"`Profile/Decision_Profile.md` has `{dp_lines}` lines, exceeding the `<= 60` line `TIER0` ceiling.",
+                "detail": f"`Profile/Decision_Profile.md` has `{dp_lines}` lines, exceeding the `<= {max_dp_l}` line `TIER0` ceiling.",
             })
 
     obsolete_re = re.compile(
@@ -9719,6 +10357,190 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
                     ),
                 })
 
+    # 6. `SCORING_DOC_CONFIG_DRIFT`, `STALE_CLI_FLAG_IN_ACTIVE_MEMORY`, & `DUTY_CHAR_BUDGET_EXCEEDED` (`V3`/`D-3A`)
+    duty_cfg = MEMORY_SCORING_CONFIG.get("duty_char_budgets", {})
+    pkt_budget = int(duty_cfg.get("packet", 7200))
+    cold_budget = int(duty_cfg.get("cold_load", 12000))
+    radar_budget = int(duty_cfg.get("radar", 2200))
+
+    if projects_dir.is_dir():
+        tw_cfg = MEMORY_SCORING_CONFIG["tier_weights"]
+        req_scoring_toks: list[tuple[str, tuple[str, ...]]] = [
+            ("TIER0 weight", (f"{float(tw_cfg['TIER0']):.1f}",)),
+            ("TIER1 weight", (f"{float(tw_cfg['TIER1']):.1f}",)),
+            ("TIER2 weight", (f"{float(tw_cfg['TIER2']):.2f}",)),
+            ("tier2_specificity_parity_gate", (f"{float(MEMORY_SCORING_CONFIG['tier2_specificity_parity_gate']):.2f}",)),
+            ("TIER4 weight", (f"{float(tw_cfg['TIER4']):.1f}",)),
+            ("r_base_floor", (f"{float(MEMORY_SCORING_CONFIG['r_base_floor']):.2f}",)),
+            ("sibling_project_weight", (f"{float(MEMORY_SCORING_CONFIG['sibling_project_weight']):.2f}",)),
+            ("lessons_active_max_lines", (str(int(MEMORY_SCORING_CONFIG["lessons_active_max_lines"])),)),
+            ("decision_profile_max_lines", (str(int(MEMORY_SCORING_CONFIG["decision_profile_max_lines"])),)),
+            ("radar budget", (str(radar_budget), f"{radar_budget:,}")),
+            ("packet budget", (str(pkt_budget), f"{pkt_budget:,}")),
+            ("cold_load budget", (str(cold_budget), f"{cold_budget:,}")),
+        ]
+        for ref_p in sorted(projects_dir.glob("*/*_Memory_Weight_and_Scoring_Reference.md")):
+            ref_raw = ref_p.read_text(encoding="utf-8", errors="ignore")
+            drift_items = [lbl for lbl, alts in req_scoring_toks if not any(a in ref_raw for a in alts)]
+            if "packet_token_ceiling" in ref_raw:
+                drift_items.append("retired key `packet_token_ceiling`")
+            if drift_items:
+                violations.append({
+                    "code": "SCORING_DOC_CONFIG_DRIFT",
+                    "file": str(ref_p),
+                    "line": 1,
+                    "detail": f"`{ref_p.name}` drifted from `MEMORY_SCORING_CONFIG`: {'; '.join(drift_items[:6])}.",
+                })
+
+    script_flags_map: dict[str, set[str]] = {}
+    for s_sub in ("scripts", "skills", "addons"):
+        s_root = HOMUNCULUS_ROOT / s_sub
+        if not s_root.is_dir():
+            continue
+        for rw_s, dw_s, fw_s in os.walk(s_root):
+            dw_s[:] = sorted(d for d in dw_s if d not in IGNORED_TREE_DIRS and d != "tests")
+            for fn_s in sorted(fw_s):
+                if not fn_s.endswith(".py"):
+                    continue
+                py_s = Path(rw_s) / fn_s
+                ast_m = homunculus_paths.inspect_python_ast_and_map(py_s)
+                c_flags = {str(fl).strip() for fl in (ast_m.get("cli_flags") or []) if str(fl).startswith("--")}
+                if c_flags:
+                    script_flags_map.setdefault(fn_s.lower(), set()).update(c_flags)
+
+    _stale_neg_re = re.compile(
+        r"\b(?:retired|removed|banned|deprecated|superseded|replaced|legacy|never|instead of|do not)\b|0\s+--",
+        re.IGNORECASE,
+    )
+
+    def _scan_text_for_stale_cli_flags(src_file: Path, base_line: int, lines_seq: list[str], *, skip_symptom_rc: bool) -> None:
+        in_f = False
+        for idx_off, raw_ln in enumerate(lines_seq):
+            s_ln = raw_ln.strip()
+            if s_ln.startswith("```"):
+                in_f = not in_f
+                continue
+            if in_f:
+                continue
+            if skip_symptom_rc and re.match(r"^(?:[-*]\s+)?\*\*(?:Symptom|Root Cause):\*\*", s_ln, re.IGNORECASE):
+                continue
+            if _stale_neg_re.search(raw_ln):
+                continue
+            if ".py" not in raw_ln or "--" not in raw_ln:
+                continue
+            for seg in re.split(r"(?=\b[A-Za-z0-9_.-]+\.py\b)", raw_ln):
+                m_seg = re.match(r"^([A-Za-z0-9_.-]+\.py)\b(.*)", seg)
+                if not m_seg:
+                    continue
+                s_key = m_seg.group(1).lower()
+                valid_f = script_flags_map.get(s_key)
+                if not valid_f:
+                    continue
+                m_cmd = re.match(r"^([^`\n|;]+)", m_seg.group(2))
+                cmd_slice = m_cmd.group(1) if m_cmd else m_seg.group(2)
+                for fl_m in re.finditer(r"(?<![A-Za-z0-9_-])(--[a-z][a-z0-9-]{1,})\b", cmd_slice):
+                    fl_name = fl_m.group(1)
+                    if fl_name not in valid_f:
+                        violations.append({
+                            "code": "STALE_CLI_FLAG_IN_ACTIVE_MEMORY",
+                            "file": str(src_file),
+                            "line": base_line + idx_off,
+                            "detail": (
+                                f"Active memory invokes `{m_seg.group(1)} ... {fl_name}`, which does not exist in live "
+                                f"`{m_seg.group(1)}` AST `cli_flags`."
+                            ),
+                        })
+
+    if script_flags_map and projects_dir.is_dir():
+        for hub_f in sorted(projects_dir.glob("*/*.md")):
+            if hub_f.stem != hub_f.parent.name:
+                continue
+            p_f_stem = hub_f.stem
+            ll_act_f = hub_f.parent / f"{p_f_stem}_Lessons_Learned.md"
+            if ll_act_f.is_file():
+                ll_act_txt = ll_act_f.read_text(encoding="utf-8", errors="ignore")
+                ll_act_lines = ll_act_txt.splitlines()
+                inv_b_raw = extract_marker_block(ll_act_txt, "SUBSYSTEM-INVARIANTS")
+                if inv_b_raw:
+                    inv_start_ln = 1
+                    for i_ln, txt_ln in enumerate(ll_act_lines, start=1):
+                        if "SUBSYSTEM-INVARIANTS:START" in txt_ln:
+                            inv_start_ln = i_ln + 1
+                            break
+                    for off_i, r_inv in enumerate(inv_b_raw.splitlines()):
+                        s_inv = r_inv.strip()
+                        if not s_inv.startswith("|") or re.match(r"^\|\s*[-:]+\s*\|", s_inv):
+                            continue
+                        inv_cells = [c.strip() for c in re.split(r"(?<!\\)\|", s_inv.strip("|"))]
+                        if len(inv_cells) >= 3 and "Subsystem" not in inv_cells[0] and "Must-Keep" not in inv_cells[1]:
+                            # Check Must-Keep + Governance/Anchor columns only (never Retired/Never Re-Add cells[2])
+                            chk_txt = f"{inv_cells[1]} {inv_cells[3] if len(inv_cells) >= 4 else ''}"
+                            _scan_text_for_stale_cli_flags(ll_act_f, inv_start_ln + off_i, [chk_txt], skip_symptom_rc=False)
+                for l_sec in _parse_lessons_with_line_spans(
+                    ll_act_f, memory_root, default_tier="TIER2", location_label="main", include_vectors=False, preloaded_text=ll_act_txt
+                ):
+                    if l_sec["tier"] in ("TIER0", "TIER1", "TIER2"):
+                        sl_lines = ll_act_lines[l_sec["start_line"] - 1 : l_sec["end_line"]]
+                        _scan_text_for_stale_cli_flags(ll_act_f, l_sec["start_line"], sl_lines, skip_symptom_rc=True)
+
+            pb_act_f = hub_f.parent / f"{p_f_stem}_Playbooks.md"
+            if pb_act_f.is_file():
+                pb_act_txt = pb_act_f.read_text(encoding="utf-8", errors="ignore")
+                pb_act_lines = pb_act_txt.splitlines()
+                for pb_sec in _parse_lessons_with_line_spans(
+                    pb_act_f, memory_root, default_tier="TIER2", location_label="playbooks", include_vectors=False, preloaded_text=pb_act_txt
+                ):
+                    if pb_sec["tier"] != "TIER5":
+                        pb_sl = pb_act_lines[pb_sec["start_line"] - 1 : pb_sec["end_line"]]
+                        _scan_text_for_stale_cli_flags(pb_act_f, pb_sec["start_line"], pb_sl, skip_symptom_rc=True)
+
+    packet_char_samples: list[int] = []
+    cold_char_samples: list[int] = []
+    if projects_dir.is_dir():
+        for hub_d in sorted(projects_dir.glob("*/*.md")):
+            if hub_d.stem != hub_d.parent.name:
+                continue
+            dp_name = hub_d.stem
+            ks_res = kickstart_project(memory_root, dp_name, read_only=True)
+            ks_c = int(ks_res.get("kickstart_char_count", 0))
+            cold_char_samples.append(ks_c)
+            if ks_c > cold_budget:
+                violations.append({
+                    "code": "DUTY_CHAR_BUDGET_EXCEEDED",
+                    "file": str(hub_d),
+                    "line": 1,
+                    "detail": f"`{dp_name}` `--kickstart` cold_load measured `{ks_c}` chars (budget `<= {cold_budget}`).",
+                })
+            rc_res = recall_project_memory(memory_root, dp_name, query="memory guardrail invariant verification")
+            if rc_res.get("status") == "PASS":
+                pk_c = int(rc_res.get("packet_char_count", 0))
+                packet_char_samples.append(pk_c)
+                if pk_c > pkt_budget:
+                    violations.append({
+                        "code": "DUTY_CHAR_BUDGET_EXCEEDED",
+                        "file": str(hub_d),
+                        "line": 1,
+                        "detail": f"`{dp_name}` `--recall` packet measured `{pk_c}` chars (budget `<= {pkt_budget}`).",
+                    })
+
+    def _pct_stats(vals: list[int], budget: int) -> dict[str, int]:
+        if not vals:
+            return {"count": 0, "p50": 0, "p95": 0, "max": 0, "budget": budget}
+        s = sorted(vals)
+        n = len(s)
+        return {
+            "count": n,
+            "p50": s[int(0.50 * (n - 1))],
+            "p95": s[int(0.95 * (n - 1))],
+            "max": s[-1],
+            "budget": budget,
+        }
+
+    duty_char_telemetry = {
+        "packet": _pct_stats(packet_char_samples, pkt_budget),
+        "cold_load": _pct_stats(cold_char_samples, cold_budget),
+    }
+
     violations.extend(verify_governance_seal(memory_root))
 
     return {
@@ -9727,6 +10549,7 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
         "projects_indexed": len(project_entity_map),
         "files_scanned": len(md_files),
         "violation_count": len(violations),
+        "duty_char_telemetry": duty_char_telemetry,
         "violations": violations,
     }
 
@@ -10090,11 +10913,21 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Preview `--rebind-station` or memory operations without writing to disk.",
     )
+    parser.add_argument("--audit", dest="audit", action="store_true", help="Audit `<memory_root>` for `CROSS_ENTITY_CONTAMINATION`, broken links, and checkbox leaks.")
     parser.add_argument(
-        "--audit",
-        dest="audit",
-        action="store_true",
-        help="Audit `<memory_root>` for `CROSS_ENTITY_CONTAMINATION`, broken links, and checkbox leaks.",
+        "--scope",
+        default="",
+        help="Optional `D-1A` scope tag (`<kind>:<name>`, e.g. `skill:teach-me`, `subsys:audit_memory`) for lesson/playbook writes, `--preflight`, or `--recall`.",
+    )
+    parser.add_argument(
+        "--test-receipt",
+        default="",
+        help="Optional verified unit-test receipt string stamped into `<Project>_Software.md` `AUTO-SOFTWARE-TESTS` during `--sync-software`.",
+    )
+    parser.add_argument(
+        "--remote-turnkey",
+        default="",
+        help="Optional remote `scrypt` turnkey passphrase for `--unlock-memory-rules`, `--seal-governance`, or `TIER0`/`TIER5` `--set-tier` when no interactive `/dev/tty` is present.",
     )
     parser.add_argument("--check", dest="audit", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--json", action="store_true", help="Emit JSON output.")
@@ -10118,7 +10951,7 @@ def main(argv: list[str] | None = None) -> int:
     results: dict[str, Any] = {"memory_root": str(mem_root)}
 
     if args.unlock_memory_rules:
-        results["unlock_memory_rules"] = set_memory_rules_lock_state(mem_root, lock=False)
+        results["unlock_memory_rules"] = set_memory_rules_lock_state(mem_root, lock=False, remote_turnkey=args.remote_turnkey)
 
     if args.rebind_station:
         new_ws = Path(str(args.rebind_station).replace("\\", "/")).expanduser().resolve()
@@ -10167,7 +11000,7 @@ def main(argv: list[str] | None = None) -> int:
         if not target_proj:
             print("[FAIL] --sync-software requires --project <Project>.", file=sys.stderr)
             return 2
-        results["sync_software"] = sync_software_telemetry(mem_root, target_proj, repo_override)
+        results["sync_software"] = sync_software_telemetry(mem_root, target_proj, repo_override, test_receipt=args.test_receipt)
 
     if args.check_stale:
         if not target_proj:
@@ -10196,6 +11029,7 @@ def main(argv: list[str] | None = None) -> int:
             tier=args.tier,
             force_new=args.force_new,
             repo_override=repo_override,
+            scope=args.scope,
         )
 
     if args.reinforce_lesson:
@@ -10213,6 +11047,7 @@ def main(argv: list[str] | None = None) -> int:
             files=reinf_files,
             receipt=args.receipt,
             repo_override=repo_override,
+            scope=args.scope,
         )
 
     if args.add_playbook:
@@ -10234,6 +11069,7 @@ def main(argv: list[str] | None = None) -> int:
             tier=args.tier,
             force_new=args.force_new,
             repo_override=repo_override,
+            scope=args.scope,
         )
 
     if args.update_playbook:
@@ -10253,6 +11089,7 @@ def main(argv: list[str] | None = None) -> int:
             receipt=args.receipt,
             tier=args.tier if "--tier" in (argv or sys.argv) else "",
             repo_override=repo_override,
+            scope=args.scope,
         )
 
     if args.save_handoff:
@@ -10299,6 +11136,7 @@ def main(argv: list[str] | None = None) -> int:
             reason=args.reason,
             user_confirmed=args.user_confirmed,
             repo_override=repo_override,
+            remote_turnkey=args.remote_turnkey,
         )
 
     if args.compact_memory:
@@ -10332,6 +11170,7 @@ def main(argv: list[str] | None = None) -> int:
             target_proj,
             script_query=args.preflight,
             repo_override=repo_override,
+            scope=args.scope,
         )
 
     if args.recall is not None:
@@ -10347,6 +11186,7 @@ def main(argv: list[str] | None = None) -> int:
             top_k=args.top_k,
             include_tier5=args.include_tier5,
             repo_override=repo_override,
+            scope=args.scope,
         )
 
     q_entry_id = args.lesson_id if (args.lesson_id and not args.add_lesson) else (
@@ -10438,11 +11278,16 @@ def main(argv: list[str] | None = None) -> int:
             reason=args.reason,
             user_confirmed=args.user_confirmed,
             lock_after=not args.unlock_memory_rules,
+            remote_turnkey=args.remote_turnkey,
         )
     elif args.lock_memory_rules:
-        results["lock_memory_rules"] = set_memory_rules_lock_state(mem_root, lock=True)
+        results["lock_memory_rules"] = set_memory_rules_lock_state(mem_root, lock=True, remote_turnkey=args.remote_turnkey)
 
     exit_code = 0
+    if "unlock_memory_rules" in results and results["unlock_memory_rules"].get("status") != "PASS":
+        exit_code = 1
+    if "lock_memory_rules" in results and results["lock_memory_rules"].get("status") != "PASS":
+        exit_code = 1
     if "seal_governance" in results and results["seal_governance"].get("status") != "PASS":
         exit_code = 1
     if "query_section" in results and results["query_section"].get("status") != "PASS":
@@ -10497,9 +11342,12 @@ def main(argv: list[str] | None = None) -> int:
                 for v in val["violations"]:
                     print(f"  [!] {v['code']} @ {v['file']}#L{v['line']}: {v['detail']}")
             elif key in ("query_section", "invariants", "recall", "query_lesson", "preflight") and isinstance(val, dict):
-                print(val["header"])
-                if val.get("content"):
-                    print(val["content"])
+                if "header" in val:
+                    print(val["header"])
+                    if val.get("content"):
+                        print(val["content"])
+                else:
+                    print(f"[{val.get('status', 'FAIL')}] {key} ({val.get('code', 'ERROR')}): {val.get('detail', '')}")
             elif key == "add_lesson" and isinstance(val, dict):
                 if val.get("status") != "PASS":
                     print(f"[{val.get('status', 'FAIL')}] add_lesson ({val.get('code', 'ERROR')}): {val.get('detail', '')}")

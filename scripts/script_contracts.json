@@ -10,8 +10,8 @@
       "must_keep_invariants": [
         "3-compartment declarative boundary enforcement (private, public, cleanroom) via homunculus_safety.json",
         "Full-file UTF-8, UTF-16 (LE/BE), and UTF-32 (LE/BE) decoding with 4MB streaming windows and 4096-byte overlap",
-        "NUL-delimited git status/diff (-z) scanning and symlink escape rejection",
-        "ASCII CAD (.step/.stl), .svg, .xlsx, and .ipynb header path/username inspection"
+        "NUL-delimited git status/diff (-z), git cat-file --batch object scanning, and symlink escape rejection",
+        "ZIP container (.xlsx/.docx/.3mf) streaming XML/rels inspection with zip-bomb decompression limits plus expanded secrets & Unicode BiDi/Tag smuggling detection"
       ],
       "retired_anti_patterns": [
         "UTF-8-only line scanning that misses UTF-16/32 encoded secrets or paths",
@@ -123,10 +123,10 @@
       "owning_module": "core-adapters",
       "tier": "TIER1",
       "must_keep_invariants": [
-        "2-Tier Single-Source Rule Architecture compiling rules/*.md into frontmatter-free AGENTS.md (<= 22,500B) and CLAUDE.md",
+        "2-Tier Single-Source Rule Architecture compiling rules/*.md into frontmatter-free AGENTS.md (<= 22,500B), CLAUDE.md, and static Claude permissions.deny with empty PostToolUse",
         "Antigravity double-injection guard (.agents/rules/*.md with trigger: always_on vs workspace AGENTS.md)",
         "Co-bundling homunculus_paths.py and memory_gateway.py into prefer_copy=True skill folders and Cowork .zip archives",
-        ">= 600-byte headroom below 22,500B in adapters/agents_md/AGENTS.md for out-of-tree rel_prefix expansion"
+        "Sufficient headroom below 22,500B in adapters/agents_md/AGENTS.md verified under 48-char out-of-tree rel_prefix expansion"
       ],
       "retired_anti_patterns": [
         "Separate hand-edited middle Agent.md tier that drifts from rules/*.md",
@@ -192,8 +192,8 @@
       "must_keep_invariants": [
         "Cross-OS path resolution (Linux, macOS, Windows) using os.path.realpath(__file__) for symlinked skill invocations",
         "Single-pass unified AST kernel (inspect_python_ast_and_map) and two-pass fixed-point sync_script_navigation_map()",
-        "Contract pointer injection (Contract : scripts/script_contracts.json [<script.py>]) and preflight receipt recording (.cache/preflight_state.json)",
-        "Fast ~0.06ms direct .git/HEAD SHA reader (read_git_head_sha), 3-Ring privilege isolation (RING0/RING1/RING2), <1ms os.scandir verify_kernel_seal (scripts/kernel_seal.json), scoped --sudo-unlock / --sudo-seal / --unlock-scope, and POSIX pwd UID workstation tty_turnkey enforcement"
+        "Contract pointer injection (Contract : scripts/script_contracts.json [<script.py>]) and 0600 preflight receipt recording (.cache/preflight_state.json)",
+        "Fast ~0.06ms direct .git/HEAD SHA reader, 3-Ring privilege isolation, enforced_roots lease scoping & acquire_file_lock, <1ms verify_kernel_seal, POSIX pwd UID workstation tty_turnkey enforcement w/ <=2 remote turnkey reserve warning"
       ],
       "retired_anti_patterns": [
         "Using os.path.abspath(__file__) on symlinked scripts (breaks module discovery)",
@@ -263,10 +263,10 @@
       "owning_module": "core-memory-gateway",
       "tier": "TIER1",
       "must_keep_invariants": [
-        "100% Python 3.10+ stdlib multi-lens Context Engine (envelope, architecture, telemetry, standards, guardrails, companions) and O(1) coordinate hydrator",
+        "100% Python 3.10+ stdlib multi-lens Context Engine (envelope, architecture, telemetry, standards, guardrails w/ scope_suppressed_count, companions) and O(1) coordinate hydrator",
         "Co-bundled standalone skill resolution (locating sibling project-memory/scripts/sync_memory.py under --prefer-copy without ModuleNotFoundError)",
         "Strict CROSS_ENTITY_CONTAMINATION, PATH_TRAVERSAL_BLOCKED, and COMPARTMENT_ELEVATION_BLOCKED (shielding private standards from public/cleanroom contexts)",
-        "Subprocess-only verify_claims.py invocation on promote-doc (preserving full-stack enforce_anti_snoop_gate) and non-consumed addon_staging/ isolation"
+        "Subprocess-only verify_claims.py invocation on promote-doc w/ external-reference authoritative:false downgrading, strict boilerplate-free lesson/playbook validation, and non-consumed addon_staging/ isolation"
       ],
       "retired_anti_patterns": [
         "Ring 1/2 skills or add-ons importing sync_memory.py directly or writing raw files into Projects/, Tasks/, Directory/, or Standards_and_Specs/",
@@ -313,7 +313,7 @@
       "owning_module": "engineering-sandbox",
       "tier": "TIER1",
       "must_keep_invariants": [
-        "3-tier Cross-OS CoW isolation (Linux bwrap -> macOS APFS cp -c -> Windows/POSIX copytree + pre/post host SHA-256 verification)",
+        "3-tier Cross-OS CoW isolation (Linux hardened bwrap --unshare-all --new-session --clearenv --tmpfs HOME w/ --allow-net & nested fallback -> macOS APFS cp -c -> Windows/POSIX copytree + pre/post host SHA-256 verification)",
         "EROFS read-only cache fallback to tempfile.gettempdir() and _norm_cmd() JSON array command support",
         "Fail-closed VALIDATOR_CRASH (rc in 2, 126, 127) and WRONG_FAULT_SIGNATURE checks",
         "CROSS_ARM_CONTAMINATION, ADHOC_CAD_SNOOP_RE, and SHELL_PY_SNOOP_RE (catching import verify_claims / inspect.getsource)",
@@ -344,12 +344,12 @@
       "must_keep_invariants": [
         "Pure-stdlib YAML frontmatter parser (0 import yaml) and Dual-Mode headless/obsidian operation",
         "3-Stage Disaster-Recovery Repo Resolution (Stage 1 DIRECT_STATION -> Stage 2 REANCHORED_WORKSPACE across parent/sibling + HOMUNCULUS_ROOT + --rebind-station -> Stage 3 DETACHED_CACHE)",
-        "TIER0-TIER5 17_Combo_C9_HeldT0 Recall & Option A TIER0 Two-Lane (BM25F 2.5x/1.5x/1.0x, word-trigram Dice>=0.52, strict N1 0.0 numeric weight, Option A relevance-sorted TIER0[:3] w/ ID-only [TIER0 Unmatched (Already Loaded at Session Start)], --kickstart TIER0 law emission, S3 Adaptive Top-K 3..6, S5 MMR, S6_Budgeted <=1,350c [GUARDRAIL CONTEXT ONLY] hydration, <=1,800-tok 4-pass Anti-Bombing Budgeter, TIER5=0.0x ID-only [TIER5_SUPPRESSED])",
-        "3.3-Unified-A Lesson File Validation, Portable Dual-Bound Anchors, & [BARE_NUMERIC_SHORTHAND_NOUN_MISSING] non-blocking review advisory (--files <=4 verified against repo/AUTO-TREE, rendered as `file` ([`Proj_Software.md`](Proj_Software.md)) so DETACHED_CACHE audits pass)",
-        "Option 4D Commit-Lesson Gate (--save-handoff blocks unlogged repo changes with LESSON_DISPOSITION_REQUIRED and blocks NONE on fix/safety commits with DEFECT_FIX_REQUIRES_LESSON_OR_REINFORCE; --reinforce-lesson updates invariants + regression_near_misses; 4C UNLOGGED_PREFLIGHT_MUTATION)",
-        "v1.1 Governance Seal & 0444 Archive Protection (_write_protected_archive 0444 on Archive/*_Lessons_Archive.md, monotonic retired_tier5_hashes in Directory/governance_seal.json, AGENTS.md <=180w/2200B, active-section-only _Lessons_Learned.md <=320 active lines / <=12 sections)",
-        "Separate --sync-hardware (all scalar .cfg keys + clean-provenance AUTO-HARDWARE-BOM) and --sync-software (cli_flags[:25]), plus STALE_DOMAIN_TELEMETRY and UNSYNCED_CHECKPOINT_PROVENANCE (--verify-checkpoints) audits",
-        "Linearizable (st_mtime_ns, st_size) in-process memoization, O(1) span hydration in query_lesson_by_id, untracked .cache/<Entity>_context_fabric.json sidecar, and Projects/<Project>/Extensions/*.md support"
+        "TIER0-TIER5 Recall, D-1A Scope Isolation (--scope + [SCOPE_SUPPRESSED]), M-1 cold vs post-kickstart TIER0 split, D-3A Duty Char Budgets (2,200/7,200/12,000 chars), corpus_generic_tokens, v1.3 .cache vectors, and S6_Budgeted [GUARDRAIL CONTEXT ONLY] hydration",
+        "Normalized 1-row-per-subsystem SUBSYSTEM-INVARIANTS upsert, 3.3-Unified-A Lesson File Validation, Portable Dual-Bound Anchors, and [BARE_NUMERIC_SHORTHAND_NOUN_MISSING] review advisory",
+        "Option 4D Commit-Lesson Gate (--save-handoff blocks unlogged repo changes with LESSON_DISPOSITION_REQUIRED and blocks NONE on fix/safety commits with DEFECT_FIX_REQUIRES_LESSON_OR_REINFORCE; --reinforce-lesson; 4C UNLOGGED_PREFLIGHT_MUTATION)",
+        "v1.1 Governance Seal, tty_turnkey/--remote-turnkey gate on privileged transitions, and 0444 Archive Protection (retired_tier5_hashes, AGENTS.md <=180w/2200B, Decision_Profile.md <=60L, _Lessons_Learned.md <=320 active lines / <=12 sections)",
+        "Separate --sync-hardware and --sync-software (cli_flags[:25] + AUTO-SOFTWARE-TESTS AST test counting w/ --test-receipt), plus SCORING_DOC_CONFIG_DRIFT, STALE_CLI_FLAG_IN_ACTIVE_MEMORY, DUTY_CHAR_BUDGET_EXCEEDED, EXTERNAL_EXTENSION_MARKED_AUTHORITATIVE, STALE_DOMAIN_TELEMETRY, and UNSYNCED_CHECKPOINT_PROVENANCE audits",
+        "Linearizable (st_mtime_ns, st_size) in-process memoization, 0600 temp/cache permissions, O(1) span hydration, .cache/<Entity>_context_fabric.json sidecar, and D-2A external-reference firewall on Extensions/*.md"
       ],
       "retired_anti_patterns": [
         "Top-level import yaml or mixing hardware/software telemetry",
@@ -405,7 +405,7 @@
       "owning_module": "claim-verification",
       "tier": "TIER1",
       "must_keep_invariants": [
-        "Closed-world quantitative and [CALC: lhs = rhs] verification across 27 QUALIFIER_GROUPS",
+        "Closed-world quantitative and [CALC: lhs = rhs] verification across 27 QUALIFIER_GROUPS w/ fcntl.flock & SHA-256 content pinning",
         "Markdown table (qty, noun) cell-pair indexing, live git SHA (git rev-list --all) verification, and 24-byte PNG IHDR (w_px, h_px) indexing",
         "[TBD_SPECULATIVE_GUESS] bracket-interior smuggling closure (keyworded + keywordless unbacked Shore/fastener/unit inside [TBD: ...])",
         "Unconditional Quarantine, study_briefs, SESSION-HANDOFF, *_Lessons_Learned.md, and *_Lessons_Archive.md quantitative exclusion (0 --allow-lessons-source bypass; LL-*/ADR-* IDs whitelisted as LITERAL_ID only; emits [USER_VERIFICATION_QUERY_REQUIRED] vs [RETIRED_SPEC_RESURRECTION_BLOCKED])",

@@ -29,9 +29,9 @@ Modes:
     - def _extract_ast_strings (#L431-L442)          | def _classify_mem_expr (#L445-L500)
     - def _is_open_write_mode (#L503-L517)           | def audit_ring12_gateway_compliance (#L520-L681)
     - def scan_turn_waste_and_accuracy_hazards (#L684-L830) | def load_rules (#L833-L862)
-    - def load_skills (#L865-L913)                   | def run_audit (#L916-L1554)
-    - def run_check_new (#L1557-L1668)               | def print_human_audit (#L1671-L1764)
-    - def main (#L1767-L1829)
+    - def load_skills (#L865-L913)                   | def run_audit (#L916-L1556)
+    - def run_check_new (#L1559-L1670)               | def print_human_audit (#L1673-L1766)
+    - def main (#L1769-L1831)
 === END NAVIGATION MAP ===
 """
 
@@ -1168,6 +1168,8 @@ def run_audit(
                     expected_pairs: list[tuple[Path, str]] = []
                     try:
                         expected_pairs.append((adapter_agents_md, ba_mod.render_agents_md(root, rel_prefix="Homunculus")))
+                        if hasattr(ba_mod, "check_out_of_tree_agents_md_budget"):
+                            ba_mod.check_out_of_tree_agents_md_budget(root, prefix_len=48, max_bytes=22_500)
                     except ValueError as exc:
                         load_bearing_defects.append({
                             "category": "[LOAD-BEARING DEFECT]",

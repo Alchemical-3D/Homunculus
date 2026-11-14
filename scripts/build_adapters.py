@@ -24,12 +24,13 @@ Also provisions:
   Contract      : `scripts/script_contracts.json` [`build_adapters.py`]
   CLI Flags     : --homunculus-root, --workspace, --client, --harness, --build-repo-adapters, --prefer-copy, --install-git-hooks, --package-cowork-zips, --global-agy-config-dir, --include-agents-md, --agy-skills-json, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _load_ordered_rules (#L74-L87)             | def _discover_skills_and_addons (#L90-L110)
-    - def _compact_trigger_summary (#L113-L123)      | def _render_skill_index_markdown (#L126-L173)
-    - def render_agents_md (#L176-L201)              | def render_claude_md (#L204-L229)
-    - def render_cursor_mdc_files (#L232-L263)       | def build_reference_adapters_in_repo (#L266-L378)
-    - def _link_or_copy (#L381-L412)                 | def _sync_hooks_json_non_destructive (#L415-L427)
-    - def apply_workspace_adapters (#L430-L690)      | def main (#L693-L781)
+    - def _load_ordered_rules (#L98-L111)            | def _discover_skills_and_addons (#L114-L134)
+    - def _compact_trigger_summary (#L137-L147)      | def _render_skill_index_markdown (#L150-L197)
+    - def render_agents_md (#L200-L225)              | def check_out_of_tree_agents_md_budget (#L228-L242)
+    - def render_claude_md (#L245-L270)              | def render_cursor_mdc_files (#L273-L304)
+    - def build_reference_adapters_in_repo (#L307-L412) | def _link_or_copy (#L415-L446)
+    - def _sync_hooks_json_non_destructive (#L449-L461) | def apply_workspace_adapters (#L464-L716)
+    - def main (#L719-L807)
 === END NAVIGATION MAP ===
 """
 
@@ -59,6 +60,29 @@ RULE_ORDER = (
 )
 MAX_AGENTS_MD_BYTES = 24_000
 TARGET_AGENTS_MD_BYTES = 22_500
+OUT_OF_TREE_PREFIX_48 = ("../" * 12) + "Homunculus_E"
+CLAUDE_CODE_DEFAULT_SETTINGS: dict[str, Any] = {
+    "schema_version": "1.0.0",
+    "description": (
+        "Homunculus Claude Code settings (zero per-edit PostToolUse hooks; "
+        "deferred pre-commit-gate; static credential read deny-list)."
+    ),
+    "permissions": {
+        "deny": [
+            "Read(.env)",
+            "Read(.env.*)",
+            "Read(**/.env)",
+            "Read(**/.env.*)",
+            "Read(**/*.pem)",
+            "Read(**/*.key)",
+            "Read(**/id_rsa*)",
+            "Read(**/id_ed25519*)",
+            "Read(**/client_secret*.json)",
+            "Read(**/*oauth*token*.json)",
+        ]
+    },
+    "hooks": {},
+}
 _RE_SKILL_BOILERPLATE_PREFIX = re.compile(
     r"^(?:Optional side-loaded Drop-In add-on skill(?:\s+for)?\.?\s*|"
     r"Use this skill (?:whenever|when|to)\s+|"
@@ -201,6 +225,23 @@ def render_agents_md(fw_root: Path, rel_prefix: str = "<HOMUNCULUS_ROOT>") -> st
     return rendered
 
 
+def check_out_of_tree_agents_md_budget(
+    fw_root: Path,
+    prefix_len: int = 48,
+    max_bytes: int = TARGET_AGENTS_MD_BYTES,
+) -> int:
+    """Verify rendered workspace AGENTS.md stays <= max_bytes under an out-of-tree rel_prefix of `prefix_len` chars."""
+    prefix = OUT_OF_TREE_PREFIX_48 if prefix_len == 48 else (("../" * max(1, (prefix_len - 12) // 3)) + "Homunculus").ljust(prefix_len, "x")[:prefix_len]
+    rendered = render_agents_md(fw_root, rel_prefix=prefix)
+    size_bytes = len(rendered.encode("utf-8"))
+    if size_bytes > max_bytes:
+        raise ValueError(
+            f"Out-of-tree ({prefix_len}-char rel_prefix) AGENTS.md is {size_bytes} bytes, exceeding the "
+            f"{max_bytes}-byte safety ceiling."
+        )
+    return size_bytes
+
+
 def render_claude_md(fw_root: Path, rel_prefix: str = "<HOMUNCULUS_ROOT>") -> str:
     """Render CLAUDE.md with Claude Code `Task` subagent tier mapping + 3 Core Rules."""
     rules = _load_ordered_rules(fw_root)
@@ -273,6 +314,7 @@ def build_reference_adapters_in_repo(fw_root: Path) -> dict[str, list[str]]:
     agents_dir.mkdir(parents=True, exist_ok=True)
     agents_md_path = agents_dir / "AGENTS.md"
     agents_md_path.write_text(render_agents_md(fw_root, rel_prefix="Homunculus"), encoding="utf-8")
+    check_out_of_tree_agents_md_budget(fw_root, prefix_len=48, max_bytes=TARGET_AGENTS_MD_BYTES)
     agents_readme = agents_dir / "README.md"
     agents_readme.write_text(
         "# Universal `AGENTS.md` Adapter (`adapters/agents_md/`)\n\n"
@@ -316,15 +358,7 @@ def build_reference_adapters_in_repo(fw_root: Path) -> dict[str, list[str]]:
     claude_md_path.write_text(render_claude_md(fw_root, rel_prefix="Homunculus"), encoding="utf-8")
     cc_settings = cc_dir / "settings.json"
     cc_settings.write_text(
-        json.dumps(
-            {
-                "schema_version": "1.0.0",
-                "description": "Homunculus Claude Code settings (zero per-edit PostToolUse hooks; deferred pre-commit-gate).",
-                "hooks": {},
-            },
-            indent=2,
-        )
-        + "\n",
+        json.dumps(CLAUDE_CODE_DEFAULT_SETTINGS, indent=2) + "\n",
         encoding="utf-8",
     )
     cc_readme = cc_dir / "README.md"
@@ -519,15 +553,7 @@ def apply_workspace_adapters(
                 shutil.copy2(src_settings, settings_out)
             else:
                 settings_out.write_text(
-                    json.dumps(
-                        {
-                            "schema_version": "1.0.0",
-                            "description": "Homunculus Claude Code settings (zero per-edit PostToolUse hooks; deferred pre-commit-gate).",
-                            "hooks": {},
-                        },
-                        indent=2,
-                    )
-                    + "\n",
+                    json.dumps(CLAUDE_CODE_DEFAULT_SETTINGS, indent=2) + "\n",
                     encoding="utf-8",
                 )
         installed_files.extend([str(claude_out), str(settings_out)])
