@@ -14,47 +14,48 @@ in both Zero-Install "Drop-In & Point" mode and Optional Installer mode.
   Contract      : `scripts/script_contracts.json` [`homunculus_paths.py`]
   CLI Flags     : --workspace, --homunculus-root, --memory-root, --init-config, --memory-mode, --memory-dir, --simulate-os, --check, --ensure-fresh, --map, --sync-maps, --lock-core, --unlock-core, --verify-seal, --sudo-unlock, --files, --reason, --sudo-seal, --sudo-revoke, --unlock-scope, --lock-scope, --set-sudo-policy, --enforced-roots, --protect-builtin-ring1, --enroll-seal-signer, --seal-signing, --signature-storage, --signing-key, --allowed-signers, --signer-principal, --enroll-remote-turnkeys, --turnkey-ttl-minutes, --remote-turnkey, --quiet, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def parse_frontmatter_full (#L178-L229)        | def parse_frontmatter (#L232-L235)
-    - def strip_yaml_frontmatter (#L238-L241)        | def norm_slash_path (#L244-L271)
-    - def enforce_anti_snoop_gate (#L274-L328)       | def decode_file_text (#L331-L352)
-    - def detect_os_tier (#L355-L388)                | def resolve_homunculus_root (#L391-L418)
-    - def _find_git_root (#L421-L426)                | def resolve_workspace_config (#L429-L549)
-    - def probe_runtime_capabilities (#L552-L580)    | def write_workspace_config (#L583-L621)
-    - def _probe_writable_cache_dir (#L643-L654)     | def _resolve_tree_stamp_cache_dir (#L660-L680)
-    - def _resolve_memory_root_fast (#L683-L710)     | def _read_git_head_signature (#L713-L747)
-    - def read_git_head_sha (#L750-L768)             | def _clone_ast_info (#L781-L801)
-    - def _load_ast_disk_cache (#L804-L825)          | def _save_ast_disk_cache_entry (#L828-L846)
-    - def inspect_python_ast_and_map (#L849-L988)    | def _format_symbol_index_lines (#L991-L1003)
-    - def load_script_contract (#L1006-L1020)        | def record_preflight_receipt (#L1023-L1099)
-    - def sync_script_navigation_map (#L1102-L1159)  | def _compute_structural_stamp (#L1162-L1223)
-    - def _load_sync_memory_module (#L1226-L1239)    | def ensure_directory_fresh (#L1242-L1328)
-    - class KernelPrivilegeError (#L1331-L1337)      | def _is_ignored_ring_artifact (#L1340-L1345)
-    - def classify_ring_path (#L1348-L1373)          | def iter_ring_files (#L1376-L1419)
-    - def _set_file_lock_mode (#L1422-L1425)         | def _hash_ring0_file_linearizable (#L1428-L1450)
-    - def _compute_kernel_seal_digest (#L1453-L1455) | def canonical_kernel_seal_signing_bytes (#L1458-L1472)
-    - def canonical_governance_seal_signing_bytes (#L1475-L1484) | def canonical_lease_signing_bytes (#L1487-L1505)
-    - def _is_iso_expired (#L1508-L1518)             | def acquire_file_lock (#L1522-L1580)
-    - def locked_file_io (#L1584-L1593)              | def _atomic_write_json_mode (#L1596-L1621)
-    - def _read_sudo_lease_unlocked (#L1624-L1635)   | def _read_sudo_lease (#L1638-L1643)
-    - def _read_ring1_lease_unlocked (#L1646-L1655)  | def _read_ring1_lease (#L1658-L1663)
-    - def _read_ring1_leased_scopes_unlocked (#L1666-L1671) | def _read_ring1_leased_scopes (#L1674-L1679)
-    - def _cleanup_empty_fw_cache_dir (#L1682-L1689) | def _matches_enforced_roots (#L1692-L1705)
-    - def _resolve_policy_config_dir (#L1714-L1731)  | def _select_signing_key_for_roots (#L1734-L1753)
-    - def _extract_seal_signing_fields (#L1756-L1784) | def resolve_sudo_policy (#L1787-L1910)
-    - def _stat_sig_linearizable (#L1913-L1931)      | def get_seal_signing_state_token (#L1934-L1954)
-    - def _validate_and_parse_ssh_pubkey_file (#L1957-L2000) | def sign_payload_openssh (#L2003-L2062)
-    - def verify_payload_openssh (#L2065-L2124)      | def record_detached_seal_signature (#L2127-L2164)
-    - def load_detached_seal_signature (#L2167-L2181) | def sign_seal_document (#L2184-L2224)
-    - def verify_seal_document_signature (#L2227-L2264) | def _derive_turnkey_digest (#L2267-L2284)
-    - def _resolve_turnkey_store_path (#L2287-L2288) | def enroll_remote_turnkeys (#L2291-L2351)
-    - def _consume_remote_turnkey (#L2354-L2424)     | def _require_interactive_tty_if_needed (#L2450-L2569)
-    - def _scandir_ring0_entries (#L2572-L2601)      | def verify_kernel_seal (#L2604-L2842)
-    - def enforce_kernel_seal (#L2845-L2862)         | def _detect_ring12_splash_hazards (#L2865-L2901)
-    - def sudo_unlock_files (#L2904-L3039)           | def sudo_seal_kernel (#L3042-L3139)
-    - def sudo_revoke_lease (#L3142-L3162)           | def _resolve_user_scope_dir (#L3165-L3198)
-    - def set_scope_lock_state (#L3201-L3312)        | def set_workstation_sudo_policy (#L3315-L3413)
-    - def enroll_seal_signer (#L3416-L3543)          | def set_core_lock_state (#L3546-L3571)
-    - def main (#L3574-L4027)
+    - def parse_frontmatter_full (#L179-L230)        | def parse_frontmatter (#L233-L236)
+    - def strip_yaml_frontmatter (#L239-L242)        | def norm_slash_path (#L245-L272)
+    - def enforce_anti_snoop_gate (#L275-L329)       | def decode_file_text (#L332-L353)
+    - def detect_os_tier (#L356-L389)                | def resolve_homunculus_root (#L392-L419)
+    - def _find_git_root (#L422-L427)                | def resolve_workspace_config (#L430-L550)
+    - def probe_runtime_capabilities (#L553-L581)    | def write_workspace_config (#L584-L622)
+    - def _probe_writable_cache_dir (#L644-L655)     | def _resolve_tree_stamp_cache_dir (#L661-L681)
+    - def _resolve_memory_root_fast (#L684-L711)     | def _read_git_head_signature (#L714-L748)
+    - def read_git_head_sha (#L751-L769)             | def _clone_ast_info (#L782-L802)
+    - def _load_ast_disk_cache (#L805-L826)          | def _save_ast_disk_cache_entry (#L829-L847)
+    - def inspect_python_ast_and_map (#L850-L989)    | def _format_symbol_index_lines (#L992-L1004)
+    - def load_script_contract (#L1007-L1021)        | def record_preflight_receipt (#L1024-L1100)
+    - def sync_script_navigation_map (#L1103-L1160)  | def _compute_structural_stamp (#L1163-L1224)
+    - def _load_sync_memory_module (#L1227-L1240)    | def ensure_directory_fresh (#L1243-L1329)
+    - class KernelPrivilegeError (#L1332-L1338)      | def _is_ignored_ring_artifact (#L1341-L1353)
+    - def classify_ring_path (#L1356-L1381)          | def iter_ring_files (#L1384-L1427)
+    - def _set_file_lock_mode (#L1430-L1433)         | def _hash_ring0_file_linearizable (#L1436-L1458)
+    - def _compute_kernel_seal_digest (#L1461-L1463) | def canonical_kernel_seal_signing_bytes (#L1466-L1480)
+    - def canonical_governance_seal_signing_bytes (#L1483-L1492) | def canonical_lease_signing_bytes (#L1495-L1513)
+    - def _is_iso_expired (#L1516-L1526)             | def acquire_file_lock (#L1530-L1588)
+    - def locked_file_io (#L1592-L1601)              | def _atomic_write_json_mode (#L1604-L1629)
+    - def _read_sudo_lease_unlocked (#L1632-L1643)   | def _read_sudo_lease (#L1646-L1651)
+    - def _read_ring1_lease_unlocked (#L1654-L1663)  | def _read_ring1_lease (#L1666-L1671)
+    - def _read_ring1_leased_scopes_unlocked (#L1674-L1679) | def _read_ring1_leased_scopes (#L1682-L1687)
+    - def _cleanup_empty_fw_cache_dir (#L1690-L1697) | def _matches_enforced_roots (#L1700-L1713)
+    - def _resolve_policy_config_dir (#L1722-L1739)  | def _select_signing_key_for_roots (#L1742-L1761)
+    - def _extract_seal_signing_fields (#L1764-L1792) | def resolve_sudo_policy (#L1795-L1918)
+    - def _stat_sig_linearizable (#L1921-L1939)      | def get_seal_signing_state_token (#L1942-L1962)
+    - def _validate_and_parse_ssh_pubkey_file (#L1965-L2008) | def sign_payload_openssh (#L2011-L2070)
+    - def verify_payload_openssh (#L2073-L2132)      | def record_detached_seal_signature (#L2135-L2172)
+    - def load_detached_seal_signature (#L2175-L2189) | def sign_seal_document (#L2192-L2232)
+    - def verify_seal_document_signature (#L2235-L2272) | def _derive_turnkey_digest (#L2275-L2292)
+    - def _resolve_turnkey_store_path (#L2295-L2296) | def enroll_remote_turnkeys (#L2299-L2359)
+    - def _match_unused_turnkey_entry (#L2362-L2376) | def _verify_remote_turnkey_without_burn (#L2379-L2419)
+    - def _consume_remote_turnkey (#L2422-L2480)     | def _require_interactive_tty_if_needed (#L2506-L2628)
+    - def _scandir_ring0_entries (#L2631-L2660)      | def verify_kernel_seal (#L2663-L2901)
+    - def enforce_kernel_seal (#L2904-L2921)         | def _detect_ring12_splash_hazards (#L2924-L2960)
+    - def sudo_unlock_files (#L2963-L3108)           | def sudo_seal_kernel (#L3111-L3223)
+    - def sudo_revoke_lease (#L3226-L3246)           | def _resolve_user_scope_dir (#L3249-L3282)
+    - def set_scope_lock_state (#L3285-L3402)        | def set_workstation_sudo_policy (#L3405-L3503)
+    - def enroll_seal_signer (#L3506-L3633)          | def set_core_lock_state (#L3636-L3661)
+    - def main (#L3664-L4117)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -1337,8 +1338,15 @@ class KernelPrivilegeError(RuntimeError):
         self.detail = detail
 
 
-def _is_ignored_ring_artifact(p: Path) -> bool:
-    if "__pycache__" in p.parts or ".cache" in p.parts:
+def _is_ignored_ring_artifact(p: Path, fw_root: Path | None = None) -> bool:
+    if fw_root is not None:
+        try:
+            check_parts = p.relative_to(fw_root).parts
+        except ValueError:
+            check_parts = p.parts
+    else:
+        check_parts = p.parts
+    if "__pycache__" in check_parts or ".cache" in check_parts:
         return True
     if p.name in (".DS_Store", "Thumbs.db") or p.suffix in (".pyc", ".pyo", ".swp"):
         return True
@@ -1383,7 +1391,7 @@ def iter_ring_files(homunculus_root: str | Path, ring: str) -> list[Path]:
             sdir = fw_root / sub
             if sdir.is_dir():
                 for p in sorted(sdir.rglob("*")):
-                    if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p):
+                    if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p, fw_root):
                         if p.relative_to(fw_root).as_posix() == KERNEL_SEAL_REL:
                             continue
                         out.append(p)
@@ -1393,7 +1401,7 @@ def iter_ring_files(homunculus_root: str | Path, ring: str) -> list[Path]:
                 sk_dir = skills_dir / sk
                 if sk_dir.is_dir():
                     for p in sorted(sk_dir.rglob("*")):
-                        if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p):
+                        if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p, fw_root):
                             out.append(p)
         return sorted(out)
 
@@ -1403,7 +1411,7 @@ def iter_ring_files(homunculus_root: str | Path, ring: str) -> list[Path]:
             for sk_dir in sorted(skills_dir.iterdir()):
                 if sk_dir.is_dir() and sk_dir.name not in RING0_SKILLS and not sk_dir.name.startswith("."):
                     for p in sorted(sk_dir.rglob("*")):
-                        if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p):
+                        if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p, fw_root):
                             out.append(p)
         return sorted(out)
 
@@ -1412,7 +1420,7 @@ def iter_ring_files(homunculus_root: str | Path, ring: str) -> list[Path]:
             sdir = fw_root / sub
             if sdir.is_dir():
                 for p in sorted(sdir.rglob("*")):
-                    if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p):
+                    if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p, fw_root):
                         out.append(p)
         return sorted(out)
 
@@ -2351,6 +2359,66 @@ def enroll_remote_turnkeys(
     }
 
 
+def _match_unused_turnkey_entry(entries: Any, raw_code: str) -> dict[str, Any] | None:
+    if not isinstance(entries, list):
+        return None
+    for entry in entries:
+        if not isinstance(entry, dict) or bool(entry.get("used", True)):
+            continue
+        salt_hex = str(entry.get("salt_hex", ""))
+        exp_dig = str(entry.get("digest_hex", ""))
+        kdf_name = str(entry.get("kdf", "auto"))
+        if not salt_hex or not exp_dig:
+            continue
+        cand_dig, _ = _derive_turnkey_digest(raw_code, salt_hex, kdf_alg=kdf_name)
+        if secrets.compare_digest(cand_dig, exp_dig):
+            return entry
+    return None
+
+
+def _verify_remote_turnkey_without_burn(
+    raw_code: str,
+    fw_root: Path,
+    action_label: str,
+    policy_info: dict[str, Any],
+    config_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Validate a single-use remote turnkey non-destructively before privileged signing/apply."""
+    if (
+        os.environ.get("HOMUNCULUS_SANDBOX_ACTIVE", "").strip() == "1"
+        or os.environ.get("HOMUNCULUS_FORCE_NONTTY", "").strip() == "1"
+    ):
+        raise KernelPrivilegeError(
+            "SANDBOX_TURNKEY_BLOCKED",
+            f"`{action_label}` remote turnkey redemption is strictly forbidden inside active sandboxes or forced-nonTTY cages.",
+        )
+    store_path = _resolve_turnkey_store_path(policy_info, config_dir=config_dir)
+    if not store_path.is_file():
+        raise KernelPrivilegeError(
+            "REMOTE_TURNKEY_NOT_ENROLLED",
+            f"No remote turnkey store found at `{store_path}`. Enroll codes from a physical terminal first (`--enroll-remote-turnkeys`).",
+        )
+    with acquire_file_lock(store_path, shared=True):
+        try:
+            store_obj = json.loads(store_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise KernelPrivilegeError("REMOTE_TURNKEY_STORE_CORRUPT", f"Could not parse `{store_path}`: {exc}") from exc
+        entries = store_obj.get("entries", [])
+        ttl_min = int(store_obj.get("ttl_minutes", 45) or 45)
+        matched_entry = _match_unused_turnkey_entry(entries, raw_code)
+        if matched_entry is None:
+            raise KernelPrivilegeError(
+                "REMOTE_TURNKEY_INVALID_OR_SPENT",
+                f"`{action_label}` rejected: invalid or already-burned `--remote-turnkey` code on `{fw_root.resolve()}`.",
+            )
+    return {
+        "turnkey_id": str(matched_entry.get("id", "")),
+        "ttl_minutes": ttl_min,
+        "kdf": str(matched_entry.get("kdf", "")),
+        "deferred_burn": True,
+    }
+
+
 def _consume_remote_turnkey(
     raw_code: str,
     fw_root: Path,
@@ -2382,19 +2450,7 @@ def _consume_remote_turnkey(
 
         entries = store_obj.get("entries", [])
         ttl_min = int(store_obj.get("ttl_minutes", 45) or 45)
-        matched_entry: dict[str, Any] | None = None
-        for entry in entries:
-            if not isinstance(entry, dict) or bool(entry.get("used", True)):
-                continue
-            salt_hex = str(entry.get("salt_hex", ""))
-            exp_dig = str(entry.get("digest_hex", ""))
-            kdf_name = str(entry.get("kdf", "auto"))
-            if not salt_hex or not exp_dig:
-                continue
-            cand_dig, _ = _derive_turnkey_digest(raw_code, salt_hex, kdf_alg=kdf_name)
-            if secrets.compare_digest(cand_dig, exp_dig):
-                matched_entry = entry
-                break
+        matched_entry = _match_unused_turnkey_entry(entries, raw_code)
 
         if matched_entry is None:
             raise KernelPrivilegeError(
@@ -2454,11 +2510,14 @@ def _require_interactive_tty_if_needed(
     *,
     remote_turnkey: str = "",
     target_root: str | Path | None = None,
+    defer_turnkey_burn: bool = False,
 ) -> dict[str, Any] | None:
     if policy_info.get("policy") != "tty_turnkey":
         return None
     action_base = action_label.split(":", 1)[0].strip()
     if remote_turnkey.strip() and action_base in _TURNKEY_ALLOWED_ACTIONS:
+        if defer_turnkey_burn:
+            return _verify_remote_turnkey_without_burn(remote_turnkey, fw_root, action_label, policy_info)
         return _consume_remote_turnkey(remote_turnkey, fw_root, action_label, policy_info)
     if (
         os.environ.get("HOMUNCULUS_FORCE_NONTTY", "").strip() == "1"
@@ -2911,13 +2970,21 @@ def sudo_unlock_files(
     """Grant a scoped, auditable Ring-0 write lease (`.cache/sudo_lease.json`) for explicit files."""
     fw_root = resolve_homunculus_root(homunculus_root)
     pol_info = resolve_sudo_policy(fw_root)
-    tk_meta = _require_interactive_tty_if_needed(fw_root, pol_info, "--sudo-unlock", remote_turnkey=remote_turnkey)
+    tk_meta = _require_interactive_tty_if_needed(
+        fw_root,
+        pol_info,
+        "--sudo-unlock",
+        remote_turnkey=remote_turnkey,
+        defer_turnkey_burn=True,
+    )
 
     clean_reason = (reason or "").strip()
     if len(clean_reason) < 6:
         raise KernelPrivilegeError("SUDO_REASON_REQUIRED", "`--sudo-unlock` requires a meaningful `--reason` (>= 6 chars).")
     if not files:
         raise KernelPrivilegeError("SUDO_FILES_REQUIRED", "`--sudo-unlock` requires at least one explicit Ring-0 file in `--files`.")
+    if pol_info.get("seal_signing") == "required":
+        _validate_and_parse_ssh_pubkey_file(pol_info.get("signing_key_path", ""))
 
     # Verify kernel is untampered BEFORE expanding/creating a lease
     enforce_kernel_seal(fw_root, raise_on_error=True)
@@ -3020,6 +3087,8 @@ def sudo_unlock_files(
             except KernelPrivilegeError:
                 if pol_info.get("seal_signing") == "required":
                     raise
+        if tk_meta and tk_meta.get("deferred_burn"):
+            tk_meta = _consume_remote_turnkey(remote_turnkey, fw_root, "--sudo-unlock", pol_info)
         _atomic_write_json_mode(lease_path, lease_payload, mode=0o644)
 
     unlocked_existing = 0
@@ -3051,7 +3120,13 @@ def sudo_seal_kernel(
     """
     fw_root = resolve_homunculus_root(homunculus_root)
     pol_info = resolve_sudo_policy(fw_root)
-    _require_interactive_tty_if_needed(fw_root, pol_info, "--sudo-seal", remote_turnkey=remote_turnkey)
+    tk_meta = _require_interactive_tty_if_needed(
+        fw_root,
+        pol_info,
+        "--sudo-seal",
+        remote_turnkey=remote_turnkey,
+        defer_turnkey_burn=True,
+    )
 
     clean_reason = (reason or "").strip()
     if len(clean_reason) < 6:
@@ -3061,23 +3136,19 @@ def sudo_seal_kernel(
     if pol_info.get("seal_signing") == "required":
         _validate_and_parse_ssh_pubkey_file(pol_info.get("signing_key_path", ""))
 
+    r0_paths = iter_ring_files(fw_root, "RING0")
     entries: dict[str, dict[str, Any]] = {}
-    locked_r0 = 0
-    for p in iter_ring_files(fw_root, "RING0"):
-        _set_file_lock_mode(p, lock=True)
+    for p in r0_paths:
         st = p.stat()
         rel_p = p.relative_to(fw_root).as_posix()
         entries[rel_p] = {
             "size": st.st_size,
             "sha256": _hash_ring0_file_linearizable(p, st),
         }
-        locked_r0 += 1
 
-    locked_r1 = 0
+    r1_paths = iter_ring_files(fw_root, "RING1")
     ring1_builtin_entries: dict[str, dict[str, Any]] = {}
-    for p1 in iter_ring_files(fw_root, "RING1"):
-        _set_file_lock_mode(p1, lock=True)
-        locked_r1 += 1
+    for p1 in r1_paths:
         rel_p1 = p1.relative_to(fw_root).as_posix()
         parts_p1 = rel_p1.split('/')
         if len(parts_p1) >= 2 and parts_p1[0] == 'skills' and parts_p1[1] in BUILTIN_RING1_SKILLS:
@@ -3107,6 +3178,19 @@ def sudo_seal_kernel(
     )
     if sig_meta.get("inline_signature"):
         seal_payload["ssh_signature"] = sig_meta["inline_signature"]
+
+    if tk_meta and tk_meta.get("deferred_burn"):
+        _consume_remote_turnkey(remote_turnkey, fw_root, "--sudo-seal", pol_info)
+
+    locked_r0 = 0
+    for p in r0_paths:
+        _set_file_lock_mode(p, lock=True)
+        locked_r0 += 1
+
+    locked_r1 = 0
+    for p1 in r1_paths:
+        _set_file_lock_mode(p1, lock=True)
+        locked_r1 += 1
 
     lease_path = fw_root / SUDO_LEASE_REL
     r1_lease_path = fw_root / RING1_LEASE_REL
@@ -3231,7 +3315,11 @@ def set_scope_lock_state(
         if not lock:
             from datetime import timedelta as _td
             tk_meta = _require_interactive_tty_if_needed(
-                fw_root, pol_info, '--unlock-scope', remote_turnkey=remote_turnkey
+                fw_root,
+                pol_info,
+                '--unlock-scope',
+                remote_turnkey=remote_turnkey,
+                defer_turnkey_burn=True,
             )
             with acquire_file_lock(r1_file, shared=False):
                 cur_scopes = sorted(_read_ring1_leased_scopes_unlocked(r1_file) | {scope_rel})
@@ -3262,6 +3350,8 @@ def set_scope_lock_state(
                     except KernelPrivilegeError:
                         if pol_info.get("seal_signing") == "required":
                             raise
+                if tk_meta and tk_meta.get("deferred_burn"):
+                    tk_meta = _consume_remote_turnkey(remote_turnkey, fw_root, "--unlock-scope", pol_info)
                 _atomic_write_json_mode(r1_file, r1_payload, mode=0o644)
         else:
             with acquire_file_lock(r1_file, shared=False):
@@ -3299,7 +3389,7 @@ def set_scope_lock_state(
                     _cleanup_empty_fw_cache_dir(fw_root)
     touched = 0
     for p in sorted(scope_dir.rglob("*")):
-        if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p):
+        if p.is_file() and not p.is_symlink() and not _is_ignored_ring_artifact(p, fw_root):
             _set_file_lock_mode(p, lock=lock)
             touched += 1
 
@@ -3554,7 +3644,7 @@ def set_core_lock_state(homunculus_root: str | Path, lock: bool) -> dict[str, An
         if not sdir.is_dir():
             continue
         for p in sorted(sdir.rglob("*")):
-            if not p.is_file() or p.is_symlink() or _is_ignored_ring_artifact(p):
+            if not p.is_file() or p.is_symlink() or _is_ignored_ring_artifact(p, fw_root):
                 continue
             if not lock and p.relative_to(fw_root).as_posix() == KERNEL_SEAL_REL:
                 continue

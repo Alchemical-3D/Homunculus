@@ -9,18 +9,18 @@ This reference contains the Frame Selection Matrix, copy-ready subagent prompt t
 | Frame Mode | CLI `--mode` | Model Tier | Context Visibility | Primary Use Case |
 | :--- | :--- | :--- | :--- | :--- |
 | **OS Dry-Run** | `dry-run` | Deterministic CLI (`0` LLM tokens) | Isolated CoW Workspace | Fast unit test, CLI parser, and `+faults` validator verification. |
-| **Blind-Light** | `blind-light` | `'flash'` / `'sonnet'` | Clean-room prompt + target files only (no chat history) | Testing whether a skill or rule prevents hallucinations or invented traits on a fresh worker. |
-| **Blind-Full** | `blind-full` | `'pro'` / `'opus'` | Clean-room prompt + target files only | Deep multi-file synthesis or complex skill audit without conversational bias. |
-| **Visible-Light** | `visible-light` | `'flash'` / `'sonnet'` | Full task context + isolated CoW workspace | End-to-end workflow execution check before applying changes to live repo. |
-| **Visible-Full** | `visible-full` | `'pro'` / `'opus'` | Full task context + isolated CoW workspace | High-risk cross-repository refactor or architecture migration dry-run. |
-| **Compare-Light / Full** | `compare-light` / `compare-full` | Paired `'flash'` or `'pro'` | Arm A (`Blind`) vs. Arm B (`Visible`) | A/B differential benchmarking of skill/rule revisions on token count, `[TBD]` honesty, and accuracy. |
+| **Blind-Light** | `blind-light` | `gemini-4-hydrogen-low` *(canary)* / `-medium` *(CI)* (`'sonnet'`) | Clean-room prompt + target files only (no chat history) | Testing whether a skill or rule prevents hallucinations or invented traits on a fresh worker. |
+| **Blind-Full** | `blind-full` | `gemini-4-hydrogen-xhigh` *(base)* / `gemini-4-carbon-high` *(escalation)* (`'opus'`) | Clean-room prompt + target files only | Deep multi-file synthesis or complex skill audit without conversational bias (`Carbon` on explicit deeper request). |
+| **Visible-Light** | `visible-light` | `gemini-4-hydrogen-medium` -> `-high` (`'sonnet'`) | Full task context + isolated CoW workspace | End-to-end workflow execution check before applying changes to live repo. |
+| **Visible-Full** | `visible-full` | `gemini-4-hydrogen-xhigh` *(base)* / `gemini-4-carbon-high` *(escalation)* (`'opus'`) | Full task context + isolated CoW workspace | High-risk cross-repository refactor or architecture migration dry-run (`Carbon` on request). |
+| **Compare-Light / Full** | `compare-light` / `compare-full` | Paired `Hydrogen Med/High` *(Light)* or `Hydrogen XHigh` / `Carbon` *(Full)* | Arm A (`Blind`) vs. Arm B (`Visible`) | A/B differential benchmarking of skill/rule revisions on token count, `[TBD]` honesty, and accuracy (`never share one swarm board`). |
 
 ---
 
 ## 2. Blind Sandbox Firewall & Prompt Template (`Blind-Light` / `Blind-Full`)
 
 ### Zero-Coaching Pre-Launch Checklist
-Before launching a `Blind-Light (Flash)` or `Blind-Full (Pro)` subagent, confirm **all four** items hold:
+Before launching a `Blind-Light (Hydrogen Low/Med)` or `Blind-Full (Hydrogen XHigh / Carbon)` subagent, confirm **all four** items hold:
 - [ ] **No Bug Spoilers**: Does the prompt avoid mentioning the specific defect, hallucination, or edge case you just fixed?
 - [ ] **No Rule Paraphrasing**: Does the prompt avoid repeating rules inline (e.g., do *not* write *"make sure you use `[TBD]` instead of guessing"*—the on-disk rules/skills must enforce that automatically)?
 - [ ] **Realistic User Persona**: Is the task phrased the way the user would naturally ask for it in a fresh session?
@@ -86,10 +86,10 @@ STRICT CONTAINMENT & EFFICIENCY RULES:
 
 ## 4. Paired A/B Differential Sandbox (`Compare-Light` / `Compare-Full`)
 
-When validating a skill edit, `skill-architect` trim candidate, or new authoring/verification workflow, running only `Visible` can mask action-site salience loss (because the prompt coaches the subagent), while running only `Blind` lacks a full-context baseline for `[TBD]` / `[CONFLICT]` counts and CLI path friction. `Compare-Light` (`Model: 'flash'`) and `Compare-Full` (`Model: 'pro'`) run both arms concurrently in Turn 1 and evaluate their outputs and `transcript.jsonl` trajectories deterministically in Turn 2.
+When validating a skill edit, `skill-architect` trim candidate, or new authoring/verification workflow, running only `Visible` can mask action-site salience loss (because the prompt coaches the subagent), while running only `Blind` lacks a full-context baseline for `[TBD]` / `[CONFLICT]` counts and CLI path friction. `Compare-Light` (`Hydrogen Med/High`, or `Hydrogen Low` canary / legacy `flash` bridge) and `Compare-Full` (`Hydrogen XHigh` Full base, or `Carbon`/`Opus` when explicitly requested) run both arms concurrently in Turn 1 (using isolated conversations or `agy -p` — **never** sharing a single `swarm` board) and evaluate their outputs, resolved model/effort tags, and `transcript.jsonl` trajectories deterministically in Turn 2.
 
 ### Template 3: Simultaneous Dual-Arm Dispatch + `sandbox_runner.py --mode compare-*`
-1. **Turn 1 — Launch Both Subagents in Parallel (`2x invoke_subagent` in the same response)**:
+1. **Turn 1 — Launch Both Subagents in Parallel (`2x` Isolated Arms — Never Shared `swarm` Board)**:
    - **Deliverable Filename Parity Lock**: Both prompts **must** specify the exact same relative output filenames inside `<RUN_DIR>/blind_out/<File.md>` and `<RUN_DIR>/visible_out/<File.md>`.
    - **Arm 1 (`Blind-Light` or `Blind-Full`)**: Use **Template 1** above (`Zero-Coaching Firewall` — realistic user prompt, zero inline conflict/architecture coaching, writing strictly to `<RUN_DIR>/blind_out/`).
    - **Arm 2 (`Visible-Light` or `Visible-Full`)**: Use **Template 2** above (`Co-Engineering Brief` — includes `Concept`, Dual-Mode Memory dossier/manifest pointers, and explicit structural audit instructions, writing strictly to `<RUN_DIR>/visible_out/`).
@@ -97,6 +97,8 @@ When validating a skill edit, `skill-architect` trim candidate, or new authoring
    ```bash
    python3 <HOMUNCULUS_ROOT>/skills/engineering-sandbox/scripts/sandbox_runner.py \
      --mode <compare-light|compare-full> \
+     --model-id <gemini-4-hydrogen-medium|gemini-4-hydrogen-xhigh|gemini-4-carbon-high> \
+     --effort <low|medium|high|xhigh> \
      --blind-dir <RUN_DIR>/blind_out \
      --visible-dir <RUN_DIR>/visible_out \
      --blind-transcript <BLIND_CONVERSATION_ID> \
@@ -116,7 +118,7 @@ Every `OS Dry-Run`, `Blind` post-audit, `Visible` rehearsal, and `Compare` A/B r
 
 ```text
 === Engineering Sandbox Diagnostic Report (<RUN_ID>) ===
-[ISOLATION_RECEIPT] Mode: <dry-run|blind-light|blind-full|visible-light|visible-full|compare-light|compare-full> | Model: <none|flash|pro> | Live Host Mutations: 0 | Elapsed: <X.XXs>
+[ISOLATION_RECEIPT] Mode: <dry-run|blind-light|blind-full|visible-light|visible-full|compare-light|compare-full> | Model: <none|model_id[effort]> | Cage: bwrap RO-root + CoW (<N> targets) | Live Host Mutations: 0 | Elapsed: <X.XXs>
 [ORACLE_VERDICT] Status: <PASS|FAIL> | Controls: <A/B> passed | +faults: <C/D caught | n/a> | VRF: <VRF-xxxxxxxxxxxx | none>
 [AB_COMPARISON_MATRIX] Shared: <N> files | <File>(Blind:<PASS|FAIL>/TBD:<B> vs Vis:<PASS|FAIL>/TBD:<V>) | Turns(B/V): <TB>/<TV> | SkillsRead(B/V): <SB>/<SV> | lsProbes(B/V): <LB>/<LV>
 [MUTATION_SUMMARY] Overlay/Scratch Changes: +<created> ~<modified> -<deleted> (<sample_paths>) | Blocked Rogue Writes (EROFS): <N>

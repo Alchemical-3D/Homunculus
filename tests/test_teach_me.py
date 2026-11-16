@@ -1909,6 +1909,76 @@ class TestTeachMe(unittest.TestCase):
             self.assertEqual(vc_out["unbacked_count"], 0, vc_out)
             self.assertEqual(vc_out["tbd_count"], 2, vc_out)
 
+    def test_hydrogen_and_carbon_model_tier_routing_and_ban(self) -> None:
+        """Verify Gemini 4 Hydrogen/Carbon complexity routing, frontmatter stamp, and banned gemini-4-hydrogen-low enforcement."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            src = tdir / "License_Note.md"
+            src.write_text("# License\n- Terms: Apache-2.0.\n", encoding="utf-8")
+
+            p_low = subprocess.run(
+                [
+                    sys.executable, str(TEACH_BRIEF), "--classify-complexity",
+                    "--subject", "Apache License", "--impact-on", "Packaging",
+                    "--domain", "software", "--sources", str(src),
+                    "--model-tier", "gemini-4-hydrogen-low", "--json",
+                ],
+                capture_output=True, text=True, check=True,
+            )
+            c_low = json.loads(p_low.stdout)
+            self.assertEqual(c_low["antigravity_model"], "flash")
+            self.assertEqual(c_low["hydrogen_model"], "gemini-4-hydrogen-high")
+            self.assertIn("CLAMPED_BANNED_LITE_TO_FLASH_FLOOR", c_low["triggers"])
+
+            p_carb = subprocess.run(
+                [
+                    sys.executable, str(TEACH_BRIEF), "--classify-complexity",
+                    "--subject", "Memory Governance", "--impact-on", "Seal Architecture",
+                    "--domain", "software", "--sources", str(src),
+                    "--query", "[carbon] Deep architecture trace", "--json",
+                ],
+                capture_output=True, text=True, check=True,
+            )
+            c_carb = json.loads(p_carb.stdout)
+            self.assertEqual(c_carb["complexity_tier"], "deep")
+            self.assertEqual(c_carb["antigravity_model"], "pro")
+            self.assertEqual(c_carb["hydrogen_model"], "gemini-4-carbon-high")
+            self.assertIn("TRIGGER_4_EXPLICIT_CARBON_OVERRIDE", c_carb["triggers"])
+
+            # Verify --verify rejects banned gemini-4-hydrogen-low
+            bad_brief = tdir / "2026-11-16_Bad_Lite.md"
+            bad_brief.write_text(
+                "---\n"
+                'title: "Apache — Packaging"\n'
+                'subject: "Apache"\n'
+                'impact_on: "Packaging"\n'
+                'domain: "software"\n'
+                'project: "General"\n'
+                'entity: "Default_Entity"\n'
+                'compartment: "private"\n'
+                'model_tier: "gemini-4-hydrogen-low"\n'
+                'external_references: []\n'
+                'type: "study-brief"\n'
+                'status: "UNPROMOTED_STUDY_BRIEF"\n'
+                "consumed_by_memory: false\n"
+                'vrf_receipt: "UNVERIFIED"\n'
+                'created_at: "2026-11-16"\n'
+                "---\n\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:START -->\n"
+                "# Test\n## 1. Core Mental Model\n- **Mechanism**: Uses Apache-2.0.\n"
+                "## 2. Relational Impact Vector\n- **Chain**: A -> B.\n"
+                "<!-- FIRST-PRINCIPLES-THEORY:END -->\n\n"
+                "## 3. Active Engineering Context Overlaps\n### Overlap 1\n- [VERIFIED FACT] Uses Apache-2.0 (`License_Note.md#L2-L2`).\n\n"
+                "## 4. Actionable Engineering Guardrails\n1. Check terms.\n",
+                encoding="utf-8",
+            )
+            p_bad = subprocess.run(
+                [sys.executable, str(TEACH_BRIEF), "--verify", str(bad_brief), "--sources", str(src), "--json"],
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(p_bad.returncode, 0)
+            self.assertIn("BANNED_LITE_MODEL_TIER", p_bad.stdout + p_bad.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2405,6 +2405,90 @@ class TestV035QuarantineAndTbdParity(unittest.TestCase):
             led1 = sync_memory.query_tbd_ledger(mem_root, project_filter="Proj_Tbd")
             self.assertEqual(led1["projects"][0]["open_tbd_count"], 1)
 
+    def test_cow_nested_cache_iter_ring_files_and_turnkey_sign_before_burn(self) -> None:
+        """Verify Task #69 relative_to .cache enumeration inside CoW trees and zero turnkey burn on SSH_SEAL_SIGN_FAILED."""
+        import importlib.util
+
+        with tempfile.TemporaryDirectory(prefix="hom_task69_tk_") as tmp:
+            tdir = Path(tmp)
+            # 1. Task #69: nested `.cache/homunculus_sandbox/work/` ancestor must NOT suppress iter_ring_files
+            nested_fw = _clone_framework_git_tree(tdir / ".cache" / "homunculus_sandbox" / "work" / "Homunculus")
+            try:
+                spec_hp = importlib.util.spec_from_file_location("cow_hp_nested", nested_fw / "scripts" / "homunculus_paths.py")
+                cow_hp = importlib.util.module_from_spec(spec_hp)
+                assert spec_hp.loader is not None
+                spec_hp.loader.exec_module(cow_hp)
+                r0_files = cow_hp.iter_ring_files(nested_fw, "RING0")
+                self.assertGreaterEqual(len(r0_files), 35, f"Expected full Ring-0 tree inside nested .cache CoW: {len(r0_files)}")
+
+                # 2. Sign-before-burn: seal_signing=required w/ signed kernel_seal.json + missing ssh-agent/private key preserves remote turnkey!
+                cfg_dir = tdir / "cfg"
+                cfg_dir.mkdir()
+                priv_f = tdir / "id_ed25519"
+                pub_f = tdir / "id_ed25519.pub"
+                subprocess.run(
+                    ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(priv_f)],
+                    check=True,
+                )
+                env = dict(
+                    os.environ,
+                    HOMUNCULUS_SUDO_CONFIG_DIR=str(cfg_dir),
+                    HOMUNCULUS_SUDO_POLICY="scoped_lease",
+                    SSH_AUTH_SOCK="",
+                    SSH_ASKPASS="",
+                    DISPLAY="",
+                )
+                p_enr = subprocess.run(
+                    [sys.executable, str(nested_fw / "scripts" / "homunculus_paths.py"), "--homunculus-root", str(nested_fw), "--enroll-seal-signer", "--signing-key", str(pub_f), "--seal-signing", "required", "--signature-storage", "inline", "--json"],
+                    env=env, capture_output=True, text=True, check=True,
+                )
+                self.assertEqual(json.loads(p_enr.stdout)["seal_signing"], "required")
+                p_seal0 = subprocess.run(
+                    [sys.executable, str(nested_fw / "scripts" / "homunculus_paths.py"), "--homunculus-root", str(nested_fw), "--sudo-seal", "--reason", "Signed base seal", "--json"],
+                    env=env, capture_output=True, text=True, check=True,
+                )
+                self.assertEqual(json.loads(p_seal0.stdout)["status"], "SEALED")
+                p_tk = subprocess.run(
+                    [sys.executable, str(nested_fw / "scripts" / "homunculus_paths.py"), "--homunculus-root", str(nested_fw), "--enroll-remote-turnkeys", "3", "--json"],
+                    env=env, capture_output=True, text=True, check=True,
+                )
+                codes = json.loads(p_tk.stdout)["plaintext_codes"]
+                # Lock policy to tty_turnkey + seal_signing=required, then remove private key to simulate locked remote ssh-agent
+                p_pol = subprocess.run(
+                    [sys.executable, str(nested_fw / "scripts" / "homunculus_paths.py"), "--homunculus-root", str(nested_fw), "--set-sudo-policy", "tty_turnkey", "--seal-signing", "required", "--signing-key", str(pub_f), "--enforced-roots", str(nested_fw), "--json"],
+                    env=env, capture_output=True, text=True,
+                )
+                self.assertEqual(p_pol.returncode, 0, p_pol.stderr)
+                priv_f.unlink()
+                # Force SSH failure on missing agent & missing private key before lease burn
+                p_try = subprocess.run(
+                    [
+                        sys.executable,
+                        str(nested_fw / "scripts" / "homunculus_paths.py"),
+                        "--homunculus-root",
+                        str(nested_fw),
+                        "--sudo-unlock",
+                        "--files",
+                        "scripts/script_contracts.json",
+                        "--reason",
+                        "Should fail sign before burn",
+                        "--remote-turnkey",
+                        codes[0],
+                    ],
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(p_try.returncode, 0)
+                self.assertIn("SSH_SEAL_SIGN_FAILED", p_try.stderr)
+                store_obj = json.loads((cfg_dir / "sudo_turnkeys.json").read_text(encoding="utf-8"))
+                unused_cnt = sum(1 for e in store_obj["entries"] if not e.get("used"))
+                self.assertEqual(unused_cnt, 3, "Remote turnkey must NOT be burned when OpenSSH lease signing fails!")
+            finally:
+                _unlock_tree_for_cleanup(nested_fw)
+                _unlock_tree_for_cleanup(tdir / "cfg")
+
 
 if __name__ == "__main__":
     unittest.main()

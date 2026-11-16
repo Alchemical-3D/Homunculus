@@ -137,7 +137,7 @@ python3 Homunculus/scripts/memory_gateway.py context-pack \
 | :--- | :--- | :--- |
 | **`verify_claims.py`** | `--target <FILE>`, `--sources <PATH> [...]`, `--entity <NAME>`, `--dump-whitelist`, `--fail-on-tbd`, `--strict-provenance`, `--json` | Checks numbers, units, inline math (`[CALC: ...]`), part callouts, and file citations in `--target` against your authoritative `--sources` files. |
 | **`inspect_hardware_ecosystem.py`** | `--repo <PATH>`, `--project <NAME>`, `--memory-root <PATH>`, `--check-cache`, `--sync-manifest`, `--json-out <FILE>` | Inspects `.step`/`.stl` 3D CAD dimensions, hole sizes, and `.cfg` firmware pinouts, updating `<Project>_Hardware.md`. |
-| **`sandbox_runner.py`** | `--mode {dry-run,compare-light,compare-full}`, `--target-dir <DIR>`, `--cmd "<CMD>"`, `--fault-case "<SETUP> :: <CHECK>"` | Runs commands and tests inside an isolated temporary sandbox so live workspace files are never modified during testing. |
+| **`sandbox_runner.py`** | `--mode {dry-run,compare-light,compare-full}`, `--model-id <ID>`, `--effort {low,medium,high,xhigh,max}`, `--target-dir <DIR>`, `--cmd "<CMD>"`, `--fault-case "<SETUP> :: <CHECK>"` | Runs commands and tests inside an isolated temporary sandbox with optional Hydrogen/Carbon model telemetry so live workspace files are never modified during testing. |
 
 ```bash
 # 1. Verify all numbers, units, and file citations in a document against your project sources:

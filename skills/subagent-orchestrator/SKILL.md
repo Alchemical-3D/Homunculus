@@ -1,6 +1,6 @@
 ---
 name: subagent-orchestrator
-description: Use this skill whenever delegating parallel or context-heavy workloads to subagents, running multi-file or cross-repository scatter-gather audits, switching or steering subagent model tiers ([lite], [fast], [deep], flash_lite/flash/pro or haiku/sonnet/opus), checking git HEAD provenance diffs, inspecting hardware CAD (.step/.stl) or Klipper/firmware (.cfg) telemetry, or synchronizing multi-repo code and documentation with minimal token overhead and verifiable accuracy.
+description: Use this skill whenever delegating parallel or context-heavy workloads to subagents, running multi-file or cross-repository scatter-gather audits, switching or steering subagent model tiers ([lite], [fast], [deep], [carbon]/[frontier], Gemini 4 Hydrogen Low/Med/High/XHigh, Carbon, or Claude haiku/sonnet/opus), checking git HEAD provenance diffs, inspecting hardware CAD (.step/.stl) or Klipper/firmware (.cfg) telemetry, or synchronizing multi-repo code and documentation with minimal token overhead and verifiable accuracy.
 ---
 
 # Subagent Swarm Orchestrator & Hardware Telemetry (`subagent-orchestrator`)
@@ -17,14 +17,17 @@ This skill governs parallel subagent dispatch, harness-agnostic model tiering, A
 2. **Partition Disjoint Shards (`2–4` Workers Max)**:
    - Assign each subagent `1–2` repositories or disjoint subsystem directories so workers never collide on files or duplicate reads.
    - Enforce **Single-Writer Memory**: subagents never mutate `<memory_root>/` directly; they return a structured `[MEMORY_DELTA]` block for the Primary Thread to reconcile.
-3. **Explicit Harness-Agnostic Model Tier Selection**:
-   - Never pass `Model: 'inherit'`. Select the explicit tier required by task complexity (`Routing = max(Complexity_Floor, User_Inline_Tag)`):
+3. **Explicit Harness-Agnostic Model Tier Selection & Antigravity Dispatch**:
+   - Keep unguarded `Model: 'inherit'` **banned** under Frontier/Orchestrator coordinators (`Carbon`, `Opus`, `Argon`). Select the explicit tier required by task complexity (`Routing = max(Complexity_Floor, User_Inline_Tag)`):
 
-| Complexity Tier | Inline Override Tag | Antigravity / Gemini Tier | Claude Code / Cowork Tier | Permitted Workload Scope |
+| Complexity Tier | Inline Tag | Antigravity / Gemini Target | Claude Code / Cowork | Dispatch Rule & Permitted Scope |
 | :--- | :--- | :--- | :--- | :--- |
-| **Tier 1 (Scout)** | `[lite]` | `'flash_lite'` | `'haiku'` | Single-fact file/line probes and read-only existence checks (`<= 2` files). |
-| **Tier 2 (Standard)** | `[fast]` *(default)* | `'flash'` | `'sonnet'` | Multi-file scatter-gather extraction, CLI telemetry runs, and bounded unit tests. |
-| **Tier 3 (Deep)** | `[deep]` | `'pro'` | `'opus'` | Cross-repository architecture synthesis, root-cause debugging, and adversarial `[+faults]` audits. |
+| **Tier 1 (Scout)** | `[lite]` | `gemini-4-hydrogen-low` | `'haiku'` | Single-fact file/line probes (`<= 2` files) via `swarm` or `agy -p`. |
+| **Tier 2 (Standard)** | `[fast]` *(default)* | `gemini-4-hydrogen-medium` -> `-high` | `'sonnet'` | Multi-file extraction & CLI checks (`Medium`), edit/verify (`High`). *(Honors `'flash'` only on sealed `teach-me` or explicit pre-2027 bridge.)* |
+| **Tier 3 (Full Base)** | `[deep]` | `gemini-4-hydrogen-xhigh` | `'opus'` | Default `*-Full` base, cross-repo synthesis & adversarial `+faults` audits. |
+| **Tier 4 (Escalation)** | `[carbon]` / `[frontier]` | `gemini-4-carbon-high` | `'opus'` | Explicit user-requested deepest reasoning ceiling (`"go deeper"`). |
+
+   - **Antigravity Tool Routing**: When the coordinator does not match the target Hydrogen tier, dispatch explicit models via `swarm(action="add", model="gemini-4-hydrogen-...", workspace="branch")` (never sharing one swarm board across `Blind` + `Visible` arms) or `agy -p --model ...`; use `invoke_subagent(Model='inherit')` strictly when the active parent session is verified on the matching Hydrogen tier and isolated conversations are required.
 
 ---
 

@@ -12,7 +12,7 @@ Default to Antigravity's built-in `TypeName: 'research'` (read-only) and `TypeNa
 Use for multi-file lookups, cross-repository Markdown/code/AST audits, Dual-Mode Memory (`<memory_root>/Projects/<Project>/`) dossier/manifest cross-checks, and specification comparisons. Built-in `research` is policy-locked to read-only inspection; it has no write tools and must never mutate files.
 
 - **`TypeName`**: `'research'`
-- **`Model`**: `'flash'` *(or `'flash_lite'` for 1-fact probes; `'pro'` for deep multi-constraint architectural/DFM critique, respecting the Question 2 model floor)*
+- **`Model`**: `gemini-4-hydrogen-medium` via `swarm` / `agy -p` / scoped Hydrogen `'inherit'` *(or `gemini-4-hydrogen-low` for 1–2 file probes; `gemini-4-hydrogen-xhigh` / `gemini-4-carbon-high` for deep architectural/DFM critique; Claude `haiku`/`sonnet`/`opus`)*
 - **`Workspace`**: `'inherit'`
 - **`Role`**: `"Read-Only Scout (<Shard_Name>)"`
 - **`Prompt`**:
@@ -59,7 +59,7 @@ Use for multi-file lookups, cross-repository Markdown/code/AST audits, Dual-Mode
 Use when a worker must execute CLI oracles (`inspect_hardware_ecosystem.py`, `sync_memory.py`, `verify_claims.py`, `audit_repo_docs.py`, `audit_skill_hygiene.py`, `audit_portability.py`, `audit_data_boundary.py`, `unittest`/`pytest`, `git -C <repo_path> status --short`, `git -C <repo_path> show HEAD:<repo_relative_path>`). Consult [`oracle_cli_cheatsheet.md`](oracle_cli_cheatsheet.md) for exact flags and exit codes during routine CLI runs instead of reading `.py` oracle files (unless explicitly assigned a code-porting, audit, or diagnostic task).
 
 - **`TypeName`**: `'self'`
-- **`Model`**: `'flash'` *(or `'pro'` when combining CLI telemetry with complex cross-interface reasoning)*
+- **`Model`**: `gemini-4-hydrogen-medium` *(or `gemini-4-hydrogen-high` / `-xhigh` when combining CLI telemetry with complex cross-interface reasoning; `'carbon'` on `[frontier]` request; Claude `sonnet`/`opus`)*
 - **`Workspace`**: `'inherit'`
 - **`Role`**: `"Deterministic CLI Inspector (<Shard_Name>)"`
 - **`Prompt`**:
@@ -108,7 +108,7 @@ STRICT GUARDRAILS:
 Use when executing approved edits across **disjoint** repositories or isolated scratch directories in parallel. Disjoint specialists operate under Track 2: mutations to executable scripts, validators, or production files must rehearse within a copy-on-write scratch boundary or OS Dry-Run sandbox (`sandbox_runner.py --mode dry-run`) before promotion to shared working trees.
 
 - **`TypeName`**: `'self'`
-- **`Model`**: `'flash'` *(standard doc/BOM/config sync)* or `'pro'` *(complex code, Mode A/B1 authoring, multi-constraint refactors, respecting the Question 2 model floor)*
+- **`Model`**: `gemini-4-hydrogen-high` *(standard doc/BOM/config sync)*, `gemini-4-hydrogen-xhigh` *(complex code, Mode A/B1 authoring, multi-constraint refactors)*, or `gemini-4-carbon-high` *(explicit deeper `[carbon]`/`[frontier]` request; Claude `sonnet`/`opus`)*
 - **`Workspace`**: `'inherit'`
 - **`Role`**: `"Parallel Specialist (<Repo_Or_Module_Name>)"`
 - **`Prompt`**:

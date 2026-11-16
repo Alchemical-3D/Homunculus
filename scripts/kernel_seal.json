@@ -1,18 +1,18 @@
 {
   "schema_version": "1.1",
   "ring": "RING0",
-  "sealed_at": "2026-11-14T22:09:42Z",
-  "reason": "Seal Homunculus v0.3.5 efficiency, fast-path, and Quarantine SDK release",
+  "sealed_at": "2026-11-16T21:21:10Z",
+  "reason": "Seal Stage 2 Gemini 4 Hydrogen teach-me (BUILTIN_RING1) migration",
   "entry_count": 40,
-  "seal_digest": "10f65384f7a723285a2561cf699dadf5b6bde2026ab0da275a36236015ca7b0e",
+  "seal_digest": "646939383de162ab677866bf5971331f32af0f29146ee6300155b8e6af878959",
   "entries": {
     "rules/.gitkeep": {
       "size": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "rules/co-engineering-partner.md": {
-      "size": 6780,
-      "sha256": "b46faabf06ded8b24d904cb8967d2c1ca27c1ef73a739f72a0da0b80affb141e"
+      "size": 7238,
+      "sha256": "ca8ab54e21c793138b6ddd3fdbd48305ade46ecf8f338f1e3420ae7cb30d8f19"
     },
     "rules/data-and-credential-safety.md": {
       "size": 3054,
@@ -35,20 +35,20 @@
       "sha256": "c8b80deedabf8e3401d770f6d85814c5620ee164e31b98a01a428ff4cf6ffd91"
     },
     "scripts/build_adapters.py": {
-      "size": 38039,
-      "sha256": "140773584266252634eab0fb457ead163debc2de293a6a77b24eb477bef45f0c"
+      "size": 38179,
+      "sha256": "352136d02a8214886b1b309d414bfa0c3b3ea62287e33387a35462254b11aa71"
     },
     "scripts/homunculus_paths.py": {
-      "size": 171086,
-      "sha256": "09cfb140d7fb178e4bd86ef2eaa766ac0300957d0b78ea0b6462fd02882c84c7"
+      "size": 174653,
+      "sha256": "47d628aa88b8ad17582a56f74aa6d92762539770e585106c1a5d16a740eb87b1"
     },
     "scripts/memory_gateway.py": {
       "size": 119163,
       "sha256": "53706d74d8a5d558f209c1b1b138532f7ab3027300e9a8ff4577f5b7a9781ec9"
     },
     "scripts/script_contracts.json": {
-      "size": 25369,
-      "sha256": "0134152f7fd12e7366df0b047fe97bba727470dc8e03c407604ef1cec7c039d9"
+      "size": 25628,
+      "sha256": "ead3aab4d88eab80aa01776bc19d1a26101c571eb1bc62f61b066e7bb0d974fb"
     },
     "skills/claim-verification/SKILL.md": {
       "size": 7250,
@@ -59,16 +59,16 @@
       "sha256": "b440407039f19cd0763edc03552838d5bd299c11da02bbb4ef2781d4df510e22"
     },
     "skills/engineering-sandbox/SKILL.md": {
-      "size": 5757,
-      "sha256": "d61225cab58839d545ff90cc631c122c70e4f7c99b17b8da4a4ace8fcb7d4c6b"
+      "size": 6023,
+      "sha256": "ed6e74337cdd3093141464a9fc0277e7b9b90ab95b3ce99ae52fea11f14aba09"
     },
     "skills/engineering-sandbox/references/frame_playbooks.md": {
-      "size": 12701,
-      "sha256": "62f1b7944d328a5a3030e2d2d60e098757af648efc073e3ccbb974b45e79203e"
+      "size": 13494,
+      "sha256": "3ba30c986c2591dc7f9bee15531a4d386aa895f30a55b4f3feb25ad94f1491e7"
     },
     "skills/engineering-sandbox/scripts/sandbox_runner.py": {
-      "size": 83871,
-      "sha256": "cff8d6e535fc137911fc07e2ac94fef4ce469207dc36e30cb60b60442d7f8b59"
+      "size": 91252,
+      "sha256": "61545f823c08ac39b6648f9121a1b4149dbd218af31b6876d9192f9796e7f9c0"
     },
     "skills/pre-commit-gate/SKILL.md": {
       "size": 4901,
@@ -79,12 +79,12 @@
       "sha256": "97f95a598f4665331dc443ae8391da2360c8099bba4ee8c50abb185e2eaf784a"
     },
     "skills/project-memory/scripts/sync_memory.py": {
-      "size": 544020,
-      "sha256": "ac864661a8cff2641e9c1f78a9b8d9c2b02551e9653e01e4d94d291128634f8f"
+      "size": 544361,
+      "sha256": "a8f19bcd77830a208ab0156de183b3479580d0a6431946bf7c8fcd4e21ec003d"
     },
     "skills/skill-architect/SKILL.md": {
-      "size": 8599,
-      "sha256": "09f04d3891064d5f6414534a7a571a9a043e27da0dfc9362dde7436e1e0ea8fc"
+      "size": 8694,
+      "sha256": "001ddbe7c9c20e6389ba8f1b8fa7aa6efb335aa0df7939453deef22d41760c5a"
     },
     "skills/skill-architect/references/cleanup_and_builder_walkthroughs.md": {
       "size": 7349,
@@ -99,16 +99,16 @@
       "sha256": "71e18c36bed065313ad23545771a47fb778d779fbcfc592cb06bf353f930a795"
     },
     "skills/subagent-orchestrator/SKILL.md": {
-      "size": 7156,
-      "sha256": "991b5150d71026be773a65f7c05f110bb47634dc05fb6268bf50363fb05b1a89"
+      "size": 8016,
+      "sha256": "5c66c675db6a81f6814af6842c8eab2e8a16e8675b626977fa61cce276a60458"
     },
     "skills/subagent-orchestrator/references/oracle_cli_cheatsheet.md": {
       "size": 11089,
       "sha256": "3183534a0633a342d7117bd94680214b7061a493609eaf076afb84a93ea0e5a8"
     },
     "skills/subagent-orchestrator/references/orchestration_playbooks.md": {
-      "size": 18166,
-      "sha256": "530bd0688b8a3a11821d7820a105eaab8c2e2612e10333eb0c8a34d8ea200bf7"
+      "size": 18468,
+      "sha256": "74f1cfc6d4a4fe8c0ca87cfd2c076aa8c77db656e0aa55ee4b08a498d587c4b0"
     },
     "templates/hooks/post-worktree-sync.sh": {
       "size": 2688,
@@ -127,8 +127,8 @@
       "sha256": "20a0e6f65bf49d162e3e5851443e83779b44fcc544cbf18c6aca920bc9df2736"
     },
     "templates/memory/Decision_Profile.md": {
-      "size": 2625,
-      "sha256": "a41ca724ce6549ba9223ee27d50e83c87b5fedf58b345d93998134a6ff10007c"
+      "size": 2706,
+      "sha256": "3c2ce3fa7196f25cf09b223c5614fd67540d79a053247caa8cebd48fede47a51"
     },
     "templates/memory/Global_Standards_Index.md": {
       "size": 692,
@@ -185,16 +185,16 @@
       "sha256": "2f19180e8123d343f0afcc5eed3ef93938c24c74abc680da31cca402a3eabff3"
     },
     "skills/teach-me/SKILL.md": {
-      "size": 6387,
-      "sha256": "2630fcf8a20222b2ef27e3a21c3dd568b52f8423fe55462963dbef0890068570"
+      "size": 6593,
+      "sha256": "b3fb625b67852d5d3586f6b831779560816154828b60c23ca1d2d180532472f2"
     },
     "skills/teach-me/references/brief_authoring_playbook.md": {
-      "size": 13908,
-      "sha256": "2f83b8c11fc62025114268be59329fb26e3d2232f4e43dfcd00958fe0cd1c682"
+      "size": 14002,
+      "sha256": "2a0b4dacca4e84a8226e0f82ed9a9150850fef44252fad0e042d070ac2718a8d"
     },
     "skills/teach-me/scripts/teach_brief.py": {
-      "size": 137812,
-      "sha256": "e09d2772deaeb75dba0dcf9fac9f5b5a843a71422485a6460d09ec2e2d6f4973"
+      "size": 139057,
+      "sha256": "5f2a616aae40b7e839c9ab668a8ef2a4afef308a2ba487531a475be86d39d1a0"
     },
     "skills/visual-studio/SKILL.md": {
       "size": 3430,

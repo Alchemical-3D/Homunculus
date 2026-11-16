@@ -19,19 +19,20 @@ Linux Bubblewrap (`bwrap`) mount namespace where:
   Callers       : Track-2 verification workflow (`co-engineering-partner.md`), `pre-commit-gate`, `test_core_skills.py`
   Callees       : `homunculus_paths.py` (`ensure_directory_fresh` Gate 0), `verify_claims.py` & `audit_repo_docs.py` (in `_audit_arm_deliverables`)
   Contract      : `scripts/script_contracts.json` [`sandbox_runner.py`]
-  CLI Flags     : --mode, --target-dir, --workspace, --writable-dir, --cwd, --spec, --faults, --cmd, --fault-case, --allow-noop-setup, --timeout, --report-dir, --keep-overlay, --keep-failed-cow, --blind-dir, --visible-dir, --blind-transcript, --visible-transcript, --compare-source, --repo-root, --prepare, --allow-net, --json
+  CLI Flags     : --mode, --model-id, --effort, --target-dir, --workspace, --writable-dir, --cwd, --spec, --faults, --cmd, --fault-case, --allow-noop-setup, --timeout, --report-dir, --keep-overlay, --keep-failed-cow, --blind-dir, --visible-dir, --blind-transcript, --visible-transcript, --compare-source, --repo-root, --prepare, --allow-net, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _resolve_default_cache_root (#L60-L71)     | def sha256_file (#L138-L146)
-    - def snapshot_tree_manifest (#L152-L209)        | def diff_manifests (#L212-L225)
-    - def build_unified_diff (#L228-L266)            | def clone_cow_directory (#L269-L303)
-    - def _resolve_real_home (#L326-L332)            | def build_sanitized_sandbox_env (#L335-L361)
-    - def _is_path_equal_or_within (#L364-L375)      | def build_bwrap_command (#L378-L433)
-    - def _is_bwrap_usable (#L436-L464)              | def run_in_bwrap (#L467-L536)
-    - def check_bwrap_available (#L539-L542)         | def _strip_json_arg (#L545-L551)
-    - def _candidate_agy_brain_roots (#L554-L567)    | def resolve_transcript_path (#L570-L605)
-    - def parse_transcript_telemetry (#L608-L750)    | def _resolve_overlay_path (#L753-L761)
-    - def _collect_md_files (#L764-L772)             | def _audit_arm_deliverables (#L775-L893)
-    - def evaluate_ab_comparison (#L896-L1125)       | def main (#L1128-L1917)
+    - def _resolve_default_cache_root (#L61-L72)     | def extract_model_and_effort_from_steps (#L99-L120)
+    - def format_model_receipt_tag (#L123-L143)      | def sha256_file (#L199-L207)
+    - def snapshot_tree_manifest (#L213-L270)        | def diff_manifests (#L273-L286)
+    - def build_unified_diff (#L289-L327)            | def clone_cow_directory (#L330-L364)
+    - def _resolve_real_home (#L387-L393)            | def build_sanitized_sandbox_env (#L396-L422)
+    - def _is_path_equal_or_within (#L425-L436)      | def build_bwrap_command (#L439-L494)
+    - def _is_bwrap_usable (#L497-L525)              | def run_in_bwrap (#L528-L597)
+    - def check_bwrap_available (#L600-L603)         | def _strip_json_arg (#L606-L612)
+    - def _candidate_agy_brain_roots (#L615-L628)    | def resolve_transcript_path (#L631-L666)
+    - def parse_transcript_telemetry (#L669-L816)    | def _resolve_overlay_path (#L819-L827)
+    - def _collect_md_files (#L830-L838)             | def _audit_arm_deliverables (#L841-L959)
+    - def evaluate_ab_comparison (#L962-L1224)       | def main (#L1227-L2075)
 === END NAVIGATION MAP ===
 """
 
@@ -82,6 +83,66 @@ VALID_MODES = (
     "compare-light",
     "compare-full",
 )
+VALID_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+MODE_DEFAULT_MODEL_TIERS: Dict[str, Tuple[str, str]] = {
+    "prepare": ("none", ""),
+    "dry-run": ("none", ""),
+    "blind-light": ("gemini-4-hydrogen-low", "low"),
+    "visible-light": ("gemini-4-hydrogen-medium", "medium"),
+    "compare-light": ("gemini-4-hydrogen-medium", "medium"),
+    "blind-full": ("gemini-4-hydrogen-xhigh", "xhigh"),
+    "visible-full": ("gemini-4-hydrogen-xhigh", "xhigh"),
+    "compare-full": ("gemini-4-hydrogen-xhigh", "xhigh"),
+}
+
+
+def extract_model_and_effort_from_steps(steps: List[Dict[str, object]]) -> Dict[str, Optional[str]]:
+    """Extract optional latest `model_id` and `effort` strings from transcript step dicts."""
+    result: Dict[str, Optional[str]] = {"model_id": None, "effort": None}
+    model_keys = ("model", "modelName", "model_id")
+    effort_keys = ("effort", "reasoning_effort")
+    for step in steps:
+        if not isinstance(step, dict):
+            continue
+        for key in model_keys:
+            val = step.get(key)
+            if val is not None and str(val).strip():
+                result["model_id"] = str(val).strip()
+                break
+        msg = step.get("message")
+        if isinstance(msg, dict) and msg.get("model"):
+            result["model_id"] = str(msg["model"]).strip()
+        for key in effort_keys:
+            val = step.get(key)
+            if val is not None and str(val).strip():
+                result["effort"] = str(val).strip()
+                break
+    return result
+
+
+def format_model_receipt_tag(
+    mode: str,
+    model_id: Optional[str] = None,
+    effort: Optional[str] = None,
+    *,
+    blind_model_id: Optional[str] = None,
+    visible_model_id: Optional[str] = None,
+) -> str:
+    """Format compact `Model:` field for `[ISOLATION_RECEIPT]` across CLI, single-arm, and A/B modes."""
+    if blind_model_id or visible_model_id:
+        b_lbl = blind_model_id or model_id or "unrecorded"
+        v_lbl = visible_model_id or model_id or "unrecorded"
+        base = b_lbl if b_lbl == v_lbl else f"B:{b_lbl}/V:{v_lbl}"
+    else:
+        default_m, default_e = MODE_DEFAULT_MODEL_TIERS.get(mode, ("none", ""))
+        base = model_id or default_m
+        if not effort and default_e and base == default_m:
+            effort = default_e
+    if not base or base == "none":
+        return "none"
+    return f"{base}[{effort}]" if (effort and f"[{effort}]" not in base) else base
+
+
 VRF_RE = re.compile(r"\bVRF-[0-9a-f]{12}\b", re.IGNORECASE)
 EROFS_RE = re.compile(
     r"(?:Read-only file system|\[Errno\s+30\]|\(os error 30\)|\bEROFS\s*:(?!\s*\d+\b)|:\s*EROFS\b)[^\n]*",
@@ -677,6 +738,7 @@ def parse_transcript_telemetry(transcript_path: str) -> Dict[str, object]:
             elif ORACLE_EXEC_CMD_RE.search(cmd_line):
                 verification_cmds += 1
 
+    raw_steps: List[Dict[str, object]] = []
     with open(transcript_path, "r", encoding="utf-8", errors="replace") as f:
         for line in f:
             line = line.strip()
@@ -686,6 +748,7 @@ def parse_transcript_telemetry(transcript_path: str) -> Dict[str, object]:
                 obj = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            raw_steps.append(obj)
             trunc_fields = obj.get("truncated_fields")
             if isinstance(trunc_fields, list):
                 clean_tf = [str(tf).strip() for tf in trunc_fields if str(tf).strip()]
@@ -728,9 +791,12 @@ def parse_transcript_telemetry(transcript_path: str) -> Dict[str, object]:
     wall_clock_sec = 0.0
     if len(timestamps) >= 2:
         wall_clock_sec = round(max(0.0, (max(timestamps) - min(timestamps)).total_seconds()), 2)
+    model_meta = extract_model_and_effort_from_steps(raw_steps)
 
     return {
         "transcript_path": transcript_path,
+        "model_id": model_meta["model_id"],
+        "effort": model_meta["effort"],
         "planner_turns": planner_turns,
         "input_tokens": input_tokens,
         "cache_read_tokens": cache_read_tokens,
@@ -905,6 +971,11 @@ def evaluate_ab_comparison(
     writable_dirs: List[str],
     timeout_sec: int,
     vrf_receipts_out: List[str],
+    *,
+    cli_model_id: str = "",
+    cli_effort: str = "",
+    mode_default_model_id: str = "",
+    mode_default_effort: str = "",
 ) -> Tuple[Dict[str, object], str, List[str], bool]:
     """
     Compare `Blind` (Zero-Coaching) vs. `Visible` (Co-Engineered) sandbox outputs and
@@ -989,6 +1060,23 @@ def evaluate_ab_comparison(
 
     blind_tel = parse_transcript_telemetry(blind_transcript) if blind_transcript else None
     visible_tel = parse_transcript_telemetry(visible_transcript) if visible_transcript else None
+    b_tx_model = str(blind_tel.get("model_id") or "").strip() if blind_tel else ""
+    v_tx_model = str(visible_tel.get("model_id") or "").strip() if visible_tel else ""
+    b_tx_effort = str(blind_tel.get("effort") or "").strip() if blind_tel else ""
+    v_tx_effort = str(visible_tel.get("effort") or "").strip() if visible_tel else ""
+    if (b_tx_model and v_tx_model and b_tx_model != v_tx_model) or (
+        b_tx_effort and v_tx_effort and b_tx_effort != v_tx_effort
+    ):
+        if "MODEL_MISMATCH_BETWEEN_ARMS" not in ab_tags:
+            ab_tags.append("MODEL_MISMATCH_BETWEEN_ARMS")
+        advisories.append(
+            f"MODEL_MISMATCH_BETWEEN_ARMS: Blind ({b_tx_model or 'unrecorded'}[{b_tx_effort or '-'}]) vs. "
+            f"Visible ({v_tx_model or 'unrecorded'}[{v_tx_effort or '-'}]) used different models/efforts."
+        )
+    b_eff_model = b_tx_model or cli_model_id or mode_default_model_id or "unrecorded"
+    v_eff_model = v_tx_model or cli_model_id or mode_default_model_id or "unrecorded"
+    b_eff_effort = b_tx_effort or cli_effort or mode_default_effort or ""
+    v_eff_effort = v_tx_effort or cli_effort or mode_default_effort or ""
     for arm_lbl, arm_tel in (("Blind", blind_tel), ("Visible", visible_tel)):
         if arm_tel and arm_tel.get("truncated_fields_detected"):
             if "TRUNCATED_TRANSCRIPT_FIELD" not in ab_tags:
@@ -1039,6 +1127,10 @@ def evaluate_ab_comparison(
                 f"PY_SOURCE_SNOOPING_DETECTED: Blind read/snooped .py scripts {b_py_snoops} times; Visible {v_py_snoops} times."
             )
         trajectory_delta = {
+            "blind_model_id": b_eff_model,
+            "visible_model_id": v_eff_model,
+            "blind_effort": b_eff_effort,
+            "visible_effort": v_eff_effort,
             "blind_turns": blind_tel["planner_turns"],
             "visible_turns": visible_tel["planner_turns"],
             "turn_delta_blind_minus_visible": int(blind_tel["planner_turns"]) - int(visible_tel["planner_turns"]),
@@ -1088,12 +1180,15 @@ def evaluate_ab_comparison(
             md_lines.append(f"  - **Visible Load-Bearing Issue (`{fd['file']}`):** `{iss}`")
 
     if blind_tel and visible_tel:
+        b_m_disp = f"{b_eff_model}[{b_eff_effort}]" if b_eff_effort else b_eff_model
+        v_m_disp = f"{v_eff_model}[{v_eff_effort}]" if v_eff_effort else v_eff_model
         md_lines.extend([
             "",
             "## 2. Subagent Trajectory & Token/Turn Telemetry",
             "",
             "| Metric | `Blind` Arm (Zero-Coaching) | `Visible` Arm (Co-Engineered) | Delta (`Blind - Visible`) |",
             "| :--- | :---: | :---: | :---: |",
+            f"| **Resolved Model / Effort** | `{b_m_disp}` | `{v_m_disp}` | `{'MATCH' if (b_m_disp == v_m_disp) else 'MISMATCH'}` |",
             f"| **Planner Turns** | `{blind_tel['planner_turns']}` | `{visible_tel['planner_turns']}` | `{trajectory_delta['turn_delta_blind_minus_visible']:+d}` |",
             f"| **Total Billed Tokens (`In + Cache + Out`)** | `{blind_tel['total_billed_tokens']:,}` | `{visible_tel['total_billed_tokens']:,}` | `{int(blind_tel['total_billed_tokens']) - int(visible_tel['total_billed_tokens']):+,}` |",
             f"| **Wall-Clock Duration (`s`)** | `{blind_tel['wall_clock_sec']}s` | `{visible_tel['wall_clock_sec']}s` | `{round(float(blind_tel['wall_clock_sec']) - float(visible_tel['wall_clock_sec']), 2):+.2f}s` |",
@@ -1112,6 +1207,10 @@ def evaluate_ab_comparison(
         "passed": ab_pass,
         "blind_dir": blind_dir,
         "visible_dir": visible_dir,
+        "blind_model_id": b_eff_model,
+        "visible_model_id": v_eff_model,
+        "blind_effort": b_eff_effort,
+        "visible_effort": v_eff_effort,
         "shared_files": shared_rels,
         "only_in_blind": only_blind,
         "only_in_visible": only_visible,
@@ -1134,6 +1233,17 @@ def main() -> int:
         choices=VALID_MODES,
         default="dry-run",
         help="Sandbox frame label recorded in diagnostic telemetry (default: dry-run).",
+    )
+    parser.add_argument(
+        "--model-id",
+        default="",
+        help="Optional explicit model identifier (e.g., gemini-4-hydrogen-medium, gemini-4-hydrogen-xhigh, gemini-4-carbon-high).",
+    )
+    parser.add_argument(
+        "--effort",
+        choices=("", *VALID_EFFORTS),
+        default="",
+        help="Optional reasoning effort level (`low`, `medium`, `high`, `xhigh`, `max`).",
     )
     parser.add_argument(
         "--target-dir",
@@ -1558,6 +1668,7 @@ def main() -> int:
                 elif "LOGIC_DEFECT" not in failure_tags:
                     failure_tags.append("LOGIC_DEFECT")
 
+        mode_def_model, mode_def_effort = MODE_DEFAULT_MODEL_TIERS.get(args.mode, ("none", ""))
         # 2b. Execute automated Blind vs. Visible A/B differential comparison if requested
         if has_ab_dirs:
             ab_comparison_obj, ab_markdown_str, ab_tags, ab_pass = evaluate_ab_comparison(
@@ -1572,6 +1683,10 @@ def main() -> int:
                 writable_dirs=writable_dirs,
                 timeout_sec=args.timeout,
                 vrf_receipts_out=vrf_receipts,
+                cli_model_id=args.model_id.strip(),
+                cli_effort=args.effort.strip(),
+                mode_default_model_id=mode_def_model,
+                mode_default_effort=mode_def_effort,
             )
             all_stdout.append(f"=== [AB_COMPARISON] (passed={ab_pass}) ===\n{ab_markdown_str}")
             for t in ab_tags:
@@ -1826,9 +1941,51 @@ def main() -> int:
     if ab_markdown_str:
         forensic_files_dict["ab_comparison_md"] = ab_md_path
 
+    single_tx_model = ""
+    single_tx_effort = ""
+    for _tx_cand in (blind_tx_path, visible_tx_path):
+        if _tx_cand and not has_ab_dirs:
+            _tx_m = parse_transcript_telemetry(_tx_cand)
+            if _tx_m.get("model_id"):
+                single_tx_model = str(_tx_m["model_id"])
+            if _tx_m.get("effort"):
+                single_tx_effort = str(_tx_m["effort"])
+    mode_def_m, mode_def_e = MODE_DEFAULT_MODEL_TIERS.get(args.mode, ("none", ""))
+    cli_m = args.model_id.strip()
+    cli_e = args.effort.strip()
+    resolved_model_id = (
+        str(ab_comparison_obj.get("blind_model_id") or "")
+        if ab_comparison_obj
+        else (single_tx_model or cli_m or mode_def_m)
+    )
+    resolved_effort = (
+        str(ab_comparison_obj.get("blind_effort") or "")
+        if ab_comparison_obj
+        else (single_tx_effort or cli_e or (mode_def_e if resolved_model_id == mode_def_m else ""))
+    )
+    model_receipt_str = format_model_receipt_tag(
+        args.mode,
+        single_tx_model or cli_m or None,
+        resolved_effort or None,
+        blind_model_id=str(ab_comparison_obj.get("blind_model_id") or "") if ab_comparison_obj else None,
+        visible_model_id=str(ab_comparison_obj.get("visible_model_id") or "") if ab_comparison_obj else None,
+    )
+    model_telemetry_obj: Dict[str, object] = {
+        "mode_default_model": mode_def_m,
+        "mode_default_effort": mode_def_e,
+        "cli_model_id": cli_m or None,
+        "cli_effort": cli_e or None,
+        "resolved_model_id": resolved_model_id,
+        "resolved_effort": resolved_effort or None,
+        "receipt_tag": model_receipt_str,
+        "blind_model_id": ab_comparison_obj.get("blind_model_id") if ab_comparison_obj else None,
+        "visible_model_id": ab_comparison_obj.get("visible_model_id") if ab_comparison_obj else None,
+    }
+
     report_obj = {
         "run_id": run_id,
         "mode": args.mode,
+        "model_telemetry": model_telemetry_obj,
         "status": "PASS" if overall_pass else "FAIL",
         "elapsed_sec": elapsed,
         "target_dirs": target_dirs,
@@ -1868,7 +2025,8 @@ def main() -> int:
 
     print(f"=== Engineering Sandbox Diagnostic Report ({run_id}) ===")
     print(
-        f"[ISOLATION_RECEIPT] Mode: {args.mode} | Cage: bwrap RO-root + CoW ({len(target_dirs)} targets) | "
+        f"[ISOLATION_RECEIPT] Mode: {args.mode} | Model: {model_receipt_str} | "
+        f"Cage: bwrap RO-root + CoW ({len(target_dirs)} targets) | "
         f"Live Host Mutations: {host_mutations} | Elapsed: {elapsed:.2f}s"
     )
     vrf_str = ", ".join(vrf_receipts) if vrf_receipts else "none"

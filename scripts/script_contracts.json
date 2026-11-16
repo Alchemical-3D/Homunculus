@@ -193,7 +193,7 @@
         "Cross-OS path resolution (Linux, macOS, Windows) using os.path.realpath(__file__) for symlinked skill invocations",
         "Single-pass unified AST kernel (inspect_python_ast_and_map) and two-pass fixed-point sync_script_navigation_map()",
         "Contract pointer injection (Contract : scripts/script_contracts.json [<script.py>]) and 0600 preflight receipt recording (.cache/preflight_state.json)",
-        "Fast ~0.06ms direct .git/HEAD SHA reader, 3-Ring privilege isolation, enforced_roots lease scoping & acquire_file_lock, <1ms verify_kernel_seal, POSIX pwd UID workstation tty_turnkey enforcement w/ <=2 remote turnkey reserve warning, and opt-in OpenSSH ssh-keygen -Y seal/lease signatures (local_config & inline)"
+        "Fast ~0.06ms direct .git/HEAD SHA reader, 3-Ring privilege isolation, enforced_roots lease scoping & acquire_file_lock, <1ms verify_kernel_seal, POSIX pwd UID workstation tty_turnkey enforcement w/ <=2 remote turnkey reserve warning + sign-before-burn guard, relative_to(fw_root) .cache filtering, and opt-in OpenSSH ssh-keygen -Y seal/lease signatures (local_config & inline)"
       ],
       "retired_anti_patterns": [
         "Using os.path.abspath(__file__) on symlinked scripts (breaks module discovery)",
@@ -318,7 +318,8 @@
         "3-tier Cross-OS CoW isolation (Linux hardened bwrap --unshare-all --new-session --clearenv --tmpfs HOME w/ --allow-net & nested fallback -> macOS APFS cp -c -> Windows/POSIX copytree + pre/post host SHA-256 verification)",
         "EROFS read-only cache fallback to tempfile.gettempdir() and _norm_cmd() JSON array command support",
         "Fail-closed VALIDATOR_CRASH (rc in 2, 126, 127) and WRONG_FAULT_SIGNATURE checks",
-        "CROSS_ARM_CONTAMINATION, ADHOC_CAD_SNOOP_RE, and SHELL_PY_SNOOP_RE (catching import verify_claims / inspect.getsource)",
+        "CROSS_ARM_CONTAMINATION, MODEL_MISMATCH_BETWEEN_ARMS, ADHOC_CAD_SNOOP_RE, and SHELL_PY_SNOOP_RE (catching import verify_claims / inspect.getsource)",
+        "Resolved model_id & effort tracking (--model-id / --effort + transcript step extraction) emitted in report.json, ab_comparison.md, and [ISOLATION_RECEIPT]",
         "archive_raw_dump_cmds transcript counter catching unwindowed or >30-line reads of *_Lessons_Archive.md"
       ],
       "retired_anti_patterns": [

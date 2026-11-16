@@ -61,36 +61,36 @@ Key Architectural Guarantees:
     - def add_project_playbook (#L3896-L4040)        | def update_project_playbook (#L4043-L4176)
     - def _sync_quick_lookup_table_tier (#L4179-L4197) | def _collect_protected_governance_files (#L4200-L4215)
     - def _compute_invariant_row_hashes (#L4218-L4227) | def _compute_governance_state_snapshot (#L4230-L4255)
-    - def _compute_seal_root_digest (#L4258-L4272)   | def _enforce_governance_tty_gate (#L4275-L4298)
-    - def set_memory_rules_lock_state (#L4301-L4350) | def _append_governance_audit_entry (#L4353-L4446)
-    - def seal_memory_governance (#L4449-L4540)      | def _build_gov_seal_cache_key (#L4546-L4586)
-    - def verify_governance_seal (#L4589-L4812)      | def compact_project_lessons (#L4815-L4940)
-    - def set_lesson_tier (#L4943-L5155)             | def _stem_token (#L5202-L5229)
-    - def _strip_numeric_and_extract_ids (#L5267-L5283) | def _tokenize_for_bm25 (#L5291-L5347)
-    - def _char_ngrams (#L5350-L5372)                | def _extract_word_trigrams (#L5375-L5398)
-    - def _cosine_sim (#L5401-L5416)                 | def _extract_file_tokens (#L5419-L5426)
-    - def _extract_qualified_and_bare_files (#L5429-L5453) | def _split_lesson_fields (#L5456-L5535)
-    - def _build_dynamic_evidence_snippet (#L5538-L5570) | def _build_1line_capsule (#L5573-L5618)
-    - def _load_hit_telemetry (#L5621-L5642)         | def _save_hit_telemetry (#L5645-L5652)
-    - def _compute_activity_modifier (#L5659-L5703)  | def _evaluate_promotion_signals (#L5706-L5732)
-    - def _parse_lessons_with_line_spans (#L5735-L5851) | def _compute_project_scoring_vectors (#L5854-L5949)
-    - def build_memory_index (#L5952-L6279)          | def check_manual_memory_edits (#L6282-L6388)
-    - def repair_project_memory (#L6391-L6463)       | def query_lesson_by_id (#L6466-L6653)
-    - def _hydrate_entity_vectors_from_markdown (#L6656-L6800) | def _load_entity_index_with_vectors (#L6803-L6880)
-    - def _infer_fabric_domain_tags (#L6914-L6922)   | def _parse_md_table_rows_in_range (#L6925-L6967)
-    - def _parse_h2_sections_with_spans (#L6970-L7007) | def _frontmatter_end_line (#L7010-L7015)
-    - def _classify_hub_section_key (#L7018-L7032)   | def _resolve_context_fabric_cache_paths (#L7035-L7042)
-    - def load_entity_context_fabric (#L7045-L7585)  | def _load_lesson_fields_on_demand (#L7588-L7628)
-    - def _select_mmr_candidates (#L7631-L7678)      | def _kickstart_marker_path (#L7681-L7685)
-    - def _record_kickstart_marker (#L7688-L7708)    | def _has_kickstart_marker (#L7711-L7723)
-    - def recall_project_memory (#L7726-L8697)       | def preflight_script_edit (#L8700-L8864)
-    - def kickstart_project (#L8867-L9041)           | def create_project_template (#L9044-L9084)
-    - def _strip_inert_backtick_tbd (#L9095-L9097)   | def _count_hub_open_tbd_items (#L9100-L9134)
-    - def _extract_compact_handoff_pulse (#L9137-L9205) | def sync_task_rollups (#L9208-L9335)
-    - def query_open_tasks (#L9338-L9477)            | def query_tbd_ledger (#L9483-L9628)
-    - def sync_root_project_index (#L9631-L9673)     | def _strip_last_synced_line (#L9676-L9678)
-    - def sync_directory_trees (#L9681-L9906)        | def audit_memory (#L9913-L10705)
-    - def main (#L10708-L11587)
+    - def _compute_seal_root_digest (#L4258-L4272)   | def _enforce_governance_tty_gate (#L4275-L4301)
+    - def set_memory_rules_lock_state (#L4304-L4353) | def _append_governance_audit_entry (#L4356-L4449)
+    - def seal_memory_governance (#L4452-L4550)      | def _build_gov_seal_cache_key (#L4556-L4596)
+    - def verify_governance_seal (#L4599-L4822)      | def compact_project_lessons (#L4825-L4950)
+    - def set_lesson_tier (#L4953-L5165)             | def _stem_token (#L5212-L5239)
+    - def _strip_numeric_and_extract_ids (#L5277-L5293) | def _tokenize_for_bm25 (#L5301-L5357)
+    - def _char_ngrams (#L5360-L5382)                | def _extract_word_trigrams (#L5385-L5408)
+    - def _cosine_sim (#L5411-L5426)                 | def _extract_file_tokens (#L5429-L5436)
+    - def _extract_qualified_and_bare_files (#L5439-L5463) | def _split_lesson_fields (#L5466-L5545)
+    - def _build_dynamic_evidence_snippet (#L5548-L5580) | def _build_1line_capsule (#L5583-L5628)
+    - def _load_hit_telemetry (#L5631-L5652)         | def _save_hit_telemetry (#L5655-L5662)
+    - def _compute_activity_modifier (#L5669-L5713)  | def _evaluate_promotion_signals (#L5716-L5742)
+    - def _parse_lessons_with_line_spans (#L5745-L5861) | def _compute_project_scoring_vectors (#L5864-L5959)
+    - def build_memory_index (#L5962-L6289)          | def check_manual_memory_edits (#L6292-L6398)
+    - def repair_project_memory (#L6401-L6473)       | def query_lesson_by_id (#L6476-L6663)
+    - def _hydrate_entity_vectors_from_markdown (#L6666-L6810) | def _load_entity_index_with_vectors (#L6813-L6890)
+    - def _infer_fabric_domain_tags (#L6924-L6932)   | def _parse_md_table_rows_in_range (#L6935-L6977)
+    - def _parse_h2_sections_with_spans (#L6980-L7017) | def _frontmatter_end_line (#L7020-L7025)
+    - def _classify_hub_section_key (#L7028-L7042)   | def _resolve_context_fabric_cache_paths (#L7045-L7052)
+    - def load_entity_context_fabric (#L7055-L7595)  | def _load_lesson_fields_on_demand (#L7598-L7638)
+    - def _select_mmr_candidates (#L7641-L7688)      | def _kickstart_marker_path (#L7691-L7695)
+    - def _record_kickstart_marker (#L7698-L7718)    | def _has_kickstart_marker (#L7721-L7733)
+    - def recall_project_memory (#L7736-L8707)       | def preflight_script_edit (#L8710-L8874)
+    - def kickstart_project (#L8877-L9051)           | def create_project_template (#L9054-L9094)
+    - def _strip_inert_backtick_tbd (#L9105-L9107)   | def _count_hub_open_tbd_items (#L9110-L9144)
+    - def _extract_compact_handoff_pulse (#L9147-L9215) | def sync_task_rollups (#L9218-L9345)
+    - def query_open_tasks (#L9348-L9487)            | def query_tbd_ledger (#L9493-L9638)
+    - def sync_root_project_index (#L9641-L9683)     | def _strip_last_synced_line (#L9686-L9688)
+    - def sync_directory_trees (#L9691-L9916)        | def audit_memory (#L9923-L10715)
+    - def main (#L10718-L11597)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -4276,6 +4276,8 @@ def _enforce_governance_tty_gate(
     memory_root: Path,
     action_label: str,
     remote_turnkey: str = "",
+    *,
+    defer_turnkey_burn: bool = False,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """Enforce `tty_turnkey` / `--remote-turnkey` protection on privileged memory governance actions."""
     pol_info = homunculus_paths.resolve_sudo_policy(HOMUNCULUS_ROOT, target_root=memory_root)
@@ -4286,6 +4288,7 @@ def _enforce_governance_tty_gate(
             action_label,
             remote_turnkey=remote_turnkey,
             target_root=memory_root,
+            defer_turnkey_burn=defer_turnkey_burn,
         )
         return None, tk_receipt
     except homunculus_paths.KernelPrivilegeError as exc:
@@ -4468,7 +4471,12 @@ def seal_memory_governance(
                 "`--user-confirmed` and a non-empty `--reason \"<Approved rationale>\"`."
             ),
         }
-    tty_err, tk_receipt = _enforce_governance_tty_gate(memory_root, "--seal-governance", remote_turnkey=remote_turnkey)
+    tty_err, tk_receipt = _enforce_governance_tty_gate(
+        memory_root,
+        "--seal-governance",
+        remote_turnkey=remote_turnkey,
+        defer_turnkey_burn=True,
+    )
     if tty_err is not None:
         return tty_err
     pol_info = homunculus_paths.resolve_sudo_policy(HOMUNCULUS_ROOT, target_root=memory_root)
@@ -4519,6 +4527,8 @@ def seal_memory_governance(
         if was_seal_locked and seal_file.is_file():
             seal_file.chmod(0o444)
         return {"status": "FAIL", "code": exc.code, "detail": exc.detail, "memory_root": str(memory_root)}
+    if tk_receipt and tk_receipt.get("deferred_burn"):
+        tk_receipt = homunculus_paths._consume_remote_turnkey(remote_turnkey, HOMUNCULUS_ROOT, "--seal-governance", pol_info)
     if sig_meta.get("inline_signature"):
         seal_obj["ssh_signature"] = sig_meta["inline_signature"]
     if seal_file.is_file() and (seal_file.stat().st_mode & 0o222) == 0:

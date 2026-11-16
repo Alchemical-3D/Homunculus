@@ -35,25 +35,25 @@ structured cabling/RF, and software systems) inside the non-consumed
     - def _tokenize_for_slug (#L238-L258)            | def _dedupe_project_tokens (#L261-L278)
     - def _pack_tokens (#L281-L334)                  | def build_brief_slug (#L337-L373)
     - def build_concise_phrase (#L376-L396)          | def format_brief_display_name (#L399-L409)
-    - def _canonicalize_model_tier (#L434-L445)      | def format_model_tier_badge (#L448-L459)
-    - def classify_query_complexity (#L462-L540)     | def _parse_yaml_string_list (#L605-L630)
-    - def _scan_memory_project_catalog (#L633-L672)  | def _word_phrase_pattern (#L675-L679)
-    - def resolve_cold_start_project (#L682-L925)    | def _load_thread_context_text (#L928-L939)
-    - def _write_private_seed_pack (#L942-L960)      | def build_context_seed (#L963-L1166)
-    - def build_chat_rails (#L1169-L1200)            | def build_chat_card_template (#L1203-L1231)
-    - def resolve_roots (#L1234-L1263)               | def ensure_briefs_root_readme (#L1266-L1270)
-    - def _extract_frontmatter_meta (#L1273-L1276)   | def _upsert_frontmatter_key (#L1279-L1294)
-    - def init_brief (#L1297-L1413)                  | def _normalize_unit_token (#L1463-L1469)
-    - def _extract_external_references (#L1472-L1485) | def _iter_non_quarantined_source_lines (#L1488-L1524)
-    - def _check_anti_negative_hallucination (#L1527-L1638) | def verify_brief_structure (#L1641-L1784)
-    - def verify_and_stamp_brief (#L1787-L2015)      | def rename_brief_clean (#L2018-L2048)
-    - def list_briefs (#L2051-L2080)                 | def _rewrite_promoted_callout_banner (#L2083-L2097)
-    - def _sanitize_external_science_from_field (#L2100-L2116) | def _extract_brief_lesson_and_playbook_fields (#L2119-L2165)
-    - def promote_brief (#L2168-L2323)               | def _collect_sensitive_vocab (#L2326-L2347)
-    - def redact_external_query (#L2350-L2389)       | def _resolve_subagent_transcript (#L2392-L2420)
-    - def _strip_unquoted_stderr_redirects_and_find_hazard (#L2423-L2485) | def _is_sanctioned_subagent_shell_cmd (#L2488-L2527)
-    - def attest_subagent_execution (#L2530-L2768)   | def _dedupe_cli_unbacked_claims (#L2771-L2784)
-    - def main (#L2787-L3206)
+    - def _canonicalize_model_tier (#L470-L481)      | def format_model_tier_badge (#L484-L495)
+    - def classify_query_complexity (#L498-L578)     | def _parse_yaml_string_list (#L643-L668)
+    - def _scan_memory_project_catalog (#L671-L710)  | def _word_phrase_pattern (#L713-L717)
+    - def resolve_cold_start_project (#L720-L963)    | def _load_thread_context_text (#L966-L977)
+    - def _write_private_seed_pack (#L980-L998)      | def build_context_seed (#L1001-L1204)
+    - def build_chat_rails (#L1207-L1238)            | def build_chat_card_template (#L1241-L1269)
+    - def resolve_roots (#L1272-L1301)               | def ensure_briefs_root_readme (#L1304-L1308)
+    - def _extract_frontmatter_meta (#L1311-L1314)   | def _upsert_frontmatter_key (#L1317-L1332)
+    - def init_brief (#L1335-L1451)                  | def _normalize_unit_token (#L1501-L1507)
+    - def _extract_external_references (#L1510-L1523) | def _iter_non_quarantined_source_lines (#L1526-L1562)
+    - def _check_anti_negative_hallucination (#L1565-L1676) | def verify_brief_structure (#L1679-L1822)
+    - def verify_and_stamp_brief (#L1825-L2053)      | def rename_brief_clean (#L2056-L2086)
+    - def list_briefs (#L2089-L2118)                 | def _rewrite_promoted_callout_banner (#L2121-L2135)
+    - def _sanitize_external_science_from_field (#L2138-L2154) | def _extract_brief_lesson_and_playbook_fields (#L2157-L2203)
+    - def promote_brief (#L2206-L2361)               | def _collect_sensitive_vocab (#L2364-L2385)
+    - def redact_external_query (#L2388-L2427)       | def _resolve_subagent_transcript (#L2430-L2458)
+    - def _strip_unquoted_stderr_redirects_and_find_hazard (#L2461-L2523) | def _is_sanctioned_subagent_shell_cmd (#L2526-L2565)
+    - def attest_subagent_execution (#L2568-L2806)   | def _dedupe_cli_unbacked_claims (#L2809-L2822)
+    - def main (#L2825-L3244)
 === END NAVIGATION MAP ===
 """
 
@@ -431,30 +431,66 @@ DEEP_TELEMETRY_SOURCE_RE = re.compile(
 )
 
 
+_BANNED_LITE_TIERS: frozenset[str] = frozenset(
+    {"flash_lite", "flash-lite", "haiku", "lite", "tier1", "tier_1", "gemini-4-hydrogen-low", "hydrogen-low", "low"}
+)
+_FAST_HYDROGEN_TIERS: frozenset[str] = frozenset(
+    {
+        "flash",
+        "sonnet",
+        "fast",
+        "standard",
+        "tier2",
+        "tier_2",
+        "gemini-4-hydrogen-medium",
+        "gemini-4-hydrogen-high",
+        "hydrogen-medium",
+        "hydrogen-high",
+        "hydrogen",
+    }
+)
+_DEEP_HYDROGEN_CARBON_TIERS: frozenset[str] = frozenset(
+    {
+        "pro",
+        "opus",
+        "deep",
+        "tier3",
+        "tier_3",
+        "gemini-4-hydrogen-xhigh",
+        "hydrogen-xhigh",
+        "xhigh",
+        "gemini-4-carbon-high",
+        "carbon-high",
+        "carbon",
+        "frontier",
+    }
+)
+
+
 def _canonicalize_model_tier(model_tier: str = "") -> str:
     """Normalize explicit model tier tags while preserving banned-lite detection."""
     raw = (model_tier or "").strip().lower().strip("[]'\" ")
     if not raw:
         return ""
-    if raw in ("pro", "opus", "deep", "tier3", "tier_3"):
+    if raw in _DEEP_HYDROGEN_CARBON_TIERS:
         return "pro"
-    if raw in ("flash", "sonnet", "fast", "standard", "tier2", "tier_2"):
+    if raw in _FAST_HYDROGEN_TIERS:
         return "flash"
-    if raw in ("flash_lite", "flash-lite", "haiku", "lite", "tier1", "tier_1"):
+    if raw in _BANNED_LITE_TIERS:
         return raw
     return raw
 
 
 def format_model_tier_badge(model_tier: str = "", default_mode: str = "ISOLATED SUBAGENT") -> str:
-    """Map an explicit model tier ('flash'/'sonnet'/'pro'/'opus') to a <=19-char header badge."""
+    """Map an explicit model tier (Hydrogen/Carbon or legacy 'flash'/'sonnet'/'pro'/'opus') to a <=19-char header badge."""
     raw = (model_tier or "").strip().lower().strip("[]'\" ")
     if not raw:
         return (default_mode or "ISOLATED SUBAGENT").strip().upper()
-    if raw in ("pro", "opus", "deep", "tier3", "tier_3"):
+    if raw in _DEEP_HYDROGEN_CARBON_TIERS:
         return "TIER: PRO // DEEP"
-    if raw in ("flash", "sonnet", "fast", "standard", "tier2", "tier_2"):
+    if raw in _FAST_HYDROGEN_TIERS:
         return "TIER: FLASH // FAST"
-    if raw in ("flash_lite", "flash-lite", "haiku", "lite", "tier1", "tier_1"):
+    if raw in _BANNED_LITE_TIERS:
         return "TIER: LITE (BANNED)"
     return raw.upper()
 
@@ -468,13 +504,13 @@ def classify_query_complexity(
     model_override: str = "",
     force_model_tier: bool = False,
 ) -> dict[str, Any]:
-    """Deterministically route `/teach-me` queries between Tier 2 (`flash`/`sonnet`) and Tier 3 (`pro`/`opus`).
+    """Deterministically route `/teach-me` queries across Tier 2 (`gemini-4-hydrogen-high` / `'flash'`) and Tier 3 (`gemini-4-hydrogen-xhigh` / `'pro'` or explicit `'gemini-4-carbon-high'`).
 
     Enforces `1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed`:
-      - `'flash_lite'` / `'haiku'` is strictly banned for `Brief+` synthesis.
+      - `'gemini-4-hydrogen-low'` / `'flash_lite'` / `'haiku'` is strictly banned for `Brief+` synthesis.
       - `Routing = max(Trigger_Floor, User_Inline_Tag)` (`TM-COND-03`): any coupled physics/math (`[CALC]`),
-        CAD/firmware/AST telemetry source, or cross-repo/trade-off analysis (`score >= 2`) stays at `'pro'` / `'opus'`
-        even if `[fast]` / `--model-tier flash` is passed (unless `force_model_tier=True`).
+        CAD/firmware/AST telemetry source, or cross-repo/trade-off analysis (`score >= 2`) stays at Deep tier
+        (`gemini-4-hydrogen-xhigh` / `'pro'`) even if `[fast]` is passed (unless `force_model_tier=True`).
     """
     combined_text = " ".join(p for p in (subject, impact_on, query_text) if p).strip()
     triggers: list[str] = []
@@ -506,13 +542,13 @@ def classify_query_complexity(
     # Trigger 4: Explicit inline tag or --model-tier (`Routing = max(Trigger_Floor, User_Inline_Tag)`)
     ov_raw = (model_override or "").strip().lower().strip("[]'\" ")
     has_inline_fast = bool(re.search(r"\[(?:fast|standard)\]", combined_text, re.IGNORECASE))
-    is_fast_tag = ov_raw in ("flash", "sonnet", "fast", "standard", "tier2", "tier_2") or has_inline_fast
-    if re.search(r"\[deep\]", combined_text, re.IGNORECASE) or ov_raw in ("pro", "opus", "deep", "tier3", "tier_3"):
+    has_inline_carbon = bool(re.search(r"\[(?:carbon|frontier)\]", combined_text, re.IGNORECASE))
+    is_carbon_req = has_inline_carbon or ov_raw in ("gemini-4-carbon-high", "carbon-high", "carbon", "frontier")
+    is_fast_tag = ov_raw in _FAST_HYDROGEN_TIERS or has_inline_fast
+    if re.search(r"\[deep\]", combined_text, re.IGNORECASE) or is_carbon_req or ov_raw in _DEEP_HYDROGEN_CARBON_TIERS:
         score = max(score, 2)
-        triggers.append("TRIGGER_4_EXPLICIT_DEEP_OVERRIDE")
-    elif ov_raw in ("flash_lite", "flash-lite", "haiku", "lite", "tier1", "tier_1") or re.search(
-        r"\[lite\]", combined_text, re.IGNORECASE
-    ):
+        triggers.append("TRIGGER_4_EXPLICIT_CARBON_OVERRIDE" if is_carbon_req else "TRIGGER_4_EXPLICIT_DEEP_OVERRIDE")
+    elif ov_raw in _BANNED_LITE_TIERS or re.search(r"\[lite\]", combined_text, re.IGNORECASE):
         triggers.append("CLAMPED_BANNED_LITE_TO_FLASH_FLOOR")
 
     if score >= 2 and is_fast_tag:
@@ -528,12 +564,14 @@ def classify_query_complexity(
     complexity_tier = "deep" if is_deep else "standard"
     ag_model = "pro" if is_deep else "flash"
     cl_model = "opus" if is_deep else "sonnet"
+    hyd_model = "gemini-4-carbon-high" if (is_deep and is_carbon_req) else ("gemini-4-hydrogen-xhigh" if is_deep else "gemini-4-hydrogen-high")
     badge = format_model_tier_badge(ag_model)
 
     return {
         "complexity_tier": complexity_tier,
         "antigravity_model": ag_model,
         "claude_model": cl_model,
+        "hydrogen_model": hyd_model,
         "rail_badge": badge,
         "score": score,
         "triggers": triggers or ["BASELINE_STANDARD_CONCEPTUAL_FLOOR"],
@@ -1650,9 +1688,9 @@ def verify_brief_structure(
     errors: list[str] = []
     fm_meta = _extract_frontmatter_meta(text)
     effective_tier = (model_tier or fm_meta.get("model_tier", "")).strip().lower().strip("[]'\" ")
-    if effective_tier in ("flash_lite", "flash-lite", "haiku", "lite", "tier1", "tier_1"):
+    if effective_tier in _BANNED_LITE_TIERS:
         errors.append(
-            f"BANNED_LITE_MODEL_TIER: Model tier '{effective_tier}' is banned for Brief+ synthesis; use 'flash'/'sonnet' (Standard) or 'pro'/'opus' (Deep)."
+            f"BANNED_LITE_MODEL_TIER: Model tier '{effective_tier}' is banned for Brief+ synthesis; use Gemini 4 Hydrogen Fast/Deep (`gemini-4-hydrogen-high`/`xhigh`, `'flash'`/`'pro'`, `'sonnet'`/`'opus'`)."
         )
 
     if not text.startswith("---\n"):
@@ -2851,17 +2889,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--model-tier",
         default="",
-        help="Model tier used by the subagent ('flash'/'sonnet' or 'pro'/'opus') for header rail badge and anti-lite enforcement.",
+        help="Model tier used by the subagent (`gemini-4-hydrogen-high`/`'flash'`/`'sonnet'` vs. `gemini-4-hydrogen-xhigh`/`'pro'`/`'opus'` or explicit `gemini-4-carbon-high`) for header rail badge and anti-lite enforcement.",
     )
     parser.add_argument(
         "--force-model-tier",
         action="store_true",
-        help="Benchmark override allowing explicit `--model-tier flash` even when structural triggers score >= 2.",
+        help="Benchmark override allowing explicit `--model-tier flash` / `gemini-4-hydrogen-high` even when structural triggers score >= 2.",
     )
     parser.add_argument(
         "--classify-complexity",
         action="store_true",
-        help="Deterministically classify `/teach-me` query complexity and output required subagent model tier ('flash'/'sonnet' vs. 'pro'/'opus').",
+        help="Deterministically classify `/teach-me` query complexity and output required subagent model tier (Gemini 4 Hydrogen/Carbon + legacy schema aliases).",
     )
     parser.add_argument(
         "--context-seed",

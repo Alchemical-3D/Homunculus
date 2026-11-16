@@ -28,7 +28,7 @@ domain: "<mechanical|electrical|firmware|cabling|software|hybrid>"
 project: "<ProjectName_or_General>"
 entity: "<EntityName>"
 compartment: "<private|public|cleanroom>"
-model_tier: "<flash|pro>"
+model_tier: "<flash|pro|gemini-4-hydrogen-high|gemini-4-hydrogen-xhigh>"
 external_references: []
 type: "study-brief"
 status: "UNPROMOTED_STUDY_BRIEF"
@@ -100,7 +100,7 @@ python3 <HOMUNCULUS_ROOT>/skills/teach-me/scripts/teach_brief.py \
   --verify <path_to_written_brief.md> \
   --auto-slug \
   --require-depth \
-  --model-tier <flash|pro> \
+  --model-tier <gemini-4-hydrogen-high|gemini-4-hydrogen-xhigh|flash|pro> \
   [--compartment <private|public|cleanroom>] \
   [--thread-context "<verbatim_user_quotes_or_0600_path>"] \
   [--briefs-root <study_briefs_dir>] \

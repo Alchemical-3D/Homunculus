@@ -701,6 +701,126 @@ class TestCoreSkills(unittest.TestCase):
             cmd_net = sandbox_runner.build_bwrap_command("echo ok", str(tdir), [], [], allow_net=True)
             self.assertIn("--share-net", cmd_net)
 
+    def test_sandbox_runner_model_telemetry_and_mismatch_guard(self) -> None:
+        sys.path.insert(0, str(SANDBOX_RUNNER.parent))
+        import sandbox_runner  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            ws = tdir / "ws"
+            ws.mkdir()
+            (ws / "src.md").write_text("# Spec\n- Supply voltage: 24 V\n", encoding="utf-8")
+            blind_dir = ws / "blind_out"
+            vis_dir = ws / "vis_out"
+            blind_dir.mkdir()
+            vis_dir.mkdir()
+            note = "# Spec Summary\n- Supply voltage: 24 V (`../src.md#L2-L2`).\n"
+            (blind_dir / "Summary.md").write_text(note, encoding="utf-8")
+            (vis_dir / "Summary.md").write_text(note, encoding="utf-8")
+
+            b_tx = tdir / "blind_tx.jsonl"
+            v_tx = tdir / "vis_tx.jsonl"
+            b_tx.write_text(
+                json.dumps({"step_index": 1, "type": "PLANNER_RESPONSE", "model": "gemini-4-hydrogen-medium", "effort": "medium", "input_tokens": 100, "output_tokens": 50}) + "\n",
+                encoding="utf-8",
+            )
+            v_tx.write_text(
+                json.dumps({"step_index": 1, "type": "PLANNER_RESPONSE", "model": "gemini-4-hydrogen-medium", "effort": "medium", "input_tokens": 90, "output_tokens": 40}) + "\n",
+                encoding="utf-8",
+            )
+
+            p_match = subprocess.run(
+                [
+                    sys.executable,
+                    str(SANDBOX_RUNNER),
+                    "--mode",
+                    "compare-light",
+                    "--target-dir",
+                    str(ws),
+                    "--blind-dir",
+                    str(blind_dir),
+                    "--visible-dir",
+                    str(vis_dir),
+                    "--blind-transcript",
+                    str(b_tx),
+                    "--visible-transcript",
+                    str(v_tx),
+                    "--compare-source",
+                    str(ws / "src.md"),
+                    "--repo-root",
+                    str(ws),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(p_match.returncode, 0, p_match.stdout + p_match.stderr)
+            rep_m = json.loads(p_match.stdout)
+            self.assertEqual(rep_m["model_telemetry"]["resolved_model_id"], "gemini-4-hydrogen-medium")
+            self.assertEqual(rep_m["model_telemetry"]["receipt_tag"], "gemini-4-hydrogen-medium[medium]")
+            self.assertEqual(rep_m["ab_comparison"]["blind_model_id"], "gemini-4-hydrogen-medium")
+            self.assertNotIn("MODEL_MISMATCH_BETWEEN_ARMS", rep_m["failure_taxonomy"])
+
+            # Adversarial +faults check: mismatched arm models must fail MODEL_MISMATCH_BETWEEN_ARMS
+            v_tx.write_text(
+                json.dumps({"step_index": 1, "type": "PLANNER_RESPONSE", "model": "gemini-4-carbon-high", "effort": "high", "input_tokens": 90, "output_tokens": 40}) + "\n",
+                encoding="utf-8",
+            )
+            p_mis = subprocess.run(
+                [
+                    sys.executable,
+                    str(SANDBOX_RUNNER),
+                    "--mode",
+                    "compare-full",
+                    "--model-id",
+                    "gemini-4-hydrogen-xhigh",
+                    "--effort",
+                    "xhigh",
+                    "--target-dir",
+                    str(ws),
+                    "--blind-dir",
+                    str(blind_dir),
+                    "--visible-dir",
+                    str(vis_dir),
+                    "--blind-transcript",
+                    str(b_tx),
+                    "--visible-transcript",
+                    str(v_tx),
+                    "--compare-source",
+                    str(ws / "src.md"),
+                    "--repo-root",
+                    str(ws),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(p_mis.returncode, 0)
+            rep_mis = json.loads(p_mis.stdout)
+            self.assertIn("MODEL_MISMATCH_BETWEEN_ARMS", rep_mis["failure_taxonomy"])
+
+            # Explicit CLI model_id override renders cleanly in [ISOLATION_RECEIPT]
+            p_cli = subprocess.run(
+                [
+                    sys.executable,
+                    str(SANDBOX_RUNNER),
+                    "--mode",
+                    "blind-full",
+                    "--model-id",
+                    "gemini-4-hydrogen-xhigh",
+                    "--effort",
+                    "xhigh",
+                    "--target-dir",
+                    str(ws),
+                    "--cmd",
+                    "test -f src.md",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(p_cli.returncode, 0, p_cli.stdout + p_cli.stderr)
+            self.assertIn("Model: gemini-4-hydrogen-xhigh[xhigh]", p_cli.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

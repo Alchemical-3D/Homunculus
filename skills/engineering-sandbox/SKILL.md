@@ -1,6 +1,6 @@
 ---
 name: engineering-sandbox
-description: Use this skill whenever validating scripts, parsers, validators, data-mutating code, rules, skills, or multi-file repository workflows in an isolated sandbox before marking work complete. Orchestrates Cross-OS Copy-on-Write OS Dry-Run benches alongside Blind-Light (Flash/Haiku), Blind-Full (Pro/Opus), Visible-Light (Flash), Visible-Full (Pro), Compare-Light, and Compare-Full subagent frames with optional +faults adversarial injection and token-lean diagnostic telemetry.
+description: Use this skill whenever validating scripts, parsers, validators, data-mutating code, rules, skills, or multi-file repository workflows in an isolated sandbox before marking work complete. Orchestrates Cross-OS Copy-on-Write OS Dry-Run benches alongside Blind-Light (Hydrogen-Low/Med / Sonnet), Blind-Full (Hydrogen-XHigh / Carbon / Opus), Visible-Light (Hydrogen-Med/High / Sonnet), Visible-Full (Hydrogen-XHigh / Carbon / Opus), Compare-Light, and Compare-Full subagent frames with model/effort telemetry, optional +faults adversarial injection, and token-lean diagnostics.
 ---
 
 # Engineering Sandbox & Adversarial Fault Bench (`engineering-sandbox`)
@@ -44,7 +44,7 @@ python3 <HOMUNCULUS_ROOT>/skills/engineering-sandbox/scripts/sandbox_runner.py \
 ```
 
 ### Gate 2 — Subagent Sandbox Frames (`Blind`, `Visible`, `Compare`)
-When the user approves a subagent sandbox frame (`Blind-Light`, `Blind-Full`, `Visible-Light`, `Visible-Full`, `Compare-Light`, `Compare-Full`), always pass `Workspace: 'branch'` and an explicit model tier (`'flash'`/`'sonnet'` for `*-Light`, `'pro'`/`'opus'` for `*-Full`—never `Model: 'inherit'`) when invoking mutating subagents, and run the isolated CoW bench or differential A/B comparison (`--workspace` and `--keep-failed-cow` are also supported as aliases for `--target-dir` and `--keep-overlay`):
+When the user approves a subagent sandbox frame (`Blind-Light`, `Blind-Full`, `Visible-Light`, `Visible-Full`, `Compare-Light`, `Compare-Full`), pass `Workspace: 'branch'` and route onto Gemini 4 Hydrogen tiers (`gemini-4-hydrogen-low` canary / `-medium` CI for `Blind-Light`; `gemini-4-hydrogen-medium|high` for `Visible-Light` / `Compare-Light`; `gemini-4-hydrogen-xhigh` as `*-Full` base; `gemini-4-carbon-high` on explicit `[carbon]`/`[frontier]` escalation; Claude `sonnet`/`opus`; tag `--model-id` and `--effort` on `sandbox_runner.py` and keep `Model: 'inherit'` banned under Frontier coordinators while never mixing `Blind` and `Visible` on a shared `swarm` board):
 
 ```bash
 python3 <HOMUNCULUS_ROOT>/skills/engineering-sandbox/scripts/sandbox_runner.py \
