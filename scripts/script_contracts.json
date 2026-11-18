@@ -30,6 +30,33 @@
         "tests/test_safety_and_rules.py"
       ]
     },
+    "audit_memory_hygiene.py": {
+      "script_rel_path": "skills/memory-hygiene/scripts/audit_memory_hygiene.py",
+      "owning_module": "memory-hygiene",
+      "tier": "TIER1",
+      "must_keep_invariants": [
+        "Fast (< 100 ms) --check-commit anti-poisoning gate blocking DEAD_REPO_FILE_ANCHOR (with lazy git log --diff-filter=R rename hints), DEAD_REPO_SYMBOL_OR_FLAG, ACTIVE_NUMERIC_SPEC_DIVERGENCE, TIER2_CAP_BREACH, and PRINCIPLE_ENTITY_BLEED_BLOCKED",
+        "100% exemption of - **Historical Context (Inert Origin):**, TIER5 retired archives, negative retired clauses, and <Project>.md + --scope pattern:<topic> anchors from false-positive live file/spec checks",
+        "5-Column Memory Curation & Principle Promotion Proposal Table across TIER2 overcrowding (>= 6/7), omnibus lessons, unharvested Version_Logs archetypes, and [PROMOTION_SUGGESTED] candidates"
+      ],
+      "retired_anti_patterns": [
+        "Editing historical lessons in place and destroying audit lineage instead of atomic --supersede-lesson",
+        "Flagging inert Historical Context origin notes or Retired Bloat columns as active spec/anchor drift"
+      ],
+      "coupled_functional_1hop": [
+        "skills/project-memory/scripts/sync_memory.py",
+        "scripts/memory_gateway.py",
+        "skills/claim-verification/scripts/verify_claims.py"
+      ],
+      "coupled_data_contracts": [
+        "Projects/<Project>/<Project>_Lessons_Learned.md",
+        "Principles/Engineering_Principles.md",
+        "Directory/lineage_registry.json"
+      ],
+      "required_tests": [
+        "tests/test_v037_memory_hygiene.py"
+      ]
+    },
     "audit_portability.py": {
       "script_rel_path": "scripts/audit_portability.py",
       "owning_module": "core-portability",
@@ -213,6 +240,7 @@
         "skills/doc-and-card-studio/scripts/audit_repo_docs.py",
         "skills/doc-and-card-studio/scripts/format_image.py",
         "skills/visual-studio/scripts/render_diagram.py",
+        "skills/memory-hygiene/scripts/audit_memory_hygiene.py",
         "addons/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py"
       ],
       "coupled_data_contracts": [
@@ -226,7 +254,8 @@
         "tests/test_foundation.py",
         "tests/test_adapters.py",
         "tests/test_project_memory.py",
-        "tests/test_v030_memory_platform.py"
+        "tests/test_v030_memory_platform.py",
+        "tests/test_v037_memory_hygiene.py"
       ]
     },
     "inspect_hardware_ecosystem.py": {
@@ -267,7 +296,8 @@
         "Co-bundled standalone skill resolution (locating sibling project-memory/scripts/sync_memory.py under --prefer-copy without ModuleNotFoundError)",
         "Strict CROSS_ENTITY_CONTAMINATION, PATH_TRAVERSAL_BLOCKED, and COMPARTMENT_ELEVATION_BLOCKED (shielding private standards from public/cleanroom contexts)",
         "Subprocess-only verify_claims.py invocation on promote-doc w/ external-reference authoritative:false downgrading, strict boilerplate-free lesson/playbook validation, and non-consumed addon_staging/ isolation",
-        "envelope.quarantine_rel / envelope.quarantine_dir per-project partition + upsert_quarantine_note (quarantine-note w/ PROJECT_REQUIRED_FOR_QUARANTINE & QUARANTINE_NOTE_V1)"
+        "envelope.quarantine_rel / envelope.quarantine_dir per-project partition + upsert_quarantine_note (quarantine-note w/ PROJECT_REQUIRED_FOR_QUARANTINE & QUARANTINE_NOTE_V1)",
+        "PRIN-* cross-cutting principle guardrails/hydration, record-lesson --archetype, and suggest-principle mutual staging gate w/ fail-closed PRINCIPLE_ENTITY_BLEED_BLOCKED"
       ],
       "retired_anti_patterns": [
         "Ring 1/2 skills or add-ons importing sync_memory.py directly or writing raw files into Projects/, Tasks/, Directory/, or Standards_and_Specs/",
@@ -276,17 +306,20 @@
       ],
       "coupled_functional_1hop": [
         "skills/project-memory/scripts/sync_memory.py",
+        "skills/memory-hygiene/scripts/audit_memory_hygiene.py",
         "skills/claim-verification/scripts/verify_claims.py",
         "scripts/build_adapters.py",
         "addons/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py"
       ],
       "coupled_data_contracts": [
         ".cache/<Entity>_context_fabric.json",
+        "Principles/Engineering_Principles.md",
         "Projects/<Project>/Extensions/<Project>_<Addon>.md",
         "Projects/<Project>/Quarantine/<Note>.md"
       ],
       "required_tests": [
-        "tests/test_v030_memory_platform.py"
+        "tests/test_v030_memory_platform.py",
+        "tests/test_v037_memory_hygiene.py"
       ]
     },
     "render_diagram.py": {
@@ -353,7 +386,8 @@
         "v1.1 Governance Seal, tty_turnkey/--remote-turnkey gate on privileged transitions, opt-in OpenSSH ssh-keygen -Y governance signature (local_config & inline), and 0444 Archive Protection (retired_tier5_hashes, AGENTS.md <=180w/2200B, Decision_Profile.md <=60L, _Lessons_Learned.md <=320 active lines / <=12 sections)",
         "Separate --sync-hardware and --sync-software (cli_flags[:25] + AUTO-SOFTWARE-TESTS AST test counting w/ --test-receipt), plus SCORING_DOC_CONFIG_DRIFT, STALE_CLI_FLAG_IN_ACTIVE_MEMORY, DUTY_CHAR_BUDGET_EXCEEDED, EXTERNAL_EXTENSION_MARKED_AUTHORITATIVE, STALE_DOMAIN_TELEMETRY, and UNSYNCED_CHECKPOINT_PROVENANCE audits",
         "Linearizable (st_mtime_ns, st_size) in-process memoization, 0600 temp/cache permissions, O(1) span hydration, .cache/<Entity>_context_fabric.json sidecar, and D-2A external-reference firewall on Extensions/*.md",
-        "Per-project Quarantine partition enforcement (TOP_LEVEL_QUARANTINE_FORBIDDEN, MISSING_QUARANTINE_FRONTMATTER, QUARANTINE_MARKED_AUTHORITATIVE) + INERT_BACKTICK_TBD_RE parity in _count_hub_open_tbd_items & query_tbd_ledger"
+        "Per-project Quarantine partition enforcement (TOP_LEVEL_QUARANTINE_FORBIDDEN, MISSING_QUARANTINE_FRONTMATTER, QUARANTINE_MARKED_AUTHORITATIVE) + INERT_BACKTICK_TBD_RE parity in _count_hub_open_tbd_items & query_tbd_ledger",
+        "4-Archetype lessons (trap, dead-end, trade-off, win), atomic --supersede-lesson (unedited 0444 TIER5 archival + Historical Context inert origin), clean-room Principles/ hub (0.78x cross-cutting / 1.0x domain recall), mutual --promote-principle (PRINCIPLE_ENTITY_BLEED_BLOCKED + 0600 LIN-<12hex> lineage_registry.json), and --trace-lineage entity-clearance gate"
       ],
       "retired_anti_patterns": [
         "Top-level import yaml or mixing hardware/software telemetry",
@@ -361,18 +395,23 @@
         "Storing stringified Python tuples in checkpoint_worktree frontmatter or silently truncating >55-word lesson fields",
         "Scoring numeric/unit tokens in BM25/n-grams (causes coincidental spec collisions) or leaking retired values in TIER5 recall",
         "Syncing dirty or conflicted BOM.md tables into authoritative _Hardware.md",
-        "Top-level <memory_root>/Quarantine/ directory outside Projects/<Project>/Quarantine/"
+        "Top-level <memory_root>/Quarantine/ directory outside Projects/<Project>/Quarantine/",
+        "Editing historical lessons in place or promoting cross-project principles without zero-entity-bleed decontamination"
       ],
       "coupled_functional_1hop": [
         "scripts/memory_gateway.py",
+        "skills/memory-hygiene/scripts/audit_memory_hygiene.py",
         "addons/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py",
         "skills/claim-verification/scripts/verify_claims.py"
       ],
       "coupled_data_contracts": [
         "Directory/<Entity>_memory_index.json",
         "Directory/<Entity>_Decision_Router.md",
+        "Directory/lineage_registry.json",
         ".cache/<Entity>_context_fabric.json",
         "Profile/Decision_Profile.md",
+        "Principles/Engineering_Principles.md",
+        "Principles/Archive/Engineering_Principles_Archive.md",
         "Projects/<Project>/<Project>_Lessons_Learned.md",
         "Projects/<Project>/Archive/<Project>_Lessons_Archive.md",
         "Projects/<Project>/Extensions/<Project>_<Addon>.md",
@@ -380,7 +419,8 @@
       ],
       "required_tests": [
         "tests/test_project_memory.py",
-        "tests/test_v030_memory_platform.py"
+        "tests/test_v030_memory_platform.py",
+        "tests/test_v037_memory_hygiene.py"
       ]
     },
     "teach_brief.py": {

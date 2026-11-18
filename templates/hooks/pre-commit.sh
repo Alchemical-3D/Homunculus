@@ -5,8 +5,8 @@
 # === DEVELOPER & AI NAVIGATION MAP ===
 #   Owning Module : Git Pre-Commit Boundary & Memory Gate (`templates/hooks/pre-commit.sh`)
 #   Installed By  : `scripts/build_adapters.py --install-git-hooks` -> `.git/hooks/pre-commit`
-#   Callees       : `scripts/homunculus_paths.py`, `scripts/audit_data_boundary.py --staged`, `skills/project-memory/scripts/sync_memory.py --audit`
-#   Section Index : Repo Root Resolution (#L13-L20) | Python Discovery (#L22-L30) | Single-Process Gate (#L33-L126)
+#   Callees       : `scripts/homunculus_paths.py`, `scripts/audit_data_boundary.py --staged`, `skills/project-memory/scripts/sync_memory.py --audit`, `skills/memory-hygiene/scripts/audit_memory_hygiene.py --check-commit`
+#   Section Index : Repo Root Resolution (#L13-L20) | Python Discovery (#L22-L30) | Single-Process Gate (#L33-L177)
 # === END NAVIGATION MAP ===
 set -euo pipefail
 
@@ -99,6 +99,7 @@ if rc:
     sys.exit(int(rc))
 
 mem_script = hom_root / "skills" / "project-memory" / "scripts" / "sync_memory.py"
+hyg_script = hom_root / "skills" / "memory-hygiene" / "scripts" / "audit_memory_hygiene.py"
 mem_dir = Path(mem_dir_str)
 if mem_script.is_file() and mem_dir.is_dir():
     staged = subprocess.check_output(
@@ -106,7 +107,21 @@ if mem_script.is_file() and mem_dir.is_dir():
         text=True,
         errors="replace",
     ).splitlines()
-    if any(p.startswith(("memory/", "rules/", "skills/", "addons/")) for p in staged):
+    mem_in_repo = False
+    mem_rel = ""
+    try:
+        rel_raw = mem_dir.resolve().relative_to(repo).as_posix().rstrip("/")
+        mem_rel = "" if rel_raw == "." else rel_raw
+        mem_in_repo = True
+    except ValueError:
+        mem_in_repo = False
+
+    trigger_paths = [
+        p for p in staged
+        if p.startswith(("memory/", "rules/", "skills/", "addons/"))
+        or (mem_in_repo and (not mem_rel or p == mem_rel or p.startswith(f"{mem_rel}/")))
+    ]
+    if trigger_paths:
         mem_scripts_dir = str(mem_script.parent)
         if mem_scripts_dir not in sys.path:
             sys.path.insert(0, mem_scripts_dir)
@@ -123,4 +138,40 @@ if mem_script.is_file() and mem_dir.is_dir():
             if out:
                 print(out, file=sys.stderr)
             sys.exit(1)
+
+        if hyg_script.is_file() and mem_in_repo:
+            hyg_scripts_dir = str(hyg_script.parent)
+            if hyg_scripts_dir not in sys.path:
+                sys.path.insert(0, hyg_scripts_dir)
+            import audit_memory_hygiene
+            proj_prefix = f"{mem_rel}/Projects/" if mem_rel else "Projects/"
+            staged_projects: set[str] = set()
+            global_mem_touched = False
+            for sp in trigger_paths:
+                if sp.startswith(proj_prefix):
+                    parts = sp[len(proj_prefix):].split("/", 1)
+                    if parts and parts[0]:
+                        staged_projects.add(parts[0])
+                else:
+                    global_mem_touched = True
+            hyg_calls: list[list[str]] = []
+            if global_mem_touched or not staged_projects:
+                hyg_calls.append(["--memory-root", str(mem_dir), "--check-commit"])
+            else:
+                for proj in sorted(staged_projects):
+                    hyg_calls.append(["--memory-root", str(mem_dir), "--project", proj, "--check-commit"])
+            for h_argv in hyg_calls:
+                h_buf = io.StringIO()
+                with contextlib.redirect_stdout(h_buf), contextlib.redirect_stderr(h_buf):
+                    h_rc = audit_memory_hygiene.main(h_argv)
+                if h_rc:
+                    cmd_hint = " ".join([python_bin, str(hyg_script), *h_argv])
+                    print(
+                        f"[BLOCKED] Homunculus pre-commit memory hygiene gate failed (run: {cmd_hint}):",
+                        file=sys.stderr,
+                    )
+                    h_out = h_buf.getvalue().rstrip()
+                    if h_out:
+                        print(h_out, file=sys.stderr)
+                    sys.exit(1)
 PY

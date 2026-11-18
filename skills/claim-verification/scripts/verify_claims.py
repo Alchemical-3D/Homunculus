@@ -33,28 +33,29 @@ Exit codes:
   Contract      : `scripts/script_contracts.json` [`verify_claims.py`]
   CLI Flags     : --target, --draft, --sources, --dump-whitelist, --fail-on-tbd, --strict-provenance, --require-anchors, --require-git-clean-sources, --memory-root, --project-dir, --entity, --transcript, --skip-freshness-check, --no-cache, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _installed_homunculus_script_basenames (#L117-L130) | def normalize_counted_noun (#L452-L470)
-    - def canonicalize_unit (#L473-L503)             | def parse_num (#L506-L507)
-    - def strip_non_claim_regions (#L510-L573)       | def normalize_fastener (#L576-L580)
-    - def normalize_designator (#L583-L584)          | def normalize_source_relpath (#L625-L637)
-    - def _blank_preserving_newlines (#L654-L655)    | def quarantine_unverified_source_zones (#L658-L688)
-    - class GitWorktreeCache (#L691-L769)            | def inspect_source_provenance (#L772-L876)
-    - def _is_sibling_derivative_of_target (#L883-L896) | def _has_non_authoritative_frontmatter_fields (#L899-L915)
-    - def _is_non_authoritative_md_source (#L918-L930) | def _is_lessons_learned_source (#L933-L946)
-    - def collect_source_files (#L949-L1057)         | def map_qualifier_group (#L1060-L1065)
-    - class SourceFileInfo (#L1068-L1290)            | def _canonicalize_entity_token (#L1332-L1342)
-    - def detect_entities_in_text (#L1345-L1367)     | class SourceIndex (#L1370-L2024)
-    - def _self_script_sha256 (#L2030-L2038)         | def _collect_git_root_fingerprint (#L2041-L2075)
-    - def _compute_source_index_cache_inputs (#L2078-L2174) | def _serialize_source_index (#L2177-L2219)
-    - def _deserialize_source_index (#L2222-L2283)   | def _source_index_cache_dir (#L2286-L2289)
-    - def load_or_build_source_index (#L2292-L2351)  | def _dim_name_to_vec (#L2390-L2395)
-    - def _format_dim_vec (#L2398-L2410)             | def _safe_eval_arith_with_dim (#L2413-L2462)
-    - def verify_calc_marker (#L2465-L2555)          | def _candidate_agy_brain_roots (#L2561-L2574)
-    - def resolve_subagent_transcript_path (#L2577-L2613) | def attest_subagent_transcript (#L2616-L2839)
-    - def audit_target (#L2862-L3941)                | def format_whitelist_summary (#L3944-L3963)
-    - def verify_target_inprocess (#L3966-L4002)     | def verify_multiple_targets_inprocess (#L4005-L4034)
-    - def _report_exit_code (#L4037-L4050)           | def _print_human_report (#L4053-L4141)
-    - def main (#L4144-L4444)
+    - def _installed_homunculus_script_basenames (#L118-L131) | def normalize_counted_noun (#L453-L471)
+    - def canonicalize_unit (#L474-L504)             | def parse_num (#L507-L508)
+    - def strip_non_claim_regions (#L511-L579)       | def normalize_fastener (#L582-L586)
+    - def normalize_designator (#L589-L590)          | def normalize_source_relpath (#L631-L643)
+    - def _blank_preserving_newlines (#L660-L661)    | def quarantine_unverified_source_zones (#L664-L697)
+    - class GitWorktreeCache (#L700-L778)            | def inspect_source_provenance (#L781-L885)
+    - def _is_sibling_derivative_of_target (#L892-L905) | def _has_non_authoritative_frontmatter_fields (#L908-L924)
+    - def _is_non_authoritative_md_source (#L927-L939) | def _is_lessons_learned_source (#L942-L960)
+    - def _is_memory_projects_dir (#L968-L978)       | def _is_allowed_provenance_fs_candidate (#L981-L1009)
+    - def collect_source_files (#L1012-L1120)        | def map_qualifier_group (#L1123-L1128)
+    - class SourceFileInfo (#L1131-L1353)            | def _canonicalize_entity_token (#L1395-L1405)
+    - def detect_entities_in_text (#L1408-L1430)     | class SourceIndex (#L1433-L2095)
+    - def _self_script_sha256 (#L2101-L2109)         | def _collect_git_root_fingerprint (#L2112-L2146)
+    - def _compute_source_index_cache_inputs (#L2149-L2252) | def _serialize_source_index (#L2255-L2297)
+    - def _deserialize_source_index (#L2300-L2361)   | def _source_index_cache_dir (#L2364-L2367)
+    - def load_or_build_source_index (#L2370-L2429)  | def _dim_name_to_vec (#L2468-L2473)
+    - def _format_dim_vec (#L2476-L2488)             | def _safe_eval_arith_with_dim (#L2491-L2540)
+    - def verify_calc_marker (#L2543-L2633)          | def _candidate_agy_brain_roots (#L2639-L2652)
+    - def resolve_subagent_transcript_path (#L2655-L2691) | def attest_subagent_transcript (#L2694-L2917)
+    - def audit_target (#L2940-L4023)                | def format_whitelist_summary (#L4026-L4045)
+    - def verify_target_inprocess (#L4048-L4084)     | def verify_multiple_targets_inprocess (#L4087-L4116)
+    - def _report_exit_code (#L4119-L4132)           | def _print_human_report (#L4135-L4223)
+    - def main (#L4226-L4526)
 === END NAVIGATION MAP ===
 """
 
@@ -552,6 +553,11 @@ def strip_non_claim_regions(text: str) -> List[Tuple[int, str, List[str]]]:
                 results.append((line_no, "", []))
                 continue
 
+        # Exempt 1-sentence inert maturation provenance (`- **Historical Context (Inert Origin):** ...`)
+        if re.match(r"^[-*]\s*\*\*Historical Context \(Inert Origin\):\*\*", s, re.IGNORECASE):
+            results.append((line_no, "", []))
+            continue
+
         # Extract [TBD...] markers first before masking them (and consume optional surrounding backticks
         # so `` `[TBD: ...]` `` never leaves orphaned `` ` ` `` backticks that misalign the rest of the line).
         tbds = [
@@ -683,6 +689,9 @@ def quarantine_unverified_source_zones(text: str) -> str:
                 quarantine_level = lvl
                 continue
         if quarantine_level is not None:
+            continue
+        if re.match(r"^\s*[-*]\s*\*\*Historical Context \(Inert Origin\):\*\*", raw_ln, re.IGNORECASE):
+            kept_lines.append("")
             continue
         kept_lines.append(BACKTICKED_OR_RAW_TBD_RE.sub(" ", raw_ln))
     return "\n".join(kept_lines)
@@ -940,10 +949,64 @@ def _is_lessons_learned_source(fp: str) -> bool:
         bname_low.endswith("_lessons_learned.md")
         or bname_low.endswith("_lessons_archive.md")
         or bname_low.endswith("_playbooks.md")
-        or bname_low in ("lessons_learned_template.md", "project_playbooks.md")
+        or bname_low in (
+            "lessons_learned_template.md",
+            "project_playbooks.md",
+            "engineering_principles.md",
+            "engineering_principles_archive.md",
+        )
     ):
         return True
     return False
+
+
+_BLOCKED_PROVENANCE_SEGMENTS: frozenset[str] = frozenset(
+    {"quarantine", "study_briefs", "addon_staging", "version_logs", "principles"}
+)
+
+
+def _is_memory_projects_dir(sd: str) -> bool:
+    """Return True when `sd` is `<memory_root>/Projects/<Project>` rather than a user repo under `~/Projects`."""
+    abs_sd = os.path.abspath(sd)
+    parent = os.path.dirname(abs_sd)
+    if os.path.basename(parent).lower() != "projects":
+        return False
+    mem_root = os.path.dirname(parent)
+    return (
+        os.path.isdir(os.path.join(mem_root, "Directory"))
+        and os.path.isdir(os.path.join(mem_root, "Tasks"))
+    ) or os.path.isfile(os.path.join(abs_sd, f"{os.path.basename(abs_sd)}_Lessons_Learned.md"))
+
+
+def _is_allowed_provenance_fs_candidate(
+    cand_path: str,
+    sd: str,
+    use_parent_dir: bool,
+    idx: "SourceIndex",
+    *,
+    expect_dir: bool = False,
+) -> bool:
+    """Allow fallback filesystem provenance only for indexed or primary-repo paths, blocking unindexed memory files."""
+    exists_ok = os.path.isdir(cand_path) if expect_dir else os.path.exists(cand_path)
+    if not exists_ok:
+        return False
+    abs_cand = os.path.abspath(cand_path)
+    abs_cand_low = abs_cand.lower()
+    if not expect_dir and abs_cand_low in idx.file_infos:
+        return True
+    rp_parts_low = [seg.lower() for seg in os.path.realpath(abs_cand).split(os.sep) if seg]
+    if any(seg in _BLOCKED_PROVENANCE_SEGMENTS for seg in rp_parts_low):
+        return False
+    if os.path.isfile(abs_cand) and (
+        _is_lessons_learned_source(abs_cand) or _is_non_authoritative_md_source(abs_cand)
+    ):
+        return False
+    sd_parent_low = os.path.basename(os.path.dirname(os.path.abspath(sd))).lower()
+    if use_parent_dir and sd_parent_low == "projects":
+        return False
+    if _is_memory_projects_dir(sd):
+        return False
+    return True
 
 
 def collect_source_files(
@@ -1465,7 +1528,7 @@ class SourceIndex:
             if not os.path.isdir(sd):
                 continue
             for fn_cand in os.listdir(sd):
-                if fn_cand.lower().endswith(("_lessons_learned.md", "_lessons_archive.md", "_playbooks.md")):
+                if fn_cand.lower().endswith(("_lessons_learned.md", "_lessons_archive.md", "_playbooks.md", "engineering_principles.md", "engineering_principles_archive.md")):
                     cand_lesson_files.add(os.path.join(sd, fn_cand))
             for sub_nm in ("Archive", "Quarantine"):
                 sub_d = os.path.join(sd, sub_nm)
@@ -1473,6 +1536,14 @@ class SourceIndex:
                     for fn_cand in os.listdir(sub_d):
                         if fn_cand.lower().endswith(".md"):
                             cand_lesson_files.add(os.path.join(sub_d, fn_cand))
+            # Check sibling `<memory_root>/Principles/` when `sd` is `Projects/<Project>`
+            mem_cand_p = os.path.dirname(os.path.dirname(sd))
+            prin_d = os.path.join(mem_cand_p, "Principles")
+            if os.path.basename(os.path.dirname(sd)).lower() == "projects" and os.path.isdir(prin_d):
+                for p_rel in ("Engineering_Principles.md", os.path.join("Archive", "Engineering_Principles_Archive.md")):
+                    pfp = os.path.join(prin_d, p_rel)
+                    if os.path.isfile(pfp):
+                        cand_lesson_files.add(pfp)
         for lfp in sorted(cand_lesson_files):
             if not os.path.isfile(lfp):
                 continue
@@ -1481,7 +1552,7 @@ class SourceIndex:
             except OSError:
                 continue
             lbname = os.path.basename(lfp)
-            for mid in re.finditer(r"\b((?:LL|ADR|PB)-(?:[A-Z0-9]+-)?\d+)\b", ltxt):
+            for mid in re.finditer(r"\b((?:LL|ADR|PB|PRIN)-(?:[A-Z0-9]+-)?\d+)\b", ltxt):
                 id_low = mid.group(1).lower()
                 self.lesson_ids.add(id_low)
                 self.designators.add(normalize_designator(mid.group(1)))
@@ -1489,7 +1560,7 @@ class SourceIndex:
             cur_t5 = False
             for l_ln in ltxt.splitlines():
                 s_ll = l_ln.strip()
-                mh_ll = re.match(r"^###\s+`?((?:LL|ADR|PB)-(?:[A-Z0-9]+-)?\d+)`?(.*)$", s_ll)
+                mh_ll = re.match(r"^###\s+`?((?:LL|ADR|PB|PRIN)-(?:[A-Z0-9]+-)?\d+)`?(.*)$", s_ll)
                 if mh_ll:
                     cur_lid = mh_ll.group(1)
                     cur_t5 = "[TIER5]" in mh_ll.group(2)
@@ -2104,7 +2175,7 @@ def _compute_source_index_cache_inputs(
             continue
         try:
             for fn_cand in os.listdir(sd):
-                if fn_cand.lower().endswith(("_lessons_learned.md", "_lessons_archive.md", "_playbooks.md")):
+                if fn_cand.lower().endswith(("_lessons_learned.md", "_lessons_archive.md", "_playbooks.md", "engineering_principles.md", "engineering_principles_archive.md")):
                     cand_lesson_files.add(os.path.abspath(os.path.join(sd, fn_cand)))
             for sub_nm in ("Archive", "Quarantine"):
                 sub_d = os.path.join(sd, sub_nm)
@@ -2112,6 +2183,13 @@ def _compute_source_index_cache_inputs(
                     for fn_cand in os.listdir(sub_d):
                         if fn_cand.lower().endswith(".md"):
                             cand_lesson_files.add(os.path.abspath(os.path.join(sub_d, fn_cand)))
+            mem_cand_p = os.path.dirname(os.path.dirname(sd))
+            prin_d = os.path.join(mem_cand_p, "Principles")
+            if os.path.basename(os.path.dirname(sd)).lower() == "projects" and os.path.isdir(prin_d):
+                for p_rel in ("Engineering_Principles.md", os.path.join("Archive", "Engineering_Principles_Archive.md")):
+                    pfp = os.path.join(prin_d, p_rel)
+                    if os.path.isfile(pfp):
+                        cand_lesson_files.add(os.path.abspath(pfp))
         except OSError:
             continue
 
@@ -2714,7 +2792,7 @@ def attest_subagent_transcript(transcript_path: str, target_text: str) -> List[s
                             or ""
                         ).strip('"\' ')
                         if raw_p:
-                            if raw_p.lower().endswith("_lessons_archive.md"):
+                            if raw_p.lower().endswith(("_lessons_archive.md", "engineering_principles_archive.md")):
                                 st_a = targs.get("StartLine")
                                 en_a = targs.get("EndLine")
                                 try:
@@ -3402,8 +3480,12 @@ def audit_target(
                 line_spec = m_prov.group(2) or m_prov.group(3) or ""
                 if cited_rel.endswith("/"):
                     ok_dir = any(
-                        os.path.isdir(os.path.join(sd, cited_rel.rstrip("/")))
-                        or os.path.isdir(os.path.join(os.path.dirname(sd), cited_rel.rstrip("/")))
+                        _is_allowed_provenance_fs_candidate(
+                            os.path.join(sd, cited_rel.rstrip("/")), sd, False, idx, expect_dir=True
+                        )
+                        or _is_allowed_provenance_fs_candidate(
+                            os.path.join(os.path.dirname(sd), cited_rel.rstrip("/")), sd, True, idx, expect_dir=True
+                        )
                         for sd in idx.source_dirs
                     ) or idx.has_backtick_literal(lit)[0]
                     if ok_dir:
@@ -3415,8 +3497,8 @@ def audit_target(
                     ok_cit = (
                         (bname_low in idx.source_basenames)
                         or any(
-                            os.path.exists(os.path.join(sd, cited_rel))
-                            or os.path.exists(os.path.join(os.path.dirname(sd), cited_rel))
+                            _is_allowed_provenance_fs_candidate(os.path.join(sd, cited_rel), sd, False, idx)
+                            or _is_allowed_provenance_fs_candidate(os.path.join(os.path.dirname(sd), cited_rel), sd, True, idx)
                             for sd in idx.source_dirs
                         )
                         or idx.has_backtick_literal(lit, entities=active_entities)[0]
@@ -3548,9 +3630,9 @@ def audit_target(
                 unquoted_chars[m.end() - 1] = " "
                 continue
 
-            # Exempt report/finding/section labels (`DEF-01`, `OPEN-02`, `PASS`), bare installed Homunculus oracle basenames, and unquote multi-word prose backticks
+            # Exempt report/finding/section labels (`DEF-01`, `OPEN-02`, `LIN-<12hex>`, `PASS`), bare installed Homunculus oracle basenames, and unquote multi-word prose backticks
             if re.match(
-                r"^(?:(?:DEF|FINDING|ISSUE|CRIT|WARN|ERR|OPEN|SOLVED|PROTOCOL|CHECK|GATE|STEP|STAGE|PHASE|ROUND|TIER|MODE|PART|ITEM|SEC|ROW|COL)[-_\s]?\d+[A-Za-z]?|PASS|FAIL|WARN|BLOCKED|SYNCED|CLEAN|OK|YES|NO|NONE|N/A|TBD|CONFLICT|DRIFT_DETECTED|CACHE_VALID|CACHE_STALE|IN_ASSEMBLY_STEP|STL_ONLY)$",
+                r"^(?:(?:DEF|FINDING|ISSUE|CRIT|WARN|ERR|OPEN|SOLVED|PROTOCOL|CHECK|GATE|STEP|STAGE|PHASE|ROUND|TIER|MODE|PART|ITEM|SEC|ROW|COL)[-_\s]?\d+[A-Za-z]?|LIN-[0-9a-f]{12}|PASS|FAIL|WARN|BLOCKED|SYNCED|CLEAN|OK|YES|NO|NONE|N/A|TBD|CONFLICT|DRIFT_DETECTED|CACHE_VALID|CACHE_STALE|IN_ASSEMBLY_STEP|STL_ONLY)$",
                 lit,
                 re.IGNORECASE,
             ) or ("/" not in lit and "\\" not in lit and lit.lower() in _installed_homunculus_script_basenames()):

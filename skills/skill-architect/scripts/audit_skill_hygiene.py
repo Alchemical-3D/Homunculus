@@ -33,9 +33,9 @@ Modes:
     - def scan_turn_waste_and_accuracy_hazards (#L715-L861) | def load_rules (#L864-L893)
     - def load_skills (#L896-L944)                   | def run_audit (#L947-L1587)
     - def run_check_new (#L1590-L1701)               | def _resolve_readonly_memory_root (#L1704-L1731)
-    - def _pulse_band (#L1734-L1745)                 | def run_telemetry_pulse (#L1748-L1934)
-    - def print_telemetry_pulse (#L1937-L1956)       | def print_human_audit (#L1959-L2052)
-    - def main (#L2055-L2137)
+    - def _pulse_band (#L1734-L1745)                 | def run_telemetry_pulse (#L1748-L1947)
+    - def print_telemetry_pulse (#L1950-L1969)       | def print_human_audit (#L1972-L2065)
+    - def main (#L2068-L2150)
 === END NAVIGATION MAP ===
 """
 
@@ -1884,6 +1884,14 @@ def run_telemetry_pulse(
         _add_metric("max_tier2_count", "Max Unscoped TIER2 Lessons", max_t2, 7, "count", f"total={max_t2_total}/9")
         _add_metric("max_tier2_total_count", "Max Total TIER2 Lessons", max_t2_total, 9, "count")
 
+        prin_file = resolved_mem / "Principles" / "Engineering_Principles.md"
+        prin_active_c = 0
+        if prin_file.is_file():
+            for pln in prin_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                if re.match(r"^###\s+`?PRIN-[A-Z0-9-]+`?\s+\[TIER[02]\]", pln):
+                    prin_active_c += 1
+        _add_metric("principles_active_count", "Active Principles (PRIN-*)", prin_active_c, 10, "count", "present" if prin_file.is_file() else "uninitialized")
+
     latency_probes_ms: dict[str, Any] = {}
     probe_cmds: list[tuple[str, list[str]]] = [
         ("verify_seal_ms", [sys.executable, str(root / "scripts" / "homunculus_paths.py"), "--homunculus-root", str(root), "--verify-seal", "--quiet"]),
@@ -1894,6 +1902,11 @@ def run_telemetry_pulse(
         if sync_py.is_file():
             probe_cmds.append(
                 ("memory_audit_ms", [sys.executable, str(sync_py), "--memory-root", str(resolved_mem), "--audit"])
+            )
+        hyg_py = root / "skills" / "memory-hygiene" / "scripts" / "audit_memory_hygiene.py"
+        if hyg_py.is_file():
+            probe_cmds.append(
+                ("memory_hygiene_ms", [sys.executable, str(hyg_py), "--memory-root", str(resolved_mem), "--check-commit"])
             )
     def _run_probe(item: tuple[str, list[str]]) -> tuple[str, float, int]:
         key, cmd = item

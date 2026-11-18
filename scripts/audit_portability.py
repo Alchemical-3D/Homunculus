@@ -20,9 +20,9 @@ bypass inspection. Requires ONLY Python 3.10+ standard library.
   Contract      : `scripts/script_contracts.json` [`audit_portability.py`]
   CLI Flags     : --repo, --root, --repo-root, --forbid-token, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _sha256_cached (#L90-L98)                  | def _check_cleanroom_hashes (#L101-L121)
-    - def _audit_python_stdlib_only (#L124-L149)     | def audit_repository (#L152-L333)
-    - def main (#L336-L380)
+    - def _is_gitignored_ephemeral_cache_file (#L96-L103) | def _sha256_cached (#L109-L117)
+    - def _check_cleanroom_hashes (#L120-L140)       | def _audit_python_stdlib_only (#L143-L168)
+    - def audit_repository (#L171-L354)              | def main (#L357-L401)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -82,6 +82,25 @@ _TOKEN_SHA256_CACHE: dict[str, str] = {}
 SKIP_DIRS: frozenset[str] = frozenset(
     {".git", "__pycache__", ".pytest_cache", ".venv", "venv", "scratch", "sandbox_runs"}
 )
+_EPHEMERAL_CACHE_FILENAMES: frozenset[str] = frozenset(
+    {
+        "ast_map_cache.json",
+        "homunculus_tree_stamp.json",
+        "preflight_state.json",
+        "sudo_lease.json",
+        "ring1_lease.json",
+    }
+)
+
+
+def _is_gitignored_ephemeral_cache_file(rel_parts: tuple[str, ...]) -> bool:
+    """Skip only Homunculus's explicit gitignored runtime `.cache/` JSON/lock files (never arbitrary `.cache/*` secrets)."""
+    if ".cache" not in rel_parts:
+        return False
+    fname = rel_parts[-1]
+    return fname in _EPHEMERAL_CACHE_FILENAMES or fname.endswith(
+        ("_scoring_vectors.json", "_context_fabric.json", ".lock")
+    )
 
 
 decode_file_text = homunculus_paths.decode_file_text
@@ -172,6 +191,8 @@ def audit_repository(repo_root: Path, extra_forbidden_tokens: list[str] | None =
     for path in sorted(repo_root.rglob("*")):
         rel_parts = path.relative_to(repo_root).parts
         if any(part in SKIP_DIRS for part in rel_parts):
+            continue
+        if _is_gitignored_ephemeral_cache_file(rel_parts):
             continue
         if not path.is_file():
             continue

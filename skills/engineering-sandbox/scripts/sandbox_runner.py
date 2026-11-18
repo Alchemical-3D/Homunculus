@@ -21,18 +21,19 @@ Linux Bubblewrap (`bwrap`) mount namespace where:
   Contract      : `scripts/script_contracts.json` [`sandbox_runner.py`]
   CLI Flags     : --mode, --model-id, --effort, --target-dir, --workspace, --writable-dir, --cwd, --spec, --faults, --cmd, --fault-case, --allow-noop-setup, --timeout, --report-dir, --keep-overlay, --keep-failed-cow, --blind-dir, --visible-dir, --blind-transcript, --visible-transcript, --compare-source, --repo-root, --prepare, --allow-net, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _resolve_default_cache_root (#L61-L72)     | def extract_model_and_effort_from_steps (#L99-L120)
-    - def format_model_receipt_tag (#L123-L143)      | def sha256_file (#L199-L207)
-    - def snapshot_tree_manifest (#L213-L270)        | def diff_manifests (#L273-L286)
-    - def build_unified_diff (#L289-L327)            | def clone_cow_directory (#L330-L364)
-    - def _resolve_real_home (#L387-L393)            | def build_sanitized_sandbox_env (#L396-L422)
-    - def _is_path_equal_or_within (#L425-L436)      | def build_bwrap_command (#L439-L494)
-    - def _is_bwrap_usable (#L497-L525)              | def run_in_bwrap (#L528-L597)
-    - def check_bwrap_available (#L600-L603)         | def _strip_json_arg (#L606-L612)
-    - def _candidate_agy_brain_roots (#L615-L628)    | def resolve_transcript_path (#L631-L666)
-    - def parse_transcript_telemetry (#L669-L816)    | def _resolve_overlay_path (#L819-L827)
-    - def _collect_md_files (#L830-L838)             | def _audit_arm_deliverables (#L841-L959)
-    - def evaluate_ab_comparison (#L962-L1224)       | def main (#L1227-L2075)
+    - def _resolve_default_cache_root (#L62-L73)     | def extract_model_and_effort_from_steps (#L100-L121)
+    - def format_model_receipt_tag (#L124-L144)      | def sha256_file (#L201-L209)
+    - def snapshot_tree_manifest (#L215-L272)        | def diff_manifests (#L275-L288)
+    - def build_unified_diff (#L291-L329)            | def clone_cow_directory (#L332-L366)
+    - def _resolve_real_home (#L389-L395)            | def build_sanitized_sandbox_env (#L398-L424)
+    - def _is_path_equal_or_within (#L427-L438)      | def build_bwrap_command (#L441-L496)
+    - def _is_bwrap_usable (#L499-L527)              | def run_in_bwrap (#L530-L599)
+    - def check_bwrap_available (#L602-L605)         | def _strip_json_arg (#L608-L614)
+    - def _candidate_agy_brain_roots (#L617-L630)    | def resolve_transcript_path (#L633-L668)
+    - def _is_homunculus_oracle_py (#L676-L698)      | def parse_transcript_telemetry (#L701-L857)
+    - def _resolve_overlay_path (#L860-L868)         | def _collect_md_files (#L871-L879)
+    - def _audit_arm_deliverables (#L882-L1000)      | def evaluate_ab_comparison (#L1003-L1273)
+    - def main (#L1276-L2124)
 === END NAVIGATION MAP ===
 """
 
@@ -158,6 +159,7 @@ ORACLE_SCRIPT_NAMES = (
     "verify_claims",
     "audit_repo_docs",
     "sync_memory",
+    "audit_memory_hygiene",
     "audit_skill_hygiene",
     "audit_data_boundary",
     "audit_portability",
@@ -666,7 +668,42 @@ def resolve_transcript_path(raw_path_or_id: str) -> Optional[str]:
     return None
 
 
-def parse_transcript_telemetry(transcript_path: str) -> Dict[str, object]:
+_HOMUNCULUS_INFRA_PY_STEMS: frozenset[str] = frozenset(
+    {"inspect_hardware_ecosystem", "sandbox_runner", "homunculus_paths", "memory_gateway", "build_adapters"}
+)
+
+
+def _is_homunculus_oracle_py(
+    path_str: str,
+    repo_root: str = "",
+    compare_sources: Optional[List[str]] = None,
+) -> bool:
+    """Return True when a read `.py` file is a Homunculus oracle/script rather than target repository code."""
+    raw = (path_str or "").strip()
+    if not raw:
+        return False
+    p_slash = raw.replace("\\", "/").lower()
+    stem = os.path.splitext(os.path.basename(p_slash))[0]
+    excl_roots = [os.path.abspath(os.path.expanduser(r)) for r in ([repo_root] + list(compare_sources or [])) if r]
+    if excl_roots and (os.path.isabs(raw) or raw.startswith("~")):
+        abs_p = os.path.abspath(os.path.expanduser(raw))
+        if _is_path_equal_or_within(abs_p, excl_roots):
+            return False
+    if "/repos/" in p_slash and "/skills/" not in p_slash:
+        return False
+    return (
+        stem in ORACLE_SCRIPT_NAMES
+        or stem in _HOMUNCULUS_INFRA_PY_STEMS
+        or ("/skills/" in p_slash and "/scripts/" in p_slash)
+    )
+
+
+def parse_transcript_telemetry(
+    transcript_path: str,
+    *,
+    repo_root: str = "",
+    compare_sources: Optional[List[str]] = None,
+) -> Dict[str, object]:
     """Parse an Antigravity, Claude Code, or generic JSON/JSONL subagent transcript into token, turn, and tool-call metrics."""
     planner_turns = 0
     input_tokens = 0
@@ -719,7 +756,11 @@ def parse_transcript_telemetry(transcript_path: str) -> Dict[str, object]:
                     archive_raw_dump_cmds += 1
             if p_str.endswith("SKILL.md") and p_str not in skill_files_read:
                 skill_files_read.append(p_str)
-            elif p_str.endswith(".py") and p_str not in py_oracles_read:
+            elif (
+                p_str.lower().endswith(".py")
+                and _is_homunculus_oracle_py(p_str, repo_root=repo_root, compare_sources=compare_sources)
+                and p_str not in py_oracles_read
+            ):
                 py_oracles_read.append(p_str)
         elif tname == "run_command":
             cmd_line = _strip_json_arg(targs.get("CommandLine") or targs.get("command") or "")
@@ -1058,8 +1099,16 @@ def evaluate_ab_comparison(
             "flags": row_flags,
         })
 
-    blind_tel = parse_transcript_telemetry(blind_transcript) if blind_transcript else None
-    visible_tel = parse_transcript_telemetry(visible_transcript) if visible_transcript else None
+    blind_tel = (
+        parse_transcript_telemetry(blind_transcript, repo_root=repo_root, compare_sources=compare_sources)
+        if blind_transcript
+        else None
+    )
+    visible_tel = (
+        parse_transcript_telemetry(visible_transcript, repo_root=repo_root, compare_sources=compare_sources)
+        if visible_transcript
+        else None
+    )
     b_tx_model = str(blind_tel.get("model_id") or "").strip() if blind_tel else ""
     v_tx_model = str(visible_tel.get("model_id") or "").strip() if visible_tel else ""
     b_tx_effort = str(blind_tel.get("effort") or "").strip() if blind_tel else ""

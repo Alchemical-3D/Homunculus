@@ -28,7 +28,7 @@ python3 <HOMUNCULUS_ROOT>/scripts/audit_data_boundary.py --repo <repo_dir> --com
   - `1` = FAIL (unbacked claim, doctored/unbound `#L` anchor, circular source, cross-entity leak, or missing file).
   - `2` = Unresolved `[TBD]` (`--fail-on-tbd`).
   - `3` = Suspect/forged provenance (`--strict-provenance`).
-- **Auto-exclusions & Non-Authoritative Hints**: Permanently excludes `--target`, sibling derivative `.svg`/`.html` renders sharing `(dirname, stem)` with `--target`, `Quarantine/`, `study_briefs/`, `<!-- QUARANTINE-ZONE -->`, `<!-- SESSION-HANDOFF -->`, and historical lesson ledgers (`*_Lessons_Learned.md` & `*_Lessons_Archive.md` — only `LL-*`/`ADR-*` IDs are whitelisted; unbacked specs matching active lessons emit `[USER_VERIFICATION_QUERY_REQUIRED]`, while retired `TIER5`/`Never Re-Add` specs emit `[RETIRED_SPEC_RESURRECTION_BLOCKED]`).
+- **Auto-exclusions & Non-Authoritative Hints**: Permanently excludes `--target`, sibling derivative `.svg`/`.html` renders sharing `(dirname, stem)` with `--target`, `Quarantine/`, `study_briefs/`, `<!-- QUARANTINE-ZONE -->`, `<!-- SESSION-HANDOFF -->`, and non-authoritative ledgers (`*_Lessons_Learned.md`, `*_Lessons_Archive.md`, and `Principles/` — only `LL-*`/`ADR-*`/`PRIN-*` IDs are whitelisted; unbacked specs matching active lessons emit `[USER_VERIFICATION_QUERY_REQUIRED]`, while retired `TIER5`/`Never Re-Add` specs emit `[RETIRED_SPEC_RESURRECTION_BLOCKED]`).
 
 ---
 
@@ -52,8 +52,11 @@ python3 <HOMUNCULUS_ROOT>/scripts/audit_data_boundary.py --repo <repo_dir> --com
   `python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py --memory-root <memory_root> --project <Project> --preflight <script.py>`
   `python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py --memory-root <memory_root> --project <Project> --recall "<semantic_query>" [--files "<f1,f2>"] [--top-k 3]`
   `python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py --memory-root <memory_root> --project <Project> --lesson-id <LL-xxx>`
-- **Deterministic post-mortem & invariant logger (`--add-lesson` / `--reinforce-lesson`)**:
-  `python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py --memory-root <memory_root> --project <Project> --add-lesson --symptom "<Symptom>" --root-cause "<Root Cause>" --guardrail "<Guardrail>" --files "<repo_rel_file1>[,<file2>]" [--receipt "<VRF-...>"] [--subsystem "<Module>" --must-keep "<Invariant>" --retired-bloat "<Anti-Pattern>"]`
+- **Deterministic post-mortem, lineage maturation & cross-cutting promotion (`sync_memory.py` / `audit_memory_hygiene.py`)**:
+  `python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py --memory-root <memory_root> --project <Project> --add-lesson [--archetype {trap,dead-end,trade-off,win}] --symptom "<Symptom>" --root-cause "<Root Cause>" --guardrail "<Guardrail>" --files "<repo_rel_file1>[,<file2>]" [--receipt "<VRF-...>"] [--subsystem "<Module>" --must-keep "<Invariant>" --retired-bloat "<Anti-Pattern>"]`
+  `python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py --memory-root <memory_root> --project <Project> --supersede-lesson <OLD_ID> --archetype <trap|dead-end|trade-off|win> --historical-context "<1-sentence>" --symptom "<F1>" --root-cause "<F2>" --guardrail "<F3>" [--files "<live_file>"] --user-confirmed --reason "<Rationale>"`
+  `python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py --memory-root <memory_root> [--project <Project>] --promote-principle [<SOURCE_ID>] --title "<Generic Title>" --archetype <trap|dead-end|trade-off|win> --symptom "<F1>" --root-cause "<F2>" --guardrail "<F3>" [--scope "domain:<topic>"] [--keep-source-active | --retire-source] --user-confirmed --reason "<Rationale>"`
+  `python3 <HOMUNCULUS_ROOT>/skills/memory-hygiene/scripts/audit_memory_hygiene.py --memory-root <memory_root> [--project <Project>] {--check-commit | --audit [--suggest-promotions]}`
   `python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py --memory-root <memory_root> --project <Project> --reinforce-lesson <LL-xxx> --files "<repo_rel_file>" --retired-bloat "<Variant>"`
 - **Open task & `[TBD]` / `[CONFLICT]` queries**:
   `python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py --memory-root <memory_root> --tasks [--umbrella <Entity_or_all>] [--json]`

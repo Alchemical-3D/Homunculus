@@ -22,15 +22,16 @@ This skill orchestrates the deferred end-of-task verification sequence (**`X -> 
 
 ## 2. Step-Level Verification Gates (`X -> Y -> Z` Sequence)
 
-### Stage X — Synchronize Project Memory, `Lessons_Learned`, `Directory/` Lookup Trees & Session Handoff (`project-memory`)
+### Stage X — Synchronize Project Memory, `Lessons_Learned`, `Principles/` & Session Handoff (`project-memory` + `memory-hygiene`)
 When a project memory root (`./memory` or `./vault`) is active:
-1. **Mandatory `Lessons_Learned` Update Check**: If the session uncovered any root-cause bug, validator/sandbox finding, retired heuristic, or architectural decision, record it in `<memory_root>/Projects/<Project>/<Project>_Lessons_Learned.md` (`Symptom -> Root Cause -> Permanent Guardrail` + `Subsystem Rebuild & Invariant Matrix`) before closing the task.
-2. Refresh the changed project's structural `AUTO-TREE`, `<memory_root>/Directory/` (`Directory_Index.md` + entity-isolated `<Entity>_Directory.md` box trees), hardware/software telemetry, `SESSION-HANDOFF` stopping checkpoint, and cross-entity isolation audit:
+1. **Mandatory 4-Archetype `Lessons_Learned` & Lineage Check**: If the session uncovered any root-cause bug (`trap`), empirical dead-end (`dead-end`), engineering trade-off (`trade-off`), or performance/architecture win (`win`), record it via `--add-lesson --archetype {trap,dead-end,trade-off,win}` (never edit historical lessons in place; use `--supersede-lesson` when refactoring/renaming modules, and propose mutual `--promote-principle` into `Principles/Engineering_Principles.md` for project-agnostic rules). When unscoped `TIER2 >= 6/7`, repo anchors drift, or a milestone wraps up, activate [`memory-hygiene`](../memory-hygiene/SKILL.md) to present the **5-Column Curation Proposal Table**.
+2. Refresh the changed project's structural `AUTO-TREE`, `<memory_root>/Directory/` (`Directory_Index.md` + entity-isolated `<Entity>_Directory.md` box trees), hardware/software telemetry, `SESSION-HANDOFF` stopping checkpoint, and cross-entity isolation audit *(in split memory-vault setups where `<memory_root>` lives outside `<repo>`, commit `<repo>` first so `checkpoint_head_sha` matches `HEAD` under `--verify-checkpoints`)*:
 
 ```bash
 python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
   --memory-root ./memory \
   --project <Project> \
+  --sync-tree \
   --save-handoff \
   --stopped-at "<Milestone completed and verified>" \
   --receipt "<VRF-... / SBX-...>" \
@@ -59,7 +60,7 @@ python3 <HOMUNCULUS_ROOT>/skills/doc-and-card-studio/scripts/audit_repo_docs.py 
 Run the four mandatory zero-defect release gates before `git commit`:
 
 ```bash
-# Z1. Verify quantitative claims and anchor citations on authored technical deliverables (supports multi-target batching)
+# Z1. Verify quantitative claims and anchor citations on authored technical deliverables (supports multi-target batching; use `--require-git-clean-sources` instead of `--strict-provenance` when `--sources` includes meta-rule docs quoting example placeholder markers)
 python3 <HOMUNCULUS_ROOT>/skills/claim-verification/scripts/verify_claims.py \
   --target <deliverable1.md> [<deliverable2.md> ...] \
   --sources <src1> <src2> \
@@ -73,6 +74,9 @@ python3 <HOMUNCULUS_ROOT>/scripts/audit_data_boundary.py --repo . --compartment 
 
 # Z4. Verify skill/rule structural hygiene and zero Rule-to-Rule 3-gram bloat
 python3 <HOMUNCULUS_ROOT>/skills/skill-architect/scripts/audit_skill_hygiene.py --root . --audit --strict-structure
+
+# Z5. When ./memory is active, run the < 100 ms memory hygiene anti-poisoning gate (dead repo anchors, stale flags, spec drift, entity bleed)
+python3 <HOMUNCULUS_ROOT>/skills/memory-hygiene/scripts/audit_memory_hygiene.py --memory-root ./memory --project <Project> --check-commit
 ```
 
 ---

@@ -11,12 +11,13 @@ Provides the official `MEMORY_SDK_V1` syscall boundary between User-Space skills
 (`Ring 1` & `Ring 2`) and the sealed `Ring 0` Project Memory engine (`sync_memory.py`):
   1. `context-pack` (`get_context_pack`) — Sub-5ms warm multi-lens context assembly across
      `envelope`, `architecture`, `telemetry` (CAD/CFG/BOM/SW/Extensions), `standards`
-     (entity- & compartment-filtered), `guardrails` (`TIER0`–`TIER4` + Playbooks), and `companions`.
-  2. `hydrate` (`hydrate_items`) — O(1) coordinate drill-down across `LL-*`, `PB-*`, `ADR-*`,
+     (entity- & compartment-filtered), `guardrails` (`TIER0`–`TIER4` + Playbooks + `Principles/`), and `companions`.
+  2. `hydrate` (`hydrate_items`) — O(1) coordinate drill-down across `LL-*`, `PB-*`, `ADR-*`, `PRIN-*`,
      `Standard:<stem>[#<slug>]`, `Hub:<section>`, `Hardware:<part_or_cfg>`, `Software:<script>`,
      and `Extension:<addon>`.
   3. Validated Transactional Write Bus — `staging-dir` (`resolve_staging_dir`), `promote-doc`
-     (`promote_document` via subprocess `verify_claims.py`), `record-lesson` (`record_lesson`),
+     (`promote_document` via subprocess `verify_claims.py`), `record-lesson` (`record_lesson` w/ `--archetype`),
+     `suggest-principle` (`suggest_principle` mutual promotion gate w/ `[PRINCIPLE_ENTITY_BLEED_BLOCKED]`),
      `reinforce-lesson` (`reinforce_lesson`), `record-playbook` (`record_playbook`),
      `queue-task` (`queue_task`), `upsert-extension-slot` (`upsert_extension_slot`), and
      `upsert-hardware-manifest` (`upsert_hardware_manifest`).
@@ -26,21 +27,21 @@ Provides the official `MEMORY_SDK_V1` syscall boundary between User-Space skills
   Callers       : Ring 1 consumer skills, Ring 2 side-loaded add-ons, `inspect_hardware_ecosystem.py`, `test_v030_memory_platform.py`
   Callees       : `homunculus_paths.py`, `sync_memory.py` (lazy Ring-0 loader), `verify_claims.py` (subprocess promotion gate)
   Contract      : `scripts/script_contracts.json` [`memory_gateway.py`]
-  CLI Flags     : --intent, --domain, --files, --lenses, --depth, --scope, --record-telemetry, --items, --no-telemetry, --addon, --no-create, --doc, --target, --sources, --name, --require-depth, --symptom, --root-cause, --guardrail, --trigger, --steps, --verification-gate, --lesson-id, --anchor, --receipt, --subsystem, --must-keep, --retired-bloat, --tier, --force-new, --playbook-id, --title, --task, --slot, --body, --body-file, --authoritative, --vrf-receipt, --telemetry-sha256, --manifest-file, --allow-uninitialized, --reason, --workspace, --homunculus-root, --memory-root, --project, --entity, --json
+  CLI Flags     : --intent, --domain, --files, --lenses, --depth, --scope, --record-telemetry, --items, --no-telemetry, --addon, --no-create, --doc, --target, --sources, --name, --require-depth, --symptom, --root-cause, --guardrail, --trigger, --steps, --verification-gate, --lesson-id, --anchor, --receipt, --subsystem, --must-keep, --retired-bloat, --tier, --archetype, --historical-context, --force-new, --title, --source-lesson-id, --principle-id, --keep-source-active, --retire-source, --reason, --user-confirmed, --playbook-id, --task, --slot, --body, --body-file, --authoritative, --vrf-receipt, --telemetry-sha256, --manifest-file, --allow-uninitialized, --workspace, --homunculus-root, --memory-root, --project, --entity, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - class MemoryGatewayError (#L93-L99)            | def _validate_safe_identifier (#L102-L119)
-    - def _enforce_gateway_kernel_seal (#L122-L141)  | def _load_sync_memory (#L144-L192)
-    - def resolve_memory_root (#L195-L247)           | def _infer_active_domains (#L250-L292)
-    - def _compartment_allows_source (#L295-L306)    | def _score_fabric_entry (#L309-L336)
-    - def _parse_alias_list (#L339-L347)             | def _resolve_Fabric_project (#L350-L483)
-    - def get_context_pack (#L486-L822)              | def hydrate_items (#L825-L1072)
-    - def _format_context_pack_human (#L1075-L1112)  | def _locate_verify_claims_script (#L1125-L1146)
-    - def resolve_staging_dir (#L1149-L1207)         | def _strip_unpromoted_banners (#L1210-L1218)
-    - def promote_document (#L1221-L1552)            | def record_lesson (#L1555-L1610)
-    - def reinforce_lesson (#L1613-L1649)            | def record_playbook (#L1652-L1700)
-    - def queue_task (#L1703-L1813)                  | def upsert_extension_slot (#L1816-L1939)
-    - def upsert_quarantine_note (#L1942-L2053)      | def upsert_hardware_manifest (#L2056-L2124)
-    - def main (#L2127-L2483)
+    - class MemoryGatewayError (#L94-L100)           | def _validate_safe_identifier (#L103-L120)
+    - def _enforce_gateway_kernel_seal (#L123-L142)  | def _load_sync_memory (#L145-L193)
+    - def resolve_memory_root (#L196-L248)           | def _infer_active_domains (#L251-L293)
+    - def _compartment_allows_source (#L296-L307)    | def _score_fabric_entry (#L310-L337)
+    - def _parse_alias_list (#L340-L348)             | def _resolve_Fabric_project (#L351-L484)
+    - def get_context_pack (#L487-L848)              | def hydrate_items (#L851-L1102)
+    - def _format_context_pack_human (#L1105-L1142)  | def _locate_verify_claims_script (#L1155-L1176)
+    - def resolve_staging_dir (#L1179-L1237)         | def _strip_unpromoted_banners (#L1240-L1248)
+    - def promote_document (#L1251-L1582)            | def record_lesson (#L1585-L1644)
+    - def suggest_principle (#L1647-L1769)           | def reinforce_lesson (#L1772-L1808)
+    - def record_playbook (#L1811-L1859)             | def queue_task (#L1862-L1972)
+    - def upsert_extension_slot (#L1975-L2098)       | def upsert_quarantine_note (#L2101-L2212)
+    - def upsert_hardware_manifest (#L2215-L2283)    | def main (#L2286-L2695)
 === END NAVIGATION MAP ===
 """
 
@@ -592,6 +593,7 @@ def get_context_pack(
             "authoritative_sources": auth_abs_list,
             "quarantine_rel": quar_rel,
             "quarantine_dir": quar_abs,
+            "principles_available": len(fabric.get("principles", [])),
         },
     }
 
@@ -756,7 +758,7 @@ def get_context_pack(
             "withheld_for_compartment_safety": withheld_private_stds,
         }
 
-    # 5. Guardrails & Procedural Playbooks Lens (`TIER0`..`TIER4` + `PB-xxx`)
+    # 5. Guardrails, Procedural Playbooks & Cross-Cutting Principles Lens (`TIER0`..`TIER4` + `PB-xxx` + `PRIN-xxx`)
     if "guardrails" in selected_lenses and canonical_proj:
         eff_query = (intent or "").strip() or f"{canonical_proj} {' '.join(active_domains)}"
         eff_topk = 3 if depth_norm == "radar" else (None if depth_norm == "standard" else 6)
@@ -770,13 +772,17 @@ def get_context_pack(
         )
         top_matches_out: list[dict[str, Any]] = []
         for tm in recall_res.get("top_matches", []):
-            is_pb = str(tm.get("id", "")).upper().startswith("PB-")
+            tm_id_u = str(tm.get("id", "")).upper()
+            is_pb = tm_id_u.startswith("PB-")
+            is_prin = bool(tm.get("is_principle")) or tm_id_u.startswith("PRIN-")
             tm_entry: dict[str, Any] = {
                 "id": tm["id"],
-                "kind": "playbook" if is_pb else "lesson",
+                "kind": "principle" if is_prin else ("playbook" if is_pb else "lesson"),
+                "archetype": tm.get("archetype", "trap"),
                 "tier": tm["tier"],
                 "project": tm.get("project", canonical_proj),
                 "is_sibling": bool(tm.get("is_sibling")),
+                "is_principle": is_prin,
                 "score": tm["score"],
                 "r_base": tm["r_base"],
                 "anchor": tm["location"],
@@ -791,6 +797,7 @@ def get_context_pack(
 
         pack["guardrails"] = {
             "ledger_memory_line": recall_res.get("ledger_memory_line", ""),
+            "principles_available": len(fabric.get("principles", [])),
             "tier0_pinned_active": recall_res.get("tier0_active_matches", []),
             "tier0_unmatched_ids": recall_res.get("tier0_unmatched_ids", []),
             "tier1_invariants": recall_res.get("matched_invariants", []),
@@ -799,6 +806,25 @@ def get_context_pack(
             "scope_suppressed_count": recall_res.get("scope_suppressed_count", 0),
             "scope_suppressed_ids": recall_res.get("scope_suppressed_ids", []),
             "decision_packet": recall_res.get("content", "") if depth_norm != "radar" else "",
+        }
+    elif "guardrails" in selected_lenses and not canonical_proj:
+        prin_matches_gen: list[dict[str, Any]] = []
+        for pe in fabric.get("principles", [])[: (3 if depth_norm == "radar" else 6)]:
+            prin_matches_gen.append({
+                "id": pe["id"],
+                "kind": "principle",
+                "archetype": pe.get("archetype", "trap"),
+                "tier": pe["tier"],
+                "project": "Principles",
+                "is_sibling": False,
+                "is_principle": True,
+                "anchor": f"{pe['file']}{pe['line_range']}",
+                "capsule_1line": f"[PRINCIPLE] {pe['capsule_1line']}",
+                "epistemic_tag": "[GUARDRAIL CONTEXT ONLY — verify quantitative specs in authoritative_sources]",
+            })
+        pack["guardrails"] = {
+            "principles_available": len(fabric.get("principles", [])),
+            "matches": prin_matches_gen,
         }
 
     # 6. Companion Projects Lens (Same-Entity Ecosystem Topology)
@@ -863,18 +889,22 @@ def hydrate_items(
             raise MemoryGatewayError("PATH_TRAVERSAL_BLOCKED", f"Unsafe hydrate coordinate: `{token}`")
 
         low_tok = token.lower()
-        # 1. Lesson / Playbook / ADR ID (`LL-*`, `PB-*`, `ADR-*`)
-        if re.match(r"^(?:ll|pb|adr)-[a-z0-9_-]+$", low_tok):
-            if not canonical_proj:
+        # 1. Lesson / Playbook / ADR / Cross-Cutting Principle ID (`LL-*`, `PB-*`, `ADR-*`, `PRIN-*`)
+        if re.match(r"^(?:ll|pb|adr|prin)-[a-z0-9_-]+$", low_tok):
+            is_prin_tok = low_tok.startswith("prin-")
+            if not canonical_proj and not is_prin_tok:
                 results.append({"id": token, "status": "FAIL", "code": "PROJECT_REQUIRED", "detail": "Lesson/Playbook hydration requires `--project`."})
                 continue
-            l_res = sm.query_lesson_by_id(mem_root, canonical_proj, token, record_telemetry=record_telemetry)
+            l_res = sm.query_lesson_by_id(mem_root, canonical_proj or "Principles", token, record_telemetry=record_telemetry)
             if l_res.get("status") != "PASS":
                 results.append({"id": token, "status": "FAIL", "code": "NOT_FOUND", "detail": l_res.get("header", "")})
             else:
+                lid_u = l_res["lesson_id"].upper()
+                kind_str = "principle" if lid_u.startswith("PRIN-") else ("playbook" if lid_u.startswith("PB-") else "lesson")
                 results.append({
                     "id": l_res["lesson_id"],
-                    "kind": "playbook" if l_res["lesson_id"].upper().startswith("PB-") else "lesson",
+                    "kind": kind_str,
+                    "archetype": l_res.get("archetype", "trap"),
                     "status": "PASS",
                     "hydration_mode": l_res.get("hydration_mode", "o1_index_span"),
                     "anchor": l_res["source_anchor"],
@@ -1558,6 +1588,8 @@ def record_lesson(
     symptom: str,
     root_cause: str,
     guardrail: str,
+    archetype: str = "trap",
+    historical_context: str = "",
     lesson_id: str = "",
     anchor: str = "",
     files: list[str] | None = None,
@@ -1603,10 +1635,137 @@ def record_lesson(
         tier=tier_u,
         scope=scope,
         force_new=force_new,
+        archetype=archetype,
+        historical_context=historical_context,
     )
     if res.get("status") != "PASS":
         raise MemoryGatewayError(str(res.get("code", "LESSON_WRITE_REJECTED")), str(res.get("detail", res)))
     sm.load_entity_context_fabric(mem_root, resolved_ent, force_rebuild=True)
+    return res | {"sdk_version": MEMORY_SDK_VERSION}
+
+
+def suggest_principle(
+    *,
+    symptom: str,
+    root_cause: str,
+    guardrail: str,
+    title: str = "",
+    archetype: str = "trap",
+    scope: str = "",
+    historical_context: str = "",
+    tier: str = "TIER2",
+    source_project: str = "",
+    source_lesson_id: str = "",
+    keep_source_active: bool = False,
+    retire_source: bool = False,
+    reason: str = "",
+    user_confirmed: bool = False,
+    force_new: bool = False,
+    principle_id: str = "",
+    entity: str = "",
+    memory_root: str | Path | None = None,
+    workspace: str | Path | None = None,
+    homunculus_root: str | Path | None = None,
+) -> dict[str, Any]:
+    """
+    Mutual Engineer <-> AI Cross-Cutting Principle Staging & Promotion Gate (`suggest-principle`):
+      - Always runs `sync_memory._scan_principle_entity_bleed()` fail-closed (`PRINCIPLE_ENTITY_BLEED_BLOCKED`).
+      - Without `user_confirmed=True`, writes a non-consumed `[PROMOTION_SUGGESTED]` JSON proposal inside
+        `addon_staging/memory-hygiene/` (`0` mutations to `<memory_root>/Principles/`).
+      - With `user_confirmed=True` + `reason`, commits atomically via `sync_memory.promote_cross_cutting_principle()`.
+    """
+    tier_u = (tier or "TIER2").strip().upper()
+    if tier_u == "TIER0":
+        raise MemoryGatewayError(
+            "SUDO_GOVERNANCE_REQUIRED",
+            "User-Space gateway cannot directly author `TIER0` pinned laws; use `TIER2`–`TIER3` or run `sync_memory.py` under `sudo:`.",
+        )
+    if keep_source_active and retire_source:
+        raise MemoryGatewayError(
+            "CONFLICTING_DISPOSITION_FLAGS",
+            "Pass either `--keep-source-active` or `--retire-source`, never both.",
+        )
+    mem_root = resolve_memory_root(memory_root=memory_root, workspace=workspace, homunculus_root=homunculus_root)
+    fw_path = Path(homunculus_root).resolve() if homunculus_root else None
+    sm = _load_sync_memory(fw_path)
+
+    canonical_proj = ""
+    resolved_ent = entity.strip()
+    if source_project.strip() and source_project.strip().lower() != "general":
+        canonical_proj, resolved_ent, _fab = _resolve_Fabric_project(sm, mem_root, source_project, entity_expect=entity)
+
+    arch_norm, arch_err = sm._normalize_lesson_archetype(archetype)
+    if arch_err:
+        raise MemoryGatewayError("INVALID_LESSON_ARCHETYPE", arch_err)
+    scope_norm, scope_err = sm._normalize_memory_scope(scope)
+    if scope_err:
+        raise MemoryGatewayError("INVALID_MEMORY_SCOPE", scope_err)
+
+    combined_txt = "\n".join([title, symptom, root_cause, guardrail, historical_context, scope_norm])
+    bleed_hits = sm._scan_principle_entity_bleed(mem_root, combined_txt)
+    if bleed_hits:
+        raise MemoryGatewayError(
+            "PRINCIPLE_ENTITY_BLEED_BLOCKED",
+            f"Candidate principle contains entity/project/path token(s) `{', '.join(bleed_hits)}`; rewrite in 100% generic domain terms.",
+        )
+
+    if not user_confirmed:
+        stg = resolve_staging_dir(
+            "memory-hygiene",
+            create=True,
+            memory_root=mem_root,
+            workspace=workspace,
+            homunculus_root=homunculus_root,
+        )
+        stg_dir = Path(stg["staging_dir"])
+        slug_base = re.sub(r"[^a-z0-9]+", "-", (title or symptom).lower()).strip("-")[:40] or "principle"
+        digest8 = hashlib.sha256(combined_txt.encode("utf-8")).hexdigest()[:8]
+        prop_path = stg_dir / f"proposal_{slug_base}_{digest8}.json"
+        proposal_obj = {
+            "status": "SUGGESTED",
+            "code": "PROMOTION_SUGGESTED",
+            "sdk_version": MEMORY_SDK_VERSION,
+            "created_on": sm.today_iso(),
+            "title": (title or symptom).strip()[:110],
+            "archetype": arch_norm,
+            "tier": tier_u,
+            "scope": scope_norm,
+            "symptom": symptom.strip(),
+            "root_cause": root_cause.strip(),
+            "guardrail": guardrail.strip(),
+            "historical_context": historical_context.strip(),
+            "source_project": canonical_proj or None,
+            "source_lesson_id": source_lesson_id.strip() or None,
+            "proposed_disposition": "retired-tier5" if retire_source else "keep-active",
+            "reason": reason.strip(),
+            "requires_user_confirmed": True,
+        }
+        sm.atomic_write_text(prop_path, json.dumps(proposal_obj, indent=2, sort_keys=True) + "\n", mode=0o600)
+        return proposal_obj | {"proposal_file": str(prop_path)}
+
+    res = sm.promote_cross_cutting_principle(
+        mem_root,
+        symptom=symptom,
+        root_cause=root_cause,
+        guardrail=guardrail,
+        title=title,
+        archetype=arch_norm,
+        scope=scope_norm,
+        historical_context=historical_context,
+        tier=tier_u,
+        source_project=canonical_proj,
+        source_lesson_id=source_lesson_id,
+        keep_source_active=keep_source_active,
+        retire_source=retire_source,
+        reason=reason,
+        user_confirmed=True,
+        force_new=force_new,
+        principle_id=principle_id,
+    )
+    if res.get("status") != "PASS":
+        raise MemoryGatewayError(str(res.get("code", "PRINCIPLE_PROMOTION_REJECTED")), str(res.get("detail", res)))
+    if resolved_ent:
+        sm.load_entity_context_fabric(mem_root, resolved_ent, force_rebuild=True)
     return res | {"sdk_version": MEMORY_SDK_VERSION}
 
 
@@ -2198,7 +2357,27 @@ def main(argv: list[str] | None = None) -> int:
     p_rll.add_argument("--retired-bloat", default="", help="Optional Never-Re-Add clause.")
     p_rll.add_argument("--tier", default="TIER2", help="Lesson tier (`TIER2`–`TIER4`).")
     p_rll.add_argument("--scope", default="", help="Optional lesson isolation scope (e.g. `skill:teach-me`).")
+    p_rll.add_argument("--archetype", default="trap", choices=("trap", "dead-end", "trade-off", "win"), help="Lesson archetype (`trap`, `dead-end`, `trade-off`, `win`).")
+    p_rll.add_argument("--historical-context", default="", help="Optional 1-sentence inert historical origin context.")
     p_rll.add_argument("--force-new", action="store_true", help="Bypass near-duplicate consolidation.")
+
+    p_spr = sub.add_parser("suggest-principle", help="Stage a `[PROMOTION_SUGGESTED]` cross-cutting principle proposal (or commit with `--user-confirmed`).")
+    _add_common(p_spr)
+    p_spr.add_argument("--symptom", required=True, help="Generic Field 1 (`Symptom / Trap`, `Hypothesis`, `Decision Context`, or `Bottleneck`).")
+    p_spr.add_argument("--root-cause", required=True, help="Generic Field 2 (`Root Cause`, `Why It Failed`, `Why Chosen Path Won`, or `Mechanism`).")
+    p_spr.add_argument("--guardrail", required=True, help="Generic Field 3 (`Guardrail`, `Transferable Lesson`, `Transferable Rule`, or `Reusable Pattern`).")
+    p_spr.add_argument("--title", default="", help="Optional concise generic principle title.")
+    p_spr.add_argument("--archetype", default="trap", choices=("trap", "dead-end", "trade-off", "win"), help="Principle archetype.")
+    p_spr.add_argument("--scope", default="", help="Optional generic domain/pattern scope (e.g., `domain:firmware`, `pattern:concurrency`).")
+    p_spr.add_argument("--historical-context", default="", help="Optional generic 1-sentence inert historical origin.")
+    p_spr.add_argument("--tier", default="TIER2", help="Target principle tier (`TIER2` or `TIER3`).")
+    p_spr.add_argument("--source-lesson-id", default="", help="Optional originating project lesson ID (recorded only in `0600` `lineage_registry.json`).")
+    p_spr.add_argument("--principle-id", default="", help="Optional explicit `PRIN-xxx` ID.")
+    p_spr.add_argument("--keep-source-active", action="store_true", help="Keep originating project lesson active.")
+    p_spr.add_argument("--retire-source", action="store_true", help="Atomically retire originating project lesson to `0444` `TIER5` on confirmed promotion.")
+    p_spr.add_argument("--reason", default="", help="Mutual approval rationale (required with `--user-confirmed`).")
+    p_spr.add_argument("--user-confirmed", action="store_true", help="Commit approved promotion into `<memory_root>/Principles/Engineering_Principles.md`.")
+    p_spr.add_argument("--force-new", action="store_true", help="Bypass near-duplicate principle consolidation.")
 
     p_rnf = sub.add_parser("reinforce-lesson", help="Transactionally reinforce an existing lesson.")
     _add_common(p_rnf)
@@ -2349,6 +2528,8 @@ def main(argv: list[str] | None = None) -> int:
                 retired_bloat=args.retired_bloat,
                 tier=args.tier,
                 scope=args.scope,
+                archetype=args.archetype,
+                historical_context=args.historical_context,
                 force_new=args.force_new,
                 entity=args.entity,
                 memory_root=args.memory_root,
@@ -2356,6 +2537,37 @@ def main(argv: list[str] | None = None) -> int:
                 homunculus_root=args.homunculus_root,
             )
             print(json.dumps(res, indent=2) if args.json else f"[PASS] Recorded lesson `{res.get('lesson_id')}` in `{res.get('project')}`.")
+            return 0
+
+        if args.subcommand == "suggest-principle":
+            res = suggest_principle(
+                symptom=args.symptom,
+                root_cause=args.root_cause,
+                guardrail=args.guardrail,
+                title=args.title,
+                archetype=args.archetype,
+                scope=args.scope,
+                historical_context=args.historical_context,
+                tier=args.tier,
+                source_project=args.project,
+                source_lesson_id=args.source_lesson_id,
+                keep_source_active=bool(args.keep_source_active),
+                retire_source=bool(args.retire_source),
+                reason=args.reason,
+                user_confirmed=bool(args.user_confirmed),
+                force_new=bool(args.force_new),
+                principle_id=args.principle_id,
+                entity=args.entity,
+                memory_root=args.memory_root,
+                workspace=args.workspace,
+                homunculus_root=args.homunculus_root,
+            )
+            if args.json:
+                print(json.dumps(res, indent=2))
+            elif res.get("status") == "SUGGESTED":
+                print(f"[PROMOTION_SUGGESTED] Staged proposal -> `{res['proposal_file']}` (awaiting `--user-confirmed`).")
+            else:
+                print(f"[PASS] Promoted `{res.get('principle_id')}` (`{res.get('lineage_id')}`) -> `{res.get('principles_file')}`.")
             return 0
 
         if args.subcommand == "reinforce-lesson":
