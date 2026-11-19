@@ -1,18 +1,18 @@
 {
   "schema_version": "1.1",
   "ring": "RING0",
-  "sealed_at": "2026-11-19T03:41:45Z",
-  "reason": "Seal Homunculus v0.3.8 Option D+ and migrated Engineering memory governance",
+  "sealed_at": "2026-11-19T13:54:30Z",
+  "reason": "Add Gemini 4 Neon to Frontier routing and lock Orchestrator models against auto-fallback (SBX-20261119_075230-44fd2375)",
   "entry_count": 43,
-  "seal_digest": "69ac12d1a894ee40718112eb4130f6c0b00fdba65853d2a994967eba42f608a1",
+  "seal_digest": "a3be2c78452695bf539a561ad5a77cfe75210a17c7077208890a764123cf7b49",
   "entries": {
     "rules/.gitkeep": {
       "size": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "rules/co-engineering-partner.md": {
-      "size": 7238,
-      "sha256": "ca8ab54e21c793138b6ddd3fdbd48305ade46ecf8f338f1e3420ae7cb30d8f19"
+      "size": 7459,
+      "sha256": "59f98619948b208dc6be7d9a9f910d116c6bb3b81e61eefb1f0c3ce33560eb98"
     },
     "rules/data-and-credential-safety.md": {
       "size": 3054,
@@ -59,8 +59,8 @@
       "sha256": "4aa166c396fc06a2b3a21e00d1f84a0e2f1a8f909f377dba47a62883b67249d8"
     },
     "skills/engineering-sandbox/SKILL.md": {
-      "size": 6023,
-      "sha256": "ed6e74337cdd3093141464a9fc0277e7b9b90ab95b3ce99ae52fea11f14aba09"
+      "size": 6179,
+      "sha256": "0baff3af432b83a8e302577471666e8e3902ebcf993df2bc506b8193cc4f39ca"
     },
     "skills/engineering-sandbox/references/frame_playbooks.md": {
       "size": 13494,
@@ -107,8 +107,8 @@
       "sha256": "6df6e579d1bc7a7e7e9c90f247b3b2dbebb7d3c05246ba63ac7df559ee1daaa5"
     },
     "skills/subagent-orchestrator/SKILL.md": {
-      "size": 8016,
-      "sha256": "5c66c675db6a81f6814af6842c8eab2e8a16e8675b626977fa61cce276a60458"
+      "size": 8212,
+      "sha256": "723d2590f77545ef95a58fe1fc3e74e6262c5ab90ac305bf5cb0a7132b976500"
     },
     "skills/subagent-orchestrator/references/oracle_cli_cheatsheet.md": {
       "size": 12118,
