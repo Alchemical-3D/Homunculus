@@ -33,9 +33,9 @@ Modes:
     - def scan_turn_waste_and_accuracy_hazards (#L715-L861) | def load_rules (#L864-L893)
     - def load_skills (#L896-L944)                   | def run_audit (#L947-L1587)
     - def run_check_new (#L1590-L1701)               | def _resolve_readonly_memory_root (#L1704-L1731)
-    - def _pulse_band (#L1734-L1745)                 | def run_telemetry_pulse (#L1748-L1947)
-    - def print_telemetry_pulse (#L1950-L1969)       | def print_human_audit (#L1972-L2065)
-    - def main (#L2068-L2150)
+    - def _pulse_band (#L1734-L1745)                 | def run_telemetry_pulse (#L1748-L1967)
+    - def print_telemetry_pulse (#L1970-L1989)       | def print_human_audit (#L1992-L2085)
+    - def main (#L2088-L2170)
 === END NAVIGATION MAP ===
 """
 
@@ -1833,64 +1833,84 @@ def run_telemetry_pulse(
 
         max_ll_lines = 0
         max_ll_proj = "none"
+        max_page_bytes = 0
         max_t0 = 0
         max_t2 = 0
         max_t2_total = 0
         projects_dir = resolved_mem / "Projects"
         if projects_dir.is_dir():
-            for ll_file in sorted(projects_dir.glob("*/*_Lessons_Learned.md")):
-                lines = ll_file.read_text(encoding="utf-8", errors="replace").splitlines()
-                if len(lines) >= max_ll_lines:
-                    max_ll_lines = len(lines)
-                    max_ll_proj = ll_file.parent.name
+            for p_dir in sorted(p for p in projects_dir.iterdir() if p.is_dir()):
+                p_name = p_dir.name
+                book_pages: list[Path] = []
+                ll_v1 = p_dir / f"{p_name}_Lessons_Learned.md"
+                if ll_v1.is_file():
+                    book_pages.append(ll_v1)
+                pages_dir = p_dir / "Pages"
+                if pages_dir.is_dir():
+                    book_pages.extend(sorted(pages_dir.glob(f"{p_name}_Lessons_Vol_*.md")))
+                if not book_pages:
+                    continue
                 t0_c = 0
                 t2_unscoped_c = 0
                 t2_total_c = 0
-                cur_tier: str | None = None
-                cur_scoped = False
-                for ln in [*lines, "### `LL-SENTINEL` [END]"]:
-                    m_ll = re.match(r"^###\s+`LL-[A-Z0-9-]+`\s+\[(TIER\d+)\]", ln)
-                    if m_ll:
-                        if cur_tier == "TIER0":
-                            t0_c += 1
-                        elif cur_tier == "TIER2":
-                            t2_total_c += 1
-                            if not cur_scoped:
-                                t2_unscoped_c += 1
-                        cur_tier = m_ll.group(1)
-                        cur_scoped = False
-                        continue
-                    if cur_tier is not None and re.match(r"^#{1,3}\s+", ln):
-                        if cur_tier == "TIER0":
-                            t0_c += 1
-                        elif cur_tier == "TIER2":
-                            t2_total_c += 1
-                            if not cur_scoped:
-                                t2_unscoped_c += 1
-                        cur_tier = None
-                        cur_scoped = False
-                        continue
-                    if cur_tier is not None:
-                        m_scope = re.match(r"^\s*-\s*\*\*Scope:\*\*\s*(.+?)\s*$", ln)
-                        if m_scope:
-                            sval = m_scope.group(1).strip().strip("`").strip().lower()
-                            if sval not in {"", "none", "unscoped", "global"}:
-                                cur_scoped = True
+                for page_f in book_pages:
+                    raw_p = page_f.read_text(encoding="utf-8", errors="replace")
+                    max_page_bytes = max(max_page_bytes, len(raw_p.encode("utf-8")))
+                    lines = raw_p.splitlines()
+                    if len(lines) >= max_ll_lines:
+                        max_ll_lines = len(lines)
+                        max_ll_proj = page_f.name
+                    cur_tier: str | None = None
+                    cur_scoped = False
+                    for ln in [*lines, "### `LL-SENTINEL` [END]"]:
+                        m_ll = re.match(r"^###\s+`?(?:LL|HOST)-[A-Z0-9-]+`?(?:\s*\[[^\]]+\])?\s*\[(TIER\d+)\]", ln) or re.match(r"^###\s+`?(?:LL|HOST)-[A-Z0-9-]+`?\s+\[(TIER\d+)\]", ln)
+                        if m_ll:
+                            if cur_tier == "TIER0":
+                                t0_c += 1
+                            elif cur_tier == "TIER2":
+                                t2_total_c += 1
+                                if not cur_scoped:
+                                    t2_unscoped_c += 1
+                            cur_tier = m_ll.group(1)
+                            cur_scoped = False
+                            continue
+                        if cur_tier is not None and re.match(r"^#{1,3}\s+", ln):
+                            if cur_tier == "TIER0":
+                                t0_c += 1
+                            elif cur_tier == "TIER2":
+                                t2_total_c += 1
+                                if not cur_scoped:
+                                    t2_unscoped_c += 1
+                            cur_tier = None
+                            cur_scoped = False
+                            continue
+                        if cur_tier is not None:
+                            m_scope = re.match(r"^\s*-\s*\*\*Scope:\*\*\s*(.+?)\s*$", ln)
+                            if m_scope:
+                                sval = m_scope.group(1).strip().strip("`").strip().lower()
+                                if sval not in {"", "none", "unscoped", "global"}:
+                                    cur_scoped = True
                 max_t0 = max(max_t0, t0_c)
                 max_t2 = max(max_t2, t2_unscoped_c)
                 max_t2_total = max(max_t2_total, t2_total_c)
-        _add_metric("max_lessons_learned_lines", "Max _Lessons_Learned.md Lines", max_ll_lines, 420, "L", max_ll_proj)
+        _add_metric("max_lessons_learned_lines", "Max Active Book Page Lines", max_ll_lines, 420, "L", max_ll_proj)
         _add_metric("max_tier0_count", "Max Active TIER0 Lessons", max_t0, 3, "count")
-        _add_metric("max_tier2_count", "Max Unscoped TIER2 Lessons", max_t2, 7, "count", f"total={max_t2_total}/9")
-        _add_metric("max_tier2_total_count", "Max Total TIER2 Lessons", max_t2_total, 9, "count")
+        _add_metric("max_tier2_count", "Max Unscoped TIER2 Lessons", max_t2, 12, "count", f"total={max_t2_total}/30")
+        _add_metric("max_tier2_total_count", "Max Total TIER2 Lessons", max_t2_total, 30, "count")
 
-        prin_file = resolved_mem / "Principles" / "Engineering_Principles.md"
+        prin_files: list[Path] = []
+        prin_v1 = resolved_mem / "Principles" / "Engineering_Principles.md"
+        if prin_v1.is_file():
+            prin_files.append(prin_v1)
+        prin_pages = resolved_mem / "Principles" / "Pages"
+        if prin_pages.is_dir():
+            prin_files.extend(sorted(prin_pages.glob("Engineering_Principles_Vol_*.md")))
         prin_active_c = 0
-        if prin_file.is_file():
-            for pln in prin_file.read_text(encoding="utf-8", errors="replace").splitlines():
+        for pf in prin_files:
+            for pln in pf.read_text(encoding="utf-8", errors="replace").splitlines():
                 if re.match(r"^###\s+`?PRIN-[A-Z0-9-]+`?\s+\[TIER[02]\]", pln):
                     prin_active_c += 1
-        _add_metric("principles_active_count", "Active Principles (PRIN-*)", prin_active_c, 10, "count", "present" if prin_file.is_file() else "uninitialized")
+        _add_metric("principles_active_count", "Active Principles (PRIN-*)", prin_active_c, 24, "count", f"{len(prin_files)} page(s)" if prin_files else "uninitialized")
 
     latency_probes_ms: dict[str, Any] = {}
     probe_cmds: list[tuple[str, list[str]]] = [

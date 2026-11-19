@@ -40,22 +40,22 @@ Exit codes:
     - def _blank_preserving_newlines (#L660-L661)    | def quarantine_unverified_source_zones (#L664-L697)
     - class GitWorktreeCache (#L700-L778)            | def inspect_source_provenance (#L781-L885)
     - def _is_sibling_derivative_of_target (#L892-L905) | def _has_non_authoritative_frontmatter_fields (#L908-L924)
-    - def _is_non_authoritative_md_source (#L927-L939) | def _is_lessons_learned_source (#L942-L960)
-    - def _is_memory_projects_dir (#L968-L978)       | def _is_allowed_provenance_fs_candidate (#L981-L1009)
-    - def collect_source_files (#L1012-L1120)        | def map_qualifier_group (#L1123-L1128)
-    - class SourceFileInfo (#L1131-L1353)            | def _canonicalize_entity_token (#L1395-L1405)
-    - def detect_entities_in_text (#L1408-L1430)     | class SourceIndex (#L1433-L2095)
-    - def _self_script_sha256 (#L2101-L2109)         | def _collect_git_root_fingerprint (#L2112-L2146)
-    - def _compute_source_index_cache_inputs (#L2149-L2252) | def _serialize_source_index (#L2255-L2297)
-    - def _deserialize_source_index (#L2300-L2361)   | def _source_index_cache_dir (#L2364-L2367)
-    - def load_or_build_source_index (#L2370-L2429)  | def _dim_name_to_vec (#L2468-L2473)
-    - def _format_dim_vec (#L2476-L2488)             | def _safe_eval_arith_with_dim (#L2491-L2540)
-    - def verify_calc_marker (#L2543-L2633)          | def _candidate_agy_brain_roots (#L2639-L2652)
-    - def resolve_subagent_transcript_path (#L2655-L2691) | def attest_subagent_transcript (#L2694-L2917)
-    - def audit_target (#L2940-L4023)                | def format_whitelist_summary (#L4026-L4045)
-    - def verify_target_inprocess (#L4048-L4084)     | def verify_multiple_targets_inprocess (#L4087-L4116)
-    - def _report_exit_code (#L4119-L4132)           | def _print_human_report (#L4135-L4223)
-    - def main (#L4226-L4526)
+    - def _is_non_authoritative_md_source (#L927-L939) | def _is_lessons_learned_source (#L942-L971)
+    - def _is_memory_projects_dir (#L979-L989)       | def _is_allowed_provenance_fs_candidate (#L992-L1020)
+    - def collect_source_files (#L1023-L1131)        | def map_qualifier_group (#L1134-L1139)
+    - class SourceFileInfo (#L1142-L1364)            | def _canonicalize_entity_token (#L1406-L1416)
+    - def detect_entities_in_text (#L1419-L1441)     | class SourceIndex (#L1444-L2106)
+    - def _self_script_sha256 (#L2112-L2120)         | def _collect_git_root_fingerprint (#L2123-L2157)
+    - def _compute_source_index_cache_inputs (#L2160-L2263) | def _serialize_source_index (#L2266-L2308)
+    - def _deserialize_source_index (#L2311-L2372)   | def _source_index_cache_dir (#L2375-L2378)
+    - def load_or_build_source_index (#L2381-L2440)  | def _dim_name_to_vec (#L2479-L2484)
+    - def _format_dim_vec (#L2487-L2499)             | def _safe_eval_arith_with_dim (#L2502-L2551)
+    - def verify_calc_marker (#L2554-L2644)          | def _candidate_agy_brain_roots (#L2650-L2663)
+    - def resolve_subagent_transcript_path (#L2666-L2702) | def attest_subagent_transcript (#L2705-L2928)
+    - def audit_target (#L2951-L4034)                | def format_whitelist_summary (#L4037-L4056)
+    - def verify_target_inprocess (#L4059-L4095)     | def verify_multiple_targets_inprocess (#L4098-L4127)
+    - def _report_exit_code (#L4130-L4143)           | def _print_human_report (#L4146-L4234)
+    - def main (#L4237-L4537)
 === END NAVIGATION MAP ===
 """
 
@@ -940,14 +940,25 @@ def _is_non_authoritative_md_source(fp: str) -> bool:
 
 
 def _is_lessons_learned_source(fp: str) -> bool:
-    """Return True if the file is a historical Lessons Learned ledger (`*_Lessons_Learned.md`), inside `Quarantine/`, or inside `study_briefs/`."""
+    """Return True if the file is a Lessons Learned ledger (`*_Lessons_*.md`), `Host_Runtime/`, `Pages/`, `Quarantine/`, or `study_briefs/`."""
     bname_low = os.path.basename(fp).lower()
     parts_low = [seg.lower() for seg in os.path.abspath(fp).split(os.sep)]
-    if "quarantine" in parts_low or "study_briefs" in parts_low or "addon_staging" in parts_low:
+    if (
+        "quarantine" in parts_low
+        or "study_briefs" in parts_low
+        or "addon_staging" in parts_low
+        or "host_runtime" in parts_low
+        or "pages" in parts_low
+    ):
         return True
     if (
         bname_low.endswith("_lessons_learned.md")
         or bname_low.endswith("_lessons_archive.md")
+        or "_lessons_vol_" in bname_low
+        or "_lessons_archive_vol_" in bname_low
+        or "engineering_principles_vol_" in bname_low
+        or "engineering_principles_archive_vol_" in bname_low
+        or bname_low.startswith("host_runtime")
         or bname_low.endswith("_playbooks.md")
         or bname_low in (
             "lessons_learned_template.md",
@@ -961,7 +972,7 @@ def _is_lessons_learned_source(fp: str) -> bool:
 
 
 _BLOCKED_PROVENANCE_SEGMENTS: frozenset[str] = frozenset(
-    {"quarantine", "study_briefs", "addon_staging", "version_logs", "principles"}
+    {"quarantine", "study_briefs", "addon_staging", "version_logs", "principles", "host_runtime", "pages"}
 )
 
 

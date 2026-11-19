@@ -24,7 +24,7 @@ This skill orchestrates the deferred end-of-task verification sequence (**`X -> 
 
 ### Stage X — Synchronize Project Memory, `Lessons_Learned`, `Principles/` & Session Handoff (`project-memory` + `memory-hygiene`)
 When a project memory root (`./memory` or `./vault`) is active:
-1. **Mandatory 4-Archetype `Lessons_Learned` & Lineage Check**: If the session uncovered any root-cause bug (`trap`), empirical dead-end (`dead-end`), engineering trade-off (`trade-off`), or performance/architecture win (`win`), record it via `--add-lesson --archetype {trap,dead-end,trade-off,win}` (never edit historical lessons in place; use `--supersede-lesson` when refactoring/renaming modules, and propose mutual `--promote-principle` into `Principles/Engineering_Principles.md` for project-agnostic rules). When unscoped `TIER2 >= 6/7`, repo anchors drift, or a milestone wraps up, activate [`memory-hygiene`](../memory-hygiene/SKILL.md) to present the **5-Column Curation Proposal Table**.
+1. **Mandatory 4-Archetype `Lessons_Learned` & Lineage Check**: If the session uncovered any root-cause bug (`trap`), empirical dead-end (`dead-end`), engineering trade-off (`trade-off`), or performance/architecture win (`win`), record it via `--add-lesson --archetype {trap,dead-end,trade-off,win}` (never edit historical lessons in place; use `--supersede-lesson` when refactoring/renaming modules, and propose mutual `--promote-principle` into `Principles/Engineering_Principles.md` for project-agnostic rules, or `Host_Runtime/` for local runtime constraints). When unscoped `TIER2 >= 10/12` (`>= 5/6` per-scope or `>= 26/30` total), repo anchors drift, or a milestone wraps up, activate [`memory-hygiene`](../memory-hygiene/SKILL.md) to present the **5-Column Curation Proposal Table**.
 2. Refresh the changed project's structural `AUTO-TREE`, `<memory_root>/Directory/` (`Directory_Index.md` + entity-isolated `<Entity>_Directory.md` box trees), hardware/software telemetry, `SESSION-HANDOFF` stopping checkpoint, and cross-entity isolation audit *(in split memory-vault setups where `<memory_root>` lives outside `<repo>`, commit `<repo>` first so `checkpoint_head_sha` matches `HEAD` under `--verify-checkpoints`)*:
 
 ```bash
@@ -60,7 +60,7 @@ python3 <HOMUNCULUS_ROOT>/skills/doc-and-card-studio/scripts/audit_repo_docs.py 
 Run the four mandatory zero-defect release gates before `git commit`:
 
 ```bash
-# Z1. Verify quantitative claims and anchor citations on authored technical deliverables (supports multi-target batching; use `--require-git-clean-sources` instead of `--strict-provenance` when `--sources` includes meta-rule docs quoting example placeholder markers)
+# Z1. Verify quantitative claims and anchor citations on authored technical deliverables (supports multi-target batching; exclude `*_Lessons*.md`, `Pages/`, `Host_Runtime/`, `Principles/`, and `Quarantine/` from `--sources`, and use `--require-git-clean-sources` instead of `--strict-provenance` when `--sources` includes meta-rule docs quoting example placeholder markers)
 python3 <HOMUNCULUS_ROOT>/skills/claim-verification/scripts/verify_claims.py \
   --target <deliverable1.md> [<deliverable2.md> ...] \
   --sources <src1> <src2> \

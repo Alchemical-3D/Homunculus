@@ -22,81 +22,87 @@ Key Architectural Guarantees:
   Callers       : `homunculus_paths.py` (`ensure_directory_fresh`), `pre-commit.sh`, `post-worktree-sync.sh`, `pre-commit-gate` (Stage X), `test_project_memory.py`, `test_claim_verification.py`
   Callees       : `homunculus_paths.py` (`parse_frontmatter_full`, `ensure_directory_fresh`), `inspect_hardware_ecosystem.py` (`--sync-manifest` subprocess)
   Contract      : `scripts/script_contracts.json` [`sync_memory.py`]
-  CLI Flags     : --memory-root, --vault, --init-memory, --init-vault, --mode, --convert-mode, --default-entity, --eject-templates, --init-project, --project, --section, --invariants, --add-lesson, --reinforce-lesson, --add-playbook, --update-playbook, --playbook-id, --title, --trigger, --steps, --verification-gate, --force-new, --lesson-disposition, --verify-checkpoints, --lesson-id, --symptom, --root-cause, --guardrail, --anchor, --subsystem, --must-keep, --retired-bloat, --repo-path, --type, --entity, --compartment, --sync-hardware, --sync-software, --sync-tree, --sync-trees, --check-stale, --save-handoff, --stopped-at, --receipt, --blockers, --next-steps, --discussion, --handoff-file, --kickstart, --create-project-template, --tasks, --recommend, --umbrella, --tbd-ledger, --sync-tasks, --sync-directory, --sync-visuals, --export-canvas, --canvas-out-dir, --tier, --set-tier, --reason, --user-confirmed, --compact-memory, --keep-tier2, --preflight, --recall, --files, --top-k, --include-tier5, --repair-memory, --lock-memory-rules, --unlock-memory-rules, --seal-governance, --rebind-station, --dry-run, --audit, --scope, --test-receipt, --remote-turnkey, --init-principles, --archetype, --historical-context, --supersede-lesson, --promote-principle, --principle-id, --keep-source-active, --retire-source, --trace-lineage, --check, --json
+  CLI Flags     : --memory-root, --vault, --init-memory, --init-vault, --mode, --convert-mode, --default-entity, --eject-templates, --init-project, --project, --section, --invariants, --add-lesson, --reinforce-lesson, --add-playbook, --update-playbook, --playbook-id, --title, --trigger, --steps, --verification-gate, --force-new, --lesson-disposition, --verify-checkpoints, --lesson-id, --symptom, --root-cause, --guardrail, --anchor, --subsystem, --must-keep, --retired-bloat, --repo-path, --type, --entity, --compartment, --sync-hardware, --sync-software, --sync-tree, --sync-trees, --check-stale, --save-handoff, --stopped-at, --receipt, --blockers, --next-steps, --discussion, --handoff-file, --kickstart, --create-project-template, --tasks, --recommend, --umbrella, --tbd-ledger, --sync-tasks, --sync-directory, --sync-visuals, --export-canvas, --canvas-out-dir, --tier, --set-tier, --reason, --user-confirmed, --compact-memory, --keep-tier2, --preflight, --recall, --files, --top-k, --include-tier5, --repair-memory, --lock-memory-rules, --unlock-memory-rules, --seal-governance, --rebind-station, --dry-run, --audit, --scope, --test-receipt, --remote-turnkey, --init-principles, --init-host-runtime, --migrate-option-d-plus, --archetype, --historical-context, --supersede-lesson, --promote-principle, --principle-id, --keep-source-active, --retire-source, --trace-lineage, --check, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def clear_inprocess_memory_caches (#L179-L187) | def _stat_settled_signature (#L190-L225)
-    - def _get_cached_file_snapshot (#L228-L273)     | def today_iso (#L276-L277)
-    - def atomic_write_text (#L280-L310)             | def sanitize_entity_filename (#L313-L316)
-    - def parse_stdlib_frontmatter (#L319-L322)      | def update_frontmatter_fields (#L325-L353)
-    - def replace_marker_block (#L356-L367)          | def extract_marker_block (#L370-L379)
-    - def get_git_worktree_state (#L382-L401)        | def _sanitize_handoff_checkboxes (#L404-L424)
-    - def render_template (#L427-L445)               | def get_git_head_sha (#L448-L453)
-    - def _collect_structural_tree_entries (#L469-L557) | def build_repo_auto_tree (#L560-L582)
-    - def build_ascii_directory_tree (#L585-L627)    | def init_principles_hub (#L630-L678)
-    - def init_memory_root (#L681-L745)              | def _hex_to_obsidian_rgb (#L748-L749)
-    - def _detect_memory_mode (#L752-L761)           | def sync_obsidian_visual_brain (#L764-L1079)
-    - def _write_obsidian_extras (#L1082-L1085)      | def convert_memory_mode (#L1088-L1110)
-    - def init_project (#L1113-L1247)                | def resolve_project_repo_state (#L1250-L1332)
-    - def _resolve_project_repo (#L1335-L1342)       | def rebind_station_paths (#L1345-L1443)
-    - def _extract_markdown_sections (#L1477-L1510)  | def _extract_project_tasks_from_umbrella (#L1513-L1539)
-    - def query_project_section (#L1542-L1679)       | def _detect_step_unit_scale (#L1685-L1705)
-    - def _parse_step_metrics (#L1708-L1741)         | def _parse_stl_metrics (#L1744-L1769)
-    - def _sync_clean_bom_into_hardware_note (#L1773-L1815) | def sync_hardware_telemetry (#L1818-L1960)
-    - def _inspect_python_module (#L1966-L2001)      | def sync_software_telemetry (#L2004-L2182)
-    - def sync_project_tree (#L2185-L2224)           | def sync_all_project_trees (#L2227-L2290)
-    - def check_project_staleness (#L2293-L2317)     | def save_session_handoff (#L2320-L2491)
-    - def _extract_compact_invariant_table (#L2494-L2517) | def query_subsystem_invariants (#L2520-L2641)
-    - def _normalize_memory_scope (#L2744-L2751)     | def render_scoring_reference_markdown (#L2754-L2808)
-    - def _norm_worktree_cat (#L2837-L2843)          | def _truncate_markdown_safe (#L2846-L2864)
-    - def _write_protected_archive (#L2867-L2881)    | def _resolve_preflight_receipts (#L2884-L2916)
-    - def _compute_lessons_digest (#L2919-L2953)     | def _compute_retired_tier5_hashes (#L2956-L3009)
-    - def _scrub_lesson_fluff (#L3012-L3022)         | def _extract_invariant_covered_ll_ids (#L3025-L3039)
-    - def _adjust_relative_links (#L3042-L3080)      | def _extract_inline_scope (#L3083-L3092)
-    - def _norm_subsystem_key (#L3095-L3099)         | def _merge_invariant_clauses (#L3102-L3115)
-    - def _upsert_subsystem_invariant_row (#L3118-L3175) | def _normalize_lesson_archetype (#L3178-L3182)
-    - def _extract_heading_archetype (#L3185-L3193)  | def _infer_body_archetype (#L3196-L3207)
-    - def _format_lesson_heading (#L3210-L3226)      | def _parse_lesson_sections (#L3229-L3315)
-    - def _render_lesson_file (#L3318-L3333)         | def _ensure_principles_archive_file (#L3336-L3360)
-    - def _ensure_archive_file (#L3363-L3393)        | def _validate_and_format_lesson_anchor (#L3397-L3564)
-    - def _ensure_playbooks_file (#L3567-L3598)      | def _check_near_duplicate_entry (#L3601-L3638)
-    - def find_bare_numeric_shorthands (#L3696-L3782) | def _next_sequential_id (#L3837-L3852)
-    - def add_project_lesson (#L3855-L4076)          | def supersede_project_lesson (#L4079-L4399)
-    - def _scan_principle_entity_bleed (#L4402-L4477) | def _load_or_init_lineage_registry (#L4480-L4498)
-    - def promote_cross_cutting_principle (#L4501-L4808) | def trace_principle_lineage (#L4811-L4884)
-    - def reinforce_project_lesson (#L4888-L4987)    | def add_project_playbook (#L4990-L5134)
-    - def update_project_playbook (#L5137-L5270)     | def _sync_quick_lookup_table_tier (#L5273-L5291)
-    - def _collect_protected_governance_files (#L5294-L5309) | def _compute_invariant_row_hashes (#L5312-L5321)
-    - def _compute_governance_state_snapshot (#L5324-L5349) | def _compute_seal_root_digest (#L5352-L5366)
-    - def _enforce_governance_tty_gate (#L5369-L5395) | def set_memory_rules_lock_state (#L5398-L5450)
-    - def _append_governance_audit_entry (#L5453-L5546) | def seal_memory_governance (#L5549-L5647)
-    - def _build_gov_seal_cache_key (#L5653-L5695)   | def verify_governance_seal (#L5698-L5930)
-    - def compact_project_lessons (#L5933-L6058)     | def set_lesson_tier (#L6061-L6273)
-    - def _stem_token (#L6320-L6347)                 | def _strip_numeric_and_extract_ids (#L6385-L6401)
-    - def _tokenize_for_bm25 (#L6409-L6465)          | def _char_ngrams (#L6468-L6490)
-    - def _extract_word_trigrams (#L6493-L6516)      | def _cosine_sim (#L6519-L6534)
-    - def _extract_file_tokens (#L6537-L6544)        | def _extract_qualified_and_bare_files (#L6547-L6571)
-    - def _split_lesson_fields (#L6574-L6694)        | def _build_dynamic_evidence_snippet (#L6697-L6729)
-    - def _build_1line_capsule (#L6732-L6800)        | def _load_hit_telemetry (#L6803-L6824)
-    - def _save_hit_telemetry (#L6827-L6834)         | def _compute_activity_modifier (#L6841-L6885)
-    - def _evaluate_promotion_signals (#L6888-L6914) | def _parse_lessons_with_line_spans (#L6917-L7038)
-    - def _compute_project_scoring_vectors (#L7041-L7136) | def build_memory_index (#L7139-L7466)
-    - def check_manual_memory_edits (#L7469-L7575)   | def repair_project_memory (#L7578-L7650)
-    - def _load_principles_entries (#L7653-L7726)    | def query_lesson_by_id (#L7729-L7971)
-    - def _hydrate_entity_vectors_from_markdown (#L7974-L8118) | def _load_entity_index_with_vectors (#L8121-L8198)
-    - def _infer_fabric_domain_tags (#L8232-L8240)   | def _parse_md_table_rows_in_range (#L8243-L8285)
-    - def _parse_h2_sections_with_spans (#L8288-L8325) | def _frontmatter_end_line (#L8328-L8333)
-    - def _classify_hub_section_key (#L8336-L8350)   | def _resolve_context_fabric_cache_paths (#L8353-L8360)
-    - def load_entity_context_fabric (#L8363-L8933)  | def _load_lesson_fields_on_demand (#L8936-L8976)
-    - def _select_mmr_candidates (#L8979-L9026)      | def _kickstart_marker_path (#L9029-L9033)
-    - def _record_kickstart_marker (#L9036-L9056)    | def _has_kickstart_marker (#L9059-L9071)
-    - def recall_project_memory (#L9074-L10207)      | def preflight_script_edit (#L10210-L10374)
-    - def kickstart_project (#L10377-L10574)         | def create_project_template (#L10577-L10617)
-    - def _strip_inert_backtick_tbd (#L10628-L10630) | def _count_hub_open_tbd_items (#L10633-L10667)
-    - def _extract_compact_handoff_pulse (#L10670-L10738) | def sync_task_rollups (#L10741-L10868)
-    - def query_open_tasks (#L10871-L11010)          | def query_tbd_ledger (#L11016-L11161)
-    - def sync_root_project_index (#L11164-L11206)   | def _strip_last_synced_line (#L11209-L11211)
-    - def sync_directory_trees (#L11214-L11439)      | def audit_memory (#L11446-L12331)
-    - def main (#L12334-L13349)
+    - def clear_inprocess_memory_caches (#L187-L196) | def _stat_settled_signature (#L199-L234)
+    - def _get_cached_file_snapshot (#L237-L282)     | def today_iso (#L285-L286)
+    - def atomic_write_text (#L289-L319)             | def sanitize_entity_filename (#L322-L325)
+    - def parse_stdlib_frontmatter (#L328-L331)      | def update_frontmatter_fields (#L334-L362)
+    - def replace_marker_block (#L365-L376)          | def extract_marker_block (#L379-L388)
+    - def get_git_worktree_state (#L391-L410)        | def _sanitize_handoff_checkboxes (#L413-L433)
+    - def render_template (#L436-L454)               | def get_git_head_sha (#L457-L462)
+    - def _collect_structural_tree_entries (#L478-L566) | def build_repo_auto_tree (#L569-L591)
+    - def build_ascii_directory_tree (#L594-L636)    | def init_principles_hub (#L639-L687)
+    - def _natural_vol_sort_key (#L690-L693)         | def _iter_project_lesson_files (#L696-L718)
+    - def _iter_principles_files (#L721-L736)        | def _iter_host_runtime_files (#L739-L752)
+    - def init_host_runtime (#L755-L801)             | def init_memory_root (#L804-L868)
+    - def _hex_to_obsidian_rgb (#L871-L872)          | def _detect_memory_mode (#L875-L884)
+    - def sync_obsidian_visual_brain (#L887-L1202)   | def _write_obsidian_extras (#L1205-L1208)
+    - def convert_memory_mode (#L1211-L1233)         | def init_project (#L1236-L1370)
+    - def resolve_project_repo_state (#L1373-L1455)  | def _resolve_project_repo (#L1458-L1465)
+    - def rebind_station_paths (#L1468-L1566)        | def _extract_markdown_sections (#L1600-L1633)
+    - def _extract_project_tasks_from_umbrella (#L1636-L1662) | def query_project_section (#L1665-L1802)
+    - def _detect_step_unit_scale (#L1808-L1828)     | def _parse_step_metrics (#L1831-L1864)
+    - def _parse_stl_metrics (#L1867-L1892)          | def _sync_clean_bom_into_hardware_note (#L1896-L1938)
+    - def sync_hardware_telemetry (#L1941-L2083)     | def _inspect_python_module (#L2089-L2124)
+    - def sync_software_telemetry (#L2127-L2305)     | def sync_project_tree (#L2308-L2347)
+    - def sync_all_project_trees (#L2350-L2413)      | def check_project_staleness (#L2416-L2440)
+    - def save_session_handoff (#L2443-L2614)        | def _extract_compact_invariant_table (#L2617-L2640)
+    - def query_subsystem_invariants (#L2643-L2764)  | def _normalize_memory_scope (#L2886-L2893)
+    - def render_scoring_reference_markdown (#L2896-L2950) | def _norm_worktree_cat (#L2979-L2985)
+    - def _truncate_markdown_safe (#L2988-L3006)     | def _write_protected_archive (#L3009-L3023)
+    - def _resolve_preflight_receipts (#L3026-L3058) | def _compute_lessons_digest (#L3061-L3095)
+    - def _compute_retired_tier5_hashes (#L3098-L3148) | def _scrub_lesson_fluff (#L3151-L3161)
+    - def _extract_invariant_covered_ll_ids (#L3164-L3178) | def _adjust_relative_links (#L3181-L3219)
+    - def _extract_inline_scope (#L3222-L3231)       | def _norm_subsystem_key (#L3234-L3238)
+    - def _merge_invariant_clauses (#L3241-L3254)    | def _upsert_subsystem_invariant_row (#L3257-L3314)
+    - def _normalize_lesson_archetype (#L3317-L3321) | def _extract_heading_archetype (#L3324-L3332)
+    - def _infer_body_archetype (#L3335-L3346)       | def _format_lesson_heading (#L3349-L3365)
+    - def _parse_lesson_sections (#L3368-L3454)      | def _render_lesson_file (#L3457-L3472)
+    - def _ensure_principles_archive_file (#L3475-L3499) | def _ensure_archive_file (#L3502-L3532)
+    - def _ensure_host_runtime_archive_file (#L3535-L3558) | def _resolve_writable_book_page (#L3561-L3620)
+    - def _validate_and_format_lesson_anchor (#L3624-L3791) | def _ensure_playbooks_file (#L3794-L3825)
+    - def _check_near_duplicate_entry (#L3828-L3865) | def find_bare_numeric_shorthands (#L3923-L4009)
+    - def _next_sequential_id (#L4064-L4079)         | def add_project_lesson (#L4082-L4418)
+    - def supersede_project_lesson (#L4421-L4741)    | def _scan_principle_entity_bleed (#L4744-L4819)
+    - def _scan_host_runtime_bleed (#L4822-L4874)    | def add_host_runtime_lesson (#L4877-L5051)
+    - def _load_or_init_lineage_registry (#L5054-L5072) | def promote_cross_cutting_principle (#L5075-L5445)
+    - def trace_principle_lineage (#L5448-L5521)     | def reinforce_project_lesson (#L5525-L5625)
+    - def add_project_playbook (#L5628-L5772)        | def update_project_playbook (#L5775-L5908)
+    - def _sync_quick_lookup_table_tier (#L5911-L5929) | def _collect_protected_governance_files (#L5932-L5947)
+    - def _compute_invariant_row_hashes (#L5950-L5959) | def _compute_governance_state_snapshot (#L5962-L5987)
+    - def _compute_seal_root_digest (#L5990-L6004)   | def _enforce_governance_tty_gate (#L6007-L6033)
+    - def set_memory_rules_lock_state (#L6036-L6086) | def _append_governance_audit_entry (#L6089-L6182)
+    - def seal_memory_governance (#L6185-L6283)      | def _build_gov_seal_cache_key (#L6289-L6336)
+    - def verify_governance_seal (#L6339-L6571)      | def compact_project_lessons (#L6574-L6699)
+    - def set_lesson_tier (#L6702-L6984)             | def _stem_token (#L7031-L7058)
+    - def _strip_numeric_and_extract_ids (#L7096-L7112) | def _tokenize_for_bm25 (#L7120-L7176)
+    - def _char_ngrams (#L7179-L7201)                | def _extract_word_trigrams (#L7204-L7227)
+    - def _cosine_sim (#L7230-L7245)                 | def _extract_file_tokens (#L7248-L7255)
+    - def _extract_qualified_and_bare_files (#L7258-L7282) | def _split_lesson_fields (#L7285-L7405)
+    - def _build_dynamic_evidence_snippet (#L7408-L7440) | def _build_1line_capsule (#L7443-L7511)
+    - def _load_hit_telemetry (#L7514-L7535)         | def _save_hit_telemetry (#L7538-L7545)
+    - def _compute_activity_modifier (#L7552-L7596)  | def _compute_tier2_taper_weight (#L7599-L7645)
+    - def _evaluate_promotion_signals (#L7648-L7674) | def _parse_lessons_with_line_spans (#L7677-L7798)
+    - def _compute_project_scoring_vectors (#L7801-L7896) | def build_memory_index (#L7899-L8240)
+    - def check_manual_memory_edits (#L8243-L8349)   | def repair_project_memory (#L8352-L8424)
+    - def _load_shared_shelf_entries (#L8427-L8502)  | def _load_principles_entries (#L8505-L8514)
+    - def _load_host_runtime_entries (#L8517-L8526)  | def query_lesson_by_id (#L8529-L8803)
+    - def _hydrate_entity_vectors_from_markdown (#L8806-L8950) | def _load_entity_index_with_vectors (#L8953-L9030)
+    - def _infer_fabric_domain_tags (#L9064-L9072)   | def _parse_md_table_rows_in_range (#L9075-L9117)
+    - def _parse_h2_sections_with_spans (#L9120-L9157) | def _frontmatter_end_line (#L9160-L9165)
+    - def _classify_hub_section_key (#L9168-L9182)   | def _resolve_context_fabric_cache_paths (#L9185-L9192)
+    - def load_entity_context_fabric (#L9195-L9765)  | def _load_lesson_fields_on_demand (#L9768-L9808)
+    - def _select_mmr_candidates (#L9811-L9878)      | def _kickstart_marker_path (#L9881-L9885)
+    - def _record_kickstart_marker (#L9888-L9908)    | def _has_kickstart_marker (#L9911-L9923)
+    - def recall_project_memory (#L9926-L11136)      | def preflight_script_edit (#L11139-L11303)
+    - def kickstart_project (#L11306-L11503)         | def create_project_template (#L11506-L11546)
+    - def _strip_inert_backtick_tbd (#L11557-L11559) | def _count_hub_open_tbd_items (#L11562-L11596)
+    - def _extract_compact_handoff_pulse (#L11599-L11667) | def sync_task_rollups (#L11670-L11797)
+    - def query_open_tasks (#L11800-L11939)          | def query_tbd_ledger (#L11945-L12090)
+    - def sync_root_project_index (#L12093-L12135)   | def _strip_last_synced_line (#L12138-L12140)
+    - def sync_directory_trees (#L12143-L12368)      | def audit_memory (#L12375-L13343)
+    - def migrate_vault_option_d_plus (#L13346-L13773) | def main (#L13776-L14809)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -172,6 +178,8 @@ _CONTEXT_FABRIC_MEMO: dict[tuple[str, str], tuple[str, dict[str, Any]]] = {}
 _HIT_TELEMETRY_MEMO: dict[str, tuple[tuple[int, int, int, int, bool, str], dict[str, Any]]] = {}
 # memory_root_str -> (combined_sha_sig, principles_bundle_dict)
 _PRINCIPLES_MEMO: dict[str, tuple[str, dict[str, Any]]] = {}
+# memory_root_str -> (combined_sha_sig, host_runtime_bundle_dict)
+_HOST_RUNTIME_MEMO: dict[str, tuple[str, dict[str, Any]]] = {}
 # pure deterministic word -> frozenset(_tokenize_for_bm25(word))
 _WORD_BM25_MEMO: dict[str, frozenset[str]] = {}
 
@@ -185,6 +193,7 @@ def clear_inprocess_memory_caches() -> None:
     _CONTEXT_FABRIC_MEMO.clear()
     _HIT_TELEMETRY_MEMO.clear()
     _PRINCIPLES_MEMO.clear()
+    _HOST_RUNTIME_MEMO.clear()
 
 
 def _stat_settled_signature(
@@ -674,6 +683,120 @@ def init_principles_hub(
     return {
         "status": "PASS",
         "principles_file": str(prin_path),
+        "created": created,
+    }
+
+
+def _natural_vol_sort_key(p: Path) -> tuple[int, str]:
+    """Order `Vol_01` / base file `< Vol_02 < ... < Vol_10` naturally."""
+    m = re.search(r"_Vol_(\d+)\.md$", p.name, re.IGNORECASE)
+    return (int(m.group(1)) if m else 1, p.name.lower())
+
+
+def _iter_project_lesson_files(proj_dir: Path, canonical_proj: str) -> dict[str, list[Path]]:
+    """Return ordered active pages, archive volumes, and playbooks for `Projects/<Project>`."""
+    main_pages: list[Path] = []
+    v1 = proj_dir / f"{canonical_proj}_Lessons_Learned.md"
+    if v1.is_file():
+        main_pages.append(v1)
+    pages_dir = proj_dir / "Pages"
+    if pages_dir.is_dir():
+        main_pages.extend(sorted(pages_dir.glob(f"{canonical_proj}_Lessons_Vol_*.md"), key=_natural_vol_sort_key))
+
+    arch_pages: list[Path] = []
+    arch_dir = proj_dir / "Archive"
+    arch_v1 = arch_dir / f"{canonical_proj}_Lessons_Archive.md"
+    if arch_v1.is_file():
+        arch_pages.append(arch_v1)
+    if arch_dir.is_dir():
+        arch_pages.extend(sorted(arch_dir.glob(f"{canonical_proj}_Lessons_Archive_Vol_*.md"), key=_natural_vol_sort_key))
+
+    pb_pages: list[Path] = []
+    pb_v1 = proj_dir / f"{canonical_proj}_Playbooks.md"
+    if pb_v1.is_file():
+        pb_pages.append(pb_v1)
+    return {"main": main_pages, "archive": arch_pages, "playbooks": pb_pages}
+
+
+def _iter_principles_files(memory_root: Path) -> dict[str, list[Path]]:
+    """Return paginated `Principles/` active and archive book pages."""
+    prin_dir = memory_root.resolve() / "Principles"
+    active: list[Path] = []
+    archive: list[Path] = []
+    if (prin_dir / "Engineering_Principles.md").is_file():
+        active.append(prin_dir / "Engineering_Principles.md")
+    if (prin_dir / "Pages").is_dir():
+        active.extend(sorted((prin_dir / "Pages").glob("Engineering_Principles_Vol_*.md"), key=_natural_vol_sort_key))
+    if (prin_dir / "Archive" / "Engineering_Principles_Archive.md").is_file():
+        archive.append(prin_dir / "Archive" / "Engineering_Principles_Archive.md")
+    if (prin_dir / "Archive").is_dir():
+        archive.extend(
+            sorted((prin_dir / "Archive").glob("Engineering_Principles_Archive_Vol_*.md"), key=_natural_vol_sort_key)
+        )
+    return {"active": active, "archive": archive}
+
+
+def _iter_host_runtime_files(memory_root: Path) -> dict[str, list[Path]]:
+    """Return paginated `Host_Runtime/` workstation-shared active and archive book pages."""
+    hr_dir = memory_root.resolve() / "Host_Runtime"
+    active: list[Path] = []
+    archive: list[Path] = []
+    if (hr_dir / "Host_Runtime_Lessons.md").is_file():
+        active.append(hr_dir / "Host_Runtime_Lessons.md")
+    if (hr_dir / "Pages").is_dir():
+        active.extend(sorted((hr_dir / "Pages").glob("Host_Runtime_Lessons_Vol_*.md"), key=_natural_vol_sort_key))
+    if (hr_dir / "Archive" / "Host_Runtime_Archive.md").is_file():
+        archive.append(hr_dir / "Archive" / "Host_Runtime_Archive.md")
+    if (hr_dir / "Archive").is_dir():
+        archive.extend(sorted((hr_dir / "Archive").glob("Host_Runtime_Archive_Vol_*.md"), key=_natural_vol_sort_key))
+    return {"active": active, "archive": archive}
+
+
+def init_host_runtime(
+    memory_root: Path,
+    title: str = "Engineering Memory",
+    sync_trees: bool = False,
+) -> dict[str, Any]:
+    """Ensure `<memory_root>/Host_Runtime/Host_Runtime_Lessons.md` exists (`entity: shared`, `compartment: private`)."""
+    memory_root = memory_root.resolve()
+    hr_dir = memory_root / "Host_Runtime"
+    hr_dir.mkdir(parents=True, exist_ok=True)
+    hr_path = hr_dir / "Host_Runtime_Lessons.md"
+    created = False
+    if not hr_path.is_file():
+        rendered = (
+            "---\n"
+            f'title: "{title} — Workstation Host & Local-Model Runtime Shelf"\n'
+            'entity: "shared"\n'
+            'compartment: "private"\n'
+            'note_type: "host_runtime_lessons"\n'
+            "authoritative: false\n"
+            f'last_synced: "{today_iso()}"\n'
+            "---\n\n"
+            "# Host_Runtime — Shared Workstation & Local-Model Runtime Ledger (`LL-HOST-xxx` / `LL-WS-xx`)\n\n"
+            "> **Cross-Project Host Shelf (`entity: shared`, `compartment: private`, `authoritative: false`)**: "
+            "Stores workstation-wide tool constraints and local LLM behavioral bounds shared across repositories on this machine. "
+            "Never stores client secrets, proprietary project specs, or non-portable `Principles/` prose.\n\n"
+            "<!-- SUBSYSTEM-INVARIANTS:START -->\n"
+            "| Subsystem / Runtime | Must-Keep Invariants (`Chesterton's Fence`) | Retired Bloat / Anti-Patterns (`Never Re-Add`) | Governing `LL-IDs` |\n"
+            "| :--- | :--- | :--- | :--- |\n"
+            "<!-- SUBSYSTEM-INVARIANTS:END -->\n\n"
+            "## 1. Quick-Lookup Runtime Index\n\n"
+            "| ID | Tier | Archetype | Date | Scope | Guardrail Summary | Location |\n"
+            "| :--- | :---: | :---: | :--- | :--- | :--- | :--- |\n\n"
+            "---\n\n"
+            "## 2. Active Host & Local-Model Runtime Entries (`TIER0` & `TIER2`)\n"
+        )
+        atomic_write_text(hr_path, rendered)
+        created = True
+    if sync_trees:
+        try:
+            sync_directory_trees(memory_root)
+        except Exception:
+            pass
+    return {
+        "status": "PASS",
+        "host_runtime_file": str(hr_path),
         "created": created,
     }
 
@@ -2670,9 +2793,18 @@ MEMORY_SCORING_CONFIG: dict[str, Any] = {
     "principle_cross_cutting_weight": 0.78,
     "principle_domain_match_weight": 1.00,
     "principle_r_base_floor": 0.18,
+    "host_runtime_cross_cutting_weight": 0.82,
+    "host_runtime_domain_weight": 0.95,
+    "host_runtime_r_base_floor": 0.18,
     "activity_mod_floor": 0.85,
     "activity_mod_ceiling": 1.25,
     "activity_halflife_days": 30.0,
+    "tier2_taper_grace_days": 14.0,
+    "tier2_taper_halflife_days": 32.0,
+    "tier2_taper_floor_weight": 0.98,
+    "tier2_trap_taper_floor_weight": 1.48,
+    "mmr_archetype_novelty_bonus": 0.09,
+    "mmr_archetype_min_score_ratio": 0.60,
     "near_duplicate_cosine_gate": 0.72,
     "tier0_active_r_base_gate": 0.24,
     "tier5_suppressed_gate_sat": 0.35,
@@ -2703,6 +2835,16 @@ MEMORY_SCORING_CONFIG: dict[str, Any] = {
     "decision_profile_max_lines": 60,
     "lessons_active_max_lines": 320,
     "lessons_active_max_sections": 12,
+    "page_max_bytes": 22528,
+    "page_hard_max_bytes": 24576,
+    "archive_page_max_sections": 18,
+    "lessons_unscoped_tier2_soft_warn": 10,
+    "lessons_unscoped_tier2_max": 12,
+    "lessons_per_scope_max": 6,
+    "lessons_total_tier2_max": 30,
+    "principles_unscoped_tier2_max": 15,
+    "principles_total_tier2_max": 24,
+    "host_runtime_total_tier2_max": 30,
 }
 
 VALID_MEMORY_TIERS = ("TIER0", "TIER1", "TIER2", "TIER3", "TIER4", "TIER5")
@@ -2954,7 +3096,7 @@ def _compute_lessons_digest(memory_root: Path, project_name: str) -> str:
 
 
 def _compute_retired_tier5_hashes(memory_root: Path) -> dict[str, list[str]]:
-    """Compute monotonic SHA-256 digests of `(lesson_id, TIER5, norm_retirement_provenance)` per project and `Principles/`."""
+    """Compute monotonic SHA-256 digests of `(lesson_id, TIER5, norm_retirement_provenance)` per project, `Principles/`, and `Host_Runtime/`."""
     out: dict[str, list[str]] = {}
     mem_resolved = memory_root.resolve()
     projects_dir = mem_resolved / "Projects"
@@ -2964,10 +3106,8 @@ def _compute_retired_tier5_hashes(memory_root: Path) -> dict[str, list[str]]:
                 continue
             proj = hub.stem
             p_hashes: set[str] = set()
-            for lf, def_t in (
-                (hub.parent / f"{proj}_Lessons_Learned.md", "TIER2"),
-                (hub.parent / "Archive" / f"{proj}_Lessons_Archive.md", "TIER3"),
-            ):
+            p_books = _iter_project_lesson_files(hub.parent, proj)
+            for lf, def_t in ([(p, "TIER2") for p in p_books["main"]] + [(p, "TIER3") for p in p_books["archive"]]):
                 if not lf.is_file():
                     continue
                 _, secs, _ = _parse_lesson_sections(lf.read_text(encoding="utf-8", errors="ignore"), default_tier=def_t)
@@ -2984,13 +3124,12 @@ def _compute_retired_tier5_hashes(memory_root: Path) -> dict[str, list[str]]:
             if p_hashes:
                 out[proj] = sorted(p_hashes)
 
-    prin_dir = mem_resolved / "Principles"
-    if prin_dir.is_dir():
-        prin_hashes: set[str] = set()
-        for pf, pdef_t in (
-            (prin_dir / "Engineering_Principles.md", "TIER2"),
-            (prin_dir / "Archive" / "Engineering_Principles_Archive.md", "TIER3"),
-        ):
+    for key_lbl, book_dict in (
+        ("__principles__", _iter_principles_files(mem_resolved)),
+        ("__host_runtime__", _iter_host_runtime_files(mem_resolved)),
+    ):
+        sh_hashes: set[str] = set()
+        for pf, pdef_t in ([(p, "TIER2") for p in book_dict["active"]] + [(p, "TIER3") for p in book_dict["archive"]]):
             if not pf.is_file():
                 continue
             _, psecs, _ = _parse_lesson_sections(pf.read_text(encoding="utf-8", errors="ignore"), default_tier=pdef_t)
@@ -3003,9 +3142,9 @@ def _compute_retired_tier5_hashes(memory_root: Path) -> dict[str, list[str]]:
                     if "Retirement Provenance" in ln
                 ]
                 psig = f"{ps['id']}|TIER5|{' || '.join(pprov_lines)}"
-                prin_hashes.add(hashlib.sha256(psig.encode("utf-8")).hexdigest()[:20])
-        if prin_hashes:
-            out["__principles__"] = sorted(prin_hashes)
+                sh_hashes.add(hashlib.sha256(psig.encode("utf-8")).hexdigest()[:20])
+        if sh_hashes:
+            out[key_lbl] = sorted(sh_hashes)
     return out
 
 
@@ -3383,7 +3522,7 @@ def _ensure_archive_file(lessons_path: Path, fm: dict[str, Any]) -> Path:
             f"# 🗄️ {proj_name} — Graduated & Historical Lessons Archive (`TIER3`–`TIER5`)\n\n"
             f"> **Single-Source Tiered Archive**: Companion to [`{proj_name}_Lessons_Learned.md`](../{proj_name}_Lessons_Learned.md). "
             "Stores full-context narratives for stabilized `TIER3`, isolated-polish `TIER4`, and retired `TIER5` lessons so the active "
-            "`<Project>_Lessons_Learned.md` window stays compact (`<= 3 TIER0 + <= 7 TIER2` sections). "
+            "`<Project>_Lessons_Learned.md` window stays compact (`<= 3 TIER0 + <= 12 unscoped / <= 6 per-scope / <= 30 total TIER2` across paginated `Pages/`). "
             "Query any entry on demand via `sync_memory.py --project "
             f"{proj_name} --lesson-id <LL-xxx>` or promote back to active memory via `--set-tier <LL-xxx> TIER2`.\n\n"
             "---\n\n"
@@ -3391,6 +3530,94 @@ def _ensure_archive_file(lessons_path: Path, fm: dict[str, Any]) -> Path:
         )
         _write_protected_archive(archive_path, header)
     return archive_path
+
+
+def _ensure_host_runtime_archive_file(memory_root: Path) -> Path:
+    """Ensure `<memory_root>/Host_Runtime/Archive/Host_Runtime_Archive.md` exists (`0444`)."""
+    hr_dir = memory_root.resolve() / "Host_Runtime"
+    arch_dir = hr_dir / "Archive"
+    arch_dir.mkdir(parents=True, exist_ok=True)
+    arch_path = arch_dir / "Host_Runtime_Archive.md"
+    if not arch_path.is_file():
+        header = (
+            "---\n"
+            'title: "Graduated & Retired Host Runtime Archive"\n'
+            'parent_note: "Host_Runtime_Lessons"\n'
+            'entity: "shared"\n'
+            'compartment: "private"\n'
+            'note_type: "host_runtime_archive"\n'
+            "authoritative: false\n"
+            f'last_synced: "{today_iso()}"\n'
+            "---\n\n"
+            "# Host_Runtime — Graduated & Retired Archive (`TIER3`–`TIER5`)\n\n"
+            "> **Sealed Host Runtime Archive (`0444`)**: Companion to [`Host_Runtime_Lessons.md`](../Host_Runtime_Lessons.md).\n\n"
+            "---\n\n"
+            "## 1. Archived Host & Local-Model Entries (`TIER3`–`TIER5`)\n"
+        )
+        _write_protected_archive(arch_path, header)
+    return arch_path
+
+
+def _resolve_writable_book_page(
+    existing_pages: list[Path],
+    page_dir: Path,
+    stem_prefix: str,
+    incoming_section_bytes: int,
+    *,
+    default_tier: str,
+    frontmatter_dict: dict[str, Any],
+    book_title: str,
+    vol1_link: str,
+    section_heading: str,
+    max_bytes: int | None = None,
+    max_sections: int | None = None,
+    is_archive: bool = False,
+    vol1_reserved_bytes: int = 0,
+) -> Path:
+    """Return latest volume if under byte/section budgets; otherwise mint next sequential `*_Vol_NN.md` page."""
+    lim_bytes = int(max_bytes if max_bytes is not None else MEMORY_SCORING_CONFIG.get("page_max_bytes", 22528))
+    lim_secs = int(
+        max_sections
+        if max_sections is not None
+        else MEMORY_SCORING_CONFIG.get("archive_page_max_sections" if is_archive else "page_max_sections", 12)
+    )
+    if existing_pages:
+        cur = existing_pages[-1]
+        cur_txt = cur.read_text(encoding="utf-8", errors="ignore")
+        cur_bytes = len(cur_txt.encode("utf-8"))
+        _, cur_secs, _ = _parse_lesson_sections(cur_txt, default_tier=default_tier)
+        eff_lim_bytes = max(4096, lim_bytes - max(0, int(vol1_reserved_bytes))) if (len(existing_pages) == 1 and not is_archive) else lim_bytes
+        if len(cur_secs) < lim_secs and (cur_bytes + max(0, incoming_section_bytes) + 8) <= eff_lim_bytes:
+            return cur
+        max_vol = max(_natural_vol_sort_key(p)[0] for p in existing_pages)
+    else:
+        max_vol = 1
+
+    next_vol = max(2, max_vol + 1)
+    page_dir.mkdir(parents=True, exist_ok=True)
+    new_page = page_dir / f"{stem_prefix}_Vol_{next_vol:02d}.md"
+    fm_lines = ["---"]
+    for fk, fv in frontmatter_dict.items():
+        if isinstance(fv, bool):
+            fm_lines.append(f"{fk}: {'true' if fv else 'false'}")
+        else:
+            fm_lines.append(f'{fk}: "{fv}"')
+    fm_lines.append(f"volume: {next_vol}")
+    fm_lines.append(f'last_synced: "{today_iso()}"')
+    fm_lines.append("---\n")
+    body = (
+        f"# {book_title} — Volume {next_vol:02d}\n\n"
+        f"> **Paginated Continuation of [`{Path(vol1_link).name}`]({vol1_link})**: "
+        f"Overflow book page (`<= {lim_bytes // 1024} KB` / `<= {lim_secs}` entries per page).\n\n"
+        "---\n\n"
+        f"{section_heading}\n"
+    )
+    page_txt = "\n".join(fm_lines) + body
+    if is_archive:
+        _write_protected_archive(new_page, page_txt)
+    else:
+        atomic_write_text(new_page, page_txt)
+    return new_page
 
 
 
@@ -3914,14 +4141,24 @@ def add_project_lesson(
         return {"status": "FAIL", "code": code_str, "project": canonical_proj, "detail": str(exc)}
 
     text = lessons_path.read_text(encoding="utf-8")
-    archive_path = lessons_path.parent / "Archive" / f"{canonical_proj}_Lessons_Archive.md"
-    archive_text = archive_path.read_text(encoding="utf-8") if archive_path.is_file() else ""
+    p_books = _iter_project_lesson_files(lessons_path.parent, canonical_proj)
+    all_main_texts: list[str] = []
+    main_secs_dedup: list[dict[str, Any]] = []
+    for mp in p_books["main"]:
+        mt = mp.read_text(encoding="utf-8", errors="ignore")
+        all_main_texts.append(mt)
+        main_secs_dedup.extend(_parse_lesson_sections(mt, default_tier="TIER2")[1])
+    all_arch_texts: list[str] = []
+    arch_secs_dedup: list[dict[str, Any]] = []
+    for ap in p_books["archive"]:
+        at = ap.read_text(encoding="utf-8", errors="ignore")
+        all_arch_texts.append(at)
+        arch_secs_dedup.extend(_parse_lesson_sections(at, default_tier="TIER3")[1])
+    archive_text = "\n".join(all_arch_texts)
     timestamp = today_iso()
 
-    # Option #3-Lite: Pre-Write Deduplication Gate (prevents logging duplicate LL-xxx for the same root cause)
+    # Option #3-Lite: Pre-Write Deduplication Gate (across all active pages + archive volumes)
     if not force_new:
-        _, main_secs_dedup, _ = _parse_lesson_sections(text, default_tier="TIER2")
-        _, arch_secs_dedup, _ = _parse_lesson_sections(archive_text, default_tier="TIER3") if archive_text else ("", [], "")
         dedup_gate = float(MEMORY_SCORING_CONFIG.get("near_duplicate_cosine_gate", 0.72))
         dup_sec, dup_sim = _check_near_duplicate_entry(
             f"{clean_sym} {clean_rc} {clean_gr}",
@@ -3944,7 +4181,26 @@ def add_project_lesson(
                 ),
             }
 
-    lid = lesson_id.strip() or _next_sequential_id("LL-", text + "\n" + archive_text, r"\b(LL-(?:[A-Z]+-)?\d+)\b")
+    hr_id_texts: list[str] = []
+    if not lesson_id.strip():
+        local_id_block = "\n".join(all_main_texts + all_arch_texts)
+        local_prefixes = {
+            m_p.group(1)
+            for m_p in re.finditer(r"\b(LL-(?:[A-Z]+-)?)\d+\b", local_id_block)
+        }
+        hr_books = _iter_host_runtime_files(memory_root)
+        for hr_f in hr_books["active"] + hr_books["archive"]:
+            _hp, hr_secs, _hsuf = _parse_lesson_sections(hr_f.read_text(encoding="utf-8", errors="ignore"), default_tier="TIER2")
+            for hsec in hr_secs:
+                hb_txt = "\n".join(hsec.get("body_lines", []))
+                is_origin_match = f"- **Migrated-From:** `{canonical_proj}`" in hb_txt
+                m_hp = re.match(r"^(LL-(?:[A-Z]+-)?)(\d+)$", hsec.get("id", ""))
+                is_scoped_prefix = bool(m_hp and len(m_hp.group(1)) > 3 and m_hp.group(1) in local_prefixes)
+                if is_origin_match or is_scoped_prefix:
+                    hr_id_texts.append(hsec["id"])
+    lid = lesson_id.strip() or _next_sequential_id(
+        "LL-", "\n".join(all_main_texts + all_arch_texts + hr_id_texts), r"\b(LL-(?:[A-Z]+-)?\d+)\b"
+    )
 
     # Optionally upsert 1 normalized row per subsystem inside `<!-- SUBSYSTEM-INVARIANTS:START/END -->`
     invariant_updated = False
@@ -3963,36 +4219,8 @@ def add_project_lesson(
             text = replace_marker_block(text, "SUBSYSTEM-INVARIANTS", updated_inv)
             invariant_updated = True
 
-    # Append 1-line summary to table and full-context section to target tier location
-    lines = text.splitlines()
-    ledger_table_end: int | None = None
-    in_inv = False
-    for idx, ln in enumerate(lines):
-        s = ln.strip()
-        if "<!-- SUBSYSTEM-INVARIANTS:START -->" in s:
-            in_inv = True
-            continue
-        if "<!-- SUBSYSTEM-INVARIANTS:END -->" in s:
-            in_inv = False
-            continue
-        if in_inv:
-            continue
-        if s.startswith("|") and ("LL-" in s or "Symptom" in s or ":---" in s):
-            ledger_table_end = idx + 1
-
     arch_meta = LESSON_ARCHETYPE_META[arch_norm]
     arch_badge = arch_meta["badge"]
-    if ledger_table_end is not None:
-        arch_tbl_prefix = f"{arch_badge} " if arch_norm != "trap" else ""
-        if "## 2. Verified Lessons Learned Registry" in text:
-            quick_row = f"| **`{lid}`** (`{tier_norm}`) | {arch_tbl_prefix}{_truncate_markdown_safe(clean_sym, 110)} | {anchor_val} | {_truncate_markdown_safe(clean_gr, 120)} |"
-            lines.insert(ledger_table_end, quick_row)
-            text = "\n".join(lines) + "\n"
-        elif f"| `{lid}`" not in text:
-            new_row = f"| `{lid}` (`{tier_norm}`) | `{timestamp}` | {arch_tbl_prefix}{clean_sym} | {clean_rc} | {clean_gr} | {anchor_val} |"
-            lines.insert(ledger_table_end, new_row)
-            text = "\n".join(lines) + "\n"
-
     scope_line = f"- **Scope:** `{scope_norm}`\n" if scope_norm else ""
     hist_line = f"- **Historical Context (Inert Origin):** {clean_hist}\n" if clean_hist else ""
     f3_label = arch_meta["field3_matured"] if (arch_norm != "trap" or clean_hist) else arch_meta["field3"]
@@ -4011,19 +4239,133 @@ def add_project_lesson(
         f"- **{arch_meta['field2']}:** {clean_rc}\n"
         f"- **{f3_label}:** {clean_gr} ({anchor_val}).\n"
     )
+
+    target_written_file = lessons_path
     if tier_norm in ("TIER3", "TIER4", "TIER5"):
-        arch_file = _ensure_archive_file(lessons_path, fm)
+        if not p_books["archive"]:
+            _ensure_archive_file(lessons_path, fm)
+            p_books = _iter_project_lesson_files(lessons_path.parent, canonical_proj)
+        arch_file = _resolve_writable_book_page(
+            p_books["archive"],
+            lessons_path.parent / "Archive",
+            f"{canonical_proj}_Lessons_Archive",
+            len(section_entry.encode("utf-8")),
+            default_tier="TIER3",
+            frontmatter_dict={
+                "project": canonical_proj,
+                "parent_note": f"{canonical_proj}_Lessons_Learned",
+                "entity": str(fm.get("entity", "Default_Entity")),
+                "compartment": str(fm.get("compartment", "private")),
+                "note_type": "lessons_archive",
+                "authoritative": False,
+            },
+            book_title=f"{canonical_proj} Archive",
+            vol1_link=f"../{canonical_proj}_Lessons_Learned.md",
+            section_heading="## 1. Archived Full-Context Post-Mortems (`TIER3`–`TIER5`)",
+            is_archive=True,
+        )
         arch_txt = arch_file.read_text(encoding="utf-8")
         arch_Entry = _adjust_relative_links(section_entry.lstrip(), lessons_path.parent, arch_file.parent)
         arch_txt = update_frontmatter_fields(arch_txt.rstrip() + "\n\n" + arch_Entry + "\n", {"last_synced": timestamp})
         _write_protected_archive(arch_file, arch_txt)
+        target_written_file = arch_file
     else:
-        if "## 3. Parent-System Validation" in text:
-            text = text.replace("## 3. Parent-System Validation", section_entry.lstrip() + "\n---\n\n## 3. Parent-System Validation", 1)
-        elif "## 2. Architectural Decision Records" in text:
-            text = text.replace("## 2. Architectural Decision Records", section_entry.lstrip() + "\n---\n\n## 2. Architectural Decision Records", 1)
+        dest_page = _resolve_writable_book_page(
+            p_books["main"],
+            lessons_path.parent / "Pages",
+            f"{canonical_proj}_Lessons",
+            len(section_entry.encode("utf-8")),
+            default_tier="TIER2",
+            frontmatter_dict={
+                "project": canonical_proj,
+                "parent_note": f"{canonical_proj}_Lessons_Learned",
+                "entity": str(fm.get("entity", "Default_Entity")),
+                "compartment": str(fm.get("compartment", "private")),
+                "note_type": "lessons_learned_page",
+            },
+            book_title=f"{canonical_proj} — Lessons Learned",
+            vol1_link=f"../{canonical_proj}_Lessons_Learned.md",
+            section_heading="## 2. Active Lessons Continuation (`TIER0` & `TIER2`)",
+            is_archive=False,
+            vol1_reserved_bytes=5120,
+        )
+        target_written_file = dest_page
+        if dest_page == lessons_path:
+            # Append 1-line slim summary to Vol 1 Quick-Lookup table (never full duplicated prose!)
+            lines = text.splitlines()
+            ledger_table_end: int | None = None
+            in_inv = False
+            for idx, ln in enumerate(lines):
+                s = ln.strip()
+                if "<!-- SUBSYSTEM-INVARIANTS:START -->" in s:
+                    in_inv = True
+                    continue
+                if "<!-- SUBSYSTEM-INVARIANTS:END -->" in s:
+                    in_inv = False
+                    continue
+                if in_inv:
+                    continue
+                if s.startswith("|") and ("LL-" in s or "Symptom" in s or ":---" in s or "Summary" in s):
+                    ledger_table_end = idx + 1
+            if ledger_table_end is not None and f"| `{lid}`" not in text and f"**`{lid}`**" not in text:
+                arch_tbl_prefix = f"{arch_badge} " if arch_norm != "trap" else ""
+                if "| ID & Tier | Archetype | Scope |" in text:
+                    sc_d = f"`{scope_norm}`" if scope_norm else "`global`"
+                    slim_row = f"| **`{lid}`** (`{tier_norm}`) | `[{arch_norm.upper()}]` | {sc_d} | {_truncate_markdown_safe(clean_sym, 115)} |"
+                    lines.insert(ledger_table_end, slim_row)
+                    text = "\n".join(lines) + "\n"
+                elif "## 2. Verified Lessons Learned Registry" in text:
+                    quick_row = f"| **`{lid}`** (`{tier_norm}`) | {arch_tbl_prefix}{_truncate_markdown_safe(clean_sym, 110)} | {anchor_val} | {_truncate_markdown_safe(clean_gr, 120)} |"
+                    lines.insert(ledger_table_end, quick_row)
+                    text = "\n".join(lines) + "\n"
+                else:
+                    new_row = (
+                        f"| `{lid}` (`{tier_norm}`) | `{timestamp}` | {arch_tbl_prefix}{_truncate_markdown_safe(clean_sym, 95)} | "
+                        f"{_truncate_markdown_safe(clean_rc, 90)} | {_truncate_markdown_safe(clean_gr, 110)} | {anchor_val} |"
+                    )
+                    lines.insert(ledger_table_end, new_row)
+                    text = "\n".join(lines) + "\n"
+
+            if "## 3. Parent-System Validation" in text:
+                text = text.replace("## 3. Parent-System Validation", section_entry.lstrip() + "\n---\n\n## 3. Parent-System Validation", 1)
+            elif "## 2. Architectural Decision Records" in text:
+                text = text.replace("## 2. Architectural Decision Records", section_entry.lstrip() + "\n---\n\n## 2. Architectural Decision Records", 1)
+            else:
+                text = text.rstrip() + "\n" + section_entry
         else:
-            text = text.rstrip() + "\n" + section_entry
+            page_txt = dest_page.read_text(encoding="utf-8")
+            page_entry = _adjust_relative_links(section_entry.lstrip(), lessons_path.parent, dest_page.parent)
+            page_txt = update_frontmatter_fields(page_txt.rstrip() + "\n\n" + page_entry + "\n", {"last_synced": timestamp})
+            atomic_write_text(dest_page, page_txt)
+            # Register slim pointer row in Vol 1 Quick-Lookup without putting section body in Vol 1
+            lines = text.splitlines()
+            ledger_table_end_p: int | None = None
+            in_inv_p = False
+            for idx, ln in enumerate(lines):
+                s = ln.strip()
+                if "<!-- SUBSYSTEM-INVARIANTS:START -->" in s:
+                    in_inv_p = True
+                    continue
+                if "<!-- SUBSYSTEM-INVARIANTS:END -->" in s:
+                    in_inv_p = False
+                    continue
+                if not in_inv_p and s.startswith("|") and ("LL-" in s or "Symptom" in s or ":---" in s or "Summary" in s):
+                    ledger_table_end_p = idx + 1
+            if ledger_table_end_p is not None and f"| `{lid}`" not in text and f"**`{lid}`**" not in text:
+                rel_pg = dest_page.relative_to(lessons_path.parent).as_posix()
+                arch_tbl_prefix = f"{arch_badge} " if arch_norm != "trap" else ""
+                if "| ID & Tier | Archetype | Scope |" in text:
+                    sc_d = f"`{scope_norm}`" if scope_norm else "`global`"
+                    p_row = f"| **`{lid}`** (`{tier_norm}`) | `[{arch_norm.upper()}]` | {sc_d} | [`{dest_page.name}`]({rel_pg}): {_truncate_markdown_safe(clean_sym, 72)} |"
+                elif "## 2. Verified Lessons Learned Registry" in text:
+                    p_row = f"| **`{lid}`** (`{tier_norm}`) | {arch_tbl_prefix}{_truncate_markdown_safe(clean_sym, 100)} | [{dest_page.name}]({rel_pg}) | {_truncate_markdown_safe(clean_gr, 110)} |"
+                else:
+                    p_row = (
+                        f"| `{lid}` (`{tier_norm}`) | `{timestamp}` | {arch_tbl_prefix}{_truncate_markdown_safe(clean_sym, 90)} | "
+                        f"Pages | {_truncate_markdown_safe(clean_gr, 105)} | [{dest_page.name}]({rel_pg}) |"
+                    )
+                lines.insert(ledger_table_end_p, p_row)
+                text = "\n".join(lines) + "\n"
 
     text = update_frontmatter_fields(text, {"last_synced": timestamp})
     atomic_write_text(lessons_path, text)
@@ -4477,6 +4819,238 @@ def _scan_principle_entity_bleed(memory_root: Path, candidate_text: str) -> list
     return sorted(set(hits))
 
 
+def _scan_host_runtime_bleed(memory_root: Path, candidate_text: str) -> list[str]:
+    """
+    Validate `Host_Runtime/` shelf: permits generic workstation/local-model/tool rules,
+    while blocking client/product/CAD entities, project secrets, and raw tokens.
+    """
+    memory_root = memory_root.resolve()
+    text = candidate_text or ""
+    if not text.strip():
+        return []
+    hits: list[str] = []
+    if re.search(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|client_secret|refresh_token|access_token|Bearer\s+[A-Za-z0-9._-]{12,}", text):
+        hits.append("credential_or_secret_token")
+    forbidden_terms: dict[str, str] = {}
+    safe_entities = {"shared", "default_entity"}
+    safe_project_names = {"homunculus"}
+    cfg_obj = homunculus_paths.resolve_workspace_config(memory_root.parent) if hasattr(homunculus_paths, "resolve_workspace_config") else {}
+    cfg_allow = (cfg_obj.get("host_runtime_allow_names") if isinstance(cfg_obj, dict) else None) or []
+    for _an in cfg_allow:
+        if isinstance(_an, str) and _an.strip():
+            safe_project_names.add(_an.strip().lower())
+    projects_dir = memory_root / "Projects"
+    if projects_dir.is_dir():
+        for hub in sorted(projects_dir.glob("*/*.md")):
+            if hub.stem != hub.parent.name:
+                continue
+            p_name = hub.stem
+            fm, _ = parse_stdlib_frontmatter(hub.read_text(encoding="utf-8", errors="ignore"))
+            ent_v = str(fm.get("entity", "")).strip()
+            comp_v = str(fm.get("compartment", "private")).strip().lower()
+            ptype_v = str(fm.get("project_type", "")).strip().lower()
+            is_host_source = (
+                bool(fm.get("host_runtime_source"))
+                or (comp_v != "client" and ptype_v != "hardware" and any(kw in p_name.lower() for kw in ("workstation", "host_runtime")))
+            )
+            block_project = comp_v == "client" or ptype_v == "hardware" or (not is_host_source and p_name.lower() not in safe_project_names)
+            if block_project:
+                for variant in {p_name, p_name.replace("_", "-"), p_name.replace("-", "_")}:
+                    vl = variant.strip().lower()
+                    if len(vl) >= 4 and vl not in _PRINCIPLE_GENERIC_STEM_ALLOWLIST:
+                        forbidden_terms.setdefault(vl, f"project:{p_name}")
+                first_tok = next((pt for pt in re.split(r"[_-]+", p_name) if pt), "")
+                if len(first_tok) >= 5 and first_tok.lower() not in _PRINCIPLE_GENERIC_STEM_ALLOWLIST and first_tok.lower() not in safe_project_names:
+                    forbidden_terms.setdefault(first_tok.lower(), f"project_stem:{p_name}")
+            if ent_v and ent_v.lower() not in safe_entities:
+                for variant in {ent_v, ent_v.replace("_", "-"), ent_v.replace("-", "_")}:
+                    vl = variant.strip().lower()
+                    if len(vl) >= 4 and vl not in _PRINCIPLE_GENERIC_STEM_ALLOWLIST:
+                        forbidden_terms.setdefault(vl, f"entity:{ent_v}")
+    low_text = text.lower()
+    for term_low, label in sorted(forbidden_terms.items()):
+        if re.search(rf"(?<![a-z0-9]){re.escape(term_low)}(?![a-z0-9])", low_text):
+            hits.append(label)
+    return sorted(set(hits))
+
+
+def add_host_runtime_lesson(
+    memory_root: Path,
+    *,
+    symptom: str,
+    root_cause: str,
+    guardrail: str,
+    title: str = "",
+    archetype: str = "trap",
+    scope: str = "",
+    historical_context: str = "",
+    tier: str = "TIER2",
+    lesson_id: str = "",
+    anchor: str = "Host Runtime Configuration",
+    force_new: bool = False,
+) -> dict[str, Any]:
+    """Append a shared workstation/local-model entry to paginated `Host_Runtime/` Shelf 1B."""
+    memory_root = memory_root.resolve()
+    init_host_runtime(memory_root, sync_trees=False)
+    tier_norm = (tier or "TIER2").strip().upper()
+    if tier_norm not in VALID_MEMORY_TIERS:
+        return {"status": "FAIL", "code": "INVALID_TIER", "detail": f"Invalid tier `{tier}`."}
+    arch_norm, arch_err = _normalize_lesson_archetype(archetype)
+    if arch_err:
+        return {"status": "FAIL", "code": "INVALID_LESSON_ARCHETYPE", "detail": arch_err}
+    scope_norm, scope_err = _normalize_memory_scope(scope)
+    if scope_err:
+        return {"status": "FAIL", "code": "INVALID_MEMORY_SCOPE", "detail": scope_err}
+    try:
+        max_w_sym, max_w_rc, max_w_gr = MEMORY_SCORING_CONFIG["lesson_field_max_words"]
+        clean_sym = _scrub_lesson_fluff(symptom, max_words=int(max_w_sym), field_name="symptom")
+        clean_rc = _scrub_lesson_fluff(root_cause, max_words=int(max_w_rc), field_name="root-cause")
+        clean_gr = _scrub_lesson_fluff(guardrail, max_words=int(max_w_gr), field_name="guardrail")
+        clean_hist = (
+            _scrub_lesson_fluff(historical_context, max_words=45, field_name="historical-context")
+            if historical_context.strip()
+            else ""
+        )
+    except ValueError as exc:
+        code_str = str(exc).split(":", 1)[0].strip() if ":" in str(exc) else "INVALID_LESSON_INPUT"
+        return {"status": "FAIL", "code": code_str, "detail": str(exc)}
+
+    bleed = _scan_host_runtime_bleed(memory_root, f"{title}\n{clean_hist}\n{clean_sym}\n{clean_rc}\n{clean_gr}\n{anchor}")
+    if bleed:
+        return {
+            "status": "FAIL",
+            "code": "HOST_RUNTIME_ENTITY_BLEED",
+            "bleed_tokens": bleed,
+            "detail": f"Host_Runtime entry contains client/hardware/secret bleed: `{', '.join(bleed)}`.",
+        }
+
+    hr_files = _iter_host_runtime_files(memory_root)
+    all_texts: list[str] = []
+    all_secs: list[dict[str, Any]] = []
+    for hf in hr_files["active"] + hr_files["archive"]:
+        ht = hf.read_text(encoding="utf-8", errors="ignore")
+        all_texts.append(ht)
+        all_secs.extend(_parse_lesson_sections(ht, default_tier="TIER2")[1])
+
+    if not force_new:
+        dedup_gate = float(MEMORY_SCORING_CONFIG.get("near_duplicate_cosine_gate", 0.72))
+        dup_sec, dup_sim = _check_near_duplicate_entry(
+            f"{clean_sym} {clean_rc} {clean_gr}",
+            [s for s in all_secs if s["tier"] != "TIER5"],
+            threshold=dedup_gate,
+        )
+        if dup_sec is not None:
+            return {
+                "status": "FAIL",
+                "code": "NEAR_DUPLICATE_LESSON_DETECTED",
+                "matched_lesson_id": dup_sec["id"],
+                "detail": f"Closely matches `{dup_sec['id']}` (`cosine={dup_sim:.2f}`); pass `force_new=True` if distinct.",
+            }
+
+    timestamp = today_iso()
+    lid = lesson_id.strip() or _next_sequential_id("LL-HOST-", "\n".join(all_texts), r"\b(LL-(?:[A-Z0-9]+-)?\d+)\b")
+    arch_meta = LESSON_ARCHETYPE_META[arch_norm]
+    f3_label = arch_meta["field3_matured"] if (arch_norm != "trap" or clean_hist) else arch_meta["field3"]
+    scope_line = f"- **Scope:** `{scope_norm}`\n" if scope_norm else ""
+    hist_line = f"- **Historical Context (Inert Origin):** {clean_hist}\n" if clean_hist else ""
+    head_t = (title.strip() or _truncate_markdown_safe(clean_sym, 110))
+    heading_str = _format_lesson_heading(lid, tier_norm, f"{head_t} (`{timestamp}`)", archetype=arch_norm, show_archetype_badge=True)
+    sec_block = (
+        f"\n{heading_str}\n"
+        f"{scope_line}"
+        f"{hist_line}"
+        f"- **{arch_meta['field1']}:** {clean_sym}\n"
+        f"- **{arch_meta['field2']}:** {clean_rc}\n"
+        f"- **{f3_label}:** {clean_gr} ({anchor.strip()}).\n"
+    )
+    hr_v1 = memory_root / "Host_Runtime" / "Host_Runtime_Lessons.md"
+    is_arch_dest = tier_norm in ("TIER3", "TIER4", "TIER5")
+    if is_arch_dest:
+        if not hr_files["archive"]:
+            _ensure_host_runtime_archive_file(memory_root)
+            hr_files = _iter_host_runtime_files(memory_root)
+        dest_file = _resolve_writable_book_page(
+            hr_files["archive"],
+            memory_root / "Host_Runtime" / "Archive",
+            "Host_Runtime_Archive",
+            len(sec_block.encode("utf-8")),
+            default_tier="TIER3",
+            frontmatter_dict={
+                "title": "Graduated & Retired Host Runtime Archive",
+                "parent_note": "Host_Runtime_Lessons",
+                "entity": "shared",
+                "compartment": "private",
+                "note_type": "host_runtime_archive",
+                "authoritative": False,
+            },
+            book_title="Host_Runtime Archive",
+            vol1_link="Host_Runtime_Archive.md",
+            section_heading="## 1. Archived Host & Local-Model Entries (`TIER3`–`TIER5`)",
+            is_archive=True,
+        )
+    else:
+        dest_file = _resolve_writable_book_page(
+            hr_files["active"],
+            memory_root / "Host_Runtime" / "Pages",
+            "Host_Runtime_Lessons",
+            len(sec_block.encode("utf-8")),
+            default_tier="TIER2",
+            frontmatter_dict={
+                "title": "Workstation Host & Local-Model Runtime Shelf",
+                "parent_note": "Host_Runtime_Lessons",
+                "entity": "shared",
+                "compartment": "private",
+                "note_type": "host_runtime_lessons",
+                "authoritative": False,
+            },
+            book_title="Host_Runtime Shelf",
+            vol1_link="../Host_Runtime_Lessons.md",
+            section_heading="## 2. Active Host & Local-Model Runtime Entries (`TIER0` & `TIER2`)",
+            is_archive=False,
+        )
+    dest_txt = dest_file.read_text(encoding="utf-8")
+    dest_txt = update_frontmatter_fields(dest_txt.rstrip() + "\n" + sec_block, {"last_synced": timestamp})
+    if is_arch_dest:
+        _write_protected_archive(dest_file, dest_txt)
+    else:
+        atomic_write_text(dest_file, dest_txt)
+
+    if not is_arch_dest and hr_v1.is_file():
+        v1_txt = hr_v1.read_text(encoding="utf-8")
+        v1_lines = v1_txt.splitlines()
+        tbl_end: int | None = None
+        in_inv_hr = False
+        for idx_h, ln_h in enumerate(v1_lines):
+            sh = ln_h.strip()
+            if "<!-- SUBSYSTEM-INVARIANTS:START -->" in sh:
+                in_inv_hr = True
+                continue
+            if "<!-- SUBSYSTEM-INVARIANTS:END -->" in sh:
+                in_inv_hr = False
+                continue
+            if not in_inv_hr and sh.startswith("|"):
+                tbl_end = idx_h + 1
+        if tbl_end is not None and f"| `{lid}`" not in v1_txt and f"**`{lid}`**" not in v1_txt:
+            scope_disp = f"`{scope_norm}`" if scope_norm else "`global`"
+            rel_loc = dest_file.relative_to(memory_root / "Host_Runtime").as_posix()
+            q_row = (
+                f"| **`{lid}`** | `{tier_norm}` | `{arch_meta['badge']}` | `{timestamp}` | {scope_disp} | "
+                f"{_truncate_markdown_safe(clean_gr, 115)} | [{dest_file.name}]({rel_loc}) |"
+            )
+            v1_lines.insert(tbl_end, q_row)
+            atomic_write_text(hr_v1, update_frontmatter_fields("\n".join(v1_lines) + "\n", {"last_synced": timestamp}))
+
+    _HOST_RUNTIME_MEMO.clear()
+    return {
+        "status": "PASS",
+        "lesson_id": lid,
+        "tier": tier_norm,
+        "archetype": arch_norm,
+        "scope": scope_norm,
+        "target_file": str(dest_file),
+    }
+
+
 def _load_or_init_lineage_registry(memory_root: Path) -> tuple[Path, dict[str, Any]]:
     dir_root = memory_root.resolve() / "Directory"
     dir_root.mkdir(parents=True, exist_ok=True)
@@ -4524,8 +5098,8 @@ def promote_cross_cutting_principle(
     Mutual Engineer <-> AI Cross-Cutting Principle Promoter (`--promote-principle`):
       - Enforces `--user-confirmed` + `--reason` (`GOVERNANCE_EVENT_REQUIRED`).
       - Fails closed (`PRINCIPLE_ENTITY_BLEED_BLOCKED`) if any entity/project/path/ticket token appears in `Principles/`.
-      - Mints `PRIN-xxx` in `<memory_root>/Principles/Engineering_Principles.md` (`<= 3 TIER0 + <= 7 unscoped TIER2`,
-        graduating overflow to `0444` `Principles/Archive/Engineering_Principles_Archive.md`).
+      - Mints `PRIN-xxx` in paginated `<memory_root>/Principles/Engineering_Principles.md` (`<= 3 TIER0 + <= 15 unscoped / <= 24 total TIER2`,
+        rolling `Pages/Engineering_Principles_Vol_NN.md` and graduating overflow to `0444` `Principles/Archive/Engineering_Principles_Archive*.md`).
       - Records salted opaque `LIN-<12hex>` receipt in `0600` `Directory/lineage_registry.json`.
       - Supports `--keep-source-active` (default) or atomic `--retire-source` (`0444` `TIER5` in source project).
     """
@@ -4632,23 +5206,35 @@ def promote_cross_cutting_principle(
     init_principles_hub(memory_root, sync_trees=False)
     prin_path = memory_root / "Principles" / "Engineering_Principles.md"
     prin_arch_path = memory_root / "Principles" / "Archive" / "Engineering_Principles_Archive.md"
+    p_books = _iter_principles_files(memory_root)
     p_text = prin_path.read_text(encoding="utf-8")
-    pa_text = prin_arch_path.read_text(encoding="utf-8") if prin_arch_path.is_file() else ""
     p_pref, p_secs, p_suf = _parse_lesson_sections(p_text, default_tier="TIER2")
-    pa_pref, pa_secs, pa_suf = _parse_lesson_sections(pa_text, default_tier="TIER3") if pa_text else ("", [], "")
+    all_prin_active_secs: list[dict[str, Any]] = []
+    all_prin_active_texts: list[str] = []
+    for ap_f in p_books["active"]:
+        apt = ap_f.read_text(encoding="utf-8", errors="ignore")
+        all_prin_active_texts.append(apt)
+        all_prin_active_secs.extend(_parse_lesson_sections(apt, default_tier="TIER2")[1])
+    all_prin_arch_secs: list[dict[str, Any]] = []
+    all_prin_arch_texts: list[str] = []
+    for pa_f in p_books["archive"]:
+        pat = pa_f.read_text(encoding="utf-8", errors="ignore")
+        all_prin_arch_texts.append(pat)
+        all_prin_arch_secs.extend(_parse_lesson_sections(pat, default_tier="TIER3")[1])
+    pa_pref, pa_secs, pa_suf = _parse_lesson_sections(all_prin_arch_texts[0], default_tier="TIER3") if all_prin_arch_texts else ("", [], "")
 
-    if tier_norm == "TIER0" and sum(1 for s in p_secs if s["tier"] == "TIER0") >= 3:
+    if tier_norm == "TIER0" and sum(1 for s in all_prin_active_secs if s["tier"] == "TIER0") >= 3:
         return {
             "status": "FAIL",
             "code": "TIER0_SLOT_LIMIT_REACHED",
-            "detail": "`Principles/Engineering_Principles.md` already has the maximum `3` `TIER0` sections.",
+            "detail": "`Principles/` already has the maximum `3` `TIER0` sections.",
         }
 
     if not force_new:
         dedup_gate = float(MEMORY_SCORING_CONFIG.get("near_duplicate_cosine_gate", 0.72))
         dup_p, dup_sim = _check_near_duplicate_entry(
             f"{clean_sym} {clean_rc} {clean_gr}",
-            [s for s in (p_secs + pa_secs) if s["tier"] != "TIER5"],
+            [s for s in (all_prin_active_secs + all_prin_arch_secs) if s["tier"] != "TIER5"],
             threshold=dedup_gate,
         )
         if dup_p is not None:
@@ -4660,7 +5246,9 @@ def promote_cross_cutting_principle(
             }
 
     timestamp = today_iso()
-    pid = principle_id.strip() or _next_sequential_id("PRIN-", p_text + "\n" + pa_text, r"\b(PRIN-(?:[A-Z]+-)?\d+)\b")
+    pid = principle_id.strip() or _next_sequential_id(
+        "PRIN-", "\n".join(all_prin_active_texts + all_prin_arch_texts), r"\b(PRIN-(?:[A-Z]+-)?\d+)\b"
+    )
 
     # Mint non-invertible salted `LIN-<12hex>` receipt in `0600` `Directory/lineage_registry.json`
     reg_path, reg_obj = _load_or_init_lineage_registry(memory_root)
@@ -4691,21 +5279,70 @@ def promote_cross_cutting_principle(
         "body_lines": p_body,
         "scope": scope_norm,
     }
+    new_sec_bytes = len((new_p_sec["heading"] + "\n" + "\n".join(p_body) + "\n").encode("utf-8"))
 
     graduated_prin_ids: list[str] = []
+    dest_prin_file = prin_path
     if tier_norm == "TIER3":
         prin_arch_path = _ensure_principles_archive_file(memory_root)
-        if not pa_pref:
-            pa_pref, pa_secs, pa_suf = _parse_lesson_sections(prin_arch_path.read_text(encoding="utf-8"), default_tier="TIER3")
-        pa_secs.append(new_p_sec)
-        new_pa_txt = update_frontmatter_fields(_render_lesson_file(pa_pref, pa_secs, pa_suf), {"last_synced": timestamp})
-        _write_protected_archive(prin_arch_path, new_pa_txt)
+        p_books = _iter_principles_files(memory_root)
+        dest_prin_arch = _resolve_writable_book_page(
+            p_books["archive"],
+            memory_root / "Principles" / "Archive",
+            "Engineering_Principles_Archive",
+            new_sec_bytes,
+            default_tier="TIER3",
+            frontmatter_dict={
+                "title": "Graduated & Retired Cross-Cutting Engineering Principles Archive",
+                "parent_note": "Engineering_Principles",
+                "entity": "shared",
+                "compartment": "cleanroom",
+                "note_type": "engineering_principles_archive",
+                "authoritative": False,
+            },
+            book_title="Engineering Principles Archive",
+            vol1_link="Engineering_Principles_Archive.md",
+            section_heading="## 1. Archived Cross-Cutting Principles (`TIER3`–`TIER5`)",
+            is_archive=True,
+        )
+        dpa_pref, dpa_secs, dpa_suf = _parse_lesson_sections(dest_prin_arch.read_text(encoding="utf-8"), default_tier="TIER3")
+        dpa_secs.append(new_p_sec)
+        new_pa_txt = update_frontmatter_fields(_render_lesson_file(dpa_pref, dpa_secs, dpa_suf), {"last_synced": timestamp})
+        _write_protected_archive(dest_prin_arch, new_pa_txt)
+        dest_prin_file = dest_prin_arch
     else:
-        p_secs.append(new_p_sec)
-        # Enforce `<= 7` unscoped `TIER2` active window in `Principles/Engineering_Principles.md`
-        unscoped_t2 = [s for s in p_secs if s["tier"] == "TIER2" and not s.get("scope")]
-        if len(unscoped_t2) > 7:
-            overflow = unscoped_t2[:-7]
+        dest_prin_file = _resolve_writable_book_page(
+            p_books["active"],
+            memory_root / "Principles" / "Pages",
+            "Engineering_Principles",
+            new_sec_bytes,
+            default_tier="TIER2",
+            frontmatter_dict={
+                "title": "Cross-Cutting Engineering Principles",
+                "parent_note": "Engineering_Principles",
+                "entity": "shared",
+                "compartment": "cleanroom",
+                "note_type": "engineering_principles",
+                "authoritative": False,
+            },
+            book_title="Cross-Cutting Engineering Principles",
+            vol1_link="../Engineering_Principles.md",
+            section_heading="## 2. Active Cross-Cutting Principles (`TIER0` & `TIER2`)",
+            is_archive=False,
+        )
+        if dest_prin_file == prin_path:
+            p_secs.append(new_p_sec)
+        else:
+            op_pref, op_secs, op_suf = _parse_lesson_sections(dest_prin_file.read_text(encoding="utf-8"), default_tier="TIER2")
+            op_secs.append(new_p_sec)
+            new_op_txt = update_frontmatter_fields(_render_lesson_file(op_pref, op_secs, op_suf), {"last_synced": timestamp})
+            atomic_write_text(dest_prin_file, new_op_txt)
+
+        # Option D+: Paginated Principles shelf raises unscoped ceiling to `principles_unscoped_tier2_max` (default 15)
+        max_prin_un = int(MEMORY_SCORING_CONFIG.get("principles_unscoped_tier2_max", 15))
+        unscoped_t2 = [s for s in (all_prin_active_secs + ([new_p_sec] if tier_norm == "TIER2" and not scope_norm else [])) if s["tier"] == "TIER2" and not s.get("scope")]
+        if len(unscoped_t2) > max_prin_un and dest_prin_file == prin_path:
+            overflow = unscoped_t2[:-max_prin_un]
             overflow_ids = {s["id"] for s in overflow}
             prin_arch_path = _ensure_principles_archive_file(memory_root)
             if not pa_pref:
@@ -4912,15 +5549,16 @@ def reinforce_project_lesson(
     hub_path, mounted_repo, fm, _st = resolve_project_repo_state(memory_root, project_name, repo_override)
     canonical_proj = hub_path.stem
     ll_path = hub_path.parent / f"{canonical_proj}_Lessons_Learned.md"
-    arch_path = hub_path.parent / "Archive" / f"{canonical_proj}_Lessons_Archive.md"
+    p_books = _iter_project_lesson_files(hub_path.parent, canonical_proj)
     if not ll_path.is_file():
         return {"status": "FAIL", "code": "MISSING_LESSONS_LEARNED_FILE", "detail": f"Missing {ll_path}"}
 
     lid = lesson_id.strip()
-    all_secs = (
-        _parse_lesson_sections(ll_path.read_text(encoding="utf-8", errors="ignore"), default_tier="TIER2")[1]
-        + (_parse_lesson_sections(arch_path.read_text(encoding="utf-8", errors="ignore"), default_tier="TIER3")[1] if arch_path.is_file() else [])
-    )
+    all_secs: list[dict[str, Any]] = []
+    for mp_f in p_books["main"]:
+        all_secs.extend(_parse_lesson_sections(mp_f.read_text(encoding="utf-8", errors="ignore"), default_tier="TIER2")[1])
+    for ap_f in p_books["archive"]:
+        all_secs.extend(_parse_lesson_sections(ap_f.read_text(encoding="utf-8", errors="ignore"), default_tier="TIER3")[1])
     matched = next((s for s in all_secs if s["id"].lower() == lid.lower()), None)
     if matched is None:
         return {"status": "FAIL", "code": "LESSON_NOT_FOUND", "project": canonical_proj, "detail": f"Lesson `{lid}` not found."}
@@ -5416,12 +6054,10 @@ def set_memory_rules_lock_state(
             targets.append(extra)
     projects_dir = memory_root / "Projects"
     if projects_dir.is_dir():
-        for arch_f in sorted(projects_dir.glob("*/Archive/*_Lessons_Archive.md")):
-            if arch_f.is_file():
-                targets.append(arch_f)
-    prin_arch_f = memory_root / "Principles" / "Archive" / "Engineering_Principles_Archive.md"
-    if prin_arch_f.is_file():
-        targets.append(prin_arch_f)
+        for p_dir_it in sorted(p for p in projects_dir.iterdir() if p.is_dir()):
+            targets.extend(_iter_project_lesson_files(p_dir_it, p_dir_it.name)["archive"])
+    targets.extend(_iter_principles_files(memory_root)["archive"])
+    targets.extend(_iter_host_runtime_files(memory_root)["archive"])
 
     mode = 0o444 if lock else 0o644
     updated: list[str] = []
@@ -5661,10 +6297,15 @@ def _build_gov_seal_cache_key(memory_root: Path) -> tuple[Any, ...]:
             proj_dirs = sorted((e for e in p_it if e.is_dir()), key=lambda e: e.name)
         for p_de in proj_dirs:
             pd = Path(p_de.path)
-            watched.append(pd / f"{p_de.name}_Lessons_Learned.md")
-            watched.append(pd / "Archive" / f"{p_de.name}_Lessons_Archive.md")
-    watched.append(memory_root / "Principles" / "Engineering_Principles.md")
-    watched.append(memory_root / "Principles" / "Archive" / "Engineering_Principles_Archive.md")
+            p_bk = _iter_project_lesson_files(pd, p_de.name)
+            watched.extend(p_bk["main"] or [pd / f"{p_de.name}_Lessons_Learned.md"])
+            watched.extend(p_bk["archive"] or [pd / "Archive" / f"{p_de.name}_Lessons_Archive.md"])
+    p_sh = _iter_principles_files(memory_root)
+    watched.extend(p_sh["active"] or [memory_root / "Principles" / "Engineering_Principles.md"])
+    watched.extend(p_sh["archive"] or [memory_root / "Principles" / "Archive" / "Engineering_Principles_Archive.md"])
+    hr_sh = _iter_host_runtime_files(memory_root)
+    watched.extend(hr_sh["active"])
+    watched.extend(hr_sh["archive"])
     items: list[tuple[str, int, str]] = []
     seen_p: set[str] = set()
     for p in watched:
@@ -6074,7 +6715,7 @@ def set_lesson_tier(
       - Enforces `Single-Source Transaction`: Moves the `### \`LL-xxx\`` full-context block cleanly between
         `<Project>_Lessons_Learned.md` (`TIER0` / `TIER2`) and `Archive/<Project>_Lessons_Archive.md` (`TIER3`–`TIER5`)
         so zero duplicate `### \`LL-xxx\`` blocks ever exist across files.
-      - Enforces `TIER0 <= 3` and `TIER2 <= 7` active-window slot ceilings.
+      - Enforces `TIER0 <= 3`, `unscoped TIER2 <= 12`, `per_scope <= 6`, and `total TIER2 <= 30` paginated active-book ceilings.
     """
     memory_root = memory_root.resolve()
     lid = lesson_id.strip()
@@ -6092,29 +6733,42 @@ def set_lesson_tier(
     if not lessons_path.is_file():
         raise FileNotFoundError(f"Lessons learned file not found: {lessons_path}")
 
-    main_text = lessons_path.read_text(encoding="utf-8")
-    m_prefix, main_secs, m_suffix = _parse_lesson_sections(main_text, default_tier="TIER2")
-
-    archive_path = hub_path.parent / "Archive" / f"{canonical_proj}_Lessons_Archive.md"
-    if archive_path.is_file():
-        arch_text = archive_path.read_text(encoding="utf-8")
-        a_prefix, arch_secs, a_suffix = _parse_lesson_sections(arch_text, default_tier="TIER3")
-    else:
-        arch_text = ""
-        a_prefix, arch_secs, a_suffix = "", [], ""
+    p_books = _iter_project_lesson_files(hub_path.parent, canonical_proj)
+    vol1_text = lessons_path.read_text(encoding="utf-8")
+    vol1_prefix, _vol1_secs, vol1_suffix = _parse_lesson_sections(vol1_text, default_tier="TIER2")
 
     found_sec: dict[str, Any] | None = None
     found_in: str = ""
-    for s in main_secs:
-        if s["id"].lower() == lid.lower():
-            found_sec = s
-            found_in = "main"
-            break
-    if found_sec is None:
-        for s in arch_secs:
+    src_file_path: Path = lessons_path
+    src_prefix, src_secs, src_suffix = vol1_prefix, [], vol1_suffix
+    all_main_secs: list[dict[str, Any]] = []
+
+    for mp_f in p_books["main"]:
+        mp_txt = mp_f.read_text(encoding="utf-8", errors="ignore")
+        mp_p, mp_secs, mp_s = _parse_lesson_sections(mp_txt, default_tier="TIER2")
+        all_main_secs.extend(mp_secs)
+        for s in mp_secs:
             if s["id"].lower() == lid.lower():
                 found_sec = s
-                found_in = "archive"
+                found_in = "main"
+                src_file_path = mp_f
+                src_prefix, src_secs, src_suffix = mp_p, mp_secs, mp_s
+                break
+
+    archive_path = hub_path.parent / "Archive" / f"{canonical_proj}_Lessons_Archive.md"
+    if found_sec is None:
+        for ap_f in p_books["archive"]:
+            ap_txt = ap_f.read_text(encoding="utf-8", errors="ignore")
+            ap_p, ap_secs, ap_s = _parse_lesson_sections(ap_txt, default_tier="TIER3")
+            for s in ap_secs:
+                if s["id"].lower() == lid.lower():
+                    found_sec = s
+                    found_in = "archive"
+                    archive_path = ap_f
+                    src_file_path = ap_f
+                    src_prefix, src_secs, src_suffix = ap_p, ap_secs, ap_s
+                    break
+            if found_sec is not None:
                 break
 
     if found_sec is None:
@@ -6123,7 +6777,7 @@ def set_lesson_tier(
             "code": "LESSON_NOT_FOUND",
             "project": canonical_proj,
             "lesson_id": lid,
-            "detail": f"Lesson `{lid}` not found in `{lessons_path.name}` or `{archive_path.name}`.",
+            "detail": f"Lesson `{lid}` not found in `{lessons_path.name}`, `Pages/`, or `Archive/`.",
         }
 
     old_tier = found_sec["tier"]
@@ -6159,8 +6813,8 @@ def set_lesson_tier(
             ),
         }
 
-    # Guardrail 2: TIER0 Slot Cap (<= 3 full-context sections in main file)
-    current_tier0_ids = [s["id"] for s in main_secs if s["tier"] == "TIER0" and s["id"] != canonical_id]
+    # Guardrail 2: TIER0 Slot Cap (<= 3 full-context sections across active book)
+    current_tier0_ids = [s["id"] for s in all_main_secs if s["tier"] == "TIER0" and s["id"] != canonical_id]
     if t_tier == "TIER0" and len(current_tier0_ids) >= 3:
         return {
             "status": "FAIL",
@@ -6169,7 +6823,7 @@ def set_lesson_tier(
             "lesson_id": canonical_id,
             "active_tier0": current_tier0_ids,
             "detail": (
-                f"`{lessons_path.name}` already has the maximum `3` `TIER0` full-context sections "
+                f"`{canonical_proj}` already has the maximum `3` `TIER0` full-context sections "
                 f"({', '.join(current_tier0_ids)}). Demote one via `--set-tier <LL-xxx> TIER2 --user-confirmed` first."
             ),
         }
@@ -6186,7 +6840,7 @@ def set_lesson_tier(
     dest_is_main = t_tier in ("TIER0", "TIER1", "TIER2")
     found_sec["tier"] = t_tier
     found_sec["heading"] = _format_lesson_heading(canonical_id, t_tier, found_sec["title"])
-    m_prefix = _sync_quick_lookup_table_tier(m_prefix, canonical_id, t_tier)
+    upd_v1_prefix = _sync_quick_lookup_table_tier(vol1_prefix, canonical_id, t_tier)
 
     # Stamp inline Retirement Provenance when demoting to TIER5 (`Rule 3`)
     if t_tier == "TIER5" and reason.strip():
@@ -6195,47 +6849,104 @@ def set_lesson_tier(
             prov_line = f"- **Retirement Provenance (`TIER5` — `{today_iso()}`):** {reason.strip()}"
             found_sec["body_lines"] = [prov_line] + list(found_sec["body_lines"])
 
+    sec_bytes_est = len((found_sec["heading"] + "\n" + "\n".join(found_sec["body_lines"]) + "\n").encode("utf-8"))
     if dest_is_main:
         if found_in == "archive":
-            arch_secs = [s for s in arch_secs if s["id"] != canonical_id]
-            adj_body = _adjust_relative_links("\n".join(found_sec["body_lines"]), archive_path.parent, lessons_path.parent)
+            # Remove from source archive volume first
+            rem_arch = [s for s in src_secs if s["id"] != canonical_id]
+            new_arch_text = update_frontmatter_fields(_render_lesson_file(src_prefix, rem_arch, src_suffix), {"last_synced": today_iso()})
+            _write_protected_archive(src_file_path, new_arch_text)
+
+            dest_main_f = _resolve_writable_book_page(
+                p_books["main"],
+                lessons_path.parent / "Pages",
+                f"{canonical_proj}_Lessons",
+                sec_bytes_est,
+                default_tier="TIER2",
+                frontmatter_dict={
+                    "project": canonical_proj,
+                    "parent_note": f"{canonical_proj}_Lessons_Learned",
+                    "entity": str(fm.get("entity", "Default_Entity")),
+                    "compartment": str(fm.get("compartment", "private")),
+                    "note_type": "lessons_learned_page",
+                },
+                book_title=f"{canonical_proj} — Lessons Learned",
+                vol1_link=f"../{canonical_proj}_Lessons_Learned.md",
+                section_heading="## 2. Active Lessons Continuation (`TIER0` & `TIER2`)",
+                is_archive=False,
+            )
+            adj_body = _adjust_relative_links("\n".join(found_sec["body_lines"]), src_file_path.parent, dest_main_f.parent)
             found_sec["body_lines"] = adj_body.splitlines()
-            main_secs.append(found_sec)
-        # Update both files transactionally
-        new_main_text = _render_lesson_file(m_prefix, main_secs, m_suffix)
-        new_main_text = update_frontmatter_fields(new_main_text, {"last_synced": today_iso()})
-        lessons_path.write_text(new_main_text, encoding="utf-8")
-        if archive_path.is_file():
-            new_arch_text = _render_lesson_file(a_prefix, arch_secs, a_suffix)
-            new_arch_text = update_frontmatter_fields(new_arch_text, {"last_synced": today_iso()})
-            _write_protected_archive(archive_path, new_arch_text)
-        # Auto-compact if TIER2 exceeds 7 slots
-        t2_count = sum(1 for s in main_secs if s["tier"] == "TIER2")
-        if t2_count > 7:
-            compact_project_lessons(memory_root, canonical_proj, keep_tier2=7, dry_run=False, repo_override=repo_override)
-    else:
-        archive_path = _ensure_archive_file(lessons_path, fm)
-        if not a_prefix:
-            arch_text = archive_path.read_text(encoding="utf-8")
-            a_prefix, arch_secs, a_suffix = _parse_lesson_sections(arch_text, default_tier="TIER3")
-        if found_in == "main":
-            main_secs = [s for s in main_secs if s["id"] != canonical_id]
-            adj_body = _adjust_relative_links("\n".join(found_sec["body_lines"]), lessons_path.parent, archive_path.parent)
-            found_sec["body_lines"] = adj_body.splitlines()
-            arch_secs = [s for s in arch_secs if s["id"] != canonical_id] + [found_sec]
+            if dest_main_f == lessons_path:
+                _, v1_secs_cur, v1_suf_cur = _parse_lesson_sections(vol1_text, default_tier="TIER2")
+                v1_secs_cur.append(found_sec)
+                new_main_text = update_frontmatter_fields(_render_lesson_file(upd_v1_prefix, v1_secs_cur, v1_suf_cur), {"last_synced": today_iso()})
+                atomic_write_text(lessons_path, new_main_text)
+            else:
+                dm_p, dm_secs, dm_s = _parse_lesson_sections(dest_main_f.read_text(encoding="utf-8"), default_tier="TIER2")
+                dm_secs.append(found_sec)
+                atomic_write_text(dest_main_f, update_frontmatter_fields(_render_lesson_file(dm_p, dm_secs, dm_s), {"last_synced": today_iso()}))
+                if upd_v1_prefix != vol1_prefix:
+                    _, v1_secs_cur, v1_suf_cur = _parse_lesson_sections(vol1_text, default_tier="TIER2")
+                    atomic_write_text(lessons_path, update_frontmatter_fields(_render_lesson_file(upd_v1_prefix, v1_secs_cur, v1_suf_cur), {"last_synced": today_iso()}))
         else:
-            for s in arch_secs:
+            # Updated in-place on its active page + sync Quick-Lookup on Vol 1
+            for s in src_secs:
+                if s["id"] == canonical_id:
+                    s["tier"] = t_tier
+                    s["heading"] = found_sec["heading"]
+            use_pref = upd_v1_prefix if src_file_path == lessons_path else src_prefix
+            atomic_write_text(src_file_path, update_frontmatter_fields(_render_lesson_file(use_pref, src_secs, src_suffix), {"last_synced": today_iso()}))
+            if src_file_path != lessons_path and upd_v1_prefix != vol1_prefix:
+                _, v1_secs_cur, v1_suf_cur = _parse_lesson_sections(vol1_text, default_tier="TIER2")
+                atomic_write_text(lessons_path, update_frontmatter_fields(_render_lesson_file(upd_v1_prefix, v1_secs_cur, v1_suf_cur), {"last_synced": today_iso()}))
+    else:
+        if not p_books["archive"]:
+            _ensure_archive_file(lessons_path, fm)
+            p_books = _iter_project_lesson_files(hub_path.parent, canonical_proj)
+        if found_in == "main":
+            dest_arch_f = _resolve_writable_book_page(
+                p_books["archive"],
+                lessons_path.parent / "Archive",
+                f"{canonical_proj}_Lessons_Archive",
+                sec_bytes_est,
+                default_tier="TIER3",
+                frontmatter_dict={
+                    "project": canonical_proj,
+                    "parent_note": f"{canonical_proj}_Lessons_Learned",
+                    "entity": str(fm.get("entity", "Default_Entity")),
+                    "compartment": str(fm.get("compartment", "private")),
+                    "note_type": "lessons_archive",
+                    "authoritative": False,
+                },
+                book_title=f"{canonical_proj} Archive",
+                vol1_link=f"../{canonical_proj}_Lessons_Learned.md",
+                section_heading="## 1. Archived Full-Context Post-Mortems (`TIER3`–`TIER5`)",
+                is_archive=True,
+            )
+            archive_path = dest_arch_f
+            da_p, da_secs, da_s = _parse_lesson_sections(dest_arch_f.read_text(encoding="utf-8"), default_tier="TIER3")
+            adj_body = _adjust_relative_links("\n".join(found_sec["body_lines"]), src_file_path.parent, dest_arch_f.parent)
+            found_sec["body_lines"] = adj_body.splitlines()
+            da_secs = [s for s in da_secs if s["id"] != canonical_id] + [found_sec]
+            _write_protected_archive(dest_arch_f, update_frontmatter_fields(_render_lesson_file(da_p, da_secs, da_s), {"last_synced": today_iso()}))
+
+            rem_main = [s for s in src_secs if s["id"] != canonical_id]
+            use_pref = upd_v1_prefix if src_file_path == lessons_path else src_prefix
+            atomic_write_text(src_file_path, update_frontmatter_fields(_render_lesson_file(use_pref, rem_main, src_suffix), {"last_synced": today_iso()}))
+            if src_file_path != lessons_path and upd_v1_prefix != vol1_prefix:
+                _, v1_secs_cur, v1_suf_cur = _parse_lesson_sections(vol1_text, default_tier="TIER2")
+                atomic_write_text(lessons_path, update_frontmatter_fields(_render_lesson_file(upd_v1_prefix, v1_secs_cur, v1_suf_cur), {"last_synced": today_iso()}))
+        else:
+            for s in src_secs:
                 if s["id"] == canonical_id:
                     s["tier"] = t_tier
                     s["heading"] = _format_lesson_heading(canonical_id, t_tier, s["title"])
                     s["body_lines"] = found_sec["body_lines"]
-        new_arch_text = _render_lesson_file(a_prefix, arch_secs, a_suffix)
-        new_arch_text = update_frontmatter_fields(new_arch_text, {"last_synced": today_iso()})
-        _write_protected_archive(archive_path, new_arch_text)
-
-        new_main_text = _render_lesson_file(m_prefix, main_secs, m_suffix)
-        new_main_text = update_frontmatter_fields(new_main_text, {"last_synced": today_iso()})
-        lessons_path.write_text(new_main_text, encoding="utf-8")
+            _write_protected_archive(src_file_path, update_frontmatter_fields(_render_lesson_file(src_prefix, src_secs, src_suffix), {"last_synced": today_iso()}))
+            if upd_v1_prefix != vol1_prefix:
+                _, v1_secs_cur, v1_suf_cur = _parse_lesson_sections(vol1_text, default_tier="TIER2")
+                atomic_write_text(lessons_path, update_frontmatter_fields(_render_lesson_file(upd_v1_prefix, v1_secs_cur, v1_suf_cur), {"last_synced": today_iso()}))
 
     if old_tier == "TIER0" or t_tier in ("TIER0", "TIER5"):
         try:
@@ -6885,6 +7596,55 @@ def _compute_activity_modifier(
     return round(max(floor_v, min(ceil_v, raw_mod)), 3)
 
 
+def _compute_tier2_taper_weight(
+    tier: str,
+    raw_w_tier: float,
+    archetype: str,
+    title_or_location: str,
+    hit_entry: dict[str, Any],
+    ref_date_obj: dt.date | None = None,
+) -> float:
+    """
+    Proposal B: Smoothly taper un-reinforced stale `TIER2` gravity (`1.65x` fresh `<14d` -> `~0.98x` non-trap
+    or `1.15x` trap past `~60-120d`) so aging un-graduated `TIER2` lessons yield fairly to strong `TIER3` truth
+    while `TIER0`/`TIER1` remain `0%` decay and reinforcement restores recency.
+    """
+    if tier != "TIER2" or not bool(MEMORY_SCORING_CONFIG.get("enable_tier2_taper", True)):
+        return raw_w_tier
+    near_misses = int(hit_entry.get("regression_near_misses", 0)) if hit_entry else 0
+    drilldowns = int(hit_entry.get("drilldown_count", 0)) if hit_entry else 0
+    dd_dates = hit_entry.get("drilldown_dates", []) if hit_entry else ()
+    candidate_dates: list[str] = []
+    if dd_dates and isinstance(dd_dates, list):
+        candidate_dates.extend(str(d) for d in dd_dates if _ISO_DATE_EXACT_RE.match(str(d)))
+    m_dt = _ISO_DATE_SEARCH_RE.search(title_or_location or "")
+    if m_dt:
+        candidate_dates.append(m_dt.group(1))
+    if not candidate_dates:
+        return raw_w_tier
+    try:
+        ref_d = ref_date_obj if ref_date_obj is not None else dt.date.today()
+        touch_d = dt.date.fromisoformat(max(candidate_dates))
+        raw_days = max(0, (ref_d - touch_d).days)
+    except ValueError:
+        return raw_w_tier
+
+    eff_age = max(0.0, float(raw_days) - (21.0 * near_misses + 10.0 * drilldowns))
+    grace = float(MEMORY_SCORING_CONFIG.get("tier2_taper_grace_days", 14.0))
+    if eff_age <= grace:
+        return raw_w_tier
+    halflife = max(1.0, float(MEMORY_SCORING_CONFIG.get("tier2_taper_halflife_days", 32.0)))
+    is_trap = str(archetype or "trap").strip().lower() == "trap"
+    floor_w = float(
+        MEMORY_SCORING_CONFIG.get("tier2_trap_taper_floor_weight", 1.48)
+        if is_trap
+        else MEMORY_SCORING_CONFIG.get("tier2_taper_floor_weight", 0.98)
+    )
+    floor_w = min(raw_w_tier, floor_w)
+    decay_f = math.exp(-(eff_age - grace) / halflife)
+    return round(floor_w + (raw_w_tier - floor_w) * decay_f, 4)
+
+
 def _evaluate_promotion_signals(
     tier: str,
     touched_files: list[str],
@@ -7207,14 +7967,14 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
             if comp_rank.get(p_comp, 1) > comp_rank.get(strictest_comp, 1):
                 strictest_comp = p_comp
 
-            # Record SHA-256 provenance for all memory files in this project
+            # Record SHA-256 provenance for all memory files + paginated book volumes in this project
             ll_path = proj_dir / f"{proj}_Lessons_Learned.md"
-            arch_path = proj_dir / "Archive" / f"{proj}_Lessons_Archive.md"
-            pb_path = proj_dir / f"{proj}_Playbooks.md"
+            p_books = _iter_project_lesson_files(proj_dir, proj)
             hw_path = proj_dir / f"{proj}_Hardware.md"
             sw_path = proj_dir / f"{proj}_Software.md"
             mfile_texts: dict[Path, str] = {hub: h_text}
-            for mfile in (hub, ll_path, arch_path, pb_path, hw_path, sw_path):
+            project_mfiles = [hub, *p_books["main"], *p_books["archive"], *p_books["playbooks"], hw_path, sw_path]
+            for mfile in project_mfiles:
                 if mfile == hub or mfile.is_file():
                     m_raw = mfile_texts.get(mfile)
                     if m_raw is None:
@@ -7269,6 +8029,8 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                 f"{proj}_Software.md",
                 f"{proj}_Hardware.md",
             }
+            for pf_extra in p_books["main"] + p_books["archive"] + p_books["playbooks"]:
+                self_hub_names.add(pf_extra.name)
             valid_repo_bnames: set[str] | None = None
             if mounted_repo_dir is not None and mounted_repo_dir.is_dir():
                 r_key = str(mounted_repo_dir.resolve())
@@ -7281,36 +8043,48 @@ def build_memory_index(memory_root: Path, entity_filter: str | None = None) -> d
                     repo_bnames_cache[r_key] = repo_only
                 valid_repo_bnames = base_shared_bnames | repo_only
 
-            lessons_main = _parse_lessons_with_line_spans(
-                ll_path,
-                memory_root,
-                default_tier="TIER2",
-                location_label="main",
-                valid_file_basenames=valid_repo_bnames,
-                exclude_self_basenames=self_hub_names,
-                preloaded_text=mfile_texts.get(ll_path),
-                retain_body_lines=True,
-            )
-            lessons_arch = _parse_lessons_with_line_spans(
-                arch_path,
-                memory_root,
-                default_tier="TIER3",
-                location_label="archive",
-                valid_file_basenames=valid_repo_bnames,
-                exclude_self_basenames=self_hub_names,
-                preloaded_text=mfile_texts.get(arch_path),
-                retain_body_lines=True,
-            )
-            lessons_pb = _parse_lessons_with_line_spans(
-                pb_path,
-                memory_root,
-                default_tier="TIER2",
-                location_label="playbooks",
-                valid_file_basenames=valid_repo_bnames,
-                exclude_self_basenames=self_hub_names,
-                preloaded_text=mfile_texts.get(pb_path),
-                retain_body_lines=True,
-            )
+            lessons_main: list[dict[str, Any]] = []
+            for mp_f in p_books["main"]:
+                lessons_main.extend(
+                    _parse_lessons_with_line_spans(
+                        mp_f,
+                        memory_root,
+                        default_tier="TIER2",
+                        location_label="main",
+                        valid_file_basenames=valid_repo_bnames,
+                        exclude_self_basenames=self_hub_names,
+                        preloaded_text=mfile_texts.get(mp_f),
+                        retain_body_lines=True,
+                    )
+                )
+            lessons_arch: list[dict[str, Any]] = []
+            for ap_f in p_books["archive"]:
+                lessons_arch.extend(
+                    _parse_lessons_with_line_spans(
+                        ap_f,
+                        memory_root,
+                        default_tier="TIER3",
+                        location_label="archive",
+                        valid_file_basenames=valid_repo_bnames,
+                        exclude_self_basenames=self_hub_names,
+                        preloaded_text=mfile_texts.get(ap_f),
+                        retain_body_lines=True,
+                    )
+                )
+            lessons_pb: list[dict[str, Any]] = []
+            for pb_f in p_books["playbooks"]:
+                lessons_pb.extend(
+                    _parse_lessons_with_line_spans(
+                        pb_f,
+                        memory_root,
+                        default_tier="TIER2",
+                        location_label="playbooks",
+                        valid_file_basenames=valid_repo_bnames,
+                        exclude_self_basenames=self_hub_names,
+                        preloaded_text=mfile_texts.get(pb_f),
+                        retain_body_lines=True,
+                    )
+                )
             all_lessons = lessons_main + lessons_arch + lessons_pb
             computed_vecs = _compute_project_scoring_vectors(proj, invariants_list, all_lessons)
             proj_doc_freq = computed_vecs["proj_doc_freq"]
@@ -7650,61 +8424,63 @@ def repair_project_memory(
     }
 
 
-def _load_principles_entries(memory_root: Path) -> dict[str, Any]:
-    """
-    Load and vectorize `<memory_root>/Principles/Engineering_Principles.md` +
-    `Principles/Archive/Engineering_Principles_Archive.md` with linearizable SHA-16 memoization.
-    """
+def _load_shared_shelf_entries(
+    memory_root: Path,
+    shelf_name: str,
+    book_files: dict[str, list[Path]],
+    memo_cache: dict[str, tuple[str, dict[str, Any]]],
+    active_loc: str,
+    archive_loc: str,
+) -> dict[str, Any]:
+    """Load and vectorize all paginated volumes of a shared shelf (`Principles/` or `Host_Runtime/`) with SHA-16 memoization."""
     memory_root = memory_root.resolve()
-    prin_main = memory_root / "Principles" / "Engineering_Principles.md"
-    prin_arch = memory_root / "Principles" / "Archive" / "Engineering_Principles_Archive.md"
-    m_txt, _m_lines, m_sha, _m_fm = _get_cached_file_snapshot(prin_main)
-    a_txt, _a_lines, a_sha, _a_fm = _get_cached_file_snapshot(prin_arch)
+    active_paths = book_files.get("active", [])
+    archive_paths = book_files.get("archive", [])
+    snaps: list[tuple[Path, str, str, str]] = []
+    sigs: list[str] = []
+    for p_f in active_paths:
+        txt, _lines, sha, _fm = _get_cached_file_snapshot(p_f)
+        if sha:
+            snaps.append((p_f, txt, "TIER2", active_loc))
+            sigs.append(f"A:{p_f.name}:{sha}")
+    for p_f in archive_paths:
+        txt, _lines, sha, _fm = _get_cached_file_snapshot(p_f)
+        if sha:
+            snaps.append((p_f, txt, "TIER3", archive_loc))
+            sigs.append(f"R:{p_f.name}:{sha}")
+
     memo_k = os.path.abspath(os.fspath(memory_root))
-    comb_sig = f"{m_sha or 'NONE'}|{a_sha or 'NONE'}"
-    prev = _PRINCIPLES_MEMO.get(memo_k)
+    comb_sig = "|".join(sigs) if sigs else "NONE"
+    prev = memo_cache.get(memo_k)
     if prev is not None and prev[0] == comb_sig:
         return prev[1]
 
-    if not m_sha and not a_sha:
+    if not snaps:
         empty_b: dict[str, Any] = {
             "entries": [],
             "proj_doc_freq": {},
             "proj_total_docs": 0,
             "proj_avg_bm25f_len": 80.0,
         }
-        _PRINCIPLES_MEMO[memo_k] = (comb_sig, empty_b)
+        memo_cache[memo_k] = (comb_sig, empty_b)
         return empty_b
 
-    excl_self = {"engineering_principles.md", "engineering_principles_archive.md"}
+    excl_self = {p.name.lower() for p, _t, _dt, _loc in snaps}
     entries_wb: list[dict[str, Any]] = []
-    if m_sha:
+    for p_f, txt, def_t, loc_lbl in snaps:
         entries_wb.extend(
             _parse_lessons_with_line_spans(
-                prin_main,
+                p_f,
                 memory_root,
-                default_tier="TIER2",
-                location_label="principles",
+                default_tier=def_t,
+                location_label=loc_lbl,
                 exclude_self_basenames=excl_self,
                 include_vectors=True,
-                preloaded_text=m_txt,
+                preloaded_text=txt,
                 retain_body_lines=True,
             )
         )
-    if a_sha:
-        entries_wb.extend(
-            _parse_lessons_with_line_spans(
-                prin_arch,
-                memory_root,
-                default_tier="TIER3",
-                location_label="principles_archive",
-                exclude_self_basenames=excl_self,
-                include_vectors=True,
-                preloaded_text=a_txt,
-                retain_body_lines=True,
-            )
-        )
-    vec_bundle = _compute_project_scoring_vectors("Principles", [], entries_wb)
+    vec_bundle = _compute_project_scoring_vectors(shelf_name, [], entries_wb)
     l_vecs = vec_bundle.get("lesson_vectors", {})
     out_entries: list[dict[str, Any]] = []
     for item in entries_wb:
@@ -7720,10 +8496,34 @@ def _load_principles_entries(memory_root: Path) -> dict[str, Any]:
         "proj_total_docs": max(1, int(vec_bundle.get("proj_total_docs", len(out_entries) or 1))),
         "proj_avg_bm25f_len": float(vec_bundle.get("proj_avg_bm25f_len", 80.0)) or 80.0,
     }
-    if len(_PRINCIPLES_MEMO) >= 32:
-        _PRINCIPLES_MEMO.pop(next(iter(_PRINCIPLES_MEMO)), None)
-    _PRINCIPLES_MEMO[memo_k] = (comb_sig, bundle)
+    if len(memo_cache) >= 32:
+        memo_cache.pop(next(iter(memo_cache)), None)
+    memo_cache[memo_k] = (comb_sig, bundle)
     return bundle
+
+
+def _load_principles_entries(memory_root: Path) -> dict[str, Any]:
+    """Load and vectorize paginated `<memory_root>/Principles/` (`Engineering_Principles*.md`)."""
+    return _load_shared_shelf_entries(
+        memory_root,
+        "Principles",
+        _iter_principles_files(memory_root),
+        _PRINCIPLES_MEMO,
+        "principles",
+        "principles_archive",
+    )
+
+
+def _load_host_runtime_entries(memory_root: Path) -> dict[str, Any]:
+    """Load and vectorize paginated `<memory_root>/Host_Runtime/` workstation & local-model runtime entries."""
+    return _load_shared_shelf_entries(
+        memory_root,
+        "Host_Runtime",
+        _iter_host_runtime_files(memory_root),
+        _HOST_RUNTIME_MEMO,
+        "host_runtime",
+        "host_runtime_archive",
+    )
 
 
 def query_lesson_by_id(
@@ -7742,28 +8542,16 @@ def query_lesson_by_id(
     lid = lesson_id.strip()
     lid_low = lid.lower()
 
-    # Fast-path for project-agnostic cross-cutting `PRIN-*` entries (works with or without `--project`)
-    if lid_low.startswith("prin-"):
-        prin_bundle = _load_principles_entries(memory_root)
-        matched_p = next((e for e in prin_bundle.get("entries", []) if str(e.get("id", "")).lower() == lid_low), None)
-        eff_proj = (project_name or "").strip() or "Principles"
-        if matched_p is None:
-            return {
-                "status": "FAIL",
-                "project": eff_proj,
-                "lesson_id": lid,
-                "header": f"=== [FAIL] Principle `{lid}` not found in `Principles/Engineering_Principles.md` ===",
-                "content": "",
-            }
-        src_p = memory_root / matched_p["file"]
+    def _hydrate_shared_match(matched_e: dict[str, Any], shelf_proj: str, tel_bucket: str, mode_tag: str, hdr_label: str) -> dict[str, Any]:
+        src_p = memory_root / matched_e["file"]
         _ptxt, p_lines, _psha, _pfm = _get_cached_file_snapshot(src_p)
-        p_block = "\n".join(p_lines[matched_p["start_line"] - 1 : matched_p["end_line"]])
+        p_block = "\n".join(p_lines[matched_e["start_line"] - 1 : matched_e["end_line"]])
         hit_data = _load_hit_telemetry(memory_root)
-        existing_ph = (hit_data.get("__principles__") or {}).get(matched_p["id"])
+        existing_ph = (hit_data.get(tel_bucket) or {}).get(matched_e["id"])
         if record_telemetry:
-            p_hits = hit_data.setdefault("__principles__", {})
+            p_hits = hit_data.setdefault(tel_bucket, {})
             ph_entry = p_hits.setdefault(
-                matched_p["id"],
+                matched_e["id"],
                 {"drilldown_count": 0, "drilldown_dates": [], "regression_near_misses": 0},
             )
             ph_entry["drilldown_count"] = int(ph_entry.get("drilldown_count", 0)) + 1
@@ -7776,26 +8564,57 @@ def query_lesson_by_id(
         else:
             ph_entry = dict(existing_ph) if isinstance(existing_ph, dict) else {"drilldown_count": 0, "drilldown_dates": [], "regression_near_misses": 0}
             p_dates = list(ph_entry.get("drilldown_dates", []))
+        eff_proj = (project_name or "").strip() or shelf_proj
         return {
             "status": "PASS",
             "project": eff_proj,
-            "matched_project": "Principles",
+            "matched_project": shelf_proj,
             "entity": "shared",
-            "lesson_id": matched_p["id"],
-            "tier": matched_p["tier"],
-            "archetype": matched_p.get("archetype", "trap"),
-            "location": matched_p["location"],
-            "hydration_mode": "o1_principles_span",
-            "source_anchor": f"{matched_p['file']}{matched_p['line_range']}",
+            "lesson_id": matched_e["id"],
+            "tier": matched_e["tier"],
+            "archetype": matched_e.get("archetype", "trap"),
+            "location": matched_e["location"],
+            "hydration_mode": mode_tag,
+            "source_anchor": f"{matched_e['file']}{matched_e['line_range']}",
             "drilldown_count": ph_entry["drilldown_count"],
             "distinct_drilldown_dates": len(p_dates),
             "promotion_signals": [],
             "header": (
-                f"=== 📖 Full-Context Principle Drill-Down: {matched_p['id']} [{matched_p['tier']}] "
-                f"({matched_p['file']}{matched_p['line_range']}) ==="
+                f"=== 📖 {hdr_label}: {matched_e['id']} [{matched_e['tier']}] "
+                f"({matched_e['file']}{matched_e['line_range']}) ==="
             ),
             "content": p_block,
         }
+
+    # Fast-path for project-agnostic cross-cutting `PRIN-*` entries (works with or without `--project`)
+    if lid_low.startswith("prin-"):
+        prin_bundle = _load_principles_entries(memory_root)
+        matched_p = next((e for e in prin_bundle.get("entries", []) if str(e.get("id", "")).lower() == lid_low), None)
+        eff_proj = (project_name or "").strip() or "Principles"
+        if matched_p is None:
+            return {
+                "status": "FAIL",
+                "project": eff_proj,
+                "lesson_id": lid,
+                "header": f"=== [FAIL] Principle `{lid}` not found in `Principles/` ===",
+                "content": "",
+            }
+        return _hydrate_shared_match(matched_p, "Principles", "__principles__", "o1_principles_span", "Full-Context Principle Drill-Down")
+
+    # Fast-path for `LL-HOST-*` or when `--project` is omitted / `Host_Runtime`
+    if lid_low.startswith("ll-host-") or (project_name or "").strip().lower() in ("host_runtime", ""):
+        hr_bundle = _load_host_runtime_entries(memory_root)
+        matched_hr = next((e for e in hr_bundle.get("entries", []) if str(e.get("id", "")).lower() == lid_low), None)
+        if matched_hr is not None:
+            return _hydrate_shared_match(matched_hr, "Host_Runtime", "__host_runtime__", "o1_host_runtime_span", "Full-Context Host Runtime Drill-Down")
+        if (project_name or "").strip().lower() in ("host_runtime", ""):
+            return {
+                "status": "FAIL",
+                "project": (project_name or "").strip() or "Host_Runtime",
+                "lesson_id": lid,
+                "header": f"=== [FAIL] Host Runtime entry `{lid}` not found in `Host_Runtime/` ===",
+                "content": "",
+            }
 
     hub_path, _repo_dir, fm = _resolve_project_repo(memory_root, project_name, repo_override)
     canonical_proj = hub_path.stem
@@ -7868,13 +8687,16 @@ def query_lesson_by_id(
             if matched is not None:
                 break
 
-    # Automatic Full-Parse Fallback when unindexed or hand-edited out-of-band (`rec_sha != live_sha`)
+    # Automatic Full-Parse Fallback across ALL paginated pages when unindexed or hand-edited out-of-band (`rec_sha != live_sha`)
     if matched is None:
-        all_entries = (
-            _parse_lessons_with_line_spans(ll_path, memory_root, default_tier="TIER2", location_label="main", include_vectors=False)
-            + _parse_lessons_with_line_spans(arch_path, memory_root, default_tier="TIER3", location_label="archive", include_vectors=False)
-            + _parse_lessons_with_line_spans(pb_path, memory_root, default_tier="TIER2", location_label="playbooks", include_vectors=False)
-        )
+        c_books = _iter_project_lesson_files(hub_path.parent, canonical_proj)
+        all_entries: list[dict[str, Any]] = []
+        for mf in c_books["main"]:
+            all_entries.extend(_parse_lessons_with_line_spans(mf, memory_root, default_tier="TIER2", location_label="main", include_vectors=False))
+        for af in c_books["archive"]:
+            all_entries.extend(_parse_lessons_with_line_spans(af, memory_root, default_tier="TIER3", location_label="archive", include_vectors=False))
+        for pf_b in c_books["playbooks"]:
+            all_entries.extend(_parse_lessons_with_line_spans(pf_b, memory_root, default_tier="TIER2", location_label="playbooks", include_vectors=False))
         for entry in all_entries:
             if entry["id"].lower() == lid_low:
                 matched = entry
@@ -7893,11 +8715,14 @@ def query_lesson_by_id(
                 if sib_ent.lower() != ent.lower():
                     continue
                 s_proj = sib_hub.stem
-                s_entries = (
-                    _parse_lessons_with_line_spans(sib_hub.parent / f"{s_proj}_Lessons_Learned.md", memory_root, default_tier="TIER2", location_label="main", include_vectors=False)
-                    + _parse_lessons_with_line_spans(sib_hub.parent / "Archive" / f"{s_proj}_Lessons_Archive.md", memory_root, default_tier="TIER3", location_label="archive", include_vectors=False)
-                    + _parse_lessons_with_line_spans(sib_hub.parent / f"{s_proj}_Playbooks.md", memory_root, default_tier="TIER2", location_label="playbooks", include_vectors=False)
-                )
+                s_books = _iter_project_lesson_files(sib_hub.parent, s_proj)
+                s_entries: list[dict[str, Any]] = []
+                for mf in s_books["main"]:
+                    s_entries.extend(_parse_lessons_with_line_spans(mf, memory_root, default_tier="TIER2", location_label="main", include_vectors=False))
+                for af in s_books["archive"]:
+                    s_entries.extend(_parse_lessons_with_line_spans(af, memory_root, default_tier="TIER3", location_label="archive", include_vectors=False))
+                for pf_b in s_books["playbooks"]:
+                    s_entries.extend(_parse_lessons_with_line_spans(pf_b, memory_root, default_tier="TIER2", location_label="playbooks", include_vectors=False))
                 for s_entry in s_entries:
                     if s_entry["id"].lower() == lid_low:
                         matched = s_entry
@@ -7905,6 +8730,13 @@ def query_lesson_by_id(
                         break
                 if matched is not None:
                     break
+
+    # Also check shared `Host_Runtime/` shelf when querying e.g. a migrated `LL-WS-*` or `LL-HOST-*` inside a project
+    if matched is None:
+        hr_bundle = _load_host_runtime_entries(memory_root)
+        matched_hr2 = next((e for e in hr_bundle.get("entries", []) if str(e.get("id", "")).lower() == lid_low), None)
+        if matched_hr2 is not None:
+            return _hydrate_shared_match(matched_hr2, "Host_Runtime", "__host_runtime__", "o1_host_runtime_span", "Full-Context Host Runtime Drill-Down")
 
     if matched is None:
         return {
@@ -8976,18 +9808,30 @@ def _load_lesson_fields_on_demand(
     }
 
 
-def _select_mmr_candidates(cands: list[dict[str, Any]], k: int) -> list[dict[str, Any]]:
-    """`S5` Submodular Query-Facet & Multi-File Maximal Marginal Relevance (`MMR`) selector."""
+def _select_mmr_candidates(
+    cands: list[dict[str, Any]],
+    k: int,
+    *,
+    design_intent: bool = False,
+) -> list[dict[str, Any]]:
+    """`S5` + Proposal D Submodular Query-Facet, File & Archetype Maximal Marginal Relevance (`MMR`) selector."""
     if len(cands) <= 1 or k <= 1:
         return cands[:k]
     selected = [cands[0]]
     covered_toks = set(cands[0].get("matched_q_terms") or ())
     covered_files = {x.lower() for x in (cands[0].get("_matched_files") or ())} - _AMBIGUOUS_DOC_BNAMES
+    covered_archetypes = {str(cands[0].get("archetype") or "trap").strip().lower()}
+    use_arch_div = bool(MEMORY_SCORING_CONFIG.get("enable_mmr_archetype_diversity", True))
+    arch_bonus_val = float(MEMORY_SCORING_CONFIG.get("mmr_archetype_novelty_bonus", 0.09))
+    arch_min_ratio = float(MEMORY_SCORING_CONFIG.get("mmr_archetype_min_score_ratio", 0.60))
+    # Bugfix/safety guard: protect Slots 1-2 for peak relevance unless query expresses design/tradeoff exploration
+    min_slots_for_arch_div = 1 if design_intent else 2
     remaining = list(cands[1:])
     r1_ref = max(0.01, float(cands[0]["score"]))
     while remaining and len(selected) < k:
         best_idx = 0
         best_mmr = -1e9
+        allow_arch_here = use_arch_div and (len(selected) >= min_slots_for_arch_div)
         for idx, cand in enumerate(remaining):
             if cand.get("exact_id_match"):
                 best_idx = idx
@@ -8998,6 +9842,13 @@ def _select_mmr_candidates(cands: list[dict[str, Any]], k: int) -> list[dict[str
             new_tok_ratio = new_tok_idf / tot_q_idf_c
             cand_mfiles = {x.lower() for x in (cand.get("_matched_files") or ())} - _AMBIGUOUS_DOC_BNAMES
             new_file_bonus = 0.16 if (cand_mfiles - covered_files) else 0.0
+            score_ratio = float(cand["score"]) / r1_ref
+            cand_arch = str(cand.get("archetype") or "trap").strip().lower()
+            arch_bonus = (
+                arch_bonus_val
+                if (allow_arch_here and cand_arch not in covered_archetypes and score_ratio >= arch_min_ratio)
+                else 0.0
+            )
             max_jacc = 0.0
             c_tf = cand.get("_tf_keys")
             if not isinstance(c_tf, frozenset):
@@ -9015,7 +9866,7 @@ def _select_mmr_candidates(cands: list[dict[str, Any]], k: int) -> list[dict[str
                     jacc = inter_n / union_n
                     if jacc > max_jacc:
                         max_jacc = jacc
-            mmr = (float(cand["score"]) / r1_ref) + (0.28 * new_tok_ratio) + new_file_bonus - (0.12 * max_jacc)
+            mmr = score_ratio + (0.28 * new_tok_ratio) + new_file_bonus + arch_bonus - (0.12 * max_jacc)
             if mmr > best_mmr:
                 best_mmr = mmr
                 best_idx = idx
@@ -9023,6 +9874,7 @@ def _select_mmr_candidates(cands: list[dict[str, Any]], k: int) -> list[dict[str
         selected.append(chosen)
         covered_toks.update(chosen.get("matched_q_terms") or ())
         covered_files.update({x.lower() for x in (chosen.get("_matched_files") or ())} - _AMBIGUOUS_DOC_BNAMES)
+        covered_archetypes.add(str(chosen.get("archetype") or "trap").strip().lower())
     return selected
 
 
@@ -9500,12 +10352,21 @@ def recall_project_memory(
             if len(q_non_gen) >= 3 and ng_hits <= 1 and ng_qcov < 0.34 and best_ng_i < 2.85 and overlap == 0.0 and cos_adj < 0.38:
                 continue
 
+        l_arch = str(l_item.get("archetype", "trap")).strip().lower() or "trap"
         if l_tier == "TIER5" and include_tier5:
             w_tier = float(MEMORY_SCORING_CONFIG["tier5_opt_in_weight"])
         elif l_tier == "TIER4" and bm25_sat >= 0.78 and (overlap >= 0.5 or cos_adj >= 0.25):
             w_tier = float(MEMORY_SCORING_CONFIG.get("tier4_high_evidence_weight", 0.85))
         else:
-            w_tier = TIER_GRAVITY_WEIGHTS.get(l_tier, 1.0)
+            raw_w_t = TIER_GRAVITY_WEIGHTS.get(l_tier, 1.0)
+            w_tier = _compute_tier2_taper_weight(
+                l_tier,
+                raw_w_t,
+                l_arch,
+                str(l_item.get("title", "")),
+                h_entry,
+                ref_date_obj=today_date_obj,
+            )
 
         spec_gate = float(MEMORY_SCORING_CONFIG.get("tier2_specificity_parity_gate", 0.80))
         rel_cov_gate = (
@@ -9542,6 +10403,7 @@ def recall_project_memory(
             "id": lid_str,
             "project": canonical_proj,
             "is_sibling": False,
+            "archetype": l_arch,
             "tier": l_tier,
             "r_base": round(r_base, 3),
             "bm25_sat": round(bm25_sat, 3),
@@ -9691,12 +10553,20 @@ def recall_project_memory(
                 s_sat = max(s_sat, 0.90)
             if s_r_base < sib_floor and not s_exact:
                 continue
+            s_arch = str(s_item.get("archetype", "trap")).strip().lower() or "trap"
             if s_tier == "TIER0":
                 if (s_sat < 0.60 or not (s_ngh >= 1 or s_ov > 0.0)) and not s_exact:
                     continue
                 sw_tier = 2.0
             else:
-                sw_tier = TIER_GRAVITY_WEIGHTS.get(s_tier, 1.0)
+                sw_tier = _compute_tier2_taper_weight(
+                    s_tier,
+                    TIER_GRAVITY_WEIGHTS.get(s_tier, 1.0),
+                    s_arch,
+                    str(s_item.get("title", "")),
+                    sib_hits.get(s_id, {}),
+                    ref_date_obj=today_date_obj,
+                )
             s_act = _compute_activity_modifier(s_tier, str(s_item.get("title", "")), sib_hits.get(s_id, {}), ref_date_obj=today_date_obj)
             s_base_eff_w = (1.0 + (sw_tier - 1.0) * min(1.0, s_sat / 0.45)) if sw_tier > 1.0 else sw_tier
             s_eff_w = s_base_eff_w * s_act * sib_scale
@@ -9714,6 +10584,7 @@ def recall_project_memory(
                 "project": sib_proj,
                 "is_sibling": True,
                 "explicit_sibling": is_explicit_sib,
+                "archetype": s_arch,
                 "tier": s_tier,
                 "r_base": round(s_r_base, 3),
                 "bm25_sat": round(s_sat, 3),
@@ -9733,42 +10604,49 @@ def recall_project_memory(
                 "_tot_q_idf": sib_tot_idf,
             })
 
-    # 3b. Cross-Cutting Project-Agnostic `Principles/` Hub (`0.78x` cross-cutting / `1.00x` domain or scope match; `0%` entity bleed)
-    principle_candidates: list[dict[str, Any]] = []
-    any_explicit_principle = False
-    prin_bundle = _load_principles_entries(memory_root)
-    prin_entries = prin_bundle.get("entries", [])
-    if prin_entries:
-        prin_floor = float(MEMORY_SCORING_CONFIG.get("principle_r_base_floor", 0.18))
-        prin_cc_w = float(MEMORY_SCORING_CONFIG.get("principle_cross_cutting_weight", 0.78))
-        prin_dom_w = float(MEMORY_SCORING_CONFIG.get("principle_domain_match_weight", 1.00))
-        prin_df = prin_bundle.get("proj_doc_freq") or ent_doc_freq
-        prin_ndocs = max(1, int(prin_bundle.get("proj_total_docs", len(prin_entries) or 1)))
-        prin_avg_dl = float(prin_bundle.get("proj_avg_bm25f_len") or avg_bm25f_dl) or 80.0
-        prin_hits_tel = all_hit_telemetry.get("__principles__", {})
+    # 3b & 3c. Unified Shared Shelf Scorer (`Principles/` Clean-Room + `Host_Runtime/` Shared Workstation/LLM Constraints)
+    def _score_shared_shelf(
+        shelf_bundle: dict[str, Any],
+        *,
+        shelf_project: str,
+        tel_key: str,
+        badge_prefix: str,
+        floor_cfg: float,
+        cc_w_cfg: float,
+        dom_w_cfg: float,
+        flag_key: str,
+    ) -> tuple[list[dict[str, Any]], bool]:
+        entries = shelf_bundle.get("entries", [])
+        if not entries:
+            return [], False
+        any_explicit = False
+        sh_df = shelf_bundle.get("proj_doc_freq") or ent_doc_freq
+        sh_ndocs = max(1, int(shelf_bundle.get("proj_total_docs", len(entries) or 1)))
+        sh_avg_dl = float(shelf_bundle.get("proj_avg_bm25f_len") or avg_bm25f_dl) or 80.0
+        sh_hits_tel = all_hit_telemetry.get(tel_key, {})
 
-        prin_q_idf: dict[str, float] = {}
+        sh_q_idf: dict[str, float] = {}
         for qt in q_tf:
-            df_p = prin_df.get(qt, 1)
+            df_p = sh_df.get(qt, 1)
             df_e = ent_doc_freq.get(qt, 1)
-            idf_p = math.log(1.0 + (prin_ndocs - df_p + 0.5) / (df_p + 0.5))
+            idf_p = math.log(1.0 + (sh_ndocs - df_p + 0.5) / (df_p + 0.5))
             idf_e = math.log(1.0 + (ent_total_docs - df_e + 0.5) / (df_e + 0.5))
-            prin_q_idf[qt] = w_p_idf * idf_p + w_e_idf * idf_e
-        prin_tot_idf = sum(prin_q_idf.values()) or 1.0
-        prin_ng_tot_idf = sum(v for k, v in prin_q_idf.items() if k not in corpus_generic_tokens) or 1.0
+            sh_q_idf[qt] = w_p_idf * idf_p + w_e_idf * idf_e
+        sh_tot_idf = sum(sh_q_idf.values()) or 1.0
+        sh_ng_tot_idf = sum(v for k, v in sh_q_idf.items() if k not in corpus_generic_tokens) or 1.0
 
-        prin_raw_bm25: list[float] = []
-        prin_qcovs: list[float] = []
-        prin_ng_qcovs: list[float] = []
-        prin_ng_counts: list[int] = []
-        prin_best_ng_idfs: list[float] = []
-        for p_item in prin_entries:
-            lesson_item_by_key[("Principles", str(p_item.get("id", "")))] = p_item
-            pd_tf = p_item.get("bm25f_tf") or p_item.get("bm25_tf") or {}
-            pdl = p_item.get("_dl")
+        raw_bm25: list[float] = []
+        qcovs: list[float] = []
+        ng_qcovs: list[float] = []
+        ng_counts: list[int] = []
+        best_ng_idfs: list[float] = []
+        for s_it in entries:
+            lesson_item_by_key[(shelf_project, str(s_it.get("id", "")))] = s_it
+            pd_tf = s_it.get("bm25f_tf") or s_it.get("bm25_tf") or {}
+            pdl = s_it.get("_dl")
             if pdl is None:
                 pdl = sum(pd_tf.values()) or 1.0
-                p_item["_dl"] = pdl
+                s_it["_dl"] = pdl
             p_score_b = 0.0
             p_m_idf = 0.0
             p_ng_idf = 0.0
@@ -9778,34 +10656,36 @@ def recall_project_memory(
                 tf = float(pd_tf.get(q_tok, 0.0))
                 if tf <= 0.0:
                     continue
-                idf = prin_q_idf[q_tok]
+                idf = sh_q_idf[q_tok]
                 p_m_idf += idf
                 if q_tok not in corpus_generic_tokens:
                     p_ngh += 1
                     p_ng_idf += idf
                     if idf > p_best_ng:
                         p_best_ng = idf
-                denom = tf + k1 * (1.0 - b + b * (pdl / prin_avg_dl))
+                denom = tf + k1 * (1.0 - b + b * (pdl / sh_avg_dl))
                 p_score_b += idf * ((tf * (k1 + 1.0)) / denom) * min(3, q_cnt)
-            prin_raw_bm25.append(p_score_b)
-            prin_qcovs.append(p_m_idf / prin_tot_idf if q_tf else 0.0)
-            prin_ng_qcovs.append(p_ng_idf / prin_ng_tot_idf if q_non_gen else 0.0)
-            prin_ng_counts.append(p_ngh)
-            prin_best_ng_idfs.append(p_best_ng)
+            raw_bm25.append(p_score_b)
+            qcovs.append(p_m_idf / sh_tot_idf if q_tf else 0.0)
+            ng_qcovs.append(p_ng_idf / sh_ng_tot_idf if q_non_gen else 0.0)
+            ng_counts.append(p_ngh)
+            best_ng_idfs.append(p_best_ng)
 
-        prin_active_max = max(
-            (rb for li, rb in zip(prin_entries, prin_raw_bm25) if li.get("tier") not in ("TIER4", "TIER5") or include_tier5),
+        active_max = max(
+            (rb for li, rb in zip(entries, raw_bm25) if li.get("tier") not in ("TIER4", "TIER5") or include_tier5),
             default=0.0,
         )
-        prin_max_b = prin_active_max if prin_active_max > 0 else 1.0
-        prin_rel_conf = min(1.0, prin_active_max / 3.2) if prin_active_max > 0 else 0.0
+        max_b = active_max if active_max > 0 else 1.0
+        rel_conf = min(1.0, active_max / 3.2) if active_max > 0 else 0.0
 
-        for p_item, p_raw_b, p_qcov, p_ng_qcov, p_ngh, p_best_ng in zip(
-            prin_entries, prin_raw_bm25, prin_qcovs, prin_ng_qcovs, prin_ng_counts, prin_best_ng_idfs
+        cands: list[dict[str, Any]] = []
+        for s_it, p_raw_b, p_qcov, p_ng_qcov, p_ngh, p_best_ng in zip(
+            entries, raw_bm25, qcovs, ng_qcovs, ng_counts, best_ng_idfs
         ):
-            p_tier = str(p_item.get("tier", "TIER2"))
-            p_id = str(p_item.get("id", ""))
-            p_scope = str(p_item.get("scope", "")).strip().lower()
+            p_tier = str(s_it.get("tier", "TIER2"))
+            p_id = str(s_it.get("id", ""))
+            p_scope = str(s_it.get("scope", "")).strip().lower()
+            p_arch = str(s_it.get("archetype", "trap")).strip().lower() or "trap"
             p_exact = p_id.lower() in explicit_ids_queried
             p_sat = (p_raw_b / (p_raw_b + sat_k)) if p_raw_b > 0 else 0.0
             if p_tier == "TIER5" and not include_tier5:
@@ -9815,15 +10695,15 @@ def recall_project_memory(
             if not _scope_unlocked(p_scope, exact_id_hit=p_exact):
                 _note_scope_suppressed(p_id)
                 continue
-            p_norm = ((p_raw_b / prin_max_b) * prin_rel_conf) if p_raw_b > 0 else 0.0
+            p_norm = ((p_raw_b / max_b) * rel_conf) if p_raw_b > 0 else 0.0
             p_bm25_comp = 0.65 * p_sat + 0.20 * p_norm + 0.15 * (p_qcov if p_raw_b > 0 else 0.0)
-            pw_dice_adj, _pw_hits, _pw_max = _word_trigram_signal(p_item)
+            pw_dice_adj, _pw_hits, _pw_max = _word_trigram_signal(s_it)
             if explicit_ids_queried:
-                p_cos = _cosine_sim(q_ngrams, p_item.get("char_ngrams", {}))
+                p_cos = _cosine_sim(q_ngrams, s_it.get("char_ngrams", {}))
                 p_cos_adj = max(max(0.0, (p_cos - 0.22) / 0.78), pw_dice_adj)
             else:
                 p_cos_adj = pw_dice_adj
-            p_ov, p_matched_files = _compute_file_overlap(p_item)
+            p_ov, p_matched_files = _compute_file_overlap(s_it)
             if len(q_tf) >= 3 and not p_exact and not (include_tier5 and p_tier == "TIER5"):
                 if len(q_non_gen) >= 1 and p_ngh == 0 and p_ov == 0.0 and p_cos_adj < 0.40:
                     continue
@@ -9833,36 +10713,44 @@ def recall_project_memory(
             if p_exact:
                 p_r_base = max(p_r_base, 0.95)
                 p_sat = max(p_sat, 0.90)
-            if p_r_base < prin_floor and not p_exact:
+            if p_r_base < floor_cfg and not p_exact:
                 continue
             is_domain_match = bool(p_exact or p_scope or p_ov > 0.0)
             if is_domain_match:
-                any_explicit_principle = True
-            p_scale = prin_dom_w if is_domain_match else prin_cc_w
+                any_explicit = True
+            p_scale = dom_w_cfg if is_domain_match else cc_w_cfg
             if p_tier == "TIER5" and include_tier5:
                 pw_tier = float(MEMORY_SCORING_CONFIG["tier5_opt_in_weight"])
             elif p_tier == "TIER0":
                 pw_tier = 2.0
             else:
-                pw_tier = TIER_GRAVITY_WEIGHTS.get(p_tier, 1.0)
-            p_act = _compute_activity_modifier(p_tier, str(p_item.get("title", "")), prin_hits_tel.get(p_id, {}), ref_date_obj=today_date_obj)
+                pw_tier = _compute_tier2_taper_weight(
+                    p_tier,
+                    TIER_GRAVITY_WEIGHTS.get(p_tier, 1.0),
+                    p_arch,
+                    str(s_it.get("title", "")),
+                    sh_hits_tel.get(p_id, {}),
+                    ref_date_obj=today_date_obj,
+                )
+            p_act = _compute_activity_modifier(p_tier, str(s_it.get("title", "")), sh_hits_tel.get(p_id, {}), ref_date_obj=today_date_obj)
             p_base_eff_w = (1.0 + (pw_tier - 1.0) * min(1.0, p_sat / 0.45)) if pw_tier > 1.0 else pw_tier
             p_eff_w = p_base_eff_w * p_act * p_scale
             if p_exact:
                 p_eff_w = max(p_eff_w, 3.0)
             p_final = p_r_base * p_eff_w
-            pd_active_tf = p_item.get("bm25f_tf") or p_item.get("bm25_tf") or {}
+            pd_active_tf = s_it.get("bm25f_tf") or s_it.get("bm25_tf") or {}
             p_matched_q = sorted(
                 [qt for qt in q_tf if qt in pd_active_tf],
-                key=lambda t: prin_q_idf.get(t, 0.0),
+                key=lambda t: sh_q_idf.get(t, 0.0),
                 reverse=True,
             )
-            principle_candidates.append({
+            cands.append({
                 "id": p_id,
-                "project": "Principles",
+                "project": shelf_project,
                 "is_sibling": False,
-                "is_principle": True,
-                "archetype": p_item.get("archetype", "trap"),
+                "is_principle": (flag_key == "is_principle"),
+                "is_host_runtime": (flag_key == "is_host_runtime"),
+                "archetype": p_arch,
                 "tier": p_tier,
                 "r_base": round(p_r_base, 3),
                 "bm25_sat": round(p_sat, 3),
@@ -9871,21 +10759,47 @@ def recall_project_memory(
                 "w_tier": round(p_eff_w, 2),
                 "score": round(p_final, 3),
                 "exact_id_match": p_exact,
-                "location": f"{p_item['file']}{p_item['line_range']}",
-                "touched_files": p_item.get("touched_files", []),
+                "location": f"{s_it['file']}{s_it['line_range']}",
+                "touched_files": s_it.get("touched_files", []),
                 "matched_q_terms": p_matched_q,
-                "capsule_1line": f"[PRINCIPLE] {p_item['capsule_1line']}",
+                "capsule_1line": f"{badge_prefix} {s_it['capsule_1line']}",
                 "promotion_signals": [],
-                "_tf_keys": p_item.get("_tf_key_set") or p_item.setdefault("_tf_key_set", frozenset((p_item.get("bm25_tf") or {}).keys())),
+                "_tf_keys": s_it.get("_tf_key_set") or s_it.setdefault("_tf_key_set", frozenset((s_it.get("bm25_tf") or {}).keys())),
                 "_matched_files": p_matched_files,
-                "_q_idfs": prin_q_idf,
-                "_tot_q_idf": prin_tot_idf,
+                "_q_idfs": sh_q_idf,
+                "_tot_q_idf": sh_tot_idf,
             })
+        return cands, any_explicit
+
+    principle_candidates, any_explicit_principle = _score_shared_shelf(
+        _load_principles_entries(memory_root),
+        shelf_project="Principles",
+        tel_key="__principles__",
+        badge_prefix="[PRINCIPLE]",
+        floor_cfg=float(MEMORY_SCORING_CONFIG.get("principle_r_base_floor", 0.18)),
+        cc_w_cfg=float(MEMORY_SCORING_CONFIG.get("principle_cross_cutting_weight", 0.78)),
+        dom_w_cfg=float(MEMORY_SCORING_CONFIG.get("principle_domain_match_weight", 1.00)),
+        flag_key="is_principle",
+    )
+    host_runtime_candidates: list[dict[str, Any]] = []
+    any_explicit_host = False
+    if bool(MEMORY_SCORING_CONFIG.get("enable_host_runtime_shelf", True)):
+        host_runtime_candidates, any_explicit_host = _score_shared_shelf(
+            _load_host_runtime_entries(memory_root),
+            shelf_project="Host_Runtime",
+            tel_key="__host_runtime__",
+            badge_prefix="[HOST_RUNTIME]",
+            floor_cfg=float(MEMORY_SCORING_CONFIG.get("host_runtime_r_base_floor", 0.18)),
+            cc_w_cfg=float(MEMORY_SCORING_CONFIG.get("host_runtime_cross_cutting_weight", 0.82)),
+            dom_w_cfg=float(MEMORY_SCORING_CONFIG.get("host_runtime_domain_weight", 0.95)),
+            flag_key="is_host_runtime",
+        )
 
     # 4. `S3` Adaptive Top-K (`3..6`) + `S5` Facet/File MMR + Archive Anti-Amnesia Slot
     scored_lessons.sort(key=lambda x: (1 if x.get("exact_id_match") else 0, x["score"], x["r_base"]), reverse=True)
     sibling_candidates.sort(key=lambda x: (1 if x.get("exact_id_match") else 0, x["score"], x["r_base"]), reverse=True)
     principle_candidates.sort(key=lambda x: (1 if x.get("exact_id_match") else 0, x["score"], x["r_base"]), reverse=True)
+    host_runtime_candidates.sort(key=lambda x: (1 if x.get("exact_id_match") else 0, x["score"], x["r_base"]), reverse=True)
 
     base_k = int(MEMORY_SCORING_CONFIG.get("adaptive_topk_base", 3))
     max_k_cap = int(MEMORY_SCORING_CONFIG.get("adaptive_topk_max", 6))
@@ -9909,6 +10823,12 @@ def recall_project_memory(
         else:
             max_implicit_prin = max(2, max_pool_k - len(scored_lessons))
             combined_pool = combined_pool + principle_candidates[:max_implicit_prin]
+    if host_runtime_candidates:
+        if any_explicit_host or not scored_lessons or scored_lessons[0]["r_base"] < 0.30:
+            combined_pool = combined_pool + host_runtime_candidates
+        else:
+            max_implicit_hr = max(2, max_pool_k - len(scored_lessons))
+            combined_pool = combined_pool + host_runtime_candidates[:max_implicit_hr]
     combined_pool.sort(key=lambda x: (1 if x.get("exact_id_match") else 0, x["score"], x["r_base"]), reverse=True)
 
     if top_k is not None:
@@ -9926,7 +10846,14 @@ def recall_project_memory(
             )
             eff_k = min(max_pool_k, max(base_k, qualifying_cnt), len(combined_pool))
 
-    top_matches_raw = _select_mmr_candidates(combined_pool, eff_k)
+    is_design_query = bool(
+        re.search(
+            r"\b(?:tradeoff|trade-off|design|alternative|alternatives|architecture|approach|compare|strategy|pattern|patterns|options)\b",
+            query or "",
+            re.IGNORECASE,
+        )
+    )
+    top_matches_raw = _select_mmr_candidates(combined_pool, eff_k, design_intent=is_design_query)
 
     # Archive Anti-Amnesia Slot: guarantee 1 slot for high-evidence local TIER3/TIER4 post-mortem when Top-K is all TIER2/Sibling
     if top_matches_raw and not any(m["tier"] in ("TIER3", "TIER4") and not m.get("is_sibling") for m in top_matches_raw):
@@ -9974,6 +10901,8 @@ def recall_project_memory(
     for m_item in top_matches:
         if m_item.get("is_principle"):
             hit_parts.append(f"[PRINCIPLE] {m_item['id']}({m_item['score']:.2f})")
+        elif m_item.get("is_host_runtime"):
+            hit_parts.append(f"[HOST_RUNTIME] {m_item['id']}({m_item['score']:.2f})")
         elif m_item.get("is_sibling") and m_item.get("project"):
             hit_parts.append(f"[SIBLING:{m_item['project']}] {m_item['id']}({m_item['score']:.2f})")
         else:
@@ -11387,7 +12316,7 @@ def sync_directory_trees(memory_root: Path, entity_filter: str | None = None) ->
             memory_root,
             max_depth=3,
             max_entries=160,
-            allowed_top_dirs={"Directory", "Principles", "Standards_and_Specs", "Templates", "Diagrams"},
+            allowed_top_dirs={"Directory", "Host_Runtime", "Principles", "Standards_and_Specs", "Templates", "Diagrams"},
             allowed_directory_files={"Directory_Index.md"},
         )
         idx_lines = [
@@ -11645,35 +12574,43 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
             and md_file.parent == projects_dir / owning_project
             and md_file.stem == owning_project
         )
+        is_lessons_page = (
+            owning_project is not None
+            and (
+                (md_file.parent == projects_dir / owning_project and md_file.name == f"{owning_project}_Lessons_Learned.md")
+                or (md_file.parent == projects_dir / owning_project / "Pages" and md_file.name.startswith(f"{owning_project}_Lessons_Vol_"))
+            )
+        )
         is_lessons_file = (
             owning_project is not None
             and md_file.parent == projects_dir / owning_project
             and md_file.name == f"{owning_project}_Lessons_Learned.md"
         )
-        if is_lessons_file:
-            inv_block = extract_marker_block(text, "SUBSYSTEM-INVARIANTS")
-            has_inv_rows = any(
-                ln.strip().startswith("|") and not re.match(r"^\|\s*[-:]+\s*\|", ln.strip())
-                for ln in inv_block.splitlines()[1:]
-            ) if inv_block else False
-            if "<!-- SUBSYSTEM-INVARIANTS:START -->" not in text or not has_inv_rows:
-                violations.append({
-                    "code": "MISSING_SUBSYSTEM_INVARIANTS",
-                    "file": str(md_file),
-                    "line": 1,
-                    "detail": (
-                        f"`{md_file.name}` must contain a populated `<!-- SUBSYSTEM-INVARIANTS:START/END -->` "
-                        "Subsystem Rebuild & Invariant Matrix."
-                    ),
-                })
-            if "*(Record first observed failure or edge case)*" in text or "*(List invariant " in text:
-                violations.append({
-                    "code": "UNPOPULATED_LESSONS_STUB",
-                    "file": str(md_file),
-                    "line": 1,
-                    "detail": f"`{md_file.name}` contains unpopulated template stub placeholders.",
-                })
-            # Check Full-Context Dev-Cycle Window Ceiling (active full-context sections ONLY; never count 1-line table rows)
+        if is_lessons_page:
+            if is_lessons_file:
+                inv_block = extract_marker_block(text, "SUBSYSTEM-INVARIANTS")
+                has_inv_rows = any(
+                    ln.strip().startswith("|") and not re.match(r"^\|\s*[-:]+\s*\|", ln.strip())
+                    for ln in inv_block.splitlines()[1:]
+                ) if inv_block else False
+                if "<!-- SUBSYSTEM-INVARIANTS:START -->" not in text or not has_inv_rows:
+                    violations.append({
+                        "code": "MISSING_SUBSYSTEM_INVARIANTS",
+                        "file": str(md_file),
+                        "line": 1,
+                        "detail": (
+                            f"`{md_file.name}` must contain a populated `<!-- SUBSYSTEM-INVARIANTS:START/END -->` "
+                            "Subsystem Rebuild & Invariant Matrix."
+                        ),
+                    })
+                if "*(Record first observed failure or edge case)*" in text or "*(List invariant " in text:
+                    violations.append({
+                        "code": "UNPOPULATED_LESSONS_STUB",
+                        "file": str(md_file),
+                        "line": 1,
+                        "detail": f"`{md_file.name}` contains unpopulated template stub placeholders.",
+                    })
+            # Check Full-Context Per-Page Ceiling (active full-context sections ONLY; never count 1-line table rows)
             _m_pref, main_secs, _m_suf = _parse_lesson_sections(text, default_tier="TIER2")
             active_section_lines = sum(1 + len(s["body_lines"]) for s in main_secs)
             max_ll_lines = int(MEMORY_SCORING_CONFIG["lessons_active_max_lines"])
@@ -11685,27 +12622,28 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
                     "line": 1,
                     "detail": (
                         f"`{md_file.name}` has `{len(main_secs)}` full-context sections (`{active_section_lines}` active section lines), "
-                        f"exceeding the active window cap (`<= {max_ll_secs}` sections: `3 TIER0 + 9 TIER2` / `<= {max_ll_lines}` active lines). "
-                        f"Run `sync_memory.py --project {owning_project} --compact-memory`."
+                        f"exceeding the per-page cap (`<= {max_ll_secs}` sections / `<= {max_ll_lines}` active lines). "
+                        f"Run `sync_memory.py --project {owning_project} --compact-memory` or paginate."
                     ),
                 })
-            arch_companion = md_file.parent / "Archive" / f"{owning_project}_Lessons_Archive.md"
-            if arch_companion.is_file():
-                arch_txt = arch_companion.read_text(encoding="utf-8", errors="ignore")
-                _a_pref, arch_secs, _a_suf = _parse_lesson_sections(arch_txt, default_tier="TIER3")
-                main_ids = {s["id"] for s in main_secs if s["id"]}
-                arch_ids = {s["id"] for s in arch_secs if s["id"]}
-                dup_ids = sorted(main_ids & arch_ids)
-                if dup_ids:
-                    violations.append({
-                        "code": "DUPLICATE_LESSON_ACROSS_TIERS",
-                        "file": str(md_file),
-                        "line": 1,
-                        "detail": (
-                            f"Duplicate full-context lesson section(s) `{', '.join(dup_ids)}` found in both "
-                            f"`{md_file.name}` and `Archive/{arch_companion.name}` (violates Single-Source Tier Transaction)."
-                        ),
-                    })
+            p_arch_all = _iter_project_lesson_files(projects_dir / owning_project, owning_project)["archive"]
+            arch_ids_all: set[str] = set()
+            for arch_comp_f in p_arch_all:
+                if arch_comp_f.is_file():
+                    _, a_secs_c, _ = _parse_lesson_sections(arch_comp_f.read_text(encoding="utf-8", errors="ignore"), default_tier="TIER3")
+                    arch_ids_all.update(s["id"] for s in a_secs_c if s["id"])
+            main_ids = {s["id"] for s in main_secs if s["id"]}
+            dup_ids = sorted(main_ids & arch_ids_all)
+            if dup_ids:
+                violations.append({
+                    "code": "DUPLICATE_LESSON_ACROSS_TIERS",
+                    "file": str(md_file),
+                    "line": 1,
+                    "detail": (
+                        f"Duplicate full-context lesson section(s) `{', '.join(dup_ids)}` found in both "
+                        f"`{md_file.name}` and `Archive/` (violates Single-Source Tier Transaction)."
+                    ),
+                })
 
         in_fence = False
         for lineno, line in enumerate(text.splitlines(), start=1):
@@ -12191,14 +13129,18 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
                         pb_sl = pb_act_lines[pb_sec["start_line"] - 1 : pb_sec["end_line"]]
                         _scan_text_for_stale_cli_flags(pb_act_f, pb_sec["start_line"], pb_sl, skip_symptom_rc=True)
 
-    # 6b. Audit `Principles/` clean-room hub (`PRINCIPLE_ENTITY_BLEED_BLOCKED`, frontmatter, window ceiling, & `0600` lineage registry)
-    prin_dir = memory_root / "Principles"
-    if prin_dir.is_dir():
-        prin_main_chk = prin_dir / "Engineering_Principles.md"
-        prin_arch_chk = prin_dir / "Archive" / "Engineering_Principles_Archive.md"
-        for pf_c, is_p_main in ((prin_main_chk, True), (prin_arch_chk, False)):
-            if not pf_c.is_file():
-                continue
+    # 6b & 6c. Audit paginated `Principles/` clean-room hub & `Host_Runtime/` workstation shelf
+    prin_books = _iter_principles_files(memory_root)
+    if prin_books["active"] or prin_books["archive"]:
+        prin_arch_ids: set[str] = set()
+        for pa_c in prin_books["archive"]:
+            pa_raw = pa_c.read_text(encoding="utf-8", errors="ignore")
+            _, p_a_secs, _ = _parse_lesson_sections(pa_raw, default_tier="TIER3")
+            prin_arch_ids.update(s["id"] for s in p_a_secs if s["id"])
+        prin_t0_total = 0
+        prin_t2_unscoped_total = 0
+        max_prin_un = int(MEMORY_SCORING_CONFIG.get("principles_unscoped_tier2_max", 15))
+        for is_p_main, pf_c in ([(True, p) for p in prin_books["active"]] + [(False, p) for p in prin_books["archive"]]):
             pf_raw = pf_c.read_text(encoding="utf-8", errors="ignore")
             pf_fm, pf_body = parse_stdlib_frontmatter(pf_raw)
             pf_ent = str(pf_fm.get("entity", "")).strip().lower()
@@ -12227,19 +13169,18 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
                 })
             if is_p_main:
                 _pp, p_main_secs, _ps = _parse_lesson_sections(pf_raw, default_tier="TIER2")
-                p_t0_cnt = sum(1 for s in p_main_secs if s["tier"] == "TIER0")
-                p_t2_unscoped = sum(1 for s in p_main_secs if s["tier"] == "TIER2" and not s.get("scope"))
+                prin_t0_total += sum(1 for s in p_main_secs if s["tier"] == "TIER0")
+                prin_t2_unscoped_total += sum(1 for s in p_main_secs if s["tier"] == "TIER2" and not s.get("scope"))
                 p_act_lines = sum(1 + len(s["body_lines"]) for s in p_main_secs)
                 max_p_secs = int(MEMORY_SCORING_CONFIG.get("lessons_active_max_sections", 12))
                 max_p_lines = int(MEMORY_SCORING_CONFIG["lessons_active_max_lines"])
-                if p_t0_cnt > 3 or p_t2_unscoped > 7 or len(p_main_secs) > max_p_secs or p_act_lines > max_p_lines:
+                if len(p_main_secs) > max_p_secs or p_act_lines > max_p_lines:
                     violations.append({
                         "code": "HOT_MEMORY_BLOAT_CEILING",
                         "file": str(pf_c),
                         "line": 1,
                         "detail": (
-                            f"`Principles/Engineering_Principles.md` exceeds active window cap "
-                            f"(`TIER0={p_t0_cnt}/3`, `unscoped_TIER2={p_t2_unscoped}/7`, `sections={len(p_main_secs)}/{max_p_secs}`, `lines={p_act_lines}/{max_p_lines}`)."
+                            f"`{pf_c.name}` exceeds per-page cap (`sections={len(p_main_secs)}/{max_p_secs}`, `lines={p_act_lines}/{max_p_lines}`)."
                         ),
                     })
                 if script_flags_map:
@@ -12250,16 +13191,87 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
                         if p_sec["tier"] in ("TIER0", "TIER1", "TIER2"):
                             psl = pf_lines_all[p_sec["start_line"] - 1 : p_sec["end_line"]]
                             _scan_text_for_stale_cli_flags(pf_c, p_sec["start_line"], psl, skip_symptom_rc=True)
-                if prin_arch_chk.is_file():
-                    _pa_p, p_arch_secs, _pa_s = _parse_lesson_sections(prin_arch_chk.read_text(encoding="utf-8", errors="ignore"), default_tier="TIER3")
-                    dup_pids = sorted({s["id"] for s in p_main_secs if s["id"]} & {s["id"] for s in p_arch_secs if s["id"]})
-                    if dup_pids:
-                        violations.append({
-                            "code": "DUPLICATE_LESSON_ACROSS_TIERS",
-                            "file": str(pf_c),
-                            "line": 1,
-                            "detail": f"Duplicate principle ID(s) `{', '.join(dup_pids)}` in both `Engineering_Principles.md` and `Archive/`.",
-                        })
+                dup_pids = sorted({s["id"] for s in p_main_secs if s["id"]} & prin_arch_ids)
+                if dup_pids:
+                    violations.append({
+                        "code": "DUPLICATE_LESSON_ACROSS_TIERS",
+                        "file": str(pf_c),
+                        "line": 1,
+                        "detail": f"Duplicate principle ID(s) `{', '.join(dup_pids)}` in both active `Principles/` page and `Archive/`.",
+                    })
+        if prin_t0_total > 3 or prin_t2_unscoped_total > max_prin_un:
+            violations.append({
+                "code": "HOT_MEMORY_BLOAT_CEILING",
+                "file": str(prin_books["active"][0] if prin_books["active"] else memory_root / "Principles" / "Engineering_Principles.md"),
+                "line": 1,
+                "detail": (
+                    f"`Principles/` shelf exceeds active capacity (`TIER0={prin_t0_total}/3`, "
+                    f"`unscoped_TIER2={prin_t2_unscoped_total}/{max_prin_un}`)."
+                ),
+            })
+
+    hr_books = _iter_host_runtime_files(memory_root)
+    if hr_books["active"] or hr_books["archive"]:
+        hr_arch_ids: set[str] = set()
+        for ha_c in hr_books["archive"]:
+            ha_raw = ha_c.read_text(encoding="utf-8", errors="ignore")
+            _, ha_secs, _ = _parse_lesson_sections(ha_raw, default_tier="TIER3")
+            hr_arch_ids.update(s["id"] for s in ha_secs if s["id"])
+        hr_t2_total = 0
+        max_hr_t2 = int(MEMORY_SCORING_CONFIG.get("host_runtime_total_tier2_max", 30))
+        for is_hr_main, hf_c in ([(True, p) for p in hr_books["active"]] + [(False, p) for p in hr_books["archive"]]):
+            hf_raw = hf_c.read_text(encoding="utf-8", errors="ignore")
+            hf_fm, hf_body = parse_stdlib_frontmatter(hf_raw)
+            if (
+                str(hf_fm.get("entity", "")).strip().lower() != "shared"
+                or str(hf_fm.get("compartment", "")).strip().lower() != "private"
+                or hf_fm.get("authoritative") is not False
+            ):
+                violations.append({
+                    "code": "INVALID_HOST_RUNTIME_FRONTMATTER",
+                    "file": str(hf_c),
+                    "line": 1,
+                    "detail": (
+                        f"`{hf_c.relative_to(memory_root).as_posix()}` must declare `entity: \"shared\"`, "
+                        "`compartment: \"private\"`, and `authoritative: false`."
+                    ),
+                })
+            hr_bleed = _scan_host_runtime_bleed(memory_root, hf_body)
+            if hr_bleed:
+                violations.append({
+                    "code": "HOST_RUNTIME_ENTITY_BLEED",
+                    "file": str(hf_c),
+                    "line": 1,
+                    "detail": f"`{hf_c.relative_to(memory_root).as_posix()}` contains client/hardware/secret bleed: `{', '.join(hr_bleed)}`.",
+                })
+            if is_hr_main:
+                _, h_main_secs, _ = _parse_lesson_sections(hf_raw, default_tier="TIER2")
+                hr_t2_total += sum(1 for s in h_main_secs if s["tier"] in ("TIER0", "TIER2"))
+                h_act_lines = sum(1 + len(s["body_lines"]) for s in h_main_secs)
+                max_h_secs = int(MEMORY_SCORING_CONFIG.get("lessons_active_max_sections", 12))
+                max_h_lines = int(MEMORY_SCORING_CONFIG["lessons_active_max_lines"])
+                if len(h_main_secs) > max_h_secs or h_act_lines > max_h_lines:
+                    violations.append({
+                        "code": "HOT_MEMORY_BLOAT_CEILING",
+                        "file": str(hf_c),
+                        "line": 1,
+                        "detail": f"`{hf_c.name}` exceeds per-page cap (`sections={len(h_main_secs)}/{max_h_secs}`, `lines={h_act_lines}/{max_h_lines}`).",
+                    })
+                dup_hids = sorted({s["id"] for s in h_main_secs if s["id"]} & hr_arch_ids)
+                if dup_hids:
+                    violations.append({
+                        "code": "DUPLICATE_LESSON_ACROSS_TIERS",
+                        "file": str(hf_c),
+                        "line": 1,
+                        "detail": f"Duplicate Host_Runtime ID(s) `{', '.join(dup_hids)}` across active page and `Archive/`.",
+                    })
+        if hr_t2_total > max_hr_t2:
+            violations.append({
+                "code": "HOT_MEMORY_BLOAT_CEILING",
+                "file": str(hr_books["active"][0] if hr_books["active"] else memory_root / "Host_Runtime" / "Host_Runtime_Lessons.md"),
+                "line": 1,
+                "detail": f"`Host_Runtime/` exceeds active total cap (`{hr_t2_total}/{max_hr_t2}`).",
+            })
 
     lin_reg_chk = memory_root / "Directory" / "lineage_registry.json"
     if lin_reg_chk.is_file() and os.name != "nt":
@@ -12328,6 +13340,436 @@ def audit_memory(memory_root: Path, verify_checkpoints: bool = False) -> dict[st
         "violation_count": len(violations),
         "duty_char_telemetry": duty_char_telemetry,
         "violations": violations,
+    }
+
+
+def migrate_vault_option_d_plus(
+    memory_root: Path,
+    *,
+    dry_run: bool = True,
+    clean_subsystems: bool = True,
+    migrate_host_runtime: bool = True,
+    target_page_bytes: int | None = None,
+) -> dict[str, Any]:
+    """
+    Deterministic Option D+ 2-Shelf Paginated Book Migrator (`--migrate-option-d-plus`):
+      1. Initializes `Host_Runtime/` (`entity: shared`, `compartment: private`, `authoritative: false`) and extracts
+         eligible host/local-model workstation lessons (`host_runtime_source: true` or non-client workstation projects
+         with `script:apprentice` / `host:*` / `runtime:*` scopes) while retaining original ID prefixes and `SUBSYSTEM-INVARIANTS` rows.
+      2. Eliminates 63%–83% Quick-Lookup duplicate prose & historical `TIER3`/`TIER5` row accumulation in active
+         `<Project>_Lessons_Learned.md` tables (`<= 115c` capsule per active lesson + volume location).
+      3. Prunes redundant `### A.–G.` essay appendices inside `SUBSYSTEM-INVARIANTS` only when the summary table
+         already captures them (`clean_subsystems=True`).
+      4. Paginates any active or archive file exceeding `target_page_bytes` (`22,528 B` default) into sequential
+         `Pages/*_Vol_NN.md` / `Archive/*_Archive_Vol_NN.md` book volumes (`100%` preserving `TIER5` hashes & `0444`).
+    """
+    memory_root = memory_root.resolve()
+    lim_bytes = int(target_page_bytes or MEMORY_SCORING_CONFIG.get("page_max_bytes", 22528))
+    max_arch_secs = int(MEMORY_SCORING_CONFIG.get("archive_page_max_sections", 18))
+    actions: list[dict[str, Any]] = []
+    bytes_before = 0
+    bytes_after = 0
+
+    def _pack_book_volumes(
+        v1_path: Path,
+        page_dir: Path,
+        stem_prefix: str,
+        v1_prefix: str,
+        v1_suffix: str,
+        all_secs: list[dict[str, Any]],
+        *,
+        fm_dict: dict[str, Any],
+        book_title: str,
+        vol1_link: str,
+        sec_heading: str,
+        max_secs_per_page: int,
+        is_archive: bool,
+    ) -> list[tuple[Path, str]]:
+        # Fit as many sections as clean under `lim_bytes` into Vol 1, then roll Vol 2..N
+        out_pages: list[tuple[Path, list[dict[str, Any]], str, str]] = []
+        v1_secs: list[dict[str, Any]] = []
+        overflow_secs: list[dict[str, Any]] = []
+        for s in all_secs:
+            cand = v1_secs + [s]
+            trial = _render_lesson_file(v1_prefix, cand, v1_suffix)
+            if (len(v1_secs) == 0 or (len(cand) <= max_secs_per_page and len(trial.encode("utf-8")) <= lim_bytes)) and not overflow_secs:
+                v1_secs.append(s)
+            else:
+                overflow_secs.append(s)
+        out_pages.append((v1_path, v1_secs, v1_prefix, v1_suffix))
+
+        cur_list: list[dict[str, Any]] = []
+        vol_num = 2
+        hdr_cur = ""
+        for s in overflow_secs:
+            fm_lines = ["---"]
+            for fk, fv in fm_dict.items():
+                fm_lines.append(f"{fk}: {'true' if fv else 'false'}" if isinstance(fv, bool) else f'{fk}: "{fv}"')
+            fm_lines.extend([f"volume: {vol_num}", f'last_synced: "{today_iso()}"', "---\n"])
+            hdr = (
+                "\n".join(fm_lines)
+                + f"# {book_title} — Volume {vol_num:02d}\n\n"
+                + f"> **Paginated Continuation of [`{v1_path.name}`]({vol1_link})**\n\n---\n\n{sec_heading}\n"
+            )
+            trial_v = _render_lesson_file(hdr, cur_list + [s], "")
+            if cur_list and (len(cur_list) + 1 > max_secs_per_page or len(trial_v.encode("utf-8")) > lim_bytes):
+                out_pages.append((page_dir / f"{stem_prefix}_Vol_{vol_num:02d}.md", cur_list, hdr_cur, ""))
+                vol_num += 1
+                cur_list = [s]
+                fm_lines2 = ["---"]
+                for fk, fv in fm_dict.items():
+                    fm_lines2.append(f"{fk}: {'true' if fv else 'false'}" if isinstance(fv, bool) else f'{fk}: "{fv}"')
+                fm_lines2.extend([f"volume: {vol_num}", f'last_synced: "{today_iso()}"', "---\n"])
+                hdr_cur = (
+                    "\n".join(fm_lines2)
+                    + f"# {book_title} — Volume {vol_num:02d}\n\n"
+                    + f"> **Paginated Continuation of [`{v1_path.name}`]({vol1_link})**\n\n---\n\n{sec_heading}\n"
+                )
+            else:
+                if not cur_list:
+                    hdr_cur = hdr
+                cur_list.append(s)
+        if cur_list:
+            out_pages.append((page_dir / f"{stem_prefix}_Vol_{vol_num:02d}.md", cur_list, hdr_cur, ""))
+
+        rendered: list[tuple[Path, str]] = []
+        for idx_p, (ppath, psecs, ppref, psuf) in enumerate(out_pages):
+            if ppath != v1_path and ppath.parent != v1_path.parent:
+                adj_psecs: list[dict[str, Any]] = []
+                for ps in psecs:
+                    ps_c = dict(ps)
+                    ps_c["body_lines"] = _adjust_relative_links("\n".join(ps["body_lines"]), v1_path.parent, ppath.parent).splitlines()
+                    adj_psecs.append(ps_c)
+            else:
+                adj_psecs = psecs
+            txt_r = update_frontmatter_fields(_render_lesson_file(ppref, adj_psecs, psuf), {"last_synced": today_iso()})
+            rendered.append((ppath, txt_r))
+        return rendered
+
+    # Step 1: Discover non-client, non-hardware host/workstation projects and migrate host-runtime lessons -> `Host_Runtime/`
+    migrated_ids: list[str] = []
+    migrated_by_proj: dict[str, set[str]] = {}
+    projects_dir_s1 = memory_root / "Projects"
+    if migrate_host_runtime and projects_dir_s1.is_dir():
+        for ws_hub in sorted(projects_dir_s1.glob("*/*.md")):
+            if ws_hub.stem != ws_hub.parent.name:
+                continue
+            src_pname = ws_hub.stem
+            ws_dir = ws_hub.parent
+            ws_hub_fm, _ = parse_stdlib_frontmatter(ws_hub.read_text(encoding="utf-8", errors="ignore"))
+            src_comp = str(ws_hub_fm.get("compartment", "private")).strip().lower()
+            src_ptype = str(ws_hub_fm.get("project_type", "")).strip().lower()
+            is_host_source = (
+                src_comp != "client"
+                and src_ptype != "hardware"
+                and (
+                    bool(ws_hub_fm.get("host_runtime_source"))
+                    or any(kw in src_pname.lower() for kw in ("workstation", "host_runtime"))
+                )
+            )
+            if not is_host_source:
+                continue
+            src_migrated: list[str] = []
+            for ws_ll in _iter_project_lesson_files(ws_dir, src_pname)["main"]:
+                ws_raw = ws_ll.read_text(encoding="utf-8", errors="ignore")
+                ws_pref, ws_secs, ws_suf = _parse_lesson_sections(ws_raw, default_tier="TIER2")
+                host_candidates = [
+                    s for s in ws_secs
+                    if (
+                        str(s.get("scope", "")).strip().lower() in {"script:apprentice", "host:runtime", "runtime:local_llm"}
+                        or str(s.get("scope", "")).strip().lower().startswith(("host:", "runtime:"))
+                    )
+                    and s["tier"] in ("TIER0", "TIER2")
+                    and not _scan_host_runtime_bleed(memory_root, s["title"] + "\n" + "\n".join(s["body_lines"]))
+                ]
+                if not host_candidates:
+                    continue
+                file_migrated: list[str] = []
+                if not dry_run:
+                    init_host_runtime(memory_root, sync_trees=False)
+                    hr_v1 = memory_root / "Host_Runtime" / "Host_Runtime_Lessons.md"
+                    hr_raw = hr_v1.read_text(encoding="utf-8")
+                    ws_inv = extract_marker_block(ws_pref, "SUBSYSTEM-INVARIANTS")
+                    hr_inv = extract_marker_block(hr_raw, "SUBSYSTEM-INVARIANTS")
+                    ws_inv_keep_lines: list[str] = []
+                    hr_moved_inv_rows: list[str] = []
+                    moved_scopes = {str(hs.get("scope", "")).strip().lower() for hs in host_candidates}
+                    for ln_i in ws_inv.splitlines():
+                        if any(f"[scope: {sc}]" in ln_i.lower() for sc in moved_scopes if sc):
+                            hr_moved_inv_rows.append(_adjust_relative_links(ln_i, ws_dir, hr_v1.parent))
+                        else:
+                            ws_inv_keep_lines.append(ln_i)
+                    if hr_moved_inv_rows and hr_inv:
+                        hr_inv_new = hr_inv.rstrip() + "\n" + "\n".join(hr_moved_inv_rows) + "\n"
+                        hr_raw = replace_marker_block(hr_raw, "SUBSYSTEM-INVARIANTS", hr_inv_new)
+                        atomic_write_text(hr_v1, hr_raw)
+                    ws_pref = replace_marker_block(ws_pref, "SUBSYSTEM-INVARIANTS", "\n".join(ws_inv_keep_lines).strip() + "\n")
+
+                    # Add each eligible host candidate into paginated `Host_Runtime/` preserving exact ID
+                    # Cross-project runtime rules unlock broadly across projects (replace narrow single-script scope gate with Subsystem-Domain note)
+                    hr_existing: list[dict[str, Any]] = []
+                    for h_af in _iter_host_runtime_files(memory_root)["active"]:
+                        hr_existing.extend(_parse_lesson_sections(h_af.read_text(encoding="utf-8", errors="ignore"), default_tier="TIER2")[1])
+                    existing_hr_ids = {x["id"] for x in hr_existing}
+                    for hs in host_candidates:
+                        if hs["id"] in existing_hr_ids:
+                            file_migrated.append(hs["id"])
+                            continue
+                        hs_body = [ln for ln in hs["body_lines"] if not ln.strip().startswith("- **Scope:**")]
+                        origin_pref = hs["id"].rsplit("-", 1)[0] if "-" in hs["id"] else hs["id"]
+                        hr_files_cur = _iter_host_runtime_files(memory_root)
+                        trial_lines = [
+                            f"- **Subsystem-Domain:** `{hs['scope']}` (cross-project workstation host runtime)",
+                            f"- **Migrated-From:** `{src_pname}` (prefix `{origin_pref}` preserved)",
+                            *hs_body,
+                        ]
+                        sec_b = len((_format_lesson_heading(hs["id"], hs["tier"], hs["title"], archetype=hs.get("archetype", "trap"), show_archetype_badge=True) + "\n" + "\n".join(trial_lines)).encode("utf-8"))
+                        dest_hr = _resolve_writable_book_page(
+                            hr_files_cur["active"],
+                            memory_root / "Host_Runtime" / "Pages",
+                            "Host_Runtime_Lessons",
+                            sec_b,
+                            default_tier="TIER2",
+                            frontmatter_dict={
+                                "title": "Workstation Host & Local-Model Runtime Shelf",
+                                "parent_note": "Host_Runtime_Lessons",
+                                "entity": "shared",
+                                "compartment": "private",
+                                "note_type": "host_runtime_lessons",
+                                "authoritative": False,
+                            },
+                            book_title="Host_Runtime Shelf",
+                            vol1_link="../Host_Runtime_Lessons.md",
+                            section_heading="## 2. Active Host & Local-Model Runtime Entries (`TIER0` & `TIER2`)",
+                            max_bytes=lim_bytes,
+                            is_archive=False,
+                        )
+                        adj_hs_body = _adjust_relative_links("\n".join(hs_body), ws_dir, dest_hr.parent).splitlines()
+                        hr_entry = {
+                            "id": hs["id"],
+                            "tier": hs["tier"],
+                            "archetype": hs.get("archetype", "trap"),
+                            "has_archetype_badge": bool(hs.get("has_archetype_badge", True)),
+                            "title": hs["title"],
+                            "body_lines": [
+                                f"- **Subsystem-Domain:** `{hs['scope']}` (cross-project workstation host runtime)",
+                                f"- **Migrated-From:** `{src_pname}` (prefix `{origin_pref}` preserved)",
+                                *adj_hs_body,
+                            ],
+                        }
+                        dp, dsecs, dsuf = _parse_lesson_sections(dest_hr.read_text(encoding="utf-8"), default_tier="TIER2")
+                        dsecs.append(hr_entry)
+                        atomic_write_text(dest_hr, update_frontmatter_fields(_render_lesson_file(dp, dsecs, dsuf), {"last_synced": today_iso()}))
+                        file_migrated.append(hs["id"])
+
+                    ws_secs_kept = [s for s in ws_secs if s["id"] not in set(file_migrated)]
+                    atomic_write_text(ws_ll, update_frontmatter_fields(_render_lesson_file(ws_pref, ws_secs_kept, ws_suf), {"last_synced": today_iso()}))
+                else:
+                    file_migrated = [hs["id"] for hs in host_candidates]
+                src_migrated.extend(file_migrated)
+                migrated_ids.extend(file_migrated)
+            if src_migrated:
+                migrated_by_proj[src_pname] = set(src_migrated)
+                actions.append({"action": "migrate_to_host_runtime", "source": src_pname, "lesson_ids": src_migrated})
+
+    # Step 2: Slim bloated Quick-Lookup tables, redundant SUBSYSTEM essays, and paginate active + archive volumes
+    projects_dir = memory_root / "Projects"
+    if projects_dir.is_dir():
+        for hub_p in sorted(projects_dir.glob("*/*.md")):
+            if hub_p.stem != hub_p.parent.name:
+                continue
+            pname = hub_p.stem
+            pdir = hub_p.parent
+            p_books = _iter_project_lesson_files(pdir, pname)
+            for pg_f in p_books["main"] + p_books["archive"]:
+                bytes_before += pg_f.stat().st_size
+
+            # 2a. Active Lessons Slimming & Pagination
+            ll_v1 = pdir / f"{pname}_Lessons_Learned.md"
+            if ll_v1.is_file():
+                moved_set = migrated_by_proj.get(pname, set())
+                all_active_secs: list[dict[str, Any]] = []
+                for mp in p_books["main"]:
+                    all_active_secs.extend(
+                        s for s in _parse_lesson_sections(mp.read_text(encoding="utf-8", errors="ignore"), default_tier="TIER2")[1]
+                        if s["id"] not in moved_set
+                    )
+                v1_raw = ll_v1.read_text(encoding="utf-8", errors="ignore")
+                v1_fm, _ = parse_stdlib_frontmatter(v1_raw)
+                v1_pref, _, v1_suf = _parse_lesson_sections(v1_raw, default_tier="TIER2")
+
+                # Optionally collapse verbose `### A.–G.` essay appendices inside SUBSYSTEM-INVARIANTS when table is present
+                inv_b = extract_marker_block(v1_pref, "SUBSYSTEM-INVARIANTS")
+                if clean_subsystems and inv_b and "\n### A." in inv_b:
+                    idx_a = inv_b.find("\n### A.")
+                    trimmed_inv = inv_b[:idx_a].rstrip() + "\n"
+                    v1_pref = replace_marker_block(v1_pref, "SUBSYSTEM-INVARIANTS", trimmed_inv)
+                    actions.append({"action": "trim_redundant_invariant_essays", "project": pname, "saved_bytes": len(inv_b) - len(trimmed_inv)})
+
+                # Replace any oversized Quick-Lookup table outside SUBSYSTEM-INVARIANTS with 1-line slim index of active entries
+                pref_lines = v1_pref.splitlines()
+                new_pref_lines: list[str] = []
+                in_inv_m = False
+                replaced_tbl = False
+                i_ln = 0
+                while i_ln < len(pref_lines):
+                    ln_s = pref_lines[i_ln]
+                    st_s = ln_s.strip()
+                    if "<!-- SUBSYSTEM-INVARIANTS:START -->" in st_s:
+                        in_inv_m = True
+                    elif "<!-- SUBSYSTEM-INVARIANTS:END -->" in st_s:
+                        in_inv_m = False
+                    if not in_inv_m and st_s.startswith("|") and ("| ID " in st_s or "| **`" in st_s or "| `LL-" in st_s):
+                        tbl_block: list[str] = []
+                        j_ln = i_ln
+                        while j_ln < len(pref_lines) and pref_lines[j_ln].strip().startswith("|"):
+                            tbl_block.append(pref_lines[j_ln])
+                            j_ln += 1
+                        tbl_bytes = sum(len(x.encode("utf-8")) + 1 for x in tbl_block)
+                        if tbl_bytes > 2500 or len(tbl_block) > max(12, len(all_active_secs) + 4):
+                            if not replaced_tbl:
+                                new_pref_lines.append("| ID & Tier | Archetype | Scope | Capsule Summary (<=115c) |")
+                                new_pref_lines.append("| :--- | :---: | :--- | :--- |")
+                                for asec in all_active_secs:
+                                    b1 = next(
+                                        (
+                                            bl.split(":**", 1)[1].strip()
+                                            for bl in asec["body_lines"]
+                                            if ":**" in bl
+                                            and not bl.strip().startswith(
+                                                (
+                                                    "- **Scope:**",
+                                                    "- **Historical Context",
+                                                    "- **Lineage:**",
+                                                    "- **Subsystem-Domain:**",
+                                                    "- **Migrated-From:**",
+                                                )
+                                            )
+                                        ),
+                                        asec["title"],
+                                    )
+                                    sc_d = f"`{asec['scope']}`" if asec.get("scope") else "`global`"
+                                    new_pref_lines.append(
+                                        f"| **`{asec['id']}`** (`{asec['tier']}`) | `[{asec.get('archetype', 'trap').upper()}]` | {sc_d} | {_truncate_markdown_safe(b1, 115)} |"
+                                    )
+                                replaced_tbl = True
+                            i_ln = j_ln
+                            continue
+                    new_pref_lines.append(ln_s)
+                    i_ln += 1
+
+                if replaced_tbl:
+                    v1_pref = "\n".join(new_pref_lines) + "\n"
+                    actions.append({"action": "slim_quick_lookup_table", "project": pname})
+
+                pg_rendered = _pack_book_volumes(
+                    ll_v1,
+                    pdir / "Pages",
+                    f"{pname}_Lessons",
+                    v1_pref,
+                    v1_suf,
+                    all_active_secs,
+                    fm_dict={
+                        "project": pname,
+                        "parent_note": f"{pname}_Lessons_Learned",
+                        "entity": str(v1_fm.get("entity", "Default_Entity")),
+                        "compartment": str(v1_fm.get("compartment", "private")),
+                        "note_type": "lessons_learned_page",
+                    },
+                    book_title=f"{pname} — Lessons Learned",
+                    vol1_link=f"../{pname}_Lessons_Learned.md",
+                    sec_heading="## 2. Active Lessons Continuation (`TIER0` & `TIER2`)",
+                    max_secs_per_page=int(MEMORY_SCORING_CONFIG.get("lessons_active_max_sections", 12)),
+                    is_archive=False,
+                )
+                if not dry_run:
+                    for old_pg in p_books["main"][1:]:
+                        if old_pg.is_file() and old_pg not in [x[0] for x in pg_rendered]:
+                            old_pg.unlink()
+                    for dest_p, txt_p in pg_rendered:
+                        atomic_write_text(dest_p, txt_p)
+                        bytes_after += len(txt_p.encode("utf-8"))
+                else:
+                    bytes_after += sum(len(t.encode("utf-8")) for _, t in pg_rendered)
+                if len(pg_rendered) > 1:
+                    actions.append({"action": "paginate_active_book", "project": pname, "pages": len(pg_rendered)})
+
+            # 2b. Archive Pagination (`125 KB` Homunculus Archive -> `<= 22 KB` pages preserving `TIER5` hashes & `0444`)
+            if p_books["archive"]:
+                all_arch_secs: list[dict[str, Any]] = []
+                for af in p_books["archive"]:
+                    all_arch_secs.extend(_parse_lesson_sections(af.read_text(encoding="utf-8", errors="ignore"), default_tier="TIER3")[1])
+                arch_v1 = pdir / "Archive" / f"{pname}_Lessons_Archive.md"
+                ar_raw = arch_v1.read_text(encoding="utf-8", errors="ignore")
+                ar_fm, _ = parse_stdlib_frontmatter(ar_raw)
+                ar_pref, _, ar_suf = _parse_lesson_sections(ar_raw, default_tier="TIER3")
+                arch_rendered = _pack_book_volumes(
+                    arch_v1,
+                    pdir / "Archive",
+                    f"{pname}_Lessons_Archive",
+                    ar_pref,
+                    ar_suf,
+                    all_arch_secs,
+                    fm_dict={
+                        "project": pname,
+                        "parent_note": f"{pname}_Lessons_Learned",
+                        "entity": str(ar_fm.get("entity", "Default_Entity")),
+                        "compartment": str(ar_fm.get("compartment", "private")),
+                        "note_type": "lessons_archive",
+                        "authoritative": False,
+                    },
+                    book_title=f"{pname} — Archive",
+                    vol1_link=f"{pname}_Lessons_Archive.md",
+                    sec_heading="## 1. Archived Full-Context Post-Mortems (`TIER3`–`TIER5`)",
+                    max_secs_per_page=max_arch_secs,
+                    is_archive=True,
+                )
+                if not dry_run:
+                    for old_apg in p_books["archive"][1:]:
+                        if old_apg.is_file() and old_apg not in [x[0] for x in arch_rendered]:
+                            try:
+                                if os.name != "nt":
+                                    old_apg.chmod(0o644)
+                            except OSError:
+                                pass
+                            old_apg.unlink()
+                    for dest_a, txt_a in arch_rendered:
+                        _write_protected_archive(dest_a, txt_a)
+                        bytes_after += len(txt_a.encode("utf-8"))
+                else:
+                    bytes_after += sum(len(t.encode("utf-8")) for _, t in arch_rendered)
+                if len(arch_rendered) > 1 or len(arch_rendered) != len(p_books["archive"]):
+                    actions.append({"action": "paginate_archive_book", "project": pname, "pages": len(arch_rendered)})
+
+    if not dry_run:
+        # Refresh stale v0.3.7 Principles header window note when migrating to Option D+ pagination
+        prin_v1_mig = memory_root / "Principles" / "Engineering_Principles.md"
+        if prin_v1_mig.is_file():
+            ptxt_m = prin_v1_mig.read_text(encoding="utf-8", errors="ignore")
+            ptxt_m_new = ptxt_m.replace(
+                "Maintains `<= 3` `TIER0` + `<= 7` unscoped `TIER2` full-context principles (graduating stabilized `TIER3`–`TIER5` entries to `0444` `Archive/Engineering_Principles_Archive.md`).",
+                "Maintains `<= 3` `TIER0` + `<= 15` unscoped (`<= 24` total) full-context principles paginated across `Engineering_Principles.md` & `Pages/Engineering_Principles_Vol_NN.md` (graduating stabilized `TIER3`–`TIER5` entries to `0444` `Archive/Engineering_Principles_Archive*.md`).",
+            )
+            if ptxt_m_new != ptxt_m:
+                atomic_write_text(prin_v1_mig, update_frontmatter_fields(ptxt_m_new, {"last_synced": today_iso()}))
+                actions.append({"action": "refresh_principles_header_caps", "file": "Principles/Engineering_Principles.md"})
+        hr_bk = _iter_host_runtime_files(memory_root)
+        for hf in hr_bk["active"] + hr_bk["archive"]:
+            bytes_after += hf.stat().st_size
+        clear_inprocess_memory_caches()
+        try:
+            sync_directory_trees(memory_root)
+        except Exception:
+            pass
+
+    return {
+        "status": "PASS",
+        "dry_run": dry_run,
+        "migrated_host_lessons": migrated_ids,
+        "actions_count": len(actions),
+        "actions": actions,
+        "bytes_before": bytes_before,
+        "bytes_after": bytes_after,
     }
 
 
@@ -12712,6 +14154,16 @@ def main(argv: list[str] | None = None) -> int:
         help="Initialize `<memory_root>/Principles/Engineering_Principles.md` on an existing memory vault.",
     )
     parser.add_argument(
+        "--init-host-runtime",
+        action="store_true",
+        help="Initialize `<memory_root>/Host_Runtime/Host_Runtime_Lessons.md` shared workstation/local-model shelf.",
+    )
+    parser.add_argument(
+        "--migrate-option-d-plus",
+        action="store_true",
+        help="Migrate memory vault to Option D+ paginated 2-shelf format (use with `--dry-run` first).",
+    )
+    parser.add_argument(
         "--archetype",
         default="trap",
         choices=list(VALID_LESSON_ARCHETYPES),
@@ -12800,6 +14252,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.init_principles:
         results["init_principles"] = init_principles_hub(mem_root, sync_trees=True)
+
+    if args.init_host_runtime:
+        results["init_host_runtime"] = init_host_runtime(mem_root, sync_trees=True)
+
+    if args.migrate_option_d_plus:
+        results["migrate_option_d_plus"] = migrate_vault_option_d_plus(mem_root, dry_run=bool(args.dry_run))
 
     if args.convert_mode:
         results["convert_mode"] = convert_memory_mode(mem_root, args.convert_mode)
@@ -13118,6 +14576,8 @@ def main(argv: list[str] | None = None) -> int:
         bool(q_entry_id),
         args.init_project,
         args.init_principles,
+        args.init_host_runtime,
+        args.migrate_option_d_plus,
         args.sync_tree,
         args.sync_hardware,
         args.sync_software,

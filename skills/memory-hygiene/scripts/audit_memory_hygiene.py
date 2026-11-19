@@ -28,9 +28,9 @@ Provides two-speed deterministic memory hygiene enforcement:
     - def _norm_spec_key (#L286-L288)                | def _norm_unit (#L291-L295)
     - def _extract_authoritative_spec_map (#L298-L386) | def _index_repo_files_and_flags (#L389-L430)
     - def _query_git_rename_map (#L433-L457)         | def _extract_active_guardrail_lines (#L460-L495)
-    - def _is_exempt_file_token (#L498-L546)         | def audit_project_hygiene (#L549-L896)
-    - def audit_principles_hygiene (#L899-L953)      | def render_curation_table (#L956-L968)
-    - def run_hygiene_audit (#L971-L1045)            | def main (#L1048-L1119)
+    - def _is_exempt_file_token (#L498-L546)         | def audit_project_hygiene (#L549-L940)
+    - def audit_principles_hygiene (#L943-L1046)     | def render_curation_table (#L1049-L1061)
+    - def run_hygiene_audit (#L1064-L1138)           | def main (#L1141-L1212)
 === END NAVIGATION MAP ===
 """
 
@@ -586,72 +586,102 @@ def audit_project_hygiene(
     ll_path = proj_dir / f"{canonical_proj}_Lessons_Learned.md"
     arch_path = proj_dir / "Archive" / f"{canonical_proj}_Lessons_Archive.md"
     pb_path = proj_dir / f"{canonical_proj}_Playbooks.md"
+    p_books = sm_mod._iter_project_lesson_files(proj_dir, canonical_proj)
+    max_page_b = int(sm_mod.MEMORY_SCORING_CONFIG.get("page_hard_max_bytes", 24576))
+    unscoped_cap = int(sm_mod.MEMORY_SCORING_CONFIG.get("lessons_unscoped_tier2_max", 12))
+    unscoped_soft = int(sm_mod.MEMORY_SCORING_CONFIG.get("lessons_unscoped_tier2_soft_warn", 10))
+    per_scope_cap = int(sm_mod.MEMORY_SCORING_CONFIG.get("lessons_per_scope_max", 6))
+    total_t2_cap = int(sm_mod.MEMORY_SCORING_CONFIG.get("lessons_total_tier2_max", 30))
 
     inv_covered_ids: set[str] = set()
-    if ll_path.is_file():
-        ll_raw = ll_path.read_text(encoding="utf-8", errors="ignore")
-        ll_lines = ll_raw.splitlines()
-        inv_block = sm_mod.extract_marker_block(ll_raw, "SUBSYSTEM-INVARIANTS")
-        inv_covered_ids = sm_mod._extract_invariant_covered_ll_ids(inv_block)
+    all_main_secs: list[dict[str, Any]] = []
+    if p_books["main"]:
+        if ll_path.is_file():
+            ll_raw = ll_path.read_text(encoding="utf-8", errors="ignore")
+            ll_lines = ll_raw.splitlines()
+            inv_block = sm_mod.extract_marker_block(ll_raw, "SUBSYSTEM-INVARIANTS")
+            inv_covered_ids = sm_mod._extract_invariant_covered_ll_ids(inv_block)
 
-        # 1. Check SUBSYSTEM-INVARIANTS Must-Keep & Anchor columns (never Retired Bloat column [2])
-        if inv_block and mounted_repo is not None and mounted_repo.is_dir():
-            inv_start = 1
-            for idx_l, raw_l in enumerate(ll_lines, start=1):
-                if "SUBSYSTEM-INVARIANTS:START" in raw_l:
-                    inv_start = idx_l + 1
-                    break
-            for off_i, r_inv in enumerate(inv_block.splitlines()):
-                s_inv = r_inv.strip()
-                if not s_inv.startswith("|") or re.match(r"^\|\s*[-:]+\s*\|", s_inv):
-                    continue
-                cells = [c.strip() for c in re.split(r"(?<!\\)\|", s_inv.strip("|"))]
-                if len(cells) < 4 or "Subsystem" in cells[0] or "Must-Keep" in cells[1]:
-                    continue
-                lineno_inv = inv_start + off_i
-                for cell_txt in (cells[1], cells[3]):
-                    for m_db in _DUAL_BOUND_ANCHOR_RE.finditer(cell_txt):
-                        ftok = m_db.group(1)
-                        if not _is_exempt_file_token(ftok, canonical_proj, proj_dir, mem_root, mounted_repo, fw_root, fw_bnames_low):
-                            if not _check_repo_file_exists(ftok):
-                                ren = _lookup_rename(ftok)
-                                hint = f" (git rename detected -> `{ren}`)" if ren else ""
-                                defects.append({
-                                    "code": "DEAD_REPO_FILE_ANCHOR",
-                                    "file": str(ll_path),
-                                    "line": lineno_inv,
-                                    "lesson_id": "TIER1:SUBSYSTEM-INVARIANTS",
-                                    "missing_target": ftok,
-                                    "renamed_to": ren or None,
-                                    "detail": f"`SUBSYSTEM-INVARIANTS` cites missing repo file `{ftok}`{hint}.",
-                                })
+            # 1. Check SUBSYSTEM-INVARIANTS Must-Keep & Anchor columns (never Retired Bloat column [2])
+            if inv_block and mounted_repo is not None and mounted_repo.is_dir():
+                inv_start = 1
+                for idx_l, raw_l in enumerate(ll_lines, start=1):
+                    if "SUBSYSTEM-INVARIANTS:START" in raw_l:
+                        inv_start = idx_l + 1
+                        break
+                for off_i, r_inv in enumerate(inv_block.splitlines()):
+                    s_inv = r_inv.strip()
+                    if not s_inv.startswith("|") or re.match(r"^\|\s*[-:]+\s*\|", s_inv):
+                        continue
+                    cells = [c.strip() for c in re.split(r"(?<!\\)\|", s_inv.strip("|"))]
+                    if len(cells) < 4 or "Subsystem" in cells[0] or "Must-Keep" in cells[1]:
+                        continue
+                    lineno_inv = inv_start + off_i
+                    for cell_txt in (cells[1], cells[3]):
+                        for m_db in _DUAL_BOUND_ANCHOR_RE.finditer(cell_txt):
+                            ftok = m_db.group(1)
+                            if not _is_exempt_file_token(ftok, canonical_proj, proj_dir, mem_root, mounted_repo, fw_root, fw_bnames_low):
+                                if not _check_repo_file_exists(ftok):
+                                    ren = _lookup_rename(ftok)
+                                    hint = f" (git rename detected -> `{ren}`)" if ren else ""
+                                    defects.append({
+                                        "code": "DEAD_REPO_FILE_ANCHOR",
+                                        "file": str(ll_path),
+                                        "line": lineno_inv,
+                                        "lesson_id": "TIER1:SUBSYSTEM-INVARIANTS",
+                                        "missing_target": ftok,
+                                        "renamed_to": ren or None,
+                                        "detail": f"`SUBSYSTEM-INVARIANTS` cites missing repo file `{ftok}`{hint}.",
+                                    })
 
-        # 2. Check TIER0 & TIER2 window counts + active full-context sections
-        _mp, main_secs, _ms = sm_mod._parse_lesson_sections(ll_raw, default_tier="TIER2")
-        t0_secs = [s for s in main_secs if s["tier"] == "TIER0"]
-        t2_secs = [s for s in main_secs if s["tier"] == "TIER2"]
+        # 2. Check TIER0 & decoupled TIER2 caps across ALL active paginated pages + per-page 24KB size budget
+        for page_f in p_books["main"]:
+            pg_raw = page_f.read_text(encoding="utf-8", errors="ignore")
+            pg_bytes = len(pg_raw.encode("utf-8"))
+            if not check_commit_only and pg_bytes > max_page_b:
+                advisories.append({
+                    "code": "LEGACY_OVERSIZED_PAGE_CEILING",
+                    "file": str(page_f),
+                    "line": 1,
+                    "detail": (
+                        f"`{page_f.name}` is `{pg_bytes:,} B` (`> {max_page_b:,} B` per-page target); "
+                        "run `--migrate-option-d-plus` to slim Quick-Lookup tables or paginate."
+                    ),
+                })
+            _mp, pg_secs, _ms = sm_mod._parse_lesson_sections(pg_raw, default_tier="TIER2")
+            all_main_secs.extend(pg_secs)
+
+        t0_secs = [s for s in all_main_secs if s["tier"] == "TIER0"]
+        t2_secs = [s for s in all_main_secs if s["tier"] == "TIER2"]
         t2_unscoped = [s for s in t2_secs if not s.get("scope")]
+        scope_counts: dict[str, int] = {}
+        for s in t2_secs:
+            sc = str(s.get("scope") or "").strip().lower()
+            if sc:
+                scope_counts[sc] = scope_counts.get(sc, 0) + 1
+        over_scopes = {k: v for k, v in scope_counts.items() if v > per_scope_cap}
 
-        if len(t0_secs) > 3 or len(t2_unscoped) > 7 or len(t2_secs) > 9:
+        if len(t0_secs) > 3 or len(t2_unscoped) > unscoped_cap or len(t2_secs) > total_t2_cap or over_scopes:
+            scope_msg = f", `over_scope={over_scopes}` (max {per_scope_cap}/scope)" if over_scopes else ""
             defects.append({
                 "code": "TIER2_CAP_BREACH",
-                "file": str(ll_path),
+                "file": str(ll_path if ll_path.is_file() else p_books["main"][0]),
                 "line": 1,
                 "lesson_id": canonical_proj,
                 "detail": (
-                    f"`{ll_path.name}` breaches active window cap: `TIER0={len(t0_secs)}/3`, "
-                    f"`unscoped_TIER2={len(t2_unscoped)}/7`, `total_TIER2={len(t2_secs)}/9`."
+                    f"`{canonical_proj}` breaches active book cap: `TIER0={len(t0_secs)}/3`, "
+                    f"`unscoped_TIER2={len(t2_unscoped)}/{unscoped_cap}`, `total_TIER2={len(t2_secs)}/{total_t2_cap}`{scope_msg}."
                 ),
             })
-        elif len(t2_unscoped) >= 6:
-            band = "CRITICAL (7/7)" if len(t2_unscoped) == 7 else "WATCH (6/7)"
+        elif len(t2_unscoped) >= unscoped_soft:
+            band = f"CRITICAL ({len(t2_unscoped)}/{unscoped_cap})" if len(t2_unscoped) >= unscoped_cap - 1 else f"WATCH ({len(t2_unscoped)}/{unscoped_cap})"
             advisories.append({
                 "code": "TIER2_OVERCROWDING_CURATION_DUE",
-                "file": str(ll_path),
+                "file": str(ll_path if ll_path.is_file() else p_books["main"][0]),
                 "line": 1,
                 "detail": (
-                    f"`{ll_path.name}` unscoped `TIER2` window is at `{band}`; review oldest/stabilized "
-                    "entries for `TIER3` compaction or `Principles/` promotion."
+                    f"`{canonical_proj}` unscoped `TIER2` window is at `{band}` (`total={len(t2_secs)}/{total_t2_cap}`); "
+                    "review oldest/stabilized entries for `TIER3` compaction or `Principles/` promotion."
                 ),
             })
             for cand_s in t2_unscoped[:2]:
@@ -670,12 +700,26 @@ def audit_project_hygiene(
                     "destination_and_gate": f"`Archive/{canonical_proj}_Lessons_Archive.md` or `Principles/` (`--user-confirmed`)",
                 })
 
-    # 3. Scan active (`TIER0`–`TIER4`, non-`TIER5`) lesson & playbook sections for dead files, dead flags, & numeric spec drift
-    scan_targets: list[tuple[Path, str, str]] = [
-        (ll_path, "TIER2", "main"),
-        (arch_path, "TIER3", "archive"),
-        (pb_path, "TIER2", "playbooks"),
-    ]
+    if not check_commit_only:
+        for arch_f in p_books["archive"]:
+            a_bytes = arch_f.stat().st_size
+            if a_bytes > max_page_b:
+                advisories.append({
+                    "code": "LEGACY_OVERSIZED_PAGE_CEILING",
+                    "file": str(arch_f),
+                    "line": 1,
+                    "detail": (
+                        f"Archive `{arch_f.name}` is `{a_bytes:,} B` (`> {max_page_b:,} B` per-page ceiling); "
+                        "run `--migrate-option-d-plus` to split into `*_Vol_NN.md` book pages."
+                    ),
+                })
+
+    # 3. Scan active (`TIER0`–`TIER4`, non-`TIER5`) lesson & playbook sections across ALL paginated pages
+    scan_targets: list[tuple[Path, str, str]] = (
+        [(p, "TIER2", "main") for p in p_books["main"]]
+        + [(p, "TIER3", "archive") for p in p_books["archive"]]
+        + [(p, "TIER2", "playbooks") for p in p_books["playbooks"]]
+    )
     for src_f, def_t, loc_lbl in scan_targets:
         if not src_f.is_file():
             continue
@@ -897,19 +941,20 @@ def audit_project_hygiene(
 
 
 def audit_principles_hygiene(mem_root: Path, sm_mod: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Verify `<memory_root>/Principles/` zero-entity-bleed invariants and active window caps."""
+    """Verify paginated `<memory_root>/Principles/` zero-entity-bleed invariants and active book caps."""
     defects: list[dict[str, Any]] = []
     advisories: list[dict[str, Any]] = []
-    prin_dir = mem_root / "Principles"
-    if not prin_dir.is_dir():
+    p_books = sm_mod._iter_principles_files(mem_root)
+    if not (p_books["active"] or p_books["archive"]):
         return defects, advisories
 
-    for pf, is_main in (
-        (prin_dir / "Engineering_Principles.md", True),
-        (prin_dir / "Archive" / "Engineering_Principles_Archive.md", False),
-    ):
-        if not pf.is_file():
-            continue
+    t0_total = 0
+    t2_un_total = 0
+    t2_total = 0
+    unscoped_cap = int(sm_mod.MEMORY_SCORING_CONFIG.get("principles_unscoped_tier2_max", 15))
+    total_cap = int(sm_mod.MEMORY_SCORING_CONFIG.get("principles_total_tier2_max", 24))
+    max_page_b = int(sm_mod.MEMORY_SCORING_CONFIG.get("page_hard_max_bytes", 24576))
+    for pf, is_main in ([(p, True) for p in p_books["active"]] + [(p, False) for p in p_books["archive"]]):
         raw = pf.read_text(encoding="utf-8", errors="ignore")
         fm, body = sm_mod.parse_stdlib_frontmatter(raw)
         if (
@@ -934,22 +979,70 @@ def audit_principles_hygiene(mem_root: Path, sm_mod: Any) -> tuple[list[dict[str
             })
         if is_main:
             _pp, p_secs, _ps = sm_mod._parse_lesson_sections(raw, default_tier="TIER2")
-            t0_c = sum(1 for s in p_secs if s["tier"] == "TIER0")
-            t2_un = sum(1 for s in p_secs if s["tier"] == "TIER2" and not s.get("scope"))
-            if t0_c > 3 or t2_un > 7:
-                defects.append({
-                    "code": "TIER2_CAP_BREACH",
-                    "file": str(pf),
-                    "line": 1,
-                    "detail": f"`Principles/Engineering_Principles.md` exceeds window cap (`TIER0={t0_c}/3`, `unscoped_TIER2={t2_un}/7`).",
-                })
-            elif t2_un >= 6:
+            t0_total += sum(1 for s in p_secs if s["tier"] == "TIER0")
+            t2_total += sum(1 for s in p_secs if s["tier"] == "TIER2")
+            t2_un_total += sum(1 for s in p_secs if s["tier"] == "TIER2" and not s.get("scope"))
+            if len(raw.encode("utf-8")) > max_page_b:
                 advisories.append({
-                    "code": "TIER2_OVERCROWDING_CURATION_DUE",
+                    "code": "LEGACY_OVERSIZED_PAGE_CEILING",
                     "file": str(pf),
                     "line": 1,
-                    "detail": f"`Principles/Engineering_Principles.md` unscoped `TIER2` is at `{t2_un}/7`.",
+                    "detail": f"`{pf.name}` exceeds `{max_page_b:,} B`; paginate into `Principles/Pages/`.",
                 })
+    if t0_total > 3 or t2_un_total > unscoped_cap or t2_total > total_cap:
+        defects.append({
+            "code": "TIER2_CAP_BREACH",
+            "file": str(p_books["active"][0] if p_books["active"] else mem_root / "Principles" / "Engineering_Principles.md"),
+            "line": 1,
+            "detail": (
+                f"`Principles/` exceeds book cap (`TIER0={t0_total}/3`, "
+                f"`unscoped_TIER2={t2_un_total}/{unscoped_cap}`, `total_TIER2={t2_total}/{total_cap}`)."
+            ),
+        })
+    elif t2_un_total >= max(1, unscoped_cap - 2) or t2_total >= max(1, total_cap - 4):
+        advisories.append({
+            "code": "TIER2_OVERCROWDING_CURATION_DUE",
+            "file": str(p_books["active"][0]),
+            "line": 1,
+            "detail": f"`Principles/` approaching cap (`unscoped={t2_un_total}/{unscoped_cap}`, `total={t2_total}/{total_cap}`).",
+        })
+
+    hr_books = sm_mod._iter_host_runtime_files(mem_root)
+    hr_t2_total = 0
+    max_hr = int(sm_mod.MEMORY_SCORING_CONFIG.get("host_runtime_total_tier2_max", 30))
+    for hf, is_hr_main in ([(p, True) for p in hr_books["active"]] + [(p, False) for p in hr_books["archive"]]):
+        raw_h = hf.read_text(encoding="utf-8", errors="ignore")
+        fm_h, body_h = sm_mod.parse_stdlib_frontmatter(raw_h)
+        if (
+            str(fm_h.get("entity", "")).strip().lower() != "shared"
+            or str(fm_h.get("compartment", "")).strip().lower() != "private"
+            or fm_h.get("authoritative") is not False
+        ):
+            defects.append({
+                "code": "INVALID_HOST_RUNTIME_FRONTMATTER",
+                "file": str(hf),
+                "line": 1,
+                "detail": f"`{hf.name}` must declare `entity: \"shared\"`, `compartment: \"private\"`, and `authoritative: false`.",
+            })
+        h_bleed = sm_mod._scan_host_runtime_bleed(mem_root, body_h)
+        if h_bleed:
+            defects.append({
+                "code": "HOST_RUNTIME_ENTITY_BLEED",
+                "file": str(hf),
+                "line": 1,
+                "bleed_tokens": h_bleed,
+                "detail": f"`{hf.relative_to(mem_root).as_posix()}` contains client/hardware/secret bleed: `{', '.join(h_bleed)}`.",
+            })
+        if is_hr_main:
+            _, h_secs, _ = sm_mod._parse_lesson_sections(raw_h, default_tier="TIER2")
+            hr_t2_total += sum(1 for s in h_secs if s["tier"] in ("TIER0", "TIER2"))
+    if hr_t2_total > max_hr:
+        defects.append({
+            "code": "TIER2_CAP_BREACH",
+            "file": str(hr_books["active"][0]),
+            "line": 1,
+            "detail": f"`Host_Runtime/` exceeds active total cap (`{hr_t2_total}/{max_hr}`).",
+        })
     return defects, advisories
 
 

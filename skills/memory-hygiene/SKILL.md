@@ -1,6 +1,6 @@
 ---
 name: memory-hygiene
-description: Ring-0 engineering memory hygiene, lineage maturation, 4-archetype lesson capture (trap, dead-end, trade-off, win), and cross-cutting principle promotion skill. Activate during pre-commit-gate (--check-commit), milestone wrap-ups, TIER2 window overcrowding (>= 6/7), repo file renames/deletions, or whenever curating project lessons and promoting decontaminated principles into Principles/Engineering_Principles.md.
+description: Ring-0 engineering memory hygiene, lineage maturation, 4-archetype lesson capture (trap, dead-end, trade-off, win), and cross-cutting principle promotion skill. Activate during pre-commit-gate (--check-commit), milestone wrap-ups, TIER2 window overcrowding (>= 10/12 unscoped or >= 5/6 per-scope), repo file renames/deletions, or whenever curating project lessons, Host_Runtime/ rules, and promoting decontaminated principles into Principles/Engineering_Principles.md.
 ---
 
 # Skill: Engineering Memory Hygiene, Lineage & Principles (`memory-hygiene`)
@@ -32,7 +32,7 @@ python3 <HOMUNCULUS_ROOT>/skills/memory-hygiene/scripts/audit_memory_hygiene.py 
   --memory-root ./memory [--project <Project>] --audit --suggest-promotions
 ```
 
-When `TIER2 >= 6/7`, repo anchors drift, or a milestone wraps up, present the **5-Column Curation Proposal Table** (`| ID & Current Tier | Archetype | Hygiene Signal / Trigger | Proposed Action | Target Destination & Governance Gate |`) to the user before mutating memory.
+When unscoped `TIER2 >= 10/12`, any scope hits `>= 5/6`, total active `TIER2 >= 26/30`, repo anchors drift, or a milestone wraps up, present the **5-Column Curation Proposal Table** (`| ID & Current Tier | Archetype | Hygiene Signal / Trigger | Proposed Action | Target Destination & Governance Gate |`) to the user before mutating memory (promote cross-project local-model/host rules to `Host_Runtime/` instead of cleanroom `Principles/`).
 
 ### Step B: Capture All Four Engineering Archetypes (`--archetype`)
 Log discoveries beyond bugfixes via [`sync_memory.py`](../project-memory/scripts/sync_memory.py) (or [`memory_gateway.py`](../../scripts/memory_gateway.py) `record-lesson --archetype`):
@@ -81,7 +81,7 @@ python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
 
 1. Run `audit_memory_hygiene.py --memory-root <memory_root> --project <Project> --check-commit` (`exit 0`).
 2. When `--kickstart` flagged `DRIFT_DETECTED`, also sync `_Hardware.md` / `_Software.md` (`--sync-hardware` / `--sync-software`), update `Tasks/<Entity>_Tasks.md` if affected, and run `--save-handoff` + `sync_memory.py --memory-root <memory_root> --audit --verify-checkpoints` (`exit 0`, checking `0600` `Directory/lineage_registry.json`, `0444` `Principles/Archive/`, and `0` `PRINCIPLE_ENTITY_BLEED_BLOCKED`).
-3. When authoring standalone or repo documentation alongside curation, anchor citations strictly to primary repository files (never internal `Version_Logs/`, `Archive/`, or `Principles/` paths), assign a separate `[TBD: <property>]` tag to each individual unrecorded parameter (avoiding combined multi-parameter tags) once in the main spec table without echoing bracketed `[TBD]` tokens in headings or summary prose, and run [`verify_claims.py`](../claim-verification/scripts/verify_claims.py) (`--target <doc.md> --sources <repo_dir>`) + `audit_repo_docs.py` (`0` post-write `ls`/`find` probes).
+3. When authoring standalone or repo documentation alongside curation, anchor citations strictly to primary repository files (never internal `Version_Logs/`, `Archive/`, `Pages/`, `Host_Runtime/`, or `Principles/` paths), assign a separate `[TBD: <property>]` tag to each individual unrecorded parameter (avoiding combined multi-parameter tags) once in the main spec table without echoing bracketed `[TBD]` tokens in headings or summary prose, and run [`verify_claims.py`](../claim-verification/scripts/verify_claims.py) (`--target <doc.md> --sources <repo_dir>`) + `audit_repo_docs.py` (`0` post-write `ls`/`find` probes).
 4. Any edits to [`audit_memory_hygiene.py`](scripts/audit_memory_hygiene.py) or [`sync_memory.py`](../project-memory/scripts/sync_memory.py) remain `[SANDBOX-PENDING]` until [`sandbox_runner.py`](../engineering-sandbox/scripts/sandbox_runner.py) `OS Dry-Run (+faults)` passes.
 
 ---
