@@ -33,29 +33,30 @@ Exit codes:
   Contract      : `scripts/script_contracts.json` [`verify_claims.py`]
   CLI Flags     : --target, --draft, --sources, --dump-whitelist, --fail-on-tbd, --strict-provenance, --require-anchors, --require-git-clean-sources, --memory-root, --project-dir, --entity, --transcript, --skip-freshness-check, --no-cache, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _installed_homunculus_script_basenames (#L118-L131) | def normalize_counted_noun (#L453-L471)
-    - def canonicalize_unit (#L474-L504)             | def parse_num (#L507-L508)
-    - def strip_non_claim_regions (#L511-L579)       | def normalize_fastener (#L582-L586)
-    - def normalize_designator (#L589-L590)          | def normalize_source_relpath (#L631-L643)
-    - def _blank_preserving_newlines (#L660-L661)    | def quarantine_unverified_source_zones (#L664-L697)
-    - class GitWorktreeCache (#L700-L778)            | def inspect_source_provenance (#L781-L885)
-    - def _is_sibling_derivative_of_target (#L892-L905) | def _has_non_authoritative_frontmatter_fields (#L908-L924)
-    - def _is_non_authoritative_md_source (#L927-L939) | def _is_lessons_learned_source (#L942-L971)
-    - def _is_memory_projects_dir (#L979-L989)       | def _is_allowed_provenance_fs_candidate (#L992-L1020)
-    - def collect_source_files (#L1023-L1131)        | def map_qualifier_group (#L1134-L1139)
-    - class SourceFileInfo (#L1142-L1364)            | def _canonicalize_entity_token (#L1406-L1416)
-    - def detect_entities_in_text (#L1419-L1441)     | class SourceIndex (#L1444-L2106)
-    - def _self_script_sha256 (#L2112-L2120)         | def _collect_git_root_fingerprint (#L2123-L2157)
-    - def _compute_source_index_cache_inputs (#L2160-L2263) | def _serialize_source_index (#L2266-L2308)
-    - def _deserialize_source_index (#L2311-L2372)   | def _source_index_cache_dir (#L2375-L2378)
-    - def load_or_build_source_index (#L2381-L2440)  | def _dim_name_to_vec (#L2479-L2484)
-    - def _format_dim_vec (#L2487-L2499)             | def _safe_eval_arith_with_dim (#L2502-L2551)
-    - def verify_calc_marker (#L2554-L2644)          | def _candidate_agy_brain_roots (#L2650-L2663)
-    - def resolve_subagent_transcript_path (#L2666-L2702) | def attest_subagent_transcript (#L2705-L2928)
-    - def audit_target (#L2951-L4034)                | def format_whitelist_summary (#L4037-L4056)
-    - def verify_target_inprocess (#L4059-L4095)     | def verify_multiple_targets_inprocess (#L4098-L4127)
-    - def _report_exit_code (#L4130-L4143)           | def _print_human_report (#L4146-L4234)
-    - def main (#L4237-L4537)
+    - def _installed_homunculus_script_basenames (#L119-L132) | def normalize_counted_noun (#L454-L472)
+    - def canonicalize_unit (#L475-L505)             | def parse_num (#L508-L509)
+    - def strip_non_claim_regions (#L512-L580)       | def normalize_fastener (#L583-L587)
+    - def normalize_designator (#L590-L591)          | def normalize_source_relpath (#L632-L644)
+    - def _blank_preserving_newlines (#L661-L662)    | def quarantine_unverified_source_zones (#L665-L698)
+    - class GitWorktreeCache (#L701-L779)            | def inspect_source_provenance (#L782-L887)
+    - def _is_sibling_derivative_of_target (#L894-L907) | def _has_non_authoritative_frontmatter_fields (#L910-L926)
+    - def _is_non_authoritative_md_source (#L929-L941) | def _is_lessons_learned_source (#L944-L973)
+    - def _is_memory_projects_dir (#L981-L991)       | def _is_allowed_provenance_fs_candidate (#L994-L1022)
+    - def collect_source_files (#L1025-L1133)        | def map_qualifier_group (#L1136-L1141)
+    - class SourceFileInfo (#L1144-L1366)            | def _canonicalize_entity_token (#L1408-L1418)
+    - def detect_entities_in_text (#L1421-L1443)     | def _normalize_file_ref (#L1446-L1452)
+    - def _register_source_file_info (#L1455-L1469)  | class SourceIndex (#L1472-L2134)
+    - def _self_script_sha256 (#L2140-L2148)         | def _collect_git_root_fingerprint (#L2151-L2185)
+    - def _compute_source_index_cache_inputs (#L2188-L2292) | def _serialize_source_index (#L2295-L2337)
+    - def _deserialize_source_index (#L2340-L2398)   | def _source_index_cache_dir (#L2401-L2404)
+    - def load_or_build_source_index (#L2407-L2466)  | def _dim_name_to_vec (#L2505-L2510)
+    - def _format_dim_vec (#L2513-L2525)             | def _safe_eval_arith_with_dim (#L2528-L2577)
+    - def verify_calc_marker (#L2580-L2670)          | def _candidate_agy_brain_roots (#L2676-L2689)
+    - def resolve_subagent_transcript_path (#L2692-L2728) | def attest_subagent_transcript (#L2731-L2954)
+    - def audit_target (#L2977-L4060)                | def format_whitelist_summary (#L4063-L4082)
+    - def verify_target_inprocess (#L4085-L4121)     | def verify_multiple_targets_inprocess (#L4124-L4153)
+    - def _report_exit_code (#L4156-L4169)           | def _print_human_report (#L4172-L4260)
+    - def main (#L4263-L4563)
 === END NAVIGATION MAP ===
 """
 
@@ -856,7 +857,8 @@ def inspect_source_provenance(fp: str, text: str, git_cache: Optional[GitWorktre
                                 ]
                                 resolved = next((cp for cp in cand_paths if cp and os.path.isfile(cp)), None)
                                 if resolved:
-                                    actual_h = hashlib.sha256(open(resolved, "rb").read()).hexdigest()[:10]
+                                    with open(resolved, "rb") as f_res:
+                                        actual_h = hashlib.sha256(f_res.read()).hexdigest()[:10]
                                     if actual_h != h:
                                         reasons.append(f"AI_AUTHORED_UNRECEIPTED (hash mismatch for {fn}: claimed {h} != actual {actual_h})")
                                         break
@@ -1441,6 +1443,32 @@ def detect_entities_in_text(
     return found
 
 
+def _normalize_file_ref(ref: str) -> str:
+    norm = (ref or "").strip().replace("\\", "/")
+    if norm.lower().startswith("head:"):
+        norm = norm[5:].strip()
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm.lower()
+
+
+def _register_source_file_info(
+    file_infos: Dict[str, "SourceFileInfo"],
+    fp: str,
+    info: "SourceFileInfo",
+) -> None:
+    bname_low = os.path.basename(fp).lower()
+    abs_fp = os.path.abspath(fp)
+    abs_fp_low = abs_fp.lower()
+    abs_posix_low = abs_fp.replace("\\", "/").lower()
+    file_infos[bname_low] = info
+    file_infos[abs_fp_low] = info
+    file_infos[abs_posix_low] = info
+    parts = [p for p in abs_posix_low.split("/") if p and not (len(p) == 2 and p[1] == ":" and p[0].isalpha())]
+    for k in range(2, min(len(parts), 12) + 1):
+        file_infos["/".join(parts[-k:])] = info
+
+
 class SourceIndex:
     def __init__(
         self,
@@ -1501,18 +1529,17 @@ class SourceIndex:
         for fp in source_files:
             raw_bytes = _raw_bytes_by_fp.get(fp) if _raw_bytes_by_fp is not None else None
             if raw_bytes is None:
-                raw_bytes = open(fp, "rb").read()
+                with open(fp, "rb") as f_src:
+                    raw_bytes = f_src.read()
             h10 = hashlib.sha256(raw_bytes).hexdigest()[:10]
             self.file_hashes.append((fp, h10))
             bname_low = os.path.basename(fp).lower()
-            abs_fp_low = os.path.abspath(fp).lower()
             self.source_basenames.add(bname_low)
             self.source_dirs.add(os.path.dirname(os.path.abspath(fp)))
             self.raw_lower_chunks.append(bname_low)
             text = raw_bytes.decode("utf-8", errors="replace")
             info = SourceFileInfo(fp, text, h10)
-            self.file_infos[bname_low] = info
-            self.file_infos[abs_fp_low] = info
+            _register_source_file_info(self.file_infos, fp, info)
             self.source_max_lines[bname_low] = max(self.source_max_lines.get(bname_low, 0), info.line_count)
             prov_reasons = inspect_source_provenance(fp, text, git_cache=git_cache)
             if prov_reasons:
@@ -1559,7 +1586,8 @@ class SourceIndex:
             if not os.path.isfile(lfp):
                 continue
             try:
-                ltxt = open(lfp, "r", encoding="utf-8", errors="ignore").read()
+                with open(lfp, "r", encoding="utf-8", errors="ignore") as f_ll:
+                    ltxt = f_ll.read()
             except OSError:
                 continue
             lbname = os.path.basename(lfp)
@@ -1691,7 +1719,7 @@ class SourceIndex:
         self.vrf_token = "VRF-" + hashlib.sha256(receipt_seed.encode("utf-8")).hexdigest()[:12]
 
     def get_file_info(self, ref: str) -> Optional[SourceFileInfo]:
-        ref_low = ref.lower()
+        ref_low = _normalize_file_ref(ref)
         if ref_low in self.file_infos:
             return self.file_infos[ref_low]
         bname = os.path.basename(ref_low)
@@ -2169,7 +2197,8 @@ def _compute_source_index_cache_inputs(
     scan_parent_dirs: Set[str] = set()
 
     for fp in source_files:
-        raw_b = open(fp, "rb").read()
+        with open(fp, "rb") as f_in:
+            raw_b = f_in.read()
         raw_bytes_by_fp[fp] = raw_b
         abs_fp = os.path.abspath(fp)
         src_records.append([abs_fp, hashlib.sha256(raw_b).hexdigest()])
@@ -2365,10 +2394,7 @@ def _deserialize_source_index(
         text = raw_b.decode("utf-8", errors="replace")
         h10 = h10_map.get(fp) or hashlib.sha256(raw_b).hexdigest()[:10]
         info = SourceFileInfo(fp, text, h10)
-        bname_low = os.path.basename(fp).lower()
-        abs_fp_low = os.path.abspath(fp).lower()
-        idx.file_infos[bname_low] = info
-        idx.file_infos[abs_fp_low] = info
+        _register_source_file_info(idx.file_infos, fp, info)
     return idx
 
 

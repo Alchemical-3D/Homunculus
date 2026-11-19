@@ -75,6 +75,8 @@ python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py --memory-
      --memory-root <memory_root> --project <Project> --update-playbook <PB-xxx> \
      [--steps "<Updated>"] [--verification-gate "<Updated>"] [--files "<files>"] [--scope "<kind:name>"]
    python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
+     --memory-root <memory_root> --add-host-runtime-lesson --symptom "<F1>" --root-cause "<F2>" --guardrail "<F3>" [--scope "<kind:name>"]
+   python3 <HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py \
      --memory-root <memory_root> --project <Project> --compact-memory   # or --repair-memory / --init-principles / --init-host-runtime / --migrate-option-d-plus [--dry-run] / --trace-lineage <ID>
    ```
 3. **Retirements (`TIER5`) & `0444` Governance Lock**:

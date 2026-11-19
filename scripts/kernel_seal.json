@@ -1,10 +1,10 @@
 {
   "schema_version": "1.1",
   "ring": "RING0",
-  "sealed_at": "2026-11-19T13:54:30Z",
-  "reason": "Add Gemini 4 Neon to Frontier routing and lock Orchestrator models against auto-fallback (SBX-20261119_075230-44fd2375)",
+  "sealed_at": "2026-11-19T17:58:09Z",
+  "reason": "Window 2: verify_claims SourceIndex suffix indexing/handle closure and sync_memory Option D+ CLI, Pages promote, masked-sandbox seal\n    guard, and Vol 1->Pages atomicity (SBX-20261119_115533-c88288ca)",
   "entry_count": 43,
-  "seal_digest": "a3be2c78452695bf539a561ad5a77cfe75210a17c7077208890a764123cf7b49",
+  "seal_digest": "0094b81d0ed2acbbf0c979ab8c8b68903f081d49e2bbf93a2830729e2d83c74d",
   "entries": {
     "rules/.gitkeep": {
       "size": 0,
@@ -55,8 +55,8 @@
       "sha256": "77986c105e825426380a5063564387128171c345756a0e0e3c3387c144bb93c2"
     },
     "skills/claim-verification/scripts/verify_claims.py": {
-      "size": 226056,
-      "sha256": "4aa166c396fc06a2b3a21e00d1f84a0e2f1a8f909f377dba47a62883b67249d8"
+      "size": 226990,
+      "sha256": "b9cd0b906e9cc30a3a6e9eb1cbdb9c15194856ecd1862d43914515583dc97c66"
     },
     "skills/engineering-sandbox/SKILL.md": {
       "size": 6179,
@@ -83,12 +83,12 @@
       "sha256": "56c00475d6c0437434202f90216c05207e26db5cface8dd2ea66ebd148ca2f79"
     },
     "skills/project-memory/SKILL.md": {
-      "size": 13554,
-      "sha256": "72c8915d55d57ca563d4cb0a7f3939b21371ee69ea6e66c30083450dda4f7121"
+      "size": 13769,
+      "sha256": "4dad225bb7bff1829d3aaad027cf6c3527297e51d41180c3f186b4259ed7365b"
     },
     "skills/project-memory/scripts/sync_memory.py": {
-      "size": 701130,
-      "sha256": "eb2c21c81df354a228dc5af186b17506cbcbea7d26b882aea89315f09512be77"
+      "size": 705960,
+      "sha256": "49daf1f8e0895f12e14a5ac06758d996e303f05d94c9f07dde24453c272a852e"
     },
     "skills/skill-architect/SKILL.md": {
       "size": 8694,

@@ -20,10 +20,13 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "skills" / "memory-hygiene" / "scripts"))
@@ -328,6 +331,184 @@ class TestOptionDPlusMemoryArchitecture(unittest.TestCase):
                     self.assertEqual(res_p["status"], "PASS", msg=str(res_p))
             p_def, _p_adv = audit_memory_hygiene.audit_principles_hygiene(mem_root, sync_memory)
             self.assertTrue(any(d["code"] == "TIER2_CAP_BREACH" for d in p_def), msg=str(p_def))
+
+    def test_5_window2_host_cli_pages_promote_masked_seal_and_vol1_pages_atomicity(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="t_optd_w2_") as tmp:
+            base = Path(tmp)
+            mem_root = base / "memory"
+            repo = base / "PaginatedApp"
+            repo.mkdir(parents=True)
+            (repo / "engine.py").write_text("def run():\n    return True\n", encoding="utf-8")
+
+            sync_memory.init_memory_root(mem_root, mode="headless", default_entity="Default_Entity")
+            sync_memory.init_project(mem_root, "PaginatedApp", repo, "software", "Default_Entity", "private")
+
+            # 1. CLI --add-host-runtime-lesson writes directly to Host_Runtime/ and rejects entity bleed
+            sync_py = REPO_ROOT / "skills" / "project-memory" / "scripts" / "sync_memory.py"
+            p_hr = subprocess.run(
+                [
+                    sys.executable,
+                    str(sync_py),
+                    "--memory-root",
+                    str(mem_root),
+                    "--add-host-runtime-lesson",
+                    "--archetype",
+                    "trap",
+                    "--scope",
+                    "tool:cli",
+                    "--symptom",
+                    "Masked sandbox resets environment PATH on tool startup.",
+                    "--root-cause",
+                    "Sanitized runner omitted local toolchain prefix.",
+                    "--guardrail",
+                    "Invoke tools via resolved interpreter paths.",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(p_hr.returncode, 0, p_hr.stdout + p_hr.stderr)
+            hr_payload = json.loads(p_hr.stdout)["add_host_runtime_lesson"]
+            self.assertEqual(hr_payload["status"], "PASS")
+            self.assertEqual(hr_payload["lesson_id"], "LL-HOST-01")
+            self.assertIn("LL-HOST-01", (mem_root / "Host_Runtime" / "Host_Runtime_Lessons.md").read_text(encoding="utf-8"))
+
+            p_hr_bleed = subprocess.run(
+                [
+                    sys.executable,
+                    str(sync_py),
+                    "--memory-root",
+                    str(mem_root),
+                    "--add-host-runtime-lesson",
+                    "--symptom",
+                    "PaginatedApp custom failure",
+                    "--root-cause",
+                    "Project token bleed",
+                    "--guardrail",
+                    "Reject project names in Host_Runtime",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(p_hr_bleed.returncode, 1, p_hr_bleed.stdout + p_hr_bleed.stderr)
+            self.assertEqual(json.loads(p_hr_bleed.stdout)["add_host_runtime_lesson"]["code"], "HOST_RUNTIME_ENTITY_BLEED")
+
+            # 2. Overflow Vol 1 into Pages/*_Vol_02.md and test promote_cross_cutting_principle() + --retire-source
+            for i in range(1, 16):
+                r_add = sync_memory.add_project_lesson(
+                    mem_root,
+                    "PaginatedApp",
+                    lesson_id=f"LL-PG-{i:02d}",
+                    symptom=f"Engine worker buffer {i} overflow stall condition in engine.py. " + ("detail " * 45),
+                    root_cause=f"Unbounded queue depth {i} inside engine.py. " + ("trace " * 45),
+                    guardrail=f"Cap queue depth <= 64 and flush batches {i} in engine.py. " + ("guard " * 45),
+                    files=["engine.py"],
+                    tier="TIER2",
+                    scope="subsys:queue",
+                    archetype="trap",
+                    force_new=True,
+                )
+                self.assertEqual(r_add["status"], "PASS", msg=str(r_add))
+
+            books = sync_memory._iter_project_lesson_files(mem_root / "Projects" / "PaginatedApp", "PaginatedApp")
+            self.assertGreaterEqual(len(books["main"]), 2)
+            vol2_path = books["main"][1]
+            vol2_secs = sync_memory._parse_lesson_sections(vol2_path.read_text(encoding="utf-8"), default_tier="TIER2")[1]
+            vol2_lid = vol2_secs[-1]["id"]
+
+            prom_pg = sync_memory.promote_cross_cutting_principle(
+                mem_root,
+                source_lesson_id=vol2_lid,
+                source_project="PaginatedApp",
+                title="Bound queue depth before batch flush",
+                archetype="trap",
+                symptom="Unbounded worker queues stall batch dispatch under burst load.",
+                root_cause="Missing explicit queue depth bound permits tail buffer growth.",
+                guardrail="Cap worker queues <= 64 items and drain incrementally.",
+                retire_source=True,
+                user_confirmed=True,
+                reason="Verify cross-page principle promotion and source retirement",
+                force_new=True,
+            )
+            self.assertEqual(prom_pg["status"], "PASS", msg=str(prom_pg))
+
+            # 3. Masked sandbox must NOT strip ssh_signature or overwrite seal_root_sha256 on signed governance_seal.json
+            seal_res = sync_memory.seal_memory_governance(
+                mem_root, reason="Base test governance seal", user_confirmed=True, lock_after=True
+            )
+            self.assertEqual(seal_res["status"], "PASS")
+            seal_file = mem_root / "Directory" / "governance_seal.json"
+            seal_file.chmod(0o644)
+            signed_obj = json.loads(seal_file.read_text(encoding="utf-8"))
+            signed_obj["ssh_signed"] = True
+            signed_obj["ssh_signature"] = "-----BEGIN SSH SIGNATURE-----\nFAKE-HOST-SIG\n-----END SSH SIGNATURE-----"
+            orig_root_sha = signed_obj["seal_root_sha256"]
+            seal_file.write_text(json.dumps(signed_obj, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            seal_file.chmod(0o444)
+
+            with mock.patch.dict(os.environ, {"HOMUNCULUS_SANDBOX_ACTIVE": "1"}):
+                sync_memory._append_governance_audit_entry(
+                    mem_root,
+                    event_type="LESSON_TIER_GOVERNANCE",
+                    target="PaginatedApp:LL-PG-01",
+                    reason="Masked sandbox audit test",
+                    details={"action": "test"},
+                )
+            after_obj = json.loads(seal_file.read_text(encoding="utf-8"))
+            self.assertEqual(after_obj["seal_root_sha256"], orig_root_sha)
+            self.assertEqual(after_obj.get("ssh_signature"), signed_obj["ssh_signature"])
+            seal_file.chmod(0o644)
+            (mem_root / "Directory" / "governance_audit_log.jsonl").chmod(0o644)
+
+            # 4. Vol 1 -> Pages/ write atomicity & rollback on failure (0444 Vol 1 + injected write fault)
+            vol1_path = mem_root / "Projects" / "PaginatedApp" / "PaginatedApp_Lessons_Learned.md"
+            prev_vol1_txt = vol1_path.read_text(encoding="utf-8")
+            prev_vol2_txt = vol2_path.read_text(encoding="utf-8")
+
+            vol1_path.chmod(0o444)
+            try:
+                ro_res = sync_memory.add_project_lesson(
+                    mem_root,
+                    "PaginatedApp",
+                    lesson_id="LL-RO-98",
+                    symptom="Read-only Vol 1 guard check in engine.py.",
+                    root_cause="Simulated read-only Vol 1 permissions.",
+                    guardrail="Abort cleanly before mutating Pages.",
+                    files=["engine.py"],
+                    tier="TIER2",
+                    force_new=True,
+                )
+                self.assertEqual(ro_res["status"], "FAIL")
+                self.assertEqual(ro_res["code"], "LESSONS_FILE_READ_ONLY")
+                self.assertEqual(vol2_path.read_text(encoding="utf-8"), prev_vol2_txt)
+            finally:
+                vol1_path.chmod(0o644)
+
+            real_atomic_write = sync_memory.atomic_write_text
+
+            def _fail_on_vol1(path: Path, content: str, mode: int | None = None) -> None:
+                if Path(path).resolve() == vol1_path.resolve():
+                    raise OSError("Simulated disk fault on Vol 1")
+                real_atomic_write(path, content, mode=mode)
+
+            with mock.patch.object(sync_memory, "atomic_write_text", side_effect=_fail_on_vol1):
+                rb_res = sync_memory.add_project_lesson(
+                    mem_root,
+                    "PaginatedApp",
+                    lesson_id="LL-RB-99",
+                    symptom="Atomic rollback check across Vol 1 and Pages in engine.py.",
+                    root_cause="Simulated Vol 1 write failure after Pages commit.",
+                    guardrail="Restore Pages/ identically on Vol 1 write failure.",
+                    files=["engine.py"],
+                    tier="TIER2",
+                    force_new=True,
+                )
+            self.assertEqual(rb_res["status"], "FAIL")
+            self.assertEqual(rb_res["code"], "ATOMIC_WRITE_ROLLED_BACK")
+            self.assertEqual(vol1_path.read_text(encoding="utf-8"), prev_vol1_txt)
+            self.assertEqual(vol2_path.read_text(encoding="utf-8"), prev_vol2_txt)
+            self.assertNotIn("LL-RB-99", vol2_path.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

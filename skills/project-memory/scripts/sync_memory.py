@@ -22,7 +22,7 @@ Key Architectural Guarantees:
   Callers       : `homunculus_paths.py` (`ensure_directory_fresh`), `pre-commit.sh`, `post-worktree-sync.sh`, `pre-commit-gate` (Stage X), `test_project_memory.py`, `test_claim_verification.py`
   Callees       : `homunculus_paths.py` (`parse_frontmatter_full`, `ensure_directory_fresh`), `inspect_hardware_ecosystem.py` (`--sync-manifest` subprocess)
   Contract      : `scripts/script_contracts.json` [`sync_memory.py`]
-  CLI Flags     : --memory-root, --vault, --init-memory, --init-vault, --mode, --convert-mode, --default-entity, --eject-templates, --init-project, --project, --section, --invariants, --add-lesson, --reinforce-lesson, --add-playbook, --update-playbook, --playbook-id, --title, --trigger, --steps, --verification-gate, --force-new, --lesson-disposition, --verify-checkpoints, --lesson-id, --symptom, --root-cause, --guardrail, --anchor, --subsystem, --must-keep, --retired-bloat, --repo-path, --type, --entity, --compartment, --sync-hardware, --sync-software, --sync-tree, --sync-trees, --check-stale, --save-handoff, --stopped-at, --receipt, --blockers, --next-steps, --discussion, --handoff-file, --kickstart, --create-project-template, --tasks, --recommend, --umbrella, --tbd-ledger, --sync-tasks, --sync-directory, --sync-visuals, --export-canvas, --canvas-out-dir, --tier, --set-tier, --reason, --user-confirmed, --compact-memory, --keep-tier2, --preflight, --recall, --files, --top-k, --include-tier5, --repair-memory, --lock-memory-rules, --unlock-memory-rules, --seal-governance, --rebind-station, --dry-run, --audit, --scope, --test-receipt, --remote-turnkey, --init-principles, --init-host-runtime, --migrate-option-d-plus, --archetype, --historical-context, --supersede-lesson, --promote-principle, --principle-id, --keep-source-active, --retire-source, --trace-lineage, --check, --json
+  CLI Flags     : --memory-root, --vault, --init-memory, --init-vault, --mode, --convert-mode, --default-entity, --eject-templates, --init-project, --project, --section, --invariants, --add-lesson, --reinforce-lesson, --add-playbook, --update-playbook, --playbook-id, --title, --trigger, --steps, --verification-gate, --force-new, --lesson-disposition, --verify-checkpoints, --lesson-id, --symptom, --root-cause, --guardrail, --anchor, --subsystem, --must-keep, --retired-bloat, --repo-path, --type, --entity, --compartment, --sync-hardware, --sync-software, --sync-tree, --sync-trees, --check-stale, --save-handoff, --stopped-at, --receipt, --blockers, --next-steps, --discussion, --handoff-file, --kickstart, --create-project-template, --tasks, --recommend, --umbrella, --tbd-ledger, --sync-tasks, --sync-directory, --sync-visuals, --export-canvas, --canvas-out-dir, --tier, --set-tier, --reason, --user-confirmed, --compact-memory, --keep-tier2, --preflight, --recall, --files, --top-k, --include-tier5, --repair-memory, --lock-memory-rules, --unlock-memory-rules, --seal-governance, --rebind-station, --dry-run, --audit, --scope, --test-receipt, --remote-turnkey, --init-principles, --init-host-runtime, --add-host-runtime-lesson, --migrate-option-d-plus, --archetype, --historical-context, --supersede-lesson, --promote-principle, --principle-id, --keep-source-active, --retire-source, --trace-lineage, --check, --json
   Symbol Index  (jump directly via read_file StartLine/EndLine):
     - def clear_inprocess_memory_caches (#L187-L196) | def _stat_settled_signature (#L199-L234)
     - def _get_cached_file_snapshot (#L237-L282)     | def today_iso (#L285-L286)
@@ -63,46 +63,46 @@ Key Architectural Guarantees:
     - def _ensure_host_runtime_archive_file (#L3535-L3558) | def _resolve_writable_book_page (#L3561-L3620)
     - def _validate_and_format_lesson_anchor (#L3624-L3791) | def _ensure_playbooks_file (#L3794-L3825)
     - def _check_near_duplicate_entry (#L3828-L3865) | def find_bare_numeric_shorthands (#L3923-L4009)
-    - def _next_sequential_id (#L4064-L4079)         | def add_project_lesson (#L4082-L4418)
-    - def supersede_project_lesson (#L4421-L4741)    | def _scan_principle_entity_bleed (#L4744-L4819)
-    - def _scan_host_runtime_bleed (#L4822-L4874)    | def add_host_runtime_lesson (#L4877-L5051)
-    - def _load_or_init_lineage_registry (#L5054-L5072) | def promote_cross_cutting_principle (#L5075-L5445)
-    - def trace_principle_lineage (#L5448-L5521)     | def reinforce_project_lesson (#L5525-L5625)
-    - def add_project_playbook (#L5628-L5772)        | def update_project_playbook (#L5775-L5908)
-    - def _sync_quick_lookup_table_tier (#L5911-L5929) | def _collect_protected_governance_files (#L5932-L5947)
-    - def _compute_invariant_row_hashes (#L5950-L5959) | def _compute_governance_state_snapshot (#L5962-L5987)
-    - def _compute_seal_root_digest (#L5990-L6004)   | def _enforce_governance_tty_gate (#L6007-L6033)
-    - def set_memory_rules_lock_state (#L6036-L6086) | def _append_governance_audit_entry (#L6089-L6182)
-    - def seal_memory_governance (#L6185-L6283)      | def _build_gov_seal_cache_key (#L6289-L6336)
-    - def verify_governance_seal (#L6339-L6571)      | def compact_project_lessons (#L6574-L6699)
-    - def set_lesson_tier (#L6702-L6984)             | def _stem_token (#L7031-L7058)
-    - def _strip_numeric_and_extract_ids (#L7096-L7112) | def _tokenize_for_bm25 (#L7120-L7176)
-    - def _char_ngrams (#L7179-L7201)                | def _extract_word_trigrams (#L7204-L7227)
-    - def _cosine_sim (#L7230-L7245)                 | def _extract_file_tokens (#L7248-L7255)
-    - def _extract_qualified_and_bare_files (#L7258-L7282) | def _split_lesson_fields (#L7285-L7405)
-    - def _build_dynamic_evidence_snippet (#L7408-L7440) | def _build_1line_capsule (#L7443-L7511)
-    - def _load_hit_telemetry (#L7514-L7535)         | def _save_hit_telemetry (#L7538-L7545)
-    - def _compute_activity_modifier (#L7552-L7596)  | def _compute_tier2_taper_weight (#L7599-L7645)
-    - def _evaluate_promotion_signals (#L7648-L7674) | def _parse_lessons_with_line_spans (#L7677-L7798)
-    - def _compute_project_scoring_vectors (#L7801-L7896) | def build_memory_index (#L7899-L8240)
-    - def check_manual_memory_edits (#L8243-L8349)   | def repair_project_memory (#L8352-L8424)
-    - def _load_shared_shelf_entries (#L8427-L8502)  | def _load_principles_entries (#L8505-L8514)
-    - def _load_host_runtime_entries (#L8517-L8526)  | def query_lesson_by_id (#L8529-L8803)
-    - def _hydrate_entity_vectors_from_markdown (#L8806-L8950) | def _load_entity_index_with_vectors (#L8953-L9030)
-    - def _infer_fabric_domain_tags (#L9064-L9072)   | def _parse_md_table_rows_in_range (#L9075-L9117)
-    - def _parse_h2_sections_with_spans (#L9120-L9157) | def _frontmatter_end_line (#L9160-L9165)
-    - def _classify_hub_section_key (#L9168-L9182)   | def _resolve_context_fabric_cache_paths (#L9185-L9192)
-    - def load_entity_context_fabric (#L9195-L9765)  | def _load_lesson_fields_on_demand (#L9768-L9808)
-    - def _select_mmr_candidates (#L9811-L9878)      | def _kickstart_marker_path (#L9881-L9885)
-    - def _record_kickstart_marker (#L9888-L9908)    | def _has_kickstart_marker (#L9911-L9923)
-    - def recall_project_memory (#L9926-L11136)      | def preflight_script_edit (#L11139-L11303)
-    - def kickstart_project (#L11306-L11503)         | def create_project_template (#L11506-L11546)
-    - def _strip_inert_backtick_tbd (#L11557-L11559) | def _count_hub_open_tbd_items (#L11562-L11596)
-    - def _extract_compact_handoff_pulse (#L11599-L11667) | def sync_task_rollups (#L11670-L11797)
-    - def query_open_tasks (#L11800-L11939)          | def query_tbd_ledger (#L11945-L12090)
-    - def sync_root_project_index (#L12093-L12135)   | def _strip_last_synced_line (#L12138-L12140)
-    - def sync_directory_trees (#L12143-L12368)      | def audit_memory (#L12375-L13343)
-    - def migrate_vault_option_d_plus (#L13346-L13773) | def main (#L13776-L14809)
+    - def _next_sequential_id (#L4064-L4079)         | def add_project_lesson (#L4082-L4459)
+    - def supersede_project_lesson (#L4462-L4782)    | def _scan_principle_entity_bleed (#L4785-L4860)
+    - def _scan_host_runtime_bleed (#L4863-L4915)    | def add_host_runtime_lesson (#L4918-L5097)
+    - def _load_or_init_lineage_registry (#L5100-L5118) | def promote_cross_cutting_principle (#L5121-L5491)
+    - def trace_principle_lineage (#L5494-L5567)     | def reinforce_project_lesson (#L5571-L5671)
+    - def add_project_playbook (#L5674-L5818)        | def update_project_playbook (#L5821-L5954)
+    - def _sync_quick_lookup_table_tier (#L5957-L5975) | def _collect_protected_governance_files (#L5978-L5993)
+    - def _compute_invariant_row_hashes (#L5996-L6005) | def _compute_governance_state_snapshot (#L6008-L6033)
+    - def _compute_seal_root_digest (#L6036-L6050)   | def _enforce_governance_tty_gate (#L6053-L6079)
+    - def set_memory_rules_lock_state (#L6082-L6132) | def _append_governance_audit_entry (#L6135-L6247)
+    - def seal_memory_governance (#L6250-L6349)      | def _build_gov_seal_cache_key (#L6355-L6402)
+    - def verify_governance_seal (#L6405-L6637)      | def compact_project_lessons (#L6640-L6765)
+    - def set_lesson_tier (#L6768-L7050)             | def _stem_token (#L7097-L7124)
+    - def _strip_numeric_and_extract_ids (#L7162-L7178) | def _tokenize_for_bm25 (#L7186-L7242)
+    - def _char_ngrams (#L7245-L7267)                | def _extract_word_trigrams (#L7270-L7293)
+    - def _cosine_sim (#L7296-L7311)                 | def _extract_file_tokens (#L7314-L7321)
+    - def _extract_qualified_and_bare_files (#L7324-L7348) | def _split_lesson_fields (#L7351-L7471)
+    - def _build_dynamic_evidence_snippet (#L7474-L7506) | def _build_1line_capsule (#L7509-L7577)
+    - def _load_hit_telemetry (#L7580-L7601)         | def _save_hit_telemetry (#L7604-L7611)
+    - def _compute_activity_modifier (#L7618-L7662)  | def _compute_tier2_taper_weight (#L7665-L7711)
+    - def _evaluate_promotion_signals (#L7714-L7740) | def _parse_lessons_with_line_spans (#L7743-L7864)
+    - def _compute_project_scoring_vectors (#L7867-L7962) | def build_memory_index (#L7965-L8306)
+    - def check_manual_memory_edits (#L8309-L8415)   | def repair_project_memory (#L8418-L8490)
+    - def _load_shared_shelf_entries (#L8493-L8568)  | def _load_principles_entries (#L8571-L8580)
+    - def _load_host_runtime_entries (#L8583-L8592)  | def query_lesson_by_id (#L8595-L8869)
+    - def _hydrate_entity_vectors_from_markdown (#L8872-L9016) | def _load_entity_index_with_vectors (#L9019-L9096)
+    - def _infer_fabric_domain_tags (#L9130-L9138)   | def _parse_md_table_rows_in_range (#L9141-L9183)
+    - def _parse_h2_sections_with_spans (#L9186-L9223) | def _frontmatter_end_line (#L9226-L9231)
+    - def _classify_hub_section_key (#L9234-L9248)   | def _resolve_context_fabric_cache_paths (#L9251-L9258)
+    - def load_entity_context_fabric (#L9261-L9831)  | def _load_lesson_fields_on_demand (#L9834-L9874)
+    - def _select_mmr_candidates (#L9877-L9944)      | def _kickstart_marker_path (#L9947-L9951)
+    - def _record_kickstart_marker (#L9954-L9974)    | def _has_kickstart_marker (#L9977-L9989)
+    - def recall_project_memory (#L9992-L11202)      | def preflight_script_edit (#L11205-L11369)
+    - def kickstart_project (#L11372-L11569)         | def create_project_template (#L11572-L11612)
+    - def _strip_inert_backtick_tbd (#L11623-L11625) | def _count_hub_open_tbd_items (#L11628-L11662)
+    - def _extract_compact_handoff_pulse (#L11665-L11733) | def sync_task_rollups (#L11736-L11863)
+    - def query_open_tasks (#L11866-L12005)          | def query_tbd_ledger (#L12011-L12156)
+    - def sync_root_project_index (#L12159-L12201)   | def _strip_last_synced_line (#L12204-L12206)
+    - def sync_directory_trees (#L12209-L12434)      | def audit_memory (#L12441-L13409)
+    - def migrate_vault_option_d_plus (#L13412-L13839) | def main (#L13842-L14907)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -4242,6 +4242,13 @@ def add_project_lesson(
 
     target_written_file = lessons_path
     if tier_norm in ("TIER3", "TIER4", "TIER5"):
+        if invariant_updated and os.name != "nt" and lessons_path.exists() and (lessons_path.stat().st_mode & 0o222) == 0:
+            return {
+                "status": "FAIL",
+                "code": "LESSONS_FILE_READ_ONLY",
+                "project": canonical_proj,
+                "detail": f"Refusing write: `{lessons_path}` is read-only (`0444`).",
+            }
         if not p_books["archive"]:
             _ensure_archive_file(lessons_path, fm)
             p_books = _iter_project_lesson_files(lessons_path.parent, canonical_proj)
@@ -4269,7 +4276,17 @@ def add_project_lesson(
         arch_txt = update_frontmatter_fields(arch_txt.rstrip() + "\n\n" + arch_Entry + "\n", {"last_synced": timestamp})
         _write_protected_archive(arch_file, arch_txt)
         target_written_file = arch_file
+        text = update_frontmatter_fields(text, {"last_synced": timestamp})
+        atomic_write_text(lessons_path, text)
     else:
+        if os.name != "nt" and lessons_path.exists() and (lessons_path.stat().st_mode & 0o222) == 0:
+            return {
+                "status": "FAIL",
+                "code": "LESSONS_FILE_READ_ONLY",
+                "project": canonical_proj,
+                "detail": f"Refusing write: `{lessons_path}` is read-only (`0444`).",
+            }
+        existing_main_pages = set(p_books["main"])
         dest_page = _resolve_writable_book_page(
             p_books["main"],
             lessons_path.parent / "Pages",
@@ -4288,6 +4305,12 @@ def add_project_lesson(
             section_heading="## 2. Active Lessons Continuation (`TIER0` & `TIER2`)",
             is_archive=False,
             vol1_reserved_bytes=5120,
+        )
+        created_new_page = dest_page not in existing_main_pages
+        prev_dest_text: str | None = (
+            dest_page.read_text(encoding="utf-8")
+            if (not created_new_page and dest_page != lessons_path and dest_page.is_file())
+            else None
         )
         target_written_file = dest_page
         if dest_page == lessons_path:
@@ -4332,12 +4355,13 @@ def add_project_lesson(
                 text = text.replace("## 2. Architectural Decision Records", section_entry.lstrip() + "\n---\n\n## 2. Architectural Decision Records", 1)
             else:
                 text = text.rstrip() + "\n" + section_entry
+            text = update_frontmatter_fields(text, {"last_synced": timestamp})
+            atomic_write_text(lessons_path, text)
         else:
             page_txt = dest_page.read_text(encoding="utf-8")
             page_entry = _adjust_relative_links(section_entry.lstrip(), lessons_path.parent, dest_page.parent)
             page_txt = update_frontmatter_fields(page_txt.rstrip() + "\n\n" + page_entry + "\n", {"last_synced": timestamp})
-            atomic_write_text(dest_page, page_txt)
-            # Register slim pointer row in Vol 1 Quick-Lookup without putting section body in Vol 1
+            # Register slim pointer row in Vol 1 Quick-Lookup before committing either file to disk
             lines = text.splitlines()
             ledger_table_end_p: int | None = None
             in_inv_p = False
@@ -4366,9 +4390,26 @@ def add_project_lesson(
                     )
                 lines.insert(ledger_table_end_p, p_row)
                 text = "\n".join(lines) + "\n"
-
-    text = update_frontmatter_fields(text, {"last_synced": timestamp})
-    atomic_write_text(lessons_path, text)
+            text = update_frontmatter_fields(text, {"last_synced": timestamp})
+            try:
+                atomic_write_text(dest_page, page_txt)
+                atomic_write_text(lessons_path, text)
+            except Exception as exc:
+                try:
+                    if created_new_page:
+                        if dest_page.exists():
+                            dest_page.unlink()
+                    elif prev_dest_text is not None:
+                        atomic_write_text(dest_page, prev_dest_text)
+                except Exception:
+                    pass
+                return {
+                    "status": "FAIL",
+                    "code": "ATOMIC_WRITE_ROLLED_BACK",
+                    "project": canonical_proj,
+                    "lesson_id": lid,
+                    "detail": f"Rolled back `Pages/` write after `Vol 1 -> Pages/` atomic commit failed: {exc}",
+                }
 
     # Signal 2 (Issue 3C): Check if new lesson is a near-miss / regression of an existing TIER3/TIER4 lesson
     promotion_candidates: list[dict[str, Any]] = []
@@ -5041,6 +5082,11 @@ def add_host_runtime_lesson(
             atomic_write_text(hr_v1, update_frontmatter_fields("\n".join(v1_lines) + "\n", {"last_synced": timestamp}))
 
     _HOST_RUNTIME_MEMO.clear()
+    if (memory_root / "Directory").is_dir():
+        try:
+            sync_directory_trees(memory_root)
+        except Exception:
+            pass
     return {
         "status": "PASS",
         "lesson_id": lid,
@@ -5182,12 +5228,12 @@ def promote_cross_cutting_principle(
         src_ent = str(s_fm.get("entity", "Default_Entity")).strip() or "Default_Entity"
         src_comp = str(s_fm.get("compartment", "private")).strip() or "private"
         if src_lid_canonical:
-            s_ll = s_hub.parent / f"{src_proj_canonical}_Lessons_Learned.md"
-            s_ar = s_hub.parent / "Archive" / f"{src_proj_canonical}_Lessons_Archive.md"
-            s_secs = (
-                (_parse_lesson_sections(s_ll.read_text(encoding="utf-8"), default_tier="TIER2")[1] if s_ll.is_file() else [])
-                + (_parse_lesson_sections(s_ar.read_text(encoding="utf-8"), default_tier="TIER3")[1] if s_ar.is_file() else [])
-            )
+            p_books_src = _iter_project_lesson_files(s_hub.parent, src_proj_canonical)
+            s_secs: list[dict[str, Any]] = []
+            for s_mp in p_books_src["main"]:
+                s_secs.extend(_parse_lesson_sections(s_mp.read_text(encoding="utf-8", errors="ignore"), default_tier="TIER2")[1])
+            for s_ap in p_books_src["archive"]:
+                s_secs.extend(_parse_lesson_sections(s_ap.read_text(encoding="utf-8", errors="ignore"), default_tier="TIER3")[1])
             s_found = next((x for x in s_secs if x["id"].lower() == src_lid_canonical.lower()), None)
             if s_found is None:
                 return {
@@ -6129,13 +6175,25 @@ def _append_governance_audit_entry(
     with log_file.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(full_record, sort_keys=True) + "\n")
 
-    # If governance_seal.json already exists, refresh its latest_audit_entry_sha256 & seal_root_sha256 if snapshot matches
+    # If governance_seal.json already exists, refresh its latest_audit_entry_sha256 & seal_root_sha256 if signing authority permits
     if update_existing_seal and seal_file.is_file():
         seal_locked = (seal_file.stat().st_mode & 0o222) == 0
         try:
-            if seal_locked:
-                seal_file.chmod(0o644)
             s_obj = json.loads(seal_file.read_text(encoding="utf-8"))
+            existing_inline_sig = str(s_obj.get("ssh_signature", "")).strip()
+            has_signed_meta = "ssh_signed" in s_obj
+            was_ssh_signed = bool(existing_inline_sig) or bool(s_obj.get("ssh_signed", False))
+            in_masked_sandbox = (
+                os.environ.get("HOMUNCULUS_SANDBOX_ACTIVE", "").strip() == "1"
+                or os.environ.get("AGY_SANDBOX_ACTIVE", "").strip() == "1"
+            )
+            pol_info = homunculus_paths.resolve_sudo_policy(HOMUNCULUS_ROOT, target_root=memory_root)
+            seal_mode = str(pol_info.get("seal_signing", "off")).strip().lower()
+            if seal_mode == "off" and (was_ssh_signed or (in_masked_sandbox and not has_signed_meta)):
+                if was_locked and log_file.is_file():
+                    log_file.chmod(0o444)
+                return entry_sha
+
             s_obj["latest_audit_entry_sha256"] = entry_sha
             t5_arg: dict[str, list[str]] | None = None
             if "retired_tier5_hashes" in s_obj or event_type == "LESSON_TIER_GOVERNANCE":
@@ -6153,15 +6211,22 @@ def _append_governance_audit_entry(
                 retired_tier5_hashes=t5_arg,
             )
             s_obj.pop("ssh_signature", None)
-            pol_info = homunculus_paths.resolve_sudo_policy(HOMUNCULUS_ROOT, target_root=memory_root)
             sig_meta = homunculus_paths.sign_seal_document(
                 seal_file,
                 homunculus_paths.canonical_governance_seal_signing_bytes(s_obj),
                 namespace=homunculus_paths.GOVERNANCE_SEAL_SIGN_NAMESPACE,
                 policy_info=pol_info,
             )
+            if was_ssh_signed and not sig_meta.get("signed"):
+                if was_locked and log_file.is_file():
+                    log_file.chmod(0o444)
+                return entry_sha
+            if sig_meta.get("signed"):
+                s_obj["ssh_signed"] = True
             if sig_meta.get("inline_signature"):
                 s_obj["ssh_signature"] = sig_meta["inline_signature"]
+            if seal_locked:
+                seal_file.chmod(0o644)
             atomic_write_text(seal_file, json.dumps(s_obj, indent=2, sort_keys=True) + "\n")
             if seal_locked or bool(s_obj.get("locked")):
                 seal_file.chmod(0o444)
@@ -6262,6 +6327,7 @@ def seal_memory_governance(
         return {"status": "FAIL", "code": exc.code, "detail": exc.detail, "memory_root": str(memory_root)}
     if tk_receipt and tk_receipt.get("deferred_burn"):
         tk_receipt = homunculus_paths._consume_remote_turnkey(remote_turnkey, HOMUNCULUS_ROOT, "--seal-governance", pol_info)
+    seal_obj["ssh_signed"] = bool(sig_meta.get("signed"))
     if sig_meta.get("inline_signature"):
         seal_obj["ssh_signature"] = sig_meta["inline_signature"]
     if seal_file.is_file() and (seal_file.stat().st_mode & 0o222) == 0:
@@ -14159,6 +14225,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Initialize `<memory_root>/Host_Runtime/Host_Runtime_Lessons.md` shared workstation/local-model shelf.",
     )
     parser.add_argument(
+        "--add-host-runtime-lesson",
+        action="store_true",
+        help="Append a shared workstation/local-model lesson (`LL-HOST-xxx`) into `<memory_root>/Host_Runtime/` Shelf 1B.",
+    )
+    parser.add_argument(
         "--migrate-option-d-plus",
         action="store_true",
         help="Migrate memory vault to Option D+ paginated 2-shelf format (use with `--dry-run` first).",
@@ -14321,6 +14392,22 @@ def main(argv: list[str] | None = None) -> int:
             scope=args.scope,
             archetype=args.archetype,
             historical_context=args.historical_context,
+        )
+
+    if args.add_host_runtime_lesson:
+        results["add_host_runtime_lesson"] = add_host_runtime_lesson(
+            mem_root,
+            symptom=args.symptom,
+            root_cause=args.root_cause,
+            guardrail=args.guardrail,
+            title=args.title,
+            archetype=args.archetype,
+            scope=args.scope,
+            historical_context=args.historical_context,
+            tier=args.tier,
+            lesson_id=args.lesson_id,
+            anchor=args.anchor or "Host Runtime Configuration",
+            force_new=args.force_new,
         )
 
     if args.supersede_lesson:
@@ -14543,7 +14630,7 @@ def main(argv: list[str] | None = None) -> int:
             scope=args.scope,
         )
 
-    q_entry_id = args.lesson_id if (args.lesson_id and not args.add_lesson and not args.supersede_lesson) else (
+    q_entry_id = args.lesson_id if (args.lesson_id and not args.add_lesson and not args.add_host_runtime_lesson and not args.supersede_lesson) else (
         args.playbook_id if (args.playbook_id and not args.add_playbook and not args.update_playbook) else ""
     )
     if q_entry_id:
@@ -14586,6 +14673,7 @@ def main(argv: list[str] | None = None) -> int:
         args.kickstart,
         args.invariants is not None,
         args.add_lesson,
+        args.add_host_runtime_lesson,
         bool(args.supersede_lesson),
         args.promote_principle is not None,
         bool(args.trace_lineage),
@@ -14657,6 +14745,8 @@ def main(argv: list[str] | None = None) -> int:
         exit_code = 1
     if "add_lesson" in results and results["add_lesson"].get("status") != "PASS":
         exit_code = 1
+    if "add_host_runtime_lesson" in results and results["add_host_runtime_lesson"].get("status") != "PASS":
+        exit_code = 1
     if "supersede_lesson" in results and results["supersede_lesson"].get("status") != "PASS":
         exit_code = 1
     if "promote_principle" in results and results["promote_principle"].get("status") != "PASS":
@@ -14727,6 +14817,14 @@ def main(argv: list[str] | None = None) -> int:
                     )
                     for adv in val.get("advisories", []):
                         print(f"  [~] [{adv['code']}] {adv['detail']}")
+            elif key == "add_host_runtime_lesson" and isinstance(val, dict):
+                if val.get("status") != "PASS":
+                    print(f"[{val.get('status', 'FAIL')}] add_host_runtime_lesson ({val.get('code', 'ERROR')}): {val.get('detail', '')}")
+                else:
+                    print(
+                        f"[{val.get('status', 'OK')}] Added {val.get('lesson_id')} to {val.get('target_file')} "
+                        f"(tier={val.get('tier')})"
+                    )
             elif key in ("add_playbook", "update_playbook") and isinstance(val, dict):
                 if val.get("status") != "PASS":
                     print(f"[{val.get('status', 'FAIL')}] {key} ({val.get('code', 'ERROR')}): {val.get('detail', '')}")

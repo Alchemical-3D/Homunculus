@@ -11,12 +11,15 @@ Requires ONLY Python 3.10+ standard library.
 from __future__ import annotations
 
 from pathlib import Path
+import gc
+import importlib.util
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VERIFY_CLAIMS = REPO_ROOT / "skills/claim-verification/scripts/verify_claims.py"
@@ -840,6 +843,85 @@ class TestClaimVerification(unittest.TestCase):
                 env=env_cache,
             )
             self.assertEqual(p_stale.returncode, 1, p_stale.stdout)
+
+    def test_source_index_trailing_posix_suffix_and_zero_resource_warnings(self) -> None:
+        """Verifies same-basename files resolve by trailing POSIX path suffix (cold & cached) with zero ResourceWarnings."""
+        vc_spec = importlib.util.spec_from_file_location("vrf_suffix_mod", str(VERIFY_CLAIMS))
+        assert vc_spec and vc_spec.loader
+        vc_mod = importlib.util.module_from_spec(vc_spec)
+        vc_spec.loader.exec_module(vc_mod)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            alpha_dir = tdir / "skills" / "alpha"
+            beta_dir = tdir / "skills" / "beta"
+            mem_proj = tdir / "memory" / "Projects" / "DemoProj"
+            alpha_dir.mkdir(parents=True)
+            beta_dir.mkdir(parents=True)
+            mem_proj.mkdir(parents=True)
+
+            alpha_skill = alpha_dir / "SKILL.md"
+            beta_skill = beta_dir / "SKILL.md"
+            alpha_lines = ["# Alpha Skill"] + [f"Line {i}: alpha parameter {i + 10}." for i in range(2, 81)]
+            beta_lines = ["# Beta Skill"] + [f"Line {i}: beta parameter {i + 200}." for i in range(2, 26)]
+            alpha_skill.write_text("\n".join(alpha_lines) + "\n", encoding="utf-8")
+            beta_skill.write_text("\n".join(beta_lines) + "\n", encoding="utf-8")
+            (mem_proj / "DemoProj_Lessons_Learned.md").write_text("# Lessons\n### `LL-01` [TIER2]\n- **Guardrail:** Use 42 mm.\n", encoding="utf-8")
+
+            ok_doc = tdir / "ok_citation.md"
+            ok_doc.write_text(
+                "- Alpha doc line check (`skills/alpha/SKILL.md#L75`)\n\n"
+                "Source: `skills/alpha/SKILL.md#L75`\n"
+                "Anchor:\n```text\nLine 75: alpha parameter 85.\n```\n",
+                encoding="utf-8",
+            )
+            oob_doc = tdir / "beta_oob.md"
+            oob_doc.write_text("- Beta line out of bounds (`skills/beta/SKILL.md#L75`)\n", encoding="utf-8")
+            mismatch_doc = tdir / "beta_mismatch.md"
+            mismatch_doc.write_text(
+                "Source: `skills/beta/SKILL.md#L10`\n"
+                "Anchor:\n```text\nLine 10: alpha parameter 20.\n```\n",
+                encoding="utf-8",
+            )
+
+            cache_dir = tdir / "vrf_suffix_cache"
+            old_cache_env = os.environ.get("HOMUNCULUS_FASTPATH_CACHE_DIR")
+            os.environ["HOMUNCULUS_FASTPATH_CACHE_DIR"] = str(cache_dir)
+            try:
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always", ResourceWarning)
+                    src_list = [str(alpha_skill), str(beta_skill)]
+                    # 1. Cold pass + warm cached pass resolve same-basename files by trailing POSIX suffix
+                    os.environ["HOMUNCULUS_DISABLE_FASTPATH"] = "1"
+                    try:
+                        res_cold = vc_mod.verify_target_inprocess(str(ok_doc), src_list)
+                    finally:
+                        os.environ.pop("HOMUNCULUS_DISABLE_FASTPATH", None)
+                    self.assertEqual(res_cold["unbacked_count"], 0, res_cold)
+                    res_warm_1 = vc_mod.verify_target_inprocess(str(ok_doc), src_list)
+                    res_warm_2 = vc_mod.verify_target_inprocess(str(ok_doc), src_list)
+                    self.assertEqual(res_warm_1["unbacked_count"], 0, res_warm_1)
+                    self.assertEqual(res_warm_2["unbacked_count"], 0, res_warm_2)
+
+                    # 2. Shorter beta/SKILL.md must NOT inherit alpha/SKILL.md's 80-line length
+                    res_oob = vc_mod.verify_target_inprocess(str(oob_doc), src_list)
+                    self.assertGreater(res_oob["unbacked_count"], 0, res_oob)
+                    res_mis = vc_mod.verify_target_inprocess(str(mismatch_doc), src_list)
+                    self.assertTrue(any(u["type"] == "DOCTORED_ANCHOR_MISMATCH" for u in res_mis["unbacked_claims"]), res_mis)
+
+                    # 3. ./ prefix normalization resolves cleanly
+                    idx_w = vc_mod.load_or_build_source_index(src_list, excluded_lessons=[str(mem_proj / "DemoProj_Lessons_Learned.md")], use_cache=True)
+                    self.assertEqual(idx_w.get_file_info("./skills/beta/SKILL.md").abs_fp, str(beta_skill.resolve()))
+                    self.assertEqual(idx_w.get_file_info("alpha/SKILL.md").abs_fp, str(alpha_skill.resolve()))
+                    gc.collect()
+
+                res_warns = [w for w in caught if issubclass(w.category, ResourceWarning)]
+                self.assertEqual(res_warns, [], msg="; ".join(str(w.message) for w in res_warns))
+            finally:
+                if old_cache_env is None:
+                    os.environ.pop("HOMUNCULUS_FASTPATH_CACHE_DIR", None)
+                else:
+                    os.environ["HOMUNCULUS_FASTPATH_CACHE_DIR"] = old_cache_env
 
 
 if __name__ == "__main__":
