@@ -107,6 +107,9 @@ Homunculus includes **Skill Architect**, a two-mode assistant for building and m
 ### On-the-Fly Engineering & Technical Learning (`teach-me` / `Brief+`)
 - Included as Core Skill #9 (`skills/teach-me/`), `/teach-me` executes inside a throw-away subagent so active coding context is never polluted, writes a source-verified `Brief+` lesson to the non-consumed `study_briefs/` folder, and returns a compact Datasheet Card (`┏━━ 🎓 TEACH-ME // BRIEF+ ... ━━┓`) to your chat window.
 
+### Engineering Memory Hygiene & Principles Promotion (`memory-hygiene`)
+- Included as Core Skill #10 (`skills/memory-hygiene/`), `audit_memory_hygiene.py` guards commits against dead repo anchors, stale CLI flags, and spec drift while helping graduate historical lessons (`--supersede-lesson` to `0444` `TIER5` `Archive/`) and promote project-agnostic principles (`--promote-principle` to `Principles/Engineering_Principles.md`) only with your explicit sign-off.
+
 ### Optional Side-Loaded Add-Ons (`Hardware CAD Inspector` & `Author Voice`)
 - **[`addons/hardware-cad-inspector/`](../addons/hardware-cad-inspector/SKILL.md)**: Optional drop-in add-on for one-pass `.step`/`.stl` outer dimensional envelopes, closed-mesh volumes, STEP↔STL parity checks, and `.cfg` firmware pinout telemetry while enforcing the CAD Epistemic Boundary.
 - **[`addons/author-voice-cadence/`](../addons/author-voice-cadence/SKILL.md)**: Stays dormant on Day 1. Whenever you want your AI to draft blog posts, devlogs, or READMEs in your natural writing voice, drop a few samples of your writing into `corpus_inbox/` and activate the add-on in seconds.

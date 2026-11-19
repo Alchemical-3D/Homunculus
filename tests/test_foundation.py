@@ -66,6 +66,27 @@ class TestFoundation(unittest.TestCase):
         self.assertEqual(report["status"], "PASS", f"Unexpected violations: {report['violations']}")
         self.assertEqual(report["violation_count"], 0)
 
+    def test_portability_allows_local_packages_and_blocks_external_pip_imports(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pkg_root = Path(tmpdir)
+            (pkg_root / "app_pkg" / "subpkg").mkdir(parents=True)
+            (pkg_root / "app_pkg" / "__init__.py").write_text("", encoding="utf-8")
+            (pkg_root / "app_pkg" / "subpkg" / "__init__.py").write_text("", encoding="utf-8")
+            (pkg_root / "app_pkg" / "subpkg" / "core.py").write_text("VALUE = 1\n", encoding="utf-8")
+            (pkg_root / "runner.py").write_text(
+                "import app_pkg\nfrom app_pkg.subpkg import core\n",
+                encoding="utf-8",
+            )
+            ok_report = audit_portability.audit_repository(pkg_root)
+            self.assertEqual(ok_report["status"], "PASS", f"Unexpected violations: {ok_report['violations']}")
+
+            # +faults: non-stdlib third-party import still fails closed even inside a local package
+            (pkg_root / "app_pkg" / "bad_dep.py").write_text("import requests\n", encoding="utf-8")
+            fault_report = audit_portability.audit_repository(pkg_root)
+            self.assertEqual(fault_report["status"], "FAIL")
+            rules = {v["rule"] for v in fault_report["violations"]}
+            self.assertIn("NON_STDLIB_PIP_IMPORT", rules)
+
     def test_install_sh_check_and_dry_run(self) -> None:
         install_sh = REPO_ROOT / "install.sh"
         res_check = subprocess.run(

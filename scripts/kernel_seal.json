@@ -1,10 +1,10 @@
 {
   "schema_version": "1.1",
   "ring": "RING0",
-  "sealed_at": "2026-11-19T19:46:41Z",
-  "reason": "Window 1 Pass 2: teach-me Flash sunset switch, Neon routing, blueprint, docs & tests",
+  "sealed_at": "2026-11-19T22:16:12Z",
+  "reason": "Track 4 complete: local Python package portability, Diagrams entity isolation, and 16-script governance count",
   "entry_count": 43,
-  "seal_digest": "54d3e77a6e848b55ffb1af3eda2f8085896bb42f1bc7ea7bd713f90ebd5530e4",
+  "seal_digest": "de9ec3007586d92efb18c0aa7ff74d687eb4e608d2c0c744fb5920159efb7abc",
   "entries": {
     "rules/.gitkeep": {
       "size": 0,
@@ -31,8 +31,8 @@
       "sha256": "396b6b7696c8cc75cdbbd5c9856a65f9e88166ec5e320d5a65aaacc0e3619ec3"
     },
     "scripts/audit_portability.py": {
-      "size": 17259,
-      "sha256": "545fd93cd92f9c537d6961eb69b663f85f0b3221d6b2696edca9c78a1fbbf831"
+      "size": 17422,
+      "sha256": "3d58ea4a5d277d34ba431d1ce3e68b96d7f933480b72ad04b5b37090d7ff26b5"
     },
     "scripts/build_adapters.py": {
       "size": 38168,
@@ -87,8 +87,8 @@
       "sha256": "4dad225bb7bff1829d3aaad027cf6c3527297e51d41180c3f186b4259ed7365b"
     },
     "skills/project-memory/scripts/sync_memory.py": {
-      "size": 705960,
-      "sha256": "49daf1f8e0895f12e14a5ac06758d996e303f05d94c9f07dde24453c272a852e"
+      "size": 707479,
+      "sha256": "e522eb75e7f8ae22f1b50c4ded6a652c5dc2b823bc40fd68caaa3a607f9924fa"
     },
     "skills/skill-architect/SKILL.md": {
       "size": 8656,

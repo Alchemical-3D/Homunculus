@@ -22,7 +22,7 @@ bypass inspection. Requires ONLY Python 3.10+ standard library.
   Symbol Index  (jump directly via read_file StartLine/EndLine):
     - def _is_gitignored_ephemeral_cache_file (#L96-L103) | def _sha256_cached (#L109-L117)
     - def _check_cleanroom_hashes (#L120-L140)       | def _audit_python_stdlib_only (#L143-L168)
-    - def audit_repository (#L171-L354)              | def main (#L357-L401)
+    - def audit_repository (#L171-L357)              | def main (#L360-L404)
 === END NAVIGATION MAP ===
 """
 from __future__ import annotations
@@ -182,11 +182,14 @@ def audit_repository(repo_root: Path, extra_forbidden_tokens: list[str] | None =
     clean_tokens_builtin: set[str] = set()
     clean_tokens_extra: set[str] = set()
 
-    # Collect local Python module stem names inside the repository for import checks
+    # Collect local Python module and package names inside the repository for import checks
     local_py_modules: set[str] = {"scripts", "skills", "adapters", "tests"}
     for py_file in repo_root.rglob("*.py"):
-        if not any(part in SKIP_DIRS for part in py_file.relative_to(repo_root).parts):
+        rel_parts = py_file.relative_to(repo_root).parts
+        if not any(part in SKIP_DIRS for part in rel_parts):
             local_py_modules.add(py_file.stem)
+            if py_file.name == "__init__.py" and len(rel_parts) >= 2:
+                local_py_modules.update(rel_parts[:-1])
 
     for path in sorted(repo_root.rglob("*")):
         rel_parts = path.relative_to(repo_root).parts

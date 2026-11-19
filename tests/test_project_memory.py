@@ -455,6 +455,21 @@ class TestProjectMemory(unittest.TestCase):
                 self.assertIn("mid_session_feature.py", alpha_dir_md.read_text(encoding="utf-8"))
                 self.assertNotIn("mid_session_feature.py", beta_dir_md.read_text(encoding="utf-8"))
 
+                # 3b. Diagrams/ entity isolation -> foreign-entity diagrams excluded from sibling Entity_Directory.md
+                diag_dir = mem_root / "Diagrams"
+                diag_dir.mkdir(parents=True, exist_ok=True)
+                (diag_dir / "Alpha_Flow.md").write_text("---\nentity: \"Entity_Alpha\"\n---\n# Alpha\n", encoding="utf-8")
+                (diag_dir / "Alpha_Flow.svg").write_text("<svg/>\n", encoding="utf-8")
+                (diag_dir / "Shared_Flow.svg").write_text("<svg/>\n", encoding="utf-8")
+                sync_memory.sync_directory_trees(mem_root)
+                alpha_text = alpha_dir_md.read_text(encoding="utf-8")
+                beta_text = beta_dir_md.read_text(encoding="utf-8")
+                self.assertIn("Alpha_Flow.svg", alpha_text)
+                self.assertIn("Shared_Flow.svg", alpha_text)
+                self.assertNotIn("Alpha_Flow.svg", beta_text)
+                self.assertNotIn("Alpha_Flow.md", beta_text)
+                self.assertIn("Shared_Flow.svg", beta_text)
+
                 # 4. File deletion -> removed from Directory/*.md cleanly
                 (repo_a / "mid_session_feature.py").unlink()
                 r5 = homunculus_paths.ensure_directory_fresh(

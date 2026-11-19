@@ -93,7 +93,7 @@ flowchart TD
 ### Included Capabilities at a Glance
 
 1. **Co-Engineering Partner Rules**: Replaces "yes-man" AI replies with genuine co-engineering—checking foundations before writing code and keeping a live checklist of solved vs. open items so fixing a new bug never breaks an old one.
-2. **Dual-Mode Project Memory & Session Continuity**: Works out of the box with standard Markdown folders (or optionally with **Obsidian** if you use it). Automatically maps your software and hardware files, isolates unverified brainstorm notes in a **Quarantine** zone, and saves rich **Session Handoffs** so you never lose context between sessions.
+2. **Dual-Mode Project Memory, Memory Hygiene & Session Continuity**: Works out of the box with standard Markdown folders (or optionally with **Obsidian** if you use it). Automatically maps your software and hardware files, isolates unverified brainstorm notes in a **Quarantine** zone, prevents stale repo/spec poisoning (`memory-hygiene` + 4-archetype lineage & clean-room `Principles/`), and saves rich **Session Handoffs** so you never lose context between sessions.
 3. **Automatic Fact, Math & Reference Checking**: Verifies that numbers, unit calculations, part counts, and file citations in your docs and specs actually match your project files—flagging gaps instead of inventing details.
 4. **Skill Architect & Hygiene Manager**: Helps you build new custom AI skills without creating duplicates, and audits existing skills to trim wasted context only when you approve.
 5. **Parallel Subagent & Safe Sandbox Support**: Coordinates multi-file research efficiently (with simple `[lite]`, `[fast]`, and `[deep]` prompt tags) and tests changes in an isolated sandbox before applying them to your live project.

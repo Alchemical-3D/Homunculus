@@ -61,7 +61,7 @@ See [`docs/Memory_Setup_README.md`](docs/Memory_Setup_README.md) for complete se
 | Subsystem | Path A — Headless Memory (`--mode headless`, Default) | Path B — Obsidian Memory (`--mode obsidian`) |
 | :--- | :--- | :--- |
 | **Project Dossiers & Task Umbrellas** | Pure Markdown (`memory/Projects/<Project>/<Project>.md`, `memory/Tasks/*.md`, `AUTO-TREE`, `[TBD]` ledger, `<Project>_Lessons_Learned.md`) | Same Markdown core + `![[...]]` live transclusion |
-| **Obsidian UI Files (`.base`, `graph.json`)** | **Skipped** (zero Obsidian dependency, Git/SharePoint clean) | **Synced** (`Visuals/Project_Portfolio.base`, `.obsidian/graph.json`) |
+| **Obsidian UI Files (`.base`, `graph.json`)** | **Skipped** (zero Obsidian dependency, Git/SharePoint clean) | **Synced** (`Projects/Projects_Directory.base`, `.obsidian/graph.json`) |
 | **Visual Studio (`skills/visual-studio/`)** | **ACTIVE** (`.svg`-default diagrams, opt-in `300 DPI` `--png`, showcase cards, opt-in `--export-canvas`) | **ACTIVE** (identical publication-grade customer/end-user diagram engine) |
 
 ### Station Grounding, Detached-Cache Resilience & `TIER0`–`TIER5` Memory Gravity
@@ -82,6 +82,7 @@ Load a skill's `SKILL.md` only when relevant to the active task:
 - **Declarative Data-Boundary & Secret Scanner**: [`scripts/audit_data_boundary.py`](scripts/audit_data_boundary.py) (`templates/homunculus_safety.example.json`)
 - **Claim & Math Verification**: `skills/claim-verification/SKILL.md` (`skills/claim-verification/scripts/verify_claims.py`)
 - **Dual-Mode Project Memory & Templatizer**: `skills/project-memory/SKILL.md` (`skills/project-memory/scripts/sync_memory.py`)
+- **Memory Hygiene, Lineage & Principles**: `skills/memory-hygiene/SKILL.md` (`skills/memory-hygiene/scripts/audit_memory_hygiene.py`)
 - **Subagent Orchestration & Swarm Tiering**: `skills/subagent-orchestrator/SKILL.md`
 - **Cross-OS Engineering Sandbox**: `skills/engineering-sandbox/SKILL.md` (`skills/engineering-sandbox/scripts/sandbox_runner.py`)
 - **Skill Architect & Hygiene Auditor**: `skills/skill-architect/SKILL.md` (`skills/skill-architect/scripts/audit_skill_hygiene.py`)
