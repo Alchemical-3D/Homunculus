@@ -18,16 +18,18 @@ This skill governs parallel subagent dispatch, harness-agnostic model tiering, A
    - Assign each subagent `1–2` repositories or disjoint subsystem directories so workers never collide on files or duplicate reads.
    - Enforce **Single-Writer Memory**: subagents never mutate `<memory_root>/` directly; they return a structured `[MEMORY_DELTA]` block for the Primary Thread to reconcile.
 3. **Explicit Harness-Agnostic Model Tier Selection & Antigravity Dispatch**:
-   - Keep unguarded `Model: 'inherit'` **banned** under Frontier coordinators (`Neon`, `Carbon`, `Opus`, `Argon`). Never auto-select or fall back to Orchestrator models (`gemini-pro-orchestrator*` are not banned outright, but conflict with portability and Apprentice). Select the explicit tier required by task complexity (`Routing = max(Complexity_Floor, User_Inline_Tag)`):
+   - Keep unguarded `Model: 'inherit'` **banned** under Frontier coordinators (`Neon`, `Carbon`, `Opus`, `Argon`). Never auto-select or fall back to Orchestrator models (`gemini-pro-orchestrator*` conflict with portability and split two-phase prompt cache: `83.6%` vs `94.7–95.0%` on standard `Carbon`/`Hydrogen`). Select the explicit tier required by task complexity (`Routing = max(Complexity_Floor, User_Inline_Tag)`):
 
 | Complexity Tier | Inline Tag | Antigravity / Gemini Target | Claude Code / Cowork | Dispatch Rule & Permitted Scope |
 | :--- | :--- | :--- | :--- | :--- |
 | **Tier 1 (Scout)** | `[lite]` | `gemini-4-hydrogen-low` | `'haiku'` | Single-fact file/line probes (`<= 2` files) via `swarm` or `agy -p`. |
-| **Tier 2 (Standard)** | `[fast]` *(default)* | `gemini-4-hydrogen-medium` -> `-high` | `'sonnet'` | Multi-file extraction & CLI checks (`Medium`), edit/verify (`High`). *(Honors `'flash'` only on sealed `teach-me` or explicit pre-2027 bridge.)* |
+| **Tier 2 (Standard)** | `[fast]` *(default)* | `gemini-4-hydrogen-medium` -> `-high` | `'sonnet'` | Multi-file extraction & CLI checks (`Medium`), edit/verify (`High`). *(Never pass `'flash'` — routes to sunsetting `gemini-3.8-flash-tiered`.)* |
 | **Tier 3 (Full Base)** | `[deep]` | `gemini-4-hydrogen-xhigh` | `'opus'` | Default `*-Full` base, cross-repo synthesis & adversarial `+faults` audits. |
 | **Tier 4 (Escalation)** | `[neon]` / `[carbon]` / `[frontier]` | `gemini-4-neon-high` / `gemini-4-carbon-high` | `'opus'` | Explicit user-requested deepest reasoning ceiling (`"go deeper"`). |
 
-   - **Antigravity Tool Routing**: When the coordinator does not match the target Hydrogen tier, dispatch explicit models via `swarm(action="add", model="gemini-4-hydrogen-...", workspace="branch")` (never sharing one swarm board across `Blind` + `Visible` arms) or `agy -p --model ...`; use `invoke_subagent(Model='inherit')` strictly when the active parent session is verified on the matching Hydrogen tier and isolated conversations are required.
+   - **Antigravity Tool Routing (`swarm` vs `invoke_subagent` / `define_subagent`)**:
+     - `swarm(action="add", model="gemini-4-hydrogen-...", workspace="branch")`: pins explicit Hydrogen/Neon/Carbon models across tiers (never share one `swarm` board across `Blind` + `Visible` arms), **but does NOT mount lazy MCP tools (`call_mcp_tool` absent) and does NOT trigger `PreInvocation` hooks (`hook_injected=false`)**.
+     - `invoke_subagent(TypeName="self", Model="inherit")` / `define_subagent(EnableMCPTools=True)` / `agy -p --model ...`: preserve both lazy MCP (`call_mcp_tool`) and `PreInvocation` hooks. Since `invoke_subagent(Model='flash')` routes to sunsetting `gemini-3.8-flash-tiered` and unguarded `Model='inherit'` is banned under Frontier coordinators, use `invoke_subagent(Model='inherit')` only when the parent matches the target Hydrogen tier, or `agy -p --model <tier>` when cross-tier pinning + MCP/hooks are required.
 
 ---
 

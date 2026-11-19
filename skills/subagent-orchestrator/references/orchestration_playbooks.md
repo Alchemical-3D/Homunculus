@@ -11,8 +11,8 @@ Default to Antigravity's built-in `TypeName: 'research'` (read-only) and `TypeNa
 ### Template 1: Read-Only Scatter-Gather Scout (`TypeName: 'research'`)
 Use for multi-file lookups, cross-repository Markdown/code/AST audits, Dual-Mode Memory (`<memory_root>/Projects/<Project>/`) dossier/manifest cross-checks, and specification comparisons. Built-in `research` is policy-locked to read-only inspection; it has no write tools and must never mutate files.
 
-- **`TypeName`**: `'research'`
-- **`Model`**: `gemini-4-hydrogen-medium` via `swarm` / `agy -p` / scoped Hydrogen `'inherit'` *(or `gemini-4-hydrogen-low` for 1–2 file probes; `gemini-4-hydrogen-xhigh` / `gemini-4-carbon-high` for deep architectural/DFM critique; Claude `haiku`/`sonnet`/`opus`)*
+- **`TypeName`**: `'research'` *(or `swarm(model=...)` / `agy -p` when parent differs from target Hydrogen tier; use `invoke_subagent(TypeName='self')` / `define_subagent(EnableMCPTools=True)` if `PreInvocation` hooks or lazy MCP are required)*
+- **`Model`**: `gemini-4-hydrogen-medium` via `swarm` / `agy -p` / Hydrogen-matched `'inherit'` *(or `gemini-4-hydrogen-low` for 1–2 file probes; `gemini-4-hydrogen-xhigh` / `gemini-4-neon-high` / `gemini-4-carbon-high` for deep architectural/DFM critique; Claude `haiku`/`sonnet`/`opus`)*
 - **`Workspace`**: `'inherit'`
 - **`Role`**: `"Read-Only Scout (<Shard_Name>)"`
 - **`Prompt`**:
@@ -58,8 +58,8 @@ Use for multi-file lookups, cross-repository Markdown/code/AST audits, Dual-Mode
 ### Template 2: Deterministic Pipe-Free CLI Inspector (`TypeName: 'self'`)
 Use when a worker must execute CLI oracles (`inspect_hardware_ecosystem.py`, `sync_memory.py`, `verify_claims.py`, `audit_repo_docs.py`, `audit_skill_hygiene.py`, `audit_portability.py`, `audit_data_boundary.py`, `unittest`/`pytest`, `git -C <repo_path> status --short`, `git -C <repo_path> show HEAD:<repo_relative_path>`). Consult [`oracle_cli_cheatsheet.md`](oracle_cli_cheatsheet.md) for exact flags and exit codes during routine CLI runs instead of reading `.py` oracle files (unless explicitly assigned a code-porting, audit, or diagnostic task).
 
-- **`TypeName`**: `'self'`
-- **`Model`**: `gemini-4-hydrogen-medium` *(or `gemini-4-hydrogen-high` / `-xhigh` when combining CLI telemetry with complex cross-interface reasoning; `'carbon'` on `[frontier]` request; Claude `sonnet`/`opus`)*
+- **`TypeName`**: `'self'` *(use `invoke_subagent(TypeName='self')` / `define_subagent(EnableMCPTools=True)` or `agy -p` when MCP tools or `PreInvocation` hooks are needed; `swarm` omits both)*
+- **`Model`**: `gemini-4-hydrogen-medium` *(or `gemini-4-hydrogen-high` / `-xhigh` when combining CLI telemetry with complex cross-interface reasoning; `gemini-4-neon-high` / `gemini-4-carbon-high` on `[neon]`/`[carbon]`/`[frontier]` request; Claude `sonnet`/`opus`)*
 - **`Workspace`**: `'inherit'`
 - **`Role`**: `"Deterministic CLI Inspector (<Shard_Name>)"`
 - **`Prompt`**:
@@ -108,8 +108,8 @@ STRICT GUARDRAILS:
 Use when executing approved edits across **disjoint** repositories or isolated scratch directories in parallel. Disjoint specialists operate under Track 2: mutations to executable scripts, validators, or production files must rehearse within a copy-on-write scratch boundary or OS Dry-Run sandbox (`sandbox_runner.py --mode dry-run`) before promotion to shared working trees.
 
 - **`TypeName`**: `'self'`
-- **`Model`**: `gemini-4-hydrogen-high` *(standard doc/BOM/config sync)*, `gemini-4-hydrogen-xhigh` *(complex code, Mode A/B1 authoring, multi-constraint refactors)*, or `gemini-4-carbon-high` *(explicit deeper `[carbon]`/`[frontier]` request; Claude `sonnet`/`opus`)*
-- **`Workspace`**: `'inherit'`
+- **`Model`**: `gemini-4-hydrogen-high` *(standard doc/BOM/config sync)*, `gemini-4-hydrogen-xhigh` *(complex code, Mode A/B1 authoring, multi-constraint refactors)*, or `gemini-4-neon-high` / `gemini-4-carbon-high` *(explicit deeper `[neon]`/`[carbon]`/`[frontier]` request; Claude `sonnet`/`opus`)*
+- **`Workspace`**: `'inherit'` *(or `'branch'` on `swarm`)*
 - **`Role`**: `"Parallel Specialist (<Repo_Or_Module_Name>)"`
 - **`Prompt`**:
 ```text
@@ -190,7 +190,7 @@ Vague `<= 250`-token prose summaries force the Primary Thread to re-open the sam
 ## 3. Scatter-Gather Sharding & Fan-In Failure Isolation
 
 1. **Shard Size (`1–2` Repos / Subsystems per Worker, `2–4` Workers Max per Turn)**:
-   - Never serialize 4–5 repositories inside one subagent loop (`> 4 min` wall-clock latency). Split across `2–4` concurrent `invoke_subagent` calls emitted in the **same planner turn** so wall-clock time scales with the single slowest shard (`O(1)` turn wait).
+   - Never serialize 4–5 repositories inside one subagent loop (`> 4 min` wall-clock latency). Split across `2–4` concurrent workers (`swarm` / `agy -p` / Hydrogen-matched `invoke_subagent`) emitted in the **same planner turn** so wall-clock time scales with the single slowest shard (`O(1)` turn wait).
 2. **Disjoint Write Partitioning**:
    - Parallel `self` specialists must have strictly non-overlapping file/repository write scopes (`Worker A -> Repo A`, `Worker B -> Repo B`). Never assign two concurrent workers to edit the same file.
 3. **Partial Fan-In Failure Isolation & Coupled Interface Halt**:

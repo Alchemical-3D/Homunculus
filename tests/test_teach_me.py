@@ -505,7 +505,7 @@ class TestTeachMe(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            # Solution 1: Single-doc conceptual query routes to 'flash' / 'sonnet' (and clamps banned 'flash_lite')
+            # Solution 1: Single-doc conceptual query routes to 'gemini-4-hydrogen-high' / 'sonnet' (and clamps banned 'flash_lite')
             proc_std = subprocess.run(
                 [
                     sys.executable,
@@ -529,12 +529,12 @@ class TestTeachMe(unittest.TestCase):
             self.assertEqual(proc_std.returncode, 0, proc_std.stderr)
             cls_std = json.loads(proc_std.stdout)
             self.assertEqual(cls_std["complexity_tier"], "standard")
-            self.assertEqual(cls_std["antigravity_model"], "flash")
+            self.assertEqual(cls_std["antigravity_model"], "gemini-4-hydrogen-high")
             self.assertEqual(cls_std["claude_model"], "sonnet")
-            self.assertEqual(cls_std["rail_badge"], "TIER: FLASH // FAST")
-            self.assertIn("CLAMPED_BANNED_LITE_TO_FLASH_FLOOR", cls_std["triggers"])
+            self.assertEqual(cls_std["rail_badge"], "TIER: HYD // FAST")
+            self.assertIn("CLAMPED_BANNED_LITE_TO_HYDROGEN_FLOOR", cls_std["triggers"])
 
-            # Solution 1b: Coupled physics / cross-repo query routes to 'pro' / 'opus'
+            # Solution 1b: Coupled physics / cross-repo query routes to 'gemini-4-hydrogen-xhigh' / 'opus'
             proc_deep = subprocess.run(
                 [
                     sys.executable,
@@ -557,11 +557,11 @@ class TestTeachMe(unittest.TestCase):
             self.assertEqual(proc_deep.returncode, 0, proc_deep.stderr)
             cls_deep = json.loads(proc_deep.stdout)
             self.assertEqual(cls_deep["complexity_tier"], "deep")
-            self.assertEqual(cls_deep["antigravity_model"], "pro")
+            self.assertEqual(cls_deep["antigravity_model"], "gemini-4-hydrogen-xhigh")
             self.assertEqual(cls_deep["claude_model"], "opus")
-            self.assertEqual(cls_deep["rail_badge"], "TIER: PRO // DEEP")
+            self.assertEqual(cls_deep["rail_badge"], "TIER: HYD // DEEP")
 
-            # Solution 1c: Subject-only pneumatic/durometer/hardware query (without --sources) also routes to 'pro' / 'opus'
+            # Solution 1c: Subject-only pneumatic/durometer/hardware query (without --sources) also routes to 'gemini-4-hydrogen-xhigh' / 'opus'
             proc_pneuma = subprocess.run(
                 [
                     sys.executable,
@@ -579,8 +579,8 @@ class TestTeachMe(unittest.TestCase):
             self.assertEqual(proc_pneuma.returncode, 0, proc_pneuma.stderr)
             cls_pneuma = json.loads(proc_pneuma.stdout)
             self.assertEqual(cls_pneuma["complexity_tier"], "deep")
-            self.assertEqual(cls_pneuma["antigravity_model"], "pro")
-            self.assertEqual(cls_pneuma["rail_badge"], "TIER: PRO // DEEP")
+            self.assertEqual(cls_pneuma["antigravity_model"], "gemini-4-hydrogen-xhigh")
+            self.assertEqual(cls_pneuma["rail_badge"], "TIER: HYD // DEEP")
 
             # Solution 2: Shallow brief or banned lite tier or dropped seed source fails --require-depth
             shallow_brief = tdir / "shallow.md"
@@ -641,7 +641,7 @@ class TestTeachMe(unittest.TestCase):
             self.assertIn("MISSING_TRADEOFF_ENVELOPE_TABLE", err_blob)
             self.assertIn("UNCITED_SEED_SOURCE", err_blob)
 
-            # Solution 3 + 2D/3D non-collision: Deep brief with both sources, Umbrella-3D in headings/prose, and --model-tier pro passes
+            # Solution 3 + 2D/3D non-collision: Deep brief with both sources, Umbrella-3D in headings/prose, and --model-tier gemini-4-hydrogen-xhigh passes
             deep_brief = tdir / "deep.md"
             deep_brief.write_text(
                 "---\n"
@@ -701,7 +701,7 @@ class TestTeachMe(unittest.TestCase):
                     str(tdir),
                     "--require-depth",
                     "--model-tier",
-                    "pro",
+                    "gemini-4-hydrogen-xhigh",
                     "--sources",
                     str(lic_a),
                     str(lic_b),
@@ -714,7 +714,7 @@ class TestTeachMe(unittest.TestCase):
             self.assertFalse((tdir / "README.md").exists())
             ok_data = json.loads(proc_ok.stdout)
             self.assertEqual(ok_data["status"], "PASS")
-            self.assertIn("[DOMAIN: MECHANICAL] ━━ [TIER: PRO // DEEP] ━━┓", ok_data["chat_rail_top"])
+            self.assertIn("[DOMAIN: MECHANICAL] ━━ [TIER: HYD // DEEP] ━━┓", ok_data["chat_rail_top"])
             self.assertEqual(len(ok_data["chat_rail_top"]), len(ok_data["chat_rail_bottom"]))
             self.assertLessEqual(len(ok_data["chat_rail_top"]), 80)
 
@@ -815,7 +815,7 @@ class TestTeachMe(unittest.TestCase):
             self.assertNotEqual(proc_bad_stage.returncode, 0)
             self.assertIn("STAGING_INSIDE_MEMORY_ROOT_BLOCKED", proc_bad_stage.stdout)
 
-            # TM-COND-02 + TM-COND-03: `--query` forwards inline `[deep]` / trade-offs, and `score >= 2` overrides `--model-tier flash`
+            # TM-COND-02 + TM-COND-03: `--query` forwards inline `[deep]` / trade-offs, and `score >= 2` overrides `--model-tier gemini-4-hydrogen-high`
             proc_q = subprocess.run(
                 [
                     sys.executable,
@@ -830,7 +830,7 @@ class TestTeachMe(unittest.TestCase):
                     "--query",
                     "/teach-me [deep] about Config Overview impact on Startup",
                     "--model-tier",
-                    "flash",
+                    "gemini-4-hydrogen-high",
                     "--json",
                 ],
                 capture_output=True,
@@ -839,7 +839,7 @@ class TestTeachMe(unittest.TestCase):
             )
             cls_q = json.loads(proc_q.stdout)
             self.assertEqual(cls_q["complexity_tier"], "deep")
-            self.assertEqual(cls_q["antigravity_model"], "pro")
+            self.assertEqual(cls_q["antigravity_model"], "gemini-4-hydrogen-xhigh")
             self.assertIn("TRIGGER_4_EXPLICIT_DEEP_OVERRIDE", cls_q["triggers"])
             self.assertIn("RETAINED_DEEP_FLOOR_OVER_FAST_TAG", cls_q["triggers"])
 
@@ -869,7 +869,7 @@ class TestTeachMe(unittest.TestCase):
             self.assertEqual(seed_data["status"], "PASS")
             self.assertEqual(seed_data["entity"], "Entity_Alpha")
             self.assertEqual(seed_data["compartment"], "cleanroom")
-            self.assertEqual(seed_data["routing"]["antigravity_model"], "pro")
+            self.assertEqual(seed_data["routing"]["antigravity_model"], "gemini-4-hydrogen-xhigh")
 
             # TM-COND-10: Compound-token hyphen snapping when `packed` is non-empty (`Write-Time_Entity_Rollups`)
             proc_slug = subprocess.run(
@@ -892,7 +892,7 @@ class TestTeachMe(unittest.TestCase):
                     "--compartment",
                     "cleanroom",
                     "--model-tier",
-                    "pro",
+                    "gemini-4-hydrogen-xhigh",
                     "--json",
                 ],
                 capture_output=True,
@@ -922,7 +922,7 @@ class TestTeachMe(unittest.TestCase):
                     "--compartment",
                     "cleanroom",
                     "--model-tier",
-                    "pro",
+                    "gemini-4-hydrogen-xhigh",
                     "--json",
                 ],
                 capture_output=True,
@@ -1008,7 +1008,7 @@ class TestTeachMe(unittest.TestCase):
             )
             h1_p.write_text(h1_body, encoding="utf-8")
 
-            # Verify with `--model-tier pro` -> stamps `model_tier: "pro"` in frontmatter (`TM-COND-08`)
+            # Verify with `--model-tier gemini-4-hydrogen-xhigh` -> stamps `model_tier: "gemini-4-hydrogen-xhigh"` in frontmatter (`TM-COND-08`)
             proc_v1 = subprocess.run(
                 [
                     sys.executable,
@@ -1017,7 +1017,7 @@ class TestTeachMe(unittest.TestCase):
                     str(h1_p),
                     "--require-depth",
                     "--model-tier",
-                    "pro",
+                    "gemini-4-hydrogen-xhigh",
                     "--sources",
                     str(bom_alpha),
                     "--json",
@@ -1028,9 +1028,9 @@ class TestTeachMe(unittest.TestCase):
             )
             v1_data = json.loads(proc_v1.stdout)
             self.assertEqual(v1_data["status"], "PASS")
-            self.assertIn('model_tier: "pro"', h1_p.read_text(encoding="utf-8"))
+            self.assertIn('model_tier: "gemini-4-hydrogen-xhigh"', h1_p.read_text(encoding="utf-8"))
 
-            # Re-verify WITHOUT `--model-tier` -> rail badge still retains `[TIER: PRO // DEEP]` (`TM-COND-08`)
+            # Re-verify WITHOUT `--model-tier` -> rail badge still retains `[TIER: HYD // DEEP]` (`TM-COND-08`)
             proc_v2 = subprocess.run(
                 [sys.executable, str(TEACH_BRIEF), "--verify", str(h1_p), "--sources", str(bom_alpha), "--json"],
                 capture_output=True,
@@ -1038,7 +1038,7 @@ class TestTeachMe(unittest.TestCase):
                 check=True,
             )
             v2_data = json.loads(proc_v2.stdout)
-            self.assertIn("[TIER: PRO // DEEP]", v2_data["chat_rail_top"])
+            self.assertIn("[TIER: HYD // DEEP]", v2_data["chat_rail_top"])
 
             # TM-COND-06: Shallow `< 60`-word brief MUST be blocked by `--promote`
             shallow_p = briefs_root / "Alpha_Core" / "2026-11-12_Shallow_Promote.md"
@@ -1147,7 +1147,7 @@ class TestTeachMe(unittest.TestCase):
             )
             ll_prom = json.loads(proc_ll_prom.stdout)
             self.assertEqual(ll_prom["status"], "PROMOTED")
-            self.assertIn("[TIER: PRO // DEEP]", ll_prom["chat_rail_top"])
+            self.assertIn("[TIER: HYD // DEEP]", ll_prom["chat_rail_top"])
             self.assertIn("PROMOTED: memory/ (CONSUMED BEDROCK)", ll_prom["chat_rail_bottom"])
             ll_id = ll_prom["gateway_receipt"]["lesson_id"]
             ll_file_txt = (mem_root / "Projects" / "Alpha_Core" / "Alpha_Core_Lessons_Learned.md").read_text(encoding="utf-8")
@@ -1422,7 +1422,7 @@ class TestTeachMe(unittest.TestCase):
                 'domain: "mechanical"\n'
                 'project: "General"\n'
                 'entity: "Default_Entity"\n'
-                'model_tier: "pro"\n'
+                'model_tier: "gemini-4-hydrogen-xhigh"\n'
                 'type: "study-brief"\n'
                 'status: "UNPROMOTED_STUDY_BRIEF"\n'
                 "consumed_by_memory: false\n"
@@ -1461,7 +1461,7 @@ class TestTeachMe(unittest.TestCase):
                     str(gen_brief),
                     "--require-depth",
                     "--model-tier",
-                    "pro",
+                    "gemini-4-hydrogen-xhigh",
                     "--json",
                 ],
                 capture_output=True,
@@ -1482,7 +1482,7 @@ class TestTeachMe(unittest.TestCase):
                 'project: "Vortex_Manifold"\n'
                 'entity: "Org_One"\n'
                 'compartment: "cleanroom"\n'
-                'model_tier: "pro"\n'
+                'model_tier: "gemini-4-hydrogen-xhigh"\n'
                 'external_references: ["https://nist.gov/fluid-hagen-poiseuille-reference"]\n'
                 'type: "study-brief"\n'
                 'status: "UNPROMOTED_STUDY_BRIEF"\n'
@@ -1536,7 +1536,7 @@ class TestTeachMe(unittest.TestCase):
                     str(vortex_brief),
                     "--require-depth",
                     "--model-tier",
-                    "pro",
+                    "gemini-4-hydrogen-xhigh",
                     "--thread-context",
                     thread_ctx,
                     "--sources",
@@ -1563,7 +1563,7 @@ class TestTeachMe(unittest.TestCase):
                     str(vortex_brief),
                     "--require-depth",
                     "--model-tier",
-                    "pro",
+                    "gemini-4-hydrogen-xhigh",
                     "--thread-context",
                     thread_ctx,
                     "--sources",
@@ -1662,7 +1662,7 @@ class TestTeachMe(unittest.TestCase):
                     str(att_brief),
                     "--require-depth",
                     "--model-tier",
-                    "pro",
+                    "gemini-4-hydrogen-xhigh",
                     "--sources",
                     str(vortex_bom),
                     "--json",
@@ -1690,7 +1690,7 @@ class TestTeachMe(unittest.TestCase):
                             {
                                 "name": "default_api:run_command",
                                 "args": {
-                                    "CommandLine": f"python3 {TEACH_BRIEF} --verify {att_brief} --require-depth --model-tier pro --sources {vortex_bom}"
+                                    "CommandLine": f"python3 {TEACH_BRIEF} --verify {att_brief} --require-depth --model-tier gemini-4-hydrogen-xhigh --sources {vortex_bom}"
                                 },
                             },
                         ],
@@ -1853,7 +1853,7 @@ class TestTeachMe(unittest.TestCase):
                 'project: "Actuator_Rig"\n'
                 'entity: "Org_One"\n'
                 'compartment: "cleanroom"\n'
-                'model_tier: "pro"\n'
+                'model_tier: "gemini-4-hydrogen-xhigh"\n'
                 'type: "study-brief"\n'
                 'status: "UNPROMOTED_STUDY_BRIEF"\n'
                 "consumed_by_memory: false\n"
@@ -1895,7 +1895,7 @@ class TestTeachMe(unittest.TestCase):
                     str(vc_brief),
                     "--require-depth",
                     "--model-tier",
-                    "pro",
+                    "gemini-4-hydrogen-xhigh",
                     "--sources",
                     str(bom_md),
                     "--json",
@@ -1910,7 +1910,12 @@ class TestTeachMe(unittest.TestCase):
             self.assertEqual(vc_out["tbd_count"], 2, vc_out)
 
     def test_hydrogen_and_carbon_model_tier_routing_and_ban(self) -> None:
-        """Verify Gemini 4 Hydrogen/Carbon complexity routing, frontmatter stamp, and banned gemini-4-hydrogen-low enforcement."""
+        """Verify Gemini 4 Hydrogen/Neon/Carbon complexity routing, frontmatter stamp, swarm nesting block, and banned gemini-4-hydrogen-low enforcement."""
+        tb_dir = str(TEACH_BRIEF.parent)
+        if tb_dir not in sys.path:
+            sys.path.insert(0, tb_dir)
+        import teach_brief  # noqa: E402
+
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
             src = tdir / "License_Note.md"
@@ -1926,9 +1931,40 @@ class TestTeachMe(unittest.TestCase):
                 capture_output=True, text=True, check=True,
             )
             c_low = json.loads(p_low.stdout)
-            self.assertEqual(c_low["antigravity_model"], "flash")
+            self.assertEqual(c_low["antigravity_model"], "gemini-4-hydrogen-high")
             self.assertEqual(c_low["hydrogen_model"], "gemini-4-hydrogen-high")
-            self.assertIn("CLAMPED_BANNED_LITE_TO_FLASH_FLOOR", c_low["triggers"])
+            self.assertEqual(c_low["rail_badge"], "TIER: HYD // FAST")
+            self.assertIn("CLAMPED_BANNED_LITE_TO_HYDROGEN_FLOOR", c_low["triggers"])
+
+            # Verify legacy 'flash' input upgrades forward to canonical gemini-4-hydrogen-high (zero Flash output fallback)
+            p_leg = subprocess.run(
+                [
+                    sys.executable, str(TEACH_BRIEF), "--classify-complexity",
+                    "--subject", "Apache License", "--impact-on", "Packaging",
+                    "--domain", "software", "--sources", str(src),
+                    "--model-tier", "flash", "--json",
+                ],
+                capture_output=True, text=True, check=True,
+            )
+            c_leg = json.loads(p_leg.stdout)
+            self.assertEqual(c_leg["antigravity_model"], "gemini-4-hydrogen-high")
+            self.assertEqual(c_leg["rail_badge"], "TIER: HYD // FAST")
+
+            p_neon = subprocess.run(
+                [
+                    sys.executable, str(TEACH_BRIEF), "--classify-complexity",
+                    "--subject", "Memory Governance", "--impact-on", "Seal Architecture",
+                    "--domain", "software", "--sources", str(src),
+                    "--query", "[neon] Deep architecture trace", "--json",
+                ],
+                capture_output=True, text=True, check=True,
+            )
+            c_neon = json.loads(p_neon.stdout)
+            self.assertEqual(c_neon["complexity_tier"], "deep")
+            self.assertEqual(c_neon["antigravity_model"], "gemini-4-neon-high")
+            self.assertEqual(c_neon["hydrogen_model"], "gemini-4-neon-high")
+            self.assertEqual(c_neon["rail_badge"], "TIER: NEON // DEEP")
+            self.assertIn("TRIGGER_4_EXPLICIT_NEON_OVERRIDE", c_neon["triggers"])
 
             p_carb = subprocess.run(
                 [
@@ -1941,13 +1977,14 @@ class TestTeachMe(unittest.TestCase):
             )
             c_carb = json.loads(p_carb.stdout)
             self.assertEqual(c_carb["complexity_tier"], "deep")
-            self.assertEqual(c_carb["antigravity_model"], "pro")
+            self.assertEqual(c_carb["antigravity_model"], "gemini-4-carbon-high")
             self.assertEqual(c_carb["hydrogen_model"], "gemini-4-carbon-high")
+            self.assertEqual(c_carb["rail_badge"], "TIER: CARB // DEEP")
             self.assertIn("TRIGGER_4_EXPLICIT_CARBON_OVERRIDE", c_carb["triggers"])
 
-            # Verify --verify rejects banned gemini-4-hydrogen-low
-            bad_brief = tdir / "2026-11-16_Bad_Lite.md"
-            bad_brief.write_text(
+            # Verify --verify stamps canonical gemini-4-neon-high frontmatter & rejects banned gemini-4-hydrogen-low
+            neon_brief = tdir / "2026-11-19_Neon_Verify.md"
+            neon_brief.write_text(
                 "---\n"
                 'title: "Apache — Packaging"\n'
                 'subject: "Apache"\n'
@@ -1956,13 +1993,12 @@ class TestTeachMe(unittest.TestCase):
                 'project: "General"\n'
                 'entity: "Default_Entity"\n'
                 'compartment: "private"\n'
-                'model_tier: "gemini-4-hydrogen-low"\n'
                 'external_references: []\n'
                 'type: "study-brief"\n'
                 'status: "UNPROMOTED_STUDY_BRIEF"\n'
                 "consumed_by_memory: false\n"
                 'vrf_receipt: "UNVERIFIED"\n'
-                'created_at: "2026-11-16"\n'
+                'created_at: "2026-11-19"\n'
                 "---\n\n"
                 "<!-- FIRST-PRINCIPLES-THEORY:START -->\n"
                 "# Test\n## 1. Core Mental Model\n- **Mechanism**: Uses Apache-2.0.\n"
@@ -1972,12 +2008,37 @@ class TestTeachMe(unittest.TestCase):
                 "## 4. Actionable Engineering Guardrails\n1. Check terms.\n",
                 encoding="utf-8",
             )
+            p_neon_ok = subprocess.run(
+                [sys.executable, str(TEACH_BRIEF), "--verify", str(neon_brief), "--model-tier", "gemini-4-neon-high", "--sources", str(src), "--json"],
+                capture_output=True, text=True, check=True,
+            )
+            self.assertIn("[TIER: NEON // DEEP]", json.loads(p_neon_ok.stdout)["chat_rail_top"])
+            self.assertIn('model_tier: "gemini-4-neon-high"', neon_brief.read_text(encoding="utf-8"))
+
+            bad_brief = tdir / "2026-11-16_Bad_Lite.md"
+            bad_brief.write_text(
+                neon_brief.read_text(encoding="utf-8").replace(
+                    'model_tier: "gemini-4-neon-high"',
+                    'model_tier: "gemini-4-hydrogen-low"',
+                ),
+                encoding="utf-8",
+            )
             p_bad = subprocess.run(
                 [sys.executable, str(TEACH_BRIEF), "--verify", str(bad_brief), "--sources", str(src), "--json"],
                 capture_output=True, text=True,
             )
             self.assertNotEqual(p_bad.returncode, 0)
             self.assertIn("BANNED_LITE_MODEL_TIER", p_bad.stdout + p_bad.stderr)
+
+            # Nested `swarm` spawn inside /teach-me subagent transcript must fail FORBIDDEN_NESTED_SUBAGENT_SPAWN
+            swarm_tx = tdir / "nested_swarm.jsonl"
+            swarm_tx.write_text(
+                json.dumps({"type": "PLANNER_RESPONSE", "tool_calls": [{"name": "default_api:swarm", "args": {"action": "add", "name": "worker"}}]}) + "\n",
+                encoding="utf-8",
+            )
+            att_sw = teach_brief.attest_subagent_execution(str(swarm_tx), briefs_root=tdir)
+            self.assertEqual(att_sw["status"], "BLOCKED")
+            self.assertIn("FORBIDDEN_NESTED_SUBAGENT_SPAWN", {v["code"] for v in att_sw["violations"]})
 
 
 if __name__ == "__main__":

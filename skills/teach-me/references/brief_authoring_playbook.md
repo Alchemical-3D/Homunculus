@@ -28,7 +28,7 @@ domain: "<mechanical|electrical|firmware|cabling|software|hybrid>"
 project: "<ProjectName_or_General>"
 entity: "<EntityName>"
 compartment: "<private|public|cleanroom>"
-model_tier: "<flash|pro|gemini-4-hydrogen-high|gemini-4-hydrogen-xhigh>"
+model_tier: "<gemini-4-hydrogen-high|gemini-4-hydrogen-xhigh|gemini-4-neon-high|gemini-4-carbon-high>"
 external_references: []
 type: "study-brief"
 status: "UNPROMOTED_STUDY_BRIEF"
@@ -94,13 +94,13 @@ created_at: "YYYY-MM-DD"
 3. **Preserve Hazard/Prohibition Polarity & Never Cite Quarantined Dossier Zones**: Whenever citing within 5 lines of a source `[!WARNING]`, `[!CAUTION]`, or prohibition (`never`, `do not`, `prohibited`, `banned`, `[QUARANTINED — DO NOT CITE AS FACT]`), include an explicit hazard/negation word (`warning`, `caution`, `hazard`, `never`, `do not`, `avoid`, `damage`, `strip`, `crack`) in your claiming bullet (`WARNING_CONTEXT_CITATION`). Never cite lines inside `<!-- SESSION-HANDOFF:START/END -->`, `<!-- QUARANTINE-ZONE:START/END -->`, or `Open [TBD]` ledgers (`QUARANTINED_ZONE_CITATION`).
 
 ### Step 3: Single-Call Verification + In-Place Smart Whole-Word Naming (`teach_brief.py --verify --auto-slug --require-depth`)
-Run **one** CLI command to create `<study_briefs_root>/README.md`, rename the file **in-place inside its existing parent directory**, enforce synthesis depth + Anti-Negative-Hallucination gates, verify all claims via `verify_claims.py`, and stamp `VRF-<12hex>` + `compartment` + the visible model-tier header badge (`[TIER: FLASH // FAST]` or `[TIER: PRO // DEEP]`):
+Run **one** CLI command to create `<study_briefs_root>/README.md`, rename the file **in-place inside its existing parent directory**, enforce synthesis depth + Anti-Negative-Hallucination gates, verify all claims via `verify_claims.py`, and stamp `VRF-<12hex>` + `compartment` + the visible model-tier header badge (`[TIER: HYD // FAST]`, `[TIER: HYD // DEEP]`, `[TIER: NEON // DEEP]`, or `[TIER: CARB // DEEP]`):
 ```bash
 python3 <HOMUNCULUS_ROOT>/skills/teach-me/scripts/teach_brief.py \
   --verify <path_to_written_brief.md> \
   --auto-slug \
   --require-depth \
-  --model-tier <gemini-4-hydrogen-high|gemini-4-hydrogen-xhigh|flash|pro> \
+  --model-tier <gemini-4-hydrogen-high|gemini-4-hydrogen-xhigh|gemini-4-neon-high|gemini-4-carbon-high> \
   [--compartment <private|public|cleanroom>] \
   [--thread-context "<verbatim_user_quotes_or_0600_path>"] \
   [--briefs-root <study_briefs_dir>] \
@@ -115,7 +115,7 @@ python3 <HOMUNCULUS_ROOT>/skills/teach-me/scripts/teach_brief.py \
 Once `--verify` prints `[PASS]` and `TEACH-ME CHAT CARD TEMPLATE`, fill the `▸` / `↳` fields immediately from your context (**do not** re-read the verified brief file and **do not** run any post-verify `ls` or `git` shell commands). Emit the filled card **exactly once** as your final turn response and immediately stop calling tools (**never** call `send_message` to send the card and then repeat the card again in your final response text), **never** wrap the card in a ```` ```markdown ```` code fence, and output **nothing before or after the card**:
 
 ````markdown
-`┏━━ 🎓 TEACH-ME // BRIEF+ ━━━ [DOMAIN: HYBRID] ━━ [TIER: PRO // DEEP] ━━┓`
+`┏━━ 🎓 TEACH-ME // BRIEF+ ━━━ [DOMAIN: HYBRID] ━━ [TIER: HYD // DEEP] ━━┓`
 
 ▸ **CONCEPT & IMPACT**: <1–2 concise sentences explaining Subject X and its impact on Subject Y>
 ▸ **CONTEXT OVERLAPS**:

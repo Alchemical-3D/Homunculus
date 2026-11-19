@@ -10,17 +10,17 @@ This reference contains the Frame Selection Matrix, copy-ready subagent prompt t
 | :--- | :--- | :--- | :--- | :--- |
 | **OS Dry-Run** | `dry-run` | Deterministic CLI (`0` LLM tokens) | Isolated CoW Workspace | Fast unit test, CLI parser, and `+faults` validator verification. |
 | **Blind-Light** | `blind-light` | `gemini-4-hydrogen-low` *(canary)* / `-medium` *(CI)* (`'sonnet'`) | Clean-room prompt + target files only (no chat history) | Testing whether a skill or rule prevents hallucinations or invented traits on a fresh worker. |
-| **Blind-Full** | `blind-full` | `gemini-4-hydrogen-xhigh` *(base)* / `gemini-4-carbon-high` *(escalation)* (`'opus'`) | Clean-room prompt + target files only | Deep multi-file synthesis or complex skill audit without conversational bias (`Carbon` on explicit deeper request). |
+| **Blind-Full** | `blind-full` | `gemini-4-hydrogen-xhigh` *(base)* / `gemini-4-neon-high` / `gemini-4-carbon-high` *(escalation)* (`'opus'`) | Clean-room prompt + target files only | Deep multi-file synthesis or complex skill audit without conversational bias (`Neon`/`Carbon` on explicit deeper request). |
 | **Visible-Light** | `visible-light` | `gemini-4-hydrogen-medium` -> `-high` (`'sonnet'`) | Full task context + isolated CoW workspace | End-to-end workflow execution check before applying changes to live repo. |
-| **Visible-Full** | `visible-full` | `gemini-4-hydrogen-xhigh` *(base)* / `gemini-4-carbon-high` *(escalation)* (`'opus'`) | Full task context + isolated CoW workspace | High-risk cross-repository refactor or architecture migration dry-run (`Carbon` on request). |
-| **Compare-Light / Full** | `compare-light` / `compare-full` | Paired `Hydrogen Med/High` *(Light)* or `Hydrogen XHigh` / `Carbon` *(Full)* | Arm A (`Blind`) vs. Arm B (`Visible`) | A/B differential benchmarking of skill/rule revisions on token count, `[TBD]` honesty, and accuracy (`never share one swarm board`). |
+| **Visible-Full** | `visible-full` | `gemini-4-hydrogen-xhigh` *(base)* / `gemini-4-neon-high` / `gemini-4-carbon-high` *(escalation)* (`'opus'`) | Full task context + isolated CoW workspace | High-risk cross-repository refactor or architecture migration dry-run (`Neon`/`Carbon` on request). |
+| **Compare-Light / Full** | `compare-light` / `compare-full` | Paired `Hydrogen Med/High` *(Light)* or `Hydrogen XHigh` / `Neon` / `Carbon` *(Full)* | Arm A (`Blind`) vs. Arm B (`Visible`) | A/B differential benchmarking of skill/rule revisions on token count, `[TBD]` honesty, and accuracy (`never share one swarm board`). |
 
 ---
 
 ## 2. Blind Sandbox Firewall & Prompt Template (`Blind-Light` / `Blind-Full`)
 
 ### Zero-Coaching Pre-Launch Checklist
-Before launching a `Blind-Light (Hydrogen Low/Med)` or `Blind-Full (Hydrogen XHigh / Carbon)` subagent, confirm **all four** items hold:
+Before launching a `Blind-Light (Hydrogen Low/Med)` or `Blind-Full (Hydrogen XHigh / Neon / Carbon)` subagent, confirm **all four** items hold:
 - [ ] **No Bug Spoilers**: Does the prompt avoid mentioning the specific defect, hallucination, or edge case you just fixed?
 - [ ] **No Rule Paraphrasing**: Does the prompt avoid repeating rules inline (e.g., do *not* write *"make sure you use `[TBD]` instead of guessing"*—the on-disk rules/skills must enforce that automatically)?
 - [ ] **Realistic User Persona**: Is the task phrased the way the user would naturally ask for it in a fresh session?
@@ -86,7 +86,7 @@ STRICT CONTAINMENT & EFFICIENCY RULES:
 
 ## 4. Paired A/B Differential Sandbox (`Compare-Light` / `Compare-Full`)
 
-When validating a skill edit, `skill-architect` trim candidate, or new authoring/verification workflow, running only `Visible` can mask action-site salience loss (because the prompt coaches the subagent), while running only `Blind` lacks a full-context baseline for `[TBD]` / `[CONFLICT]` counts and CLI path friction. `Compare-Light` (`Hydrogen Med/High`, or `Hydrogen Low` canary / legacy `flash` bridge) and `Compare-Full` (`Hydrogen XHigh` Full base, or `Carbon`/`Opus` when explicitly requested) run both arms concurrently in Turn 1 (using isolated conversations or `agy -p` — **never** sharing a single `swarm` board) and evaluate their outputs, resolved model/effort tags, and `transcript.jsonl` trajectories deterministically in Turn 2.
+When validating a skill edit, `skill-architect` trim candidate, or new authoring/verification workflow, running only `Visible` can mask action-site salience loss (because the prompt coaches the subagent), while running only `Blind` lacks a full-context baseline for `[TBD]` / `[CONFLICT]` counts and CLI path friction. `Compare-Light` (`Hydrogen Med/High`, or `Hydrogen Low` canary) and `Compare-Full` (`Hydrogen XHigh` Full base, or `Neon`/`Carbon`/`Opus` when explicitly requested) run both arms concurrently in Turn 1 (using isolated conversations or `agy -p` — **never** sharing a single `swarm` board; note `swarm` omits lazy MCP and `PreInvocation` hooks) and evaluate their outputs, resolved model/effort tags, and `transcript.jsonl` trajectories deterministically in Turn 2.
 
 ### Template 3: Simultaneous Dual-Arm Dispatch + `sandbox_runner.py --mode compare-*`
 1. **Turn 1 — Launch Both Subagents in Parallel (`2x` Isolated Arms — Never Shared `swarm` Board)**:
@@ -97,7 +97,7 @@ When validating a skill edit, `skill-architect` trim candidate, or new authoring
    ```bash
    python3 <HOMUNCULUS_ROOT>/skills/engineering-sandbox/scripts/sandbox_runner.py \
      --mode <compare-light|compare-full> \
-     --model-id <gemini-4-hydrogen-medium|gemini-4-hydrogen-xhigh|gemini-4-carbon-high> \
+     --model-id <gemini-4-hydrogen-medium|gemini-4-hydrogen-xhigh|gemini-4-neon-high|gemini-4-carbon-high> \
      --effort <low|medium|high|xhigh> \
      --blind-dir <RUN_DIR>/blind_out \
      --visible-dir <RUN_DIR>/visible_out \

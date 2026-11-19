@@ -1,18 +1,18 @@
 {
   "schema_version": "1.1",
   "ring": "RING0",
-  "sealed_at": "2026-11-19T17:58:09Z",
-  "reason": "Window 2: verify_claims SourceIndex suffix indexing/handle closure and sync_memory Option D+ CLI, Pages promote, masked-sandbox seal\n    guard, and Vol 1->Pages atomicity (SBX-20261119_115533-c88288ca)",
+  "sealed_at": "2026-11-19T19:46:41Z",
+  "reason": "Window 1 Pass 2: teach-me Flash sunset switch, Neon routing, blueprint, docs & tests",
   "entry_count": 43,
-  "seal_digest": "0094b81d0ed2acbbf0c979ab8c8b68903f081d49e2bbf93a2830729e2d83c74d",
+  "seal_digest": "54d3e77a6e848b55ffb1af3eda2f8085896bb42f1bc7ea7bd713f90ebd5530e4",
   "entries": {
     "rules/.gitkeep": {
       "size": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "rules/co-engineering-partner.md": {
-      "size": 7459,
-      "sha256": "59f98619948b208dc6be7d9a9f910d116c6bb3b81e61eefb1f0c3ce33560eb98"
+      "size": 7195,
+      "sha256": "470a366eb7e6df1e630233645d9cb07a3bea285f2d82aa1dfecd14471c4fdf8a"
     },
     "rules/data-and-credential-safety.md": {
       "size": 3054,
@@ -35,8 +35,8 @@
       "sha256": "545fd93cd92f9c537d6961eb69b663f85f0b3221d6b2696edca9c78a1fbbf831"
     },
     "scripts/build_adapters.py": {
-      "size": 38179,
-      "sha256": "352136d02a8214886b1b309d414bfa0c3b3ea62287e33387a35462254b11aa71"
+      "size": 38168,
+      "sha256": "671433a91235969d88cc1fc42a45513cc59f3152e90f93dc656a2072ec844c4a"
     },
     "scripts/homunculus_paths.py": {
       "size": 174679,
@@ -59,12 +59,12 @@
       "sha256": "b9cd0b906e9cc30a3a6e9eb1cbdb9c15194856ecd1862d43914515583dc97c66"
     },
     "skills/engineering-sandbox/SKILL.md": {
-      "size": 6179,
-      "sha256": "0baff3af432b83a8e302577471666e8e3902ebcf993df2bc506b8193cc4f39ca"
+      "size": 6346,
+      "sha256": "9a7956ba0f19bc755bdf2180b8aee6af20017460d5b7f332511b57dd4c0a0b13"
     },
     "skills/engineering-sandbox/references/frame_playbooks.md": {
-      "size": 13494,
-      "sha256": "3ba30c986c2591dc7f9bee15531a4d386aa895f30a55b4f3feb25ad94f1491e7"
+      "size": 13627,
+      "sha256": "3c6f0b352257a1df65d3212c8fb2ac807b0d2fcfec385049014bea2229e392a8"
     },
     "skills/engineering-sandbox/scripts/sandbox_runner.py": {
       "size": 92905,
@@ -91,8 +91,8 @@
       "sha256": "49daf1f8e0895f12e14a5ac06758d996e303f05d94c9f07dde24453c272a852e"
     },
     "skills/skill-architect/SKILL.md": {
-      "size": 8694,
-      "sha256": "001ddbe7c9c20e6389ba8f1b8fa7aa6efb335aa0df7939453deef22d41760c5a"
+      "size": 8656,
+      "sha256": "a1967e5e60973beba68ca6769cba3af39af5dba4542ec01a13c650050b8d2b03"
     },
     "skills/skill-architect/references/cleanup_and_builder_walkthroughs.md": {
       "size": 7349,
@@ -107,16 +107,16 @@
       "sha256": "6df6e579d1bc7a7e7e9c90f247b3b2dbebb7d3c05246ba63ac7df559ee1daaa5"
     },
     "skills/subagent-orchestrator/SKILL.md": {
-      "size": 8212,
-      "sha256": "723d2590f77545ef95a58fe1fc3e74e6262c5ab90ac305bf5cb0a7132b976500"
+      "size": 8749,
+      "sha256": "8eedf213bd84293b709208226134e36e207cbed4a085c75a7198a37dbb97fbc9"
     },
     "skills/subagent-orchestrator/references/oracle_cli_cheatsheet.md": {
       "size": 12118,
       "sha256": "0787c0954e2f3d009fe1330d7f3c4bb29b1b5a2676f152c3f0a4445d921b177c"
     },
     "skills/subagent-orchestrator/references/orchestration_playbooks.md": {
-      "size": 18468,
-      "sha256": "74f1cfc6d4a4fe8c0ca87cfd2c076aa8c77db656e0aa55ee4b08a498d587c4b0"
+      "size": 19031,
+      "sha256": "7d73cb825653e3a7e6ae348d8344153b8c5c94673b6ee0e86bd2439397b522a5"
     },
     "templates/hooks/post-worktree-sync.sh": {
       "size": 2688,
@@ -135,8 +135,8 @@
       "sha256": "be72f862ac46ddafa46a6640f01ae0d9ca3f785b1698baf376718691ac485f15"
     },
     "templates/memory/Decision_Profile.md": {
-      "size": 2706,
-      "sha256": "3c2ce3fa7196f25cf09b223c5614fd67540d79a053247caa8cebd48fede47a51"
+      "size": 2754,
+      "sha256": "b466ffb2f27b2c35b955cbefc5882aebfc28fbf06ab0e25e3adde74180f31e5c"
     },
     "templates/memory/Engineering_Principles.md": {
       "size": 1704,
@@ -197,16 +197,16 @@
       "sha256": "2f19180e8123d343f0afcc5eed3ef93938c24c74abc680da31cca402a3eabff3"
     },
     "skills/teach-me/SKILL.md": {
-      "size": 6593,
-      "sha256": "b3fb625b67852d5d3586f6b831779560816154828b60c23ca1d2d180532472f2"
+      "size": 6840,
+      "sha256": "d0a2d043dcdd69de519dc54e385a9d3c307dc9baf532604c47a1d9ab17e9dc75"
     },
     "skills/teach-me/references/brief_authoring_playbook.md": {
-      "size": 14002,
-      "sha256": "2a0b4dacca4e84a8226e0f82ed9a9150850fef44252fad0e042d070ac2718a8d"
+      "size": 14109,
+      "sha256": "0ed3ea8f61833b42f6ad4780c35be8f1022a0b34d7d8aedb0aa5b0409827da95"
     },
     "skills/teach-me/scripts/teach_brief.py": {
-      "size": 139057,
-      "sha256": "5f2a616aae40b7e839c9ab668a8ef2a4afef308a2ba487531a475be86d39d1a0"
+      "size": 139940,
+      "sha256": "8db319b24080b764341b2db1ef6ef8d57717ea4c4d44879bc661e66b8d7478cf"
     },
     "skills/visual-studio/SKILL.md": {
       "size": 3430,

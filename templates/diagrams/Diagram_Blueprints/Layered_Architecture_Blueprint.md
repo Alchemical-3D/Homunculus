@@ -66,7 +66,7 @@ Compatible with all registered color palettes (`--palette default_dark`, `--pale
         {
           "id": "c_lead",
           "title": "Primary Thread (Lead Co-Engineer)",
-          "badge": "ORCHESTRATOR",
+          "badge": "COORDINATOR",
           "style": "secondary",
           "weight": 1.2,
           "lines": [
@@ -85,7 +85,7 @@ Compatible with all registered color palettes (`--palette default_dark`, `--pale
       "cards": [
         {
           "id": "c_scout",
-          "title": "memory-scout (research / flash)",
+          "title": "memory-scout (hydrogen-medium)",
           "badge": "READ-ONLY",
           "style": "tertiary",
           "weight": 1.0,
@@ -97,7 +97,7 @@ Compatible with all registered color palettes (`--palette default_dark`, `--pale
         },
         {
           "id": "c_inspector",
-          "title": "hardware-inspector (self / flash)",
+          "title": "hardware-inspector (hydrogen-high)",
           "badge": "CAD + KLIPPER",
           "style": "primary",
           "weight": 1.2,
@@ -109,7 +109,7 @@ Compatible with all registered color palettes (`--palette default_dark`, `--pale
         },
         {
           "id": "c_worker",
-          "title": "repo-worker (self / flash or pro)",
+          "title": "repo-worker (hydrogen-high / xhigh)",
           "badge": "EXECUTION",
           "style": "pass",
           "weight": 1.0,
@@ -157,7 +157,7 @@ Compatible with all registered color palettes (`--palette default_dark`, `--pale
       "from_layer": "layer_1",
       "to_layer": "layer_2",
       "x_ratio": 0.50,
-      "label": "Pointer Briefs + Model Tiering (flash / pro)",
+      "label": "Pointer Briefs + Hydrogen Tiering (med / high / xhigh)",
       "style": "primary"
     },
     {
