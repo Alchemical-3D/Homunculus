@@ -30,6 +30,8 @@ This skill governs parallel subagent dispatch, harness-agnostic model tiering, A
    - **Antigravity Tool Routing (`swarm` vs `invoke_subagent` / `define_subagent`)**:
      - `swarm(action="add", model="gemini-4-hydrogen-...", workspace="branch")`: pins explicit Hydrogen/Neon/Carbon models across tiers (never share one `swarm` board across `Blind` + `Visible` arms), **but does NOT mount lazy MCP tools (`call_mcp_tool` absent) and does NOT trigger `PreInvocation` hooks (`hook_injected=false`)**.
      - `invoke_subagent(TypeName="self", Model="inherit")` / `define_subagent(EnableMCPTools=True)` / `agy -p --model ...`: preserve both lazy MCP (`call_mcp_tool`) and `PreInvocation` hooks. Since `invoke_subagent(Model='flash')` routes to sunsetting `gemini-3.8-flash-tiered` and unguarded `Model='inherit'` is banned under Frontier coordinators, use `invoke_subagent(Model='inherit')` only when the parent matches the target Hydrogen tier, or `agy -p --model <tier>` when cross-tier pinning + MCP/hooks are required.
+4. **Optional Local Sidecar First**:
+   - If an active local sidecar plugin is online, route stateless single-pass file mapping, isolated drafting, or diff review (within its live Tier capability) to the sidecar before spawning cloud subagents; reserve cloud subagents for multi-step tool loops, web/external access, cross-repo/branched edits, `handoff_to_cloud`, or explicit cloud-tier tags.
 
 ---
 

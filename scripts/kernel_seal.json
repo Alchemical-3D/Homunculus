@@ -1,10 +1,10 @@
 {
   "schema_version": "1.1",
   "ring": "RING0",
-  "sealed_at": "2026-11-20T02:32:28Z",
-  "reason": "Re-seal rules/co-engineering-partner.md after version-agnostic Apprentice ledger slot update (SBX-20261119_203112-7df92ad3)",
+  "sealed_at": "2026-11-20T19:19:58Z",
+  "reason": "Re-seal Ring 0 after 4B-2 vendor-agnostic local sidecar interface slots in subagent-orchestrator and pre-commit-gate (SBX-20261120_131506-6361712d)",
   "entry_count": 43,
-  "seal_digest": "10a92e007c82c11512e71448648807d0e9d1ae0242528271e36f59f518c24be7",
+  "seal_digest": "45da9602c3e2278e8dd39f083111d5098e16069464455b0ab782c540d757d0de",
   "entries": {
     "rules/.gitkeep": {
       "size": 0,
@@ -79,8 +79,8 @@
       "sha256": "fb5d9c330b4ad4eef85cbe9255d33236128f67dcae3787b7ac3847006c743628"
     },
     "skills/pre-commit-gate/SKILL.md": {
-      "size": 6060,
-      "sha256": "56c00475d6c0437434202f90216c05207e26db5cface8dd2ea66ebd148ca2f79"
+      "size": 6272,
+      "sha256": "69361a7a724ff396c6970e10d9f3db7a9921e2e62bc0edd144783bb4b8744c20"
     },
     "skills/project-memory/SKILL.md": {
       "size": 13769,
@@ -107,8 +107,8 @@
       "sha256": "6df6e579d1bc7a7e7e9c90f247b3b2dbebb7d3c05246ba63ac7df559ee1daaa5"
     },
     "skills/subagent-orchestrator/SKILL.md": {
-      "size": 8749,
-      "sha256": "8eedf213bd84293b709208226134e36e207cbed4a085c75a7198a37dbb97fbc9"
+      "size": 9142,
+      "sha256": "a025eef767278e6479dbb73dc18e512dab32a784e05c5087c0ad6803f6f464f9"
     },
     "skills/subagent-orchestrator/references/oracle_cli_cheatsheet.md": {
       "size": 12118,

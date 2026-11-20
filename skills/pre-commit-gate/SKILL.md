@@ -17,6 +17,8 @@ This skill orchestrates the deferred end-of-task verification sequence (**`X -> 
    - Verify whether any modified parser, validator, data-mutating script, rule, or skill is still parked at `[SANDBOX-PENDING]`. Every Track-2 item must pass `sandbox_runner.py` before final release commit.
 3. **Explicit User-Readiness Gate for Remote Mutation**:
    - Never run `git push`, publish tags/releases, or mutate shared remote state without explicit user confirmation in the active turn.
+4. **Optional Local Sidecar Second-Eyes**:
+   - If an active local sidecar plugin is online, launch its async Second-Eyes diff review in parallel at the start of Stage X and collect findings before `git commit`.
 
 ---
 
