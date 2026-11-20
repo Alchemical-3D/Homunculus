@@ -60,7 +60,7 @@ Emit **`### ▪ Project State Ledger`** after major actions (and whenever an act
 - **Memory**: [`<Project>` (`--kickstart` / `--recall` / `--preflight` / `Turn-1 Triage|Dossier`) -> `[LEDGER_MEMORY_LINE]` | `None`]
 - **Protected**: `[SOLVED-01]` [Fix + receipt] · `[PROTOCOL-01]` [Locked invariant]
 - **Active**: `None` *(`[OPEN-01]` `[LOAD-BEARING|ISOLATED]` · `[SANDBOX-PENDING]` · `[BLOCKED]`)* | **Threat**: `[CLEAR | CONFLICT]` — [Blast radius & receipt]
-- **Apprentice**: *[only if sidecar active/called/transitioned]* `<ONLINE_READY ctx=… | OFFLINE | UNLOADED>` · `Calls = <clean>/<corr> (healed=<h>) […]` *(or confirm prompt)*
+- **Apprentice**: *[omit if plugin not installed; whenever active, copy latest hook/runtime status line verbatim — never guess]*
 ```
 
 ---

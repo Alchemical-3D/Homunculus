@@ -1,18 +1,18 @@
 {
   "schema_version": "1.1",
   "ring": "RING0",
-  "sealed_at": "2026-11-19T22:16:12Z",
-  "reason": "Track 4 complete: local Python package portability, Diagrams entity isolation, and 16-script governance count",
+  "sealed_at": "2026-11-20T02:32:28Z",
+  "reason": "Re-seal rules/co-engineering-partner.md after version-agnostic Apprentice ledger slot update (SBX-20261119_203112-7df92ad3)",
   "entry_count": 43,
-  "seal_digest": "de9ec3007586d92efb18c0aa7ff74d687eb4e608d2c0c744fb5920159efb7abc",
+  "seal_digest": "10a92e007c82c11512e71448648807d0e9d1ae0242528271e36f59f518c24be7",
   "entries": {
     "rules/.gitkeep": {
       "size": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "rules/co-engineering-partner.md": {
-      "size": 7195,
-      "sha256": "470a366eb7e6df1e630233645d9cb07a3bea285f2d82aa1dfecd14471c4fdf8a"
+      "size": 7146,
+      "sha256": "a9cd48b6059f39191ef6ce1c88b0f79a9eeaa6d1e975e223366e5e5d69518782"
     },
     "rules/data-and-credential-safety.md": {
       "size": 3054,
