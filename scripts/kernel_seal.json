@@ -1,18 +1,18 @@
 {
   "schema_version": "1.1",
   "ring": "RING0",
-  "sealed_at": "2026-11-20T19:19:58Z",
-  "reason": "Re-seal Ring 0 after 4B-2 vendor-agnostic local sidecar interface slots in subagent-orchestrator and pre-commit-gate (SBX-20261120_131506-6361712d)",
+  "sealed_at": "2026-11-29T22:42:52Z",
+  "reason": "Re-seal Ring 0 after decoupling legacy Apprentice sidecar ledger references from rules/co-engineering-partner.md (SBX-20261129_164147-2cbba68b)",
   "entry_count": 43,
-  "seal_digest": "45da9602c3e2278e8dd39f083111d5098e16069464455b0ab782c540d757d0de",
+  "seal_digest": "2b8e300e4b7fd333ce016c5825cc2e5023bd62a95a99b8c1fb00ba713f5eadb8",
   "entries": {
     "rules/.gitkeep": {
       "size": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "rules/co-engineering-partner.md": {
-      "size": 7146,
-      "sha256": "a9cd48b6059f39191ef6ce1c88b0f79a9eeaa6d1e975e223366e5e5d69518782"
+      "size": 6919,
+      "sha256": "8037175827dd6a740e3921269079c40a7d21ea45a34741fdc6deecdf2a7388fc"
     },
     "rules/data-and-credential-safety.md": {
       "size": 3054,

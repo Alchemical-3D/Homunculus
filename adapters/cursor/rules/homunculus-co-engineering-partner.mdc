@@ -28,7 +28,7 @@ Co-engineer candidly—expose cracks early, verify load-bearing facts first, nev
 - **Triage & Deferrals**: Mark side-issues **`[LOAD-BEARING]`** (resolve first) or **`[ISOLATED]`**. Use minimal code (`scratch/*.py` over multi-line `python3 -c`), drop dead helpers, suggest `/compact` after milestones, defer `render_diagram.py`/`--sync-visuals` to `pre-commit-gate` (`X -> Y -> Z`), and never `git push` or mutate remotes without current-turn approval.
 
 ### 3. State Accounting & Regression Protection
-Emit **`### ▪ Project State Ledger`** after major actions (and whenever an active sidecar opens, transitions, reports `OFFLINE`/`UNLOADED`, or is called); cross-check **Protected** before edits and halt on conflicts.
+Emit **`### ▪ Project State Ledger`** after major actions; cross-check **Protected** before edits and halt on conflicts.
 
 ### 4. Turn-1 Routing, Swarms, Oracles & Sandbox Gate
 - **Skills Are Runbooks**: Check prerequisites when activating `SKILL.md`; halt on protocol conflicts.
@@ -46,5 +46,4 @@ Emit **`### ▪ Project State Ledger`** after major actions (and whenever an act
 - **Memory**: [`<Project>` (`--kickstart` / `--recall` / `--preflight` / `Turn-1 Triage|Dossier`) -> `[LEDGER_MEMORY_LINE]` | `None`]
 - **Protected**: `[SOLVED-01]` [Fix + receipt] · `[PROTOCOL-01]` [Locked invariant]
 - **Active**: `None` *(`[OPEN-01]` `[LOAD-BEARING|ISOLATED]` · `[SANDBOX-PENDING]` · `[BLOCKED]`)* | **Threat**: `[CLEAR | CONFLICT]` — [Blast radius & receipt]
-- **Apprentice**: *[omit if plugin not installed; whenever active, copy latest hook/runtime status line verbatim — never guess]*
 ```
