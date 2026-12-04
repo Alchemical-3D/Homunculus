@@ -1,94 +1,128 @@
-# Homunculus v2 — AI-Guided Installation Runbook (`HOMUNCULUS_START_HERE`)
+# 🧬 HOMUNCULUS — START HERE (`AI-Guided Setup, Memory Vault & Deployment Launchpad`)
 
-> **Recommended Install Method:** Point your AI coding assistant (Antigravity, Claude Code, Cursor, or any `AGENTS.md`-compatible client) directly to this file and ask it to install Homunculus for you.
-> **Zero External Dependencies:** Pure Python 3.10+ stdlib (`0` `pip` installs, `0` virtual environments, `0` cloud services required).
-> **100% Standalone:** Homunculus operates completely independently of any other plugin or sidecar and composes cleanly alongside other plugins without hook or rule collisions.
+> [!IMPORTANT]
+> **AI Agent Bootstrap & Safety Directive (Default Preferred Install Method)**
+>
+> When a user points you to `HOMUNCULUS_START_HERE.md`, act as their **interactive safety mediator and workspace-setup guide** across the 6 phases below.
+> - **Inspect first, mutate second**: Complete Phase 1 (read-only) and Phase 2 (explicit user confirmation) before writing any files.
+> - **Always preview with `--dry-run`**: Never run raw `rm -rf` or `Remove-Item -Recurse` on plugin or client config folders—always deploy through `scripts/install.py` (or `install.sh` / `install.ps1`), which enforces atomic staging, CoreGuard `0444` engine locking, and manifest-tracked cleanup.
+> - **Engine vs. Data rule**: Installed runtime files lock read-only (`0444`) under the client's plugin directory, while the user's Git checkout and `<memory_root>/` stay **100% writable**.
+> - **Hard boundaries**: Never read or echo secrets/credentials (`.env*`, `~/.ssh/id_*`, `client_secret*.json`), never lock `<memory_root>/` read-only, and never touch sibling plugins (such as Apprentice).
 
 ---
 
-## Step 1 — Preflight Check (AI Executes)
-Verify Python 3.10+ and repository readiness from the Homunculus directory:
+## Phase 1 — Read-Only Environment & Client Reconnaissance
+
+Run these read-only checks from the `Homunculus` repository root *(swap `python3` for `py -3` or `python` on Windows, skipping Microsoft Store `WindowsApps` stubs)*:
 
 ```bash
-# Linux / macOS
-bash ./install.sh --check
+# 1. Verify Python >= 3.10 and package readiness (pure stdlib)
+python3 -B scripts/install.py --check
 
-# Windows (PowerShell)
-pwsh ./install.ps1 --check
+# 2. Inspect any existing Homunculus client installs & Git provenance (0 mutations)
+python3 -B scripts/install.py --inspect
 ```
 
-Expected output: `[OK] Homunculus v2.x ready (Python 3.1x)`.
+Check which AI editors are present on this machine (`~/.gemini`, `~/.claude`, `~/.cursor`), whether an existing `<memory_root>/` folder already exists in the user's workspace, and whether the user already runs a local OpenAI-compatible embedding endpoint (optional).
 
 ---
 
-## Step 2 — Confirm Two Quick Choices With the User
-Before running the installer, ask the user:
-1. **Target Client & Optional Packs:**
-   - Detect which client(s) are installed (`antigravity`, `claude`, `cursor`, `generic`).
-   - Ask which optional packs to include alongside `core` (always installed: rules, dynamic FTS5 memory, claim verification, pre-commit data/portability gate, CoW sandbox, subagent orchestrator, skill architect):
-     - `studio` — engineering READMEs, BOMs, image cards, SVG diagrams (`doc-and-card-studio`, `visual-studio`)
-     - `hardware` — pure-stdlib STEP/STL/Klipper `.cfg` inspection (`hardware-cad-inspector`)
-     - `learning` — isolated `/teach-me` study briefs (`teach-me`)
-     - `voice` — author writing voice/cadence matching (`author-voice-cadence`)
-     - Or `all` for every pack.
-2. **Dynamic Memory Location (`<memory_root>/`):**
-   - Ask whether to initialize a new `memory/` folder (`headless` Markdown or `obsidian` vault) or attach to an existing folder.
-   - Ask whether they want **opt-in local semantic embeddings** (e.g., `nomic-embed-text` on `http://127.0.0.1:1234/v1/embeddings` — off by default; pure SQLite FTS5 works out of the box with zero local models).
+## Phase 2 — Machine-Specific Decision Slices (Confirm With User Once)
+
+Summarize what you detected on **this exact machine**, then walk the user through four quick choices in plain English:
+
+### Slice A — Target AI Client(s) & Destination Path
+Confirm which editor harness(es) to wire up and show the exact destination directory:
+- `antigravity` -> `~/.gemini/config/plugins/homunculus` *(Windows: `%USERPROFILE%\.gemini\config\plugins\homunculus`)*
+- `claude` -> `~/.claude/plugins/homunculus` *(Windows: `%USERPROFILE%\.claude\plugins\homunculus`)*
+- `cursor` -> `~/.cursor/homunculus` *(plus optional `--workspace` `.cursor/rules/homunculus.mdc` export)*
+- `generic` -> `~/.local/share/homunculus` *(plus optional `--workspace` `AGENTS.md` export)*
+
+### Slice B — Modular Skill Packs (`--packs`)
+`core` is always included (`project-memory`, `claim-verification`, `pre-commit-gate`, `engineering-sandbox`, `subagent-orchestrator`, `skill-architect`). Ask which optional packs fit the user's work:
+
+| Pack | Skills Included | Plain-English Benefit |
+| :--- | :--- | :--- |
+| **`core`** *(always on)* | `project-memory`, `claim-verification`, `pre-commit-gate`, `engineering-sandbox`, `subagent-orchestrator`, `skill-architect` | Dynamic FTS5 memory, `VRF` claim verification, secret/PII boundary gate, CoW sandbox, parallel research & skill hygiene. |
+| **`studio`** | `doc-and-card-studio`, `visual-studio` | Engineering READMEs/BOMs, link & alert audits, `#FFFFFF` showcase cards, and zero-collision SVG diagrams. |
+| **`hardware`** | `hardware-cad-inspector` | Pure-stdlib STEP/STL outer envelopes, closed-mesh volumes (`cm³`), STEP<->STL parity, and Klipper `.cfg` pinout tables. |
+| **`learning`** | `teach-me` | Isolated `/teach-me` throw-away subagent explanations saved cleanly outside active memory (`study_briefs/`). |
+| **`voice`** | `author-voice-cadence` | Calibrates technical prose to match your own writing rhythm and cadence (`/voice-learn` diff loop). |
+| **`all`** | Every pack above | Full engineering, hardware, documentation, learning, and voice suite. |
+
+### Slice C — Dynamic Memory Mode (`headless` vs. `obsidian`) & Location
+Ask where `<memory_root>/` should live (for example `<workspace>/memory`) and which mode they prefer:
+- **`headless`**: Clean Git-backed Markdown folder (`Projects/`, `Standards_and_Specs/`, `Principles/`, `Tasks/`, `Profile/`). Great for pure terminal/editor users.
+- **`obsidian`** *(Recommended if using Obsidian)*: Identical writable Markdown layout with Obsidian-friendly `[[wikilinks]]`, YAML frontmatter, and graph-ready Hubs. Opening `<memory_root>/` in Obsidian gives you a live neural knowledge graph with zero lock-in.
+
+### Slice D — Search Mode (Pure FTS5 Default vs. Opt-In `0 VRAM` CPU Nomic Embeddings)
+- **Pure SQLite FTS5 *(Recommended default to start)***: Zero extra services, `0 MB` extra RAM, `< 10 ms` warm recall for exact IDs, filenames, symbols, and keywords.
+- **FTS5 + Local Nomic Embed v1.5 (`0 VRAM` CPU) *(Opt-In Hybrid RRF)***: Adds meaning-based semantic recall (e.g., matching *"X-axis stall"* to *"linear rail burr carriage hang"*) via Reciprocal Rank Fusion on a tiny local CPU endpoint (`~200 MB` RAM, `0 VRAM`)—with automatic fail-fast fallback to pure FTS5 whenever the service is off. *(See [`docs/Memory_and_Obsidian_Guide.md`](docs/Memory_and_Obsidian_Guide.md) for setup details.)*
 
 ---
 
-## Step 3 — Run the Installer (AI Executes)
-Homunculus copies its runtime into your client's plugin directory and locks **only the installed runtime copy** read-only (`0444`) while leaving your source checkout and `<memory_root>/` **100% writable**:
+## Phase 3 — Safe Dry-Run Preview & Atomic Install
+
+1. **Always preview first** (`0` disk mutations):
+   - **Linux / macOS**: `bash install.sh --client <client> --packs <packs> --dry-run`
+   - **Windows PowerShell**: `.\install.ps1 -Client <client> -Packs <packs> -DryRun`
+   - **Direct Python (any OS)**: `python3 -B scripts/install.py --client <client> --packs <packs> --dry-run`
+2. Show the user the exact destination path, pack list, and read-only CoreGuard status from `--dry-run`.
+3. **Execute the live install** once confirmed:
+   - **Linux / macOS**: `bash install.sh --client <client> --packs <packs>`
+   - **Windows PowerShell**: `.\install.ps1 -Client <client> -Packs <packs>`
+   - **Direct Python (any OS)**: `python3 -B scripts/install.py --client <client> --packs <packs>`
+
+*(For Cursor or Generic clients, pass `--workspace /path/to/workspace` / `-Workspace` if the user wants `.cursor/rules/homunculus.mdc` or `AGENTS.md` exported too.)*
+
+---
+
+## Phase 4 — Initialize Dynamic Memory & Workspace Config
+
+If the user is creating a fresh memory folder, initialize it now:
 
 ```bash
-# Example: Antigravity with Core + Studio packs
-bash ./install.sh --client antigravity --packs core,studio
-
-# Example: Claude Code with all packs
-bash ./install.sh --client claude --packs all
-
-# Example: Cursor with workspace .cursor/rules/homunculus.mdc export
-bash ./install.sh --client cursor --packs core --workspace /path/to/your/workspace
-
-# Example: Generic client with AGENTS.md export
-bash ./install.sh --client generic --packs core --workspace /path/to/your/workspace
+python3 -B -m homunculus memory --memory-root /path/to/memory init --mode obsidian
+# Or --mode headless
 ```
 
----
-
-## Step 4 — Initialize Dynamic Memory & Verify
-If the user chose to initialize a fresh memory vault:
-
-```bash
-python3 -B -m homunculus memory --memory-root /path/to/memory init --mode headless
-```
-
-Create `.homunculus.json` in the workspace root pointing to `memory_dir`:
+Create `.homunculus.json` in the workspace root (leave `embeddings.enabled` as `false` unless the user opted into local CPU Nomic embeddings):
 
 ```json
 {
   "schema_version": "2.0.0",
-  "memory_mode": "headless",
+  "memory_mode": "obsidian",
   "memory_dir": "memory",
   "embeddings": {
     "enabled": false,
-    "endpoint": "http://127.0.0.1:1234/v1/embeddings",
-    "model": "text-embedding-nomic-embed-text-v1.5"
+    "endpoint": "http://127.0.0.1:8085/v1/embeddings",
+    "model": "nomic-embed-text-v1.5"
   }
 }
 ```
 
-Restart the AI client so the newly installed plugin hooks (`homunculus-guard`) and warm stdio MCP server (`homunculus`) load cleanly, then verify with:
+---
+
+## Phase 5 — Offline Verification Gate
+
+Verify the installed runtime, CoreGuard, memory store, and packaging tests offline:
 
 ```bash
+# Fast status check
 python3 -B -m homunculus status
+
+# Offline test suite (CoreGuard, FTS5/Nomic memory, verify/audit/sandbox/MCP, installer)
+python3 -B -m unittest discover -s tests -p "test_*.py" -v
 ```
 
 ---
 
-## Uninstalling
-To remove the installed runtime cleanly (your `<memory_root>/` Markdown files are **never** touched):
+## Phase 6 — Next Steps, Future Updates & Clean Uninstall
 
-```bash
-bash ./install.sh --client antigravity --uninstall
-```
+- **First Session Kickstart**: Once setup passes, tell the user to **open a fresh chat** (or restart their AI editor) so the `homunculus` MCP server, `homunculus-guard` hook, and `rules/homunculus.md` load cleanly.
+- **Create Your First Project Hub**: Run `homunculus_memory(action="init_project", project="<ProjectName>", entity="<OrgName>")` (or ask your AI to initialize your active project).
+- **Future Updates (`HOMUNCULUS_UPDATE.md`)**: Open a fresh chat and ask your AI to follow [`HOMUNCULUS_UPDATE.md`](HOMUNCULUS_UPDATE.md) (4-wave, compaction-safe upgrade with `--inspect`, `--sync-installed`, rollback anchors, and [`CHANGELOG.md`](CHANGELOG.md)).
+- **Safe Clean Uninstall** *(never touches `<memory_root>/` Markdown files)*:
+  - **Linux / macOS**: `bash install.sh --client <client> --uninstall`
+  - **Windows PowerShell**: `.\install.ps1 -Client <client> -Uninstall`
+  - **Direct Python (any OS)**: `python3 -B scripts/install.py --client <client> --uninstall`

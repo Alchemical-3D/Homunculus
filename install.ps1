@@ -1,25 +1,75 @@
 #!/usr/bin/env pwsh
-# Homunculus v2 Cross-Platform PowerShell Installer Shim (Windows / macOS / Linux)
-# Pure Python 3.10+ stdlib — 0 pip installs, 0 venvs.
+<#
+.SYNOPSIS
+Homunculus r1.0.1 Windows PowerShell Installer Shim (Portable Pure Python 3.10+ Stdlib).
+.DESCRIPTION
+Resolves a real Python 3.10+ interpreter (skipping Microsoft Store stubs) and delegates to scripts/install.py.
+#>
+param(
+    [ValidateSet("antigravity", "claude", "cursor", "generic")]
+    [string]$Client = "antigravity",
+    [string]$Packs = "core",
+    [string]$TargetDir = "",
+    [string]$Workspace = "",
+    [string]$PythonBin = "",
+    [switch]$Dev,
+    [switch]$Upgrade,
+    [switch]$Uninstall,
+    [switch]$Inspect,
+    [switch]$SyncInstalled,
+    [switch]$CleanLegacySymlinks,
+    [switch]$DryRun,
+    [switch]$Check,
+    [switch]$Json
+)
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$RepoRoot = (Resolve-Path $PSScriptRoot).Path
 
-$PythonBin = $env:HOMUNCULUS_PYTHON
-if (-not $PythonBin) {
-    foreach ($cand in @("python3", "python", "py")) {
-        $found = Get-Command $cand -ErrorAction SilentlyContinue
-        if ($found) {
-            $PythonBin = $found.Source
-            break
+function Resolve-RealPython([string]$Requested) {
+    $Candidates = @()
+    if ($Requested) {
+        $Candidates += ,@($Requested, @())
+    } elseif ($env:HOMUNCULUS_PYTHON) {
+        $Candidates += ,@($env:HOMUNCULUS_PYTHON, @())
+    } else {
+        $Candidates += ,@("py", @("-3"))
+        $Candidates += ,@("python", @())
+        $Candidates += ,@("python3", @())
+    }
+
+    foreach ($Cand in $Candidates) {
+        $Exe = $Cand[0]
+        $Prefix = $Cand[1]
+        $Cmd = Get-Command $Exe -ErrorAction SilentlyContinue
+        if (-not $Cmd) { continue }
+        # Skip Microsoft Store alias stubs (%LOCALAPPDATA%\Microsoft\WindowsApps\python*.exe)
+        if ($Cmd.Source -like "*\Microsoft\WindowsApps\python*") { continue }
+        try {
+            $Resolved = & $Cmd.Source @Prefix -c "import sys; print(sys.executable) if sys.version_info >= (3, 10) else sys.exit(1)" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $Resolved) {
+                return ($Resolved | Select-Object -First 1).Trim()
+            }
+        } catch {
+            continue
         }
     }
+    throw "[ERROR] Python 3.10+ not found (Microsoft Store stubs skipped). Install Python 3.10+ or pass -PythonBin."
 }
 
-if (-not $PythonBin) {
-    Write-Error "Python 3.10+ not found on PATH. Set HOMUNCULUS_PYTHON or install Python 3.10+."
-    exit 1
-}
+$PyExe = Resolve-RealPython -Requested $PythonBin
+$ArgsList = @("-B", (Join-Path $RepoRoot "scripts\install.py"), "--client", $Client, "--packs", $Packs, "--python", $PyExe)
+if ($TargetDir) { $ArgsList += @("--target", $TargetDir) }
+if ($Workspace) { $ArgsList += @("--workspace", $Workspace) }
+if ($Dev) { $ArgsList += "--dev" }
+if ($Upgrade) { $ArgsList += "--upgrade" }
+if ($Uninstall) { $ArgsList += "--uninstall" }
+if ($Inspect) { $ArgsList += "--inspect" }
+if ($SyncInstalled) { $ArgsList += "--sync-installed" }
+if ($CleanLegacySymlinks) { $ArgsList += "--clean-legacy-symlinks" }
+if ($DryRun) { $ArgsList += "--dry-run" }
+if ($Check) { $ArgsList += "--check" }
+if ($Json) { $ArgsList += "--json" }
 
-& $PythonBin -B (Join-Path $RepoRoot "scripts/install.py") --python $PythonBin @args
+& $PyExe @ArgsList
 exit $LASTEXITCODE

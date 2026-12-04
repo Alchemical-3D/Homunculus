@@ -15,6 +15,7 @@ import json
 import os
 import shutil
 import stat
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -27,15 +28,77 @@ from homunculus import PACKAGE_NAME, __version__
 from homunculus.config import MANIFEST_FILENAME, PACK_SKILLS, parse_packs
 
 
-def _default_plugin_dir(client: str) -> Path:
-    home = Path.home()
+def _default_plugin_dir(client: str, *, home: Path | None = None) -> Path:
+    base_home = (home or Path.home()).expanduser().resolve()
     if client == "antigravity":
-        return home / ".gemini" / "config" / "plugins" / PACKAGE_NAME
+        return base_home / ".gemini" / "config" / "plugins" / PACKAGE_NAME
     if client == "claude":
-        return home / ".claude" / "plugins" / PACKAGE_NAME
+        return base_home / ".claude" / "plugins" / PACKAGE_NAME
     if client == "cursor":
-        return home / ".cursor" / PACKAGE_NAME
-    return home / ".local" / "share" / PACKAGE_NAME
+        return base_home / ".cursor" / PACKAGE_NAME
+    return base_home / ".local" / "share" / PACKAGE_NAME
+
+
+def _probe_repo_git(repo_root: Path) -> dict[str, Any]:
+    """Read-only git provenance check (works cleanly on both git clones and release archives)."""
+    if not (repo_root / ".git").exists():
+        return {
+            "install_method": "archive",
+            "git_sha": None,
+            "git_branch": None,
+            "worktree_dirty": False,
+            "dirty_files": [],
+        }
+
+    def _run_git(*args: str) -> str | None:
+        try:
+            proc = subprocess.run(
+                ["git", "-C", str(repo_root), *args],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            if proc.returncode == 0:
+                return proc.stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            pass
+        return None
+
+    sha = _run_git("rev-parse", "--short=12", "HEAD")
+    branch = _run_git("rev-parse", "--abbrev-ref", "HEAD")
+    status_raw = _run_git("status", "--porcelain")
+    dirty_files = [line.strip() for line in (status_raw or "").splitlines() if line.strip()]
+    return {
+        "install_method": "git" if sha else "archive",
+        "git_sha": sha,
+        "git_branch": branch,
+        "worktree_dirty": bool(dirty_files),
+        "dirty_files": dirty_files,
+    }
+
+
+def _is_homunculus_owned_dir(path: Path) -> bool:
+    """Return True only when path contains a genuine Homunculus manifest or plugin.json."""
+    if not path.is_dir() or path.is_symlink():
+        return False
+    mp = path / MANIFEST_FILENAME
+    if mp.is_file() and not mp.is_symlink():
+        try:
+            data = json.loads(mp.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("package") == PACKAGE_NAME:
+                return True
+        except (OSError, json.JSONDecodeError):
+            pass
+    pj = path / "plugin.json"
+    if pj.is_file() and not pj.is_symlink():
+        try:
+            data = json.loads(pj.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("name") == PACKAGE_NAME:
+                return True
+        except (OSError, json.JSONDecodeError):
+            pass
+    return False
 
 
 def _make_writable_recursive(path: Path) -> None:
@@ -267,13 +330,16 @@ def install_homunculus(
                 plan["skipped_unchanged"] = True
                 return plan
 
-        # 6. Write install manifest.
+        # 6. Write install manifest with provenance metadata.
+        git_info = _probe_repo_git(REPO_ROOT)
         manifest = {
             "package": PACKAGE_NAME,
             "version": __version__,
             "client": client,
             "installed_root": str(dest),
             "source_repo": str(REPO_ROOT),
+            "python_bin": py_bin,
+            "git_sha": git_info["git_sha"],
             "packs": packs,
             "skills": [s[1] for s in selected_skills],
             "dev_mode": dev_mode,
@@ -322,8 +388,120 @@ def uninstall_homunculus(client: str, target_dir: Path | None = None, dry_run: b
     }
 
 
+def inspect_installs(
+    *,
+    repo_root: Path = REPO_ROOT,
+    home: Path | None = None,
+) -> dict[str, Any]:
+    """Read-only JSON inventory of repo provenance and all Homunculus-owned client installs."""
+    git_info = _probe_repo_git(repo_root)
+    installed: list[dict[str, Any]] = []
+
+    for client in ("antigravity", "claude", "cursor", "generic"):
+        dst = _default_plugin_dir(client, home=home)
+        if not _is_homunculus_owned_dir(dst):
+            continue
+        mdata: dict[str, Any] = {}
+        mp = dst / MANIFEST_FILENAME
+        if mp.is_file() and not mp.is_symlink():
+            try:
+                raw_m = json.loads(mp.read_text(encoding="utf-8"))
+                if isinstance(raw_m, dict):
+                    mdata = raw_m
+            except (OSError, json.JSONDecodeError):
+                mdata = {}
+        pj_ver = "unknown"
+        pj = dst / "plugin.json"
+        if pj.is_file() and not pj.is_symlink():
+            try:
+                raw_pj = json.loads(pj.read_text(encoding="utf-8"))
+                if isinstance(raw_pj, dict) and raw_pj.get("version"):
+                    pj_ver = str(raw_pj["version"])
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        inst_ver = pj_ver if pj_ver != "unknown" else str(mdata.get("version") or "unknown")
+        inst_sha = mdata.get("git_sha")
+        inst_packs = mdata.get("packs") if isinstance(mdata.get("packs"), list) else ["core"]
+        in_sync = (inst_ver == __version__) and (git_info["git_sha"] is None or inst_sha == git_info["git_sha"])
+        installed.append(
+            {
+                "client": client,
+                "target": dst.resolve(strict=False).as_posix(),
+                "installed_version": inst_ver,
+                "installed_packs": [str(p) for p in inst_packs],
+                "installed_dev_mode": bool(mdata.get("dev_mode", False)),
+                "installed_read_only": bool(mdata.get("read_only", True)),
+                "installed_source_repo": mdata.get("source_repo"),
+                "installed_python_bin": mdata.get("python_bin"),
+                "installed_git_sha": inst_sha,
+                "in_sync": in_sync,
+            }
+        )
+
+    return {
+        "repo_root": repo_root.resolve(strict=False).as_posix(),
+        "repo_version": __version__,
+        "install_method": git_info["install_method"],
+        "git_sha": git_info["git_sha"],
+        "git_branch": git_info["git_branch"],
+        "worktree_dirty": git_info["worktree_dirty"],
+        "dirty_files": git_info["dirty_files"],
+        "installed_clients": installed,
+    }
+
+
+def _resolve_client_python(recorded: str | None, override: str | None) -> str:
+    if override and Path(override).exists():
+        return override
+    if recorded and Path(recorded).exists():
+        return recorded
+    return sys.executable or "python3"
+
+
+def sync_installed_homunculus(
+    *,
+    repo_root: Path = REPO_ROOT,
+    python_bin: str | None = None,
+    dry_run: bool = False,
+    home: Path | None = None,
+) -> dict[str, Any]:
+    """Re-sync every detected Homunculus-owned client install, preserving recorded packs & Python path."""
+    info = inspect_installs(repo_root=repo_root, home=home)
+    clients = info["installed_clients"]
+    if not clients:
+        return {
+            "action": "sync_installed",
+            "status": "no_installed_clients",
+            "repo_version": info["repo_version"],
+            "dry_run": dry_run,
+            "results": [],
+        }
+
+    results: list[dict[str, Any]] = []
+    for entry in clients:
+        eff_py = _resolve_client_python(entry.get("installed_python_bin"), python_bin)
+        packs = parse_packs(",".join(entry.get("installed_packs") or ["core"]))
+        res = install_homunculus(
+            client=entry["client"],
+            packs=packs,
+            target_dir=Path(entry["target"]),
+            python_bin=eff_py,
+            dev_mode=bool(entry.get("installed_dev_mode", False)),
+            dry_run=dry_run,
+        )
+        results.append(res)
+    return {
+        "action": "sync_installed",
+        "status": "dry_run" if dry_run else "synced",
+        "repo_version": info["repo_version"],
+        "dry_run": dry_run,
+        "results": results,
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Install, upgrade, or uninstall Homunculus v2.")
+    p = argparse.ArgumentParser(description="Install, inspect, upgrade, or uninstall Homunculus.")
     p.add_argument(
         "--client",
         choices=("antigravity", "claude", "cursor", "generic"),
@@ -342,6 +520,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--upgrade", action="store_true", help="Upgrade an existing installation cleanly")
     p.add_argument("--uninstall", action="store_true", help="Remove an existing Homunculus installation")
     p.add_argument(
+        "--inspect",
+        action="store_true",
+        help="Read-only JSON inventory of repo provenance and installed Homunculus clients",
+    )
+    p.add_argument(
+        "--sync-installed",
+        action="store_true",
+        help="Re-sync all currently installed Homunculus clients in-place (preserves recorded packs)",
+    )
+    p.add_argument(
         "--clean-legacy-symlinks",
         action="store_true",
         help="Remove legacy v0.3.8 ~/.gemini/config/{rules,skills} symlinks pointing into Homunculus",
@@ -356,7 +544,14 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     if sys.version_info < (3, 10):
-        print("[FAIL] Homunculus v2 requires Python 3.10+.", file=sys.stderr)
+        print("[FAIL] Homunculus requires Python 3.10+.", file=sys.stderr)
+        return 2
+
+    if args.inspect and (args.uninstall or args.sync_installed):
+        print("[ERROR] --inspect cannot be combined with --uninstall or --sync-installed.", file=sys.stderr)
+        return 2
+    if args.uninstall and args.sync_installed:
+        print("[ERROR] --uninstall cannot be combined with --sync-installed.", file=sys.stderr)
         return 2
 
     if args.check:
@@ -366,7 +561,28 @@ def main(argv: list[str] | None = None) -> int:
             "python": sys.version.split()[0],
             "repo_root": str(REPO_ROOT),
         }
-        print(json.dumps(info, indent=2) if args.as_json else f"[OK] Homunculus v{__version__} ready (Python {info['python']})")
+        print(json.dumps(info, indent=2) if args.as_json else f"[OK] Homunculus r{__version__} ready (Python {info['python']})")
+        return 0
+
+    if args.inspect:
+        print(json.dumps(inspect_installs(repo_root=REPO_ROOT), indent=2))
+        return 0
+
+    if args.sync_installed:
+        res = sync_installed_homunculus(repo_root=REPO_ROOT, python_bin=args.python_bin, dry_run=args.dry_run)
+        if args.as_json:
+            print(json.dumps(res, indent=2))
+        else:
+            if res["status"] == "no_installed_clients":
+                print(f"[INFO] No installed Homunculus clients detected (repo r{__version__}).")
+            else:
+                mode = "DRY-RUN" if args.dry_run else "OK"
+                for item in res["results"]:
+                    state = "up to date (no inode swap)" if item.get("skipped_unchanged") else "synced"
+                    print(
+                        f"[{mode}] {item['client']} -> {item['target_dir']} "
+                        f"(r{__version__}, packs={','.join(item['packs'])}, read_only={item['read_only']}, {state})"
+                    )
         return 0
 
     legacy_removed: list[str] = []
@@ -396,11 +612,11 @@ def main(argv: list[str] | None = None) -> int:
         if res["action"] == "uninstall":
             print(f"[OK] Uninstalled Homunculus from {res['target_dir']} (removed={res['removed']})")
         elif res.get("skipped_unchanged"):
-            print(f"[OK] Homunculus v{__version__} already up to date at {res['target_dir']} (no inode swap)")
+            print(f"[OK] Homunculus r{__version__} already up to date at {res['target_dir']} (no inode swap)")
         else:
             mode = "DRY-RUN" if res["dry_run"] else "OK"
             print(
-                f"[{mode}] Installed Homunculus v{__version__} -> {res['target_dir']} "
+                f"[{mode}] Installed Homunculus r{__version__} -> {res['target_dir']} "
                 f"(client={res['client']}, packs={','.join(res['packs'])}, read_only={res['read_only']})"
             )
     return 0

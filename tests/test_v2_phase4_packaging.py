@@ -15,7 +15,14 @@ if str(REPO_ROOT) not in sys.path:
 
 from homunculus.config import PACK_SKILLS, parse_packs
 from homunculus.safety import audit_repository, scan_paths
-from scripts.install import clean_legacy_antigravity_symlinks, install_homunculus, uninstall_homunculus
+from scripts.install import (
+    clean_legacy_antigravity_symlinks,
+    inspect_installs,
+    install_homunculus,
+    main as install_main,
+    sync_installed_homunculus,
+    uninstall_homunculus,
+)
 
 
 class TestHomunculusV2Phase4Packaging(unittest.TestCase):
@@ -117,6 +124,51 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
         ]
         bnd = scan_paths(key_files, compartment="cleanroom")
         self.assertEqual(bnd["status"], "ok", msg=f"Boundary findings: {bnd['findings']}")
+
+    def test_inspect_and_sync_installed_preserve_client_packs(self) -> None:
+        fake_home = self.tmp_path / "home"
+        fake_home.mkdir()
+        ag_dest = fake_home / ".gemini" / "config" / "plugins" / "homunculus"
+        cl_dest = fake_home / ".claude" / "plugins" / "homunculus"
+
+        # Empty home reports 0 clients cleanly.
+        empty_info = inspect_installs(home=fake_home)
+        self.assertEqual(empty_info["installed_clients"], [])
+        self.assertEqual(empty_info["repo_version"], "1.0.1")
+        empty_sync = sync_installed_homunculus(home=fake_home, dry_run=True)
+        self.assertEqual(empty_sync["status"], "no_installed_clients")
+
+        # Install two clients with distinct pack selections.
+        install_homunculus("antigravity", parse_packs("core,studio"), target_dir=ag_dest)
+        install_homunculus("claude", parse_packs("core,hardware"), target_dir=cl_dest)
+
+        inv = inspect_installs(home=fake_home)
+        by_client = {c["client"]: c for c in inv["installed_clients"]}
+        self.assertEqual(set(by_client.keys()), {"antigravity", "claude"})
+        self.assertEqual(by_client["antigravity"]["installed_packs"], ["core", "studio"])
+        self.assertEqual(by_client["claude"]["installed_packs"], ["core", "hardware"])
+        self.assertTrue(by_client["antigravity"]["in_sync"])
+        self.assertTrue(by_client["claude"]["installed_read_only"])
+
+        # Dry-run sync makes 0 mutations and preserves each client's packs.
+        dry = sync_installed_homunculus(home=fake_home, dry_run=True)
+        self.assertEqual(dry["status"], "dry_run")
+        dry_by_client = {r["client"]: r for r in dry["results"]}
+        self.assertEqual(dry_by_client["antigravity"]["packs"], ["core", "studio"])
+        self.assertEqual(dry_by_client["claude"]["packs"], ["core", "hardware"])
+
+        # Live sync skips inode swap cleanly when already identical.
+        live = sync_installed_homunculus(home=fake_home, dry_run=False)
+        self.assertEqual(live["status"], "synced")
+        self.assertTrue(all(r["skipped_unchanged"] for r in live["results"]))
+
+        # Mutual-exclusion CLI guards fail closed.
+        self.assertEqual(install_main(["--inspect", "--sync-installed"]), 2)
+        self.assertEqual(install_main(["--inspect", "--uninstall"]), 2)
+        self.assertEqual(install_main(["--uninstall", "--sync-installed"]), 2)
+
+        uninstall_homunculus("antigravity", target_dir=ag_dest)
+        uninstall_homunculus("claude", target_dir=cl_dest)
 
     def test_resolve_all_optional_pack_scripts(self) -> None:
         from homunculus.packs import _PACK_SCRIPTS, resolve_pack_script

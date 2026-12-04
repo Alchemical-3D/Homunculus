@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 900" width="1680" height="900">
+  <defs>
+    <linearGradient id="banner-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#141417"/>
+      <stop offset="55%" stop-color="#282830"/>
+      <stop offset="100%" stop-color="#C90448"/>
+    </linearGradient>
+    <filter id="card-shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.26"/>
+    </filter>
+    <filter id="glow-pink" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glow-soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="arrow-pink" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#FF3985"/>
+    </marker>
+    <marker id="arrow-crimson" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#C90448"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#2ECC71"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#FFB800"/>
+    </marker>
+    <marker id="arrow-cyan" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#808080"/>
+    </marker>
+    
+  </defs>
+  <rect x="0" y="0" width="1680" height="900" fill="#1E1E24"/>
+  <g id="banner">
+    <rect x="24" y="18" width="1632" height="86" rx="10" fill="url(#banner-grad)" stroke="#FF3985" stroke-width="1.6" filter="url(#card-shadow)"/>
+    <text x="48" y="54" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="22.5" font-weight="bold" fill="#FFFFFF">DAY-TO-DAY ENGINEERING WORKFLOWS &amp; MODULAR SKILL PACKS</text>
+    <text x="48" y="83" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="14" fill="#FF3985">Six Core Workflows Always Ready on Turn 1 • Snap In Optional Domain Packs Only When You Need Them</text>
+    <rect x="1436" y="39" width="200" height="36" rx="18" fill="#141417" stroke="#FF3985" stroke-width="1.5"/>
+    <text x="1536.0" y="62" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="bold" fill="#FFFFFF">CORE + 4 PACKS</text>
+  </g>
+  <g>
+    <rect x="32" y="122" width="1616" height="424" rx="10" fill="#24242C" stroke="#FF3985" stroke-width="1.6"/>
+    <rect x="32" y="122" width="1616" height="30" rx="10" fill="#FF3985"/>
+    <rect x="32" y="142" width="1616" height="10" fill="#FF3985"/>
+    <text x="50" y="142" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#FFFFFF">CORE PACK (--packs core, ALWAYS INCLUDED) — EVERYDAY ENGINEERING DISCIPLINE</text>
+  </g>
+  <g>
+    <rect x="48.0" y="166.0" width="516.0" height="172.0" rx="8" fill="#192B22" stroke="#2ECC71" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="48.0" y="166.0" width="516.0" height="34" rx="8" fill="#2ECC71"/>
+    <rect x="48.0" y="192.0" width="516.0" height="8" fill="#2ECC71"/>
+    <text x="62.0" y="188.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">1. project-memory</text>
+    <rect x="416.0" y="173.0" width="136.0" height="20" rx="10" fill="#141417" stroke="#2ECC71" stroke-width="1"/>
+    <text x="484.0" y="187.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">TURN 1 &amp; PRE-EDIT</text>
+    <text x="62" y="224.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• When: Opening a chat or touching a key file</text>
+    <text x="62" y="247.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Does: Loads handoffs, invariants &amp; traps</text>
+    <text x="62" y="270.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Impact: Stops cold-start re-explaining and</text>
+    <text x="72" y="293.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">repeating bugs you solved months ago</text>
+  </g>
+  <g>
+    <rect x="582.0" y="166.0" width="516.0" height="172.0" rx="8" fill="#282830" stroke="#FF3985" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="582.0" y="166.0" width="516.0" height="34" rx="8" fill="#FF3985"/>
+    <rect x="582.0" y="192.0" width="516.0" height="8" fill="#FF3985"/>
+    <text x="596.0" y="188.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">2. claim-verification</text>
+    <rect x="950.0" y="173.0" width="136.0" height="20" rx="10" fill="#141417" stroke="#FF3985" stroke-width="1"/>
+    <text x="1018.0" y="187.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">BEFORE SHIPPING</text>
+    <text x="596" y="224.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• When: Writing READMEs, BOMs or tech specs</text>
+    <text x="596" y="247.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Does: Verifies numbers, [CALC] math &amp; #L</text>
+    <text x="596" y="270.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Impact: Issues VRF-&lt;12hex&gt; receipt; stops</text>
+    <text x="606" y="293.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">hallucinated specs and silent guesses</text>
+  </g>
+  <g>
+    <rect x="1116.0" y="166.0" width="516.0" height="172.0" rx="8" fill="#282830" stroke="#C90448" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="1116.0" y="166.0" width="516.0" height="34" rx="8" fill="#C90448"/>
+    <rect x="1116.0" y="192.0" width="516.0" height="8" fill="#C90448"/>
+    <text x="1130.0" y="188.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">3. pre-commit-gate</text>
+    <rect x="1484.0" y="173.0" width="136.0" height="20" rx="10" fill="#141417" stroke="#C90448" stroke-width="1"/>
+    <text x="1552.0" y="187.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">COMMIT &amp; PUSH</text>
+    <text x="1130" y="224.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• When: Wrapping up a milestone or release</text>
+    <text x="1130" y="247.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Does: Batches memory sync, secret/PII scan</text>
+    <text x="1140" y="270.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">and zero-PII portability audits in one pass</text>
+    <text x="1130" y="293.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Impact: Stops private leaks reaching GitHub</text>
+  </g>
+  <g>
+    <rect x="48.0" y="356.0" width="516.0" height="172.0" rx="8" fill="#2B2414" stroke="#FFB800" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="48.0" y="356.0" width="516.0" height="34" rx="8" fill="#FFB800"/>
+    <rect x="48.0" y="382.0" width="516.0" height="8" fill="#FFB800"/>
+    <text x="62.0" y="378.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">4. engineering-sandbox</text>
+    <rect x="416.0" y="363.0" width="136.0" height="20" rx="10" fill="#141417" stroke="#FFB800" stroke-width="1"/>
+    <text x="484.0" y="377.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">SAFE DRY-RUNS</text>
+    <text x="62" y="414.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• When: Testing risky scripts or parsers</text>
+    <text x="62" y="437.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Does: Runs inside Copy-on-Write isolation</text>
+    <text x="72" y="460.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">(Linux bwrap, macOS APFS, Windows copy)</text>
+    <text x="62" y="483.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Impact: Zero accidental host file mutations</text>
+  </g>
+  <g>
+    <rect x="582.0" y="356.0" width="516.0" height="172.0" rx="8" fill="#162632" stroke="#38BDF8" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="582.0" y="356.0" width="516.0" height="34" rx="8" fill="#38BDF8"/>
+    <rect x="582.0" y="382.0" width="516.0" height="8" fill="#38BDF8"/>
+    <text x="596.0" y="378.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">5. subagent-orchestrator</text>
+    <rect x="950.0" y="363.0" width="136.0" height="20" rx="10" fill="#141417" stroke="#38BDF8" stroke-width="1"/>
+    <text x="1018.0" y="377.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">WIDE RESEARCH</text>
+    <text x="596" y="414.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• When: Exploring large multi-module tasks</text>
+    <text x="596" y="437.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Does: Fans out parallel scoped subagents</text>
+    <text x="606" y="460.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">and anchors findings on exact citations</text>
+    <text x="596" y="483.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Impact: Keeps your main chat fast &amp; lean</text>
+  </g>
+  <g>
+    <rect x="1116.0" y="356.0" width="516.0" height="172.0" rx="8" fill="#251E38" stroke="#A78BFA" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="1116.0" y="356.0" width="516.0" height="34" rx="8" fill="#A78BFA"/>
+    <rect x="1116.0" y="382.0" width="516.0" height="8" fill="#A78BFA"/>
+    <text x="1130.0" y="378.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">6. skill-architect</text>
+    <rect x="1484.0" y="363.0" width="136.0" height="20" rx="10" fill="#141417" stroke="#A78BFA" stroke-width="1"/>
+    <text x="1552.0" y="377.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">TOOLKIT HYGIENE</text>
+    <text x="1130" y="414.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• When: Authoring or auditing custom skills</text>
+    <text x="1130" y="437.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Does: Checks for trigger collisions, bloated</text>
+    <text x="1140" y="460.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">prompts &amp; duplicated safety rules</text>
+    <text x="1130" y="483.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Impact: Keeps your AI crisp as tools grow</text>
+  </g>
+  <g>
+    <rect x="32" y="572" width="1616" height="286" rx="10" fill="#18181D" stroke="#2ECC71" stroke-width="1.6"/>
+    <rect x="32" y="572" width="1616" height="30" rx="10" fill="#2ECC71"/>
+    <rect x="32" y="592" width="1616" height="10" fill="#2ECC71"/>
+    <text x="50" y="592" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#141417">OPTIONAL DROP-IN PACKS (--packs studio,hardware,learning,voice OR all) — ADD ONLY WHAT YOU USE</text>
+  </g>
+  <g>
+    <rect x="48.0" y="618.0" width="384.0" height="224.0" rx="8" fill="#282830" stroke="#FF3985" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="48.0" y="618.0" width="384.0" height="34" rx="8" fill="#FF3985"/>
+    <rect x="48.0" y="644.0" width="384.0" height="8" fill="#FF3985"/>
+    <text x="62.0" y="640.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">Pack: studio</text>
+    <rect x="292.0" y="625.0" width="128.0" height="20" rx="10" fill="#141417" stroke="#FF3985" stroke-width="1"/>
+    <text x="356.0" y="639.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">DOCS + DIAGRAMS</text>
+    <text x="62" y="676.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• doc-and-card-studio + visual-studio</text>
+    <text x="62" y="699.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Enforces clean README/BOM layouts,</text>
+    <text x="72" y="723.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">broken-link checks &amp; GitHub alerts</text>
+    <text x="62" y="746.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Formats #FFFFFF drop-shadow cards</text>
+    <text x="62" y="770.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Renders collision-checked SVGs</text>
+    <text x="62" y="793.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Day-to-day: Repo polish in minutes</text>
+  </g>
+  <g>
+    <rect x="448.0" y="618.0" width="384.0" height="224.0" rx="8" fill="#162632" stroke="#38BDF8" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="448.0" y="618.0" width="384.0" height="34" rx="8" fill="#38BDF8"/>
+    <rect x="448.0" y="644.0" width="384.0" height="8" fill="#38BDF8"/>
+    <text x="462.0" y="640.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">Pack: hardware</text>
+    <rect x="692.0" y="625.0" width="128.0" height="20" rx="10" fill="#141417" stroke="#38BDF8" stroke-width="1"/>
+    <text x="756.0" y="639.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">CAD + FIRMWARE</text>
+    <text x="462" y="676.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• hardware-cad-inspector (pure stdlib)</text>
+    <text x="462" y="699.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Measures STEP/STL outer envelopes</text>
+    <text x="462" y="723.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Computes closed-mesh volume (cm3)</text>
+    <text x="462" y="746.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Verifies STEP &lt;-&gt; STL mesh parity</text>
+    <text x="462" y="770.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Extracts Klipper .cfg pinout tables</text>
+    <text x="462" y="793.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Day-to-day: Grounded BOM &amp; CAD facts</text>
+  </g>
+  <g>
+    <rect x="848.0" y="618.0" width="384.0" height="224.0" rx="8" fill="#2B2414" stroke="#FFB800" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="848.0" y="618.0" width="384.0" height="34" rx="8" fill="#FFB800"/>
+    <rect x="848.0" y="644.0" width="384.0" height="8" fill="#FFB800"/>
+    <text x="862.0" y="640.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">Pack: learning</text>
+    <rect x="1092.0" y="625.0" width="128.0" height="20" rx="10" fill="#141417" stroke="#FFB800" stroke-width="1"/>
+    <text x="1156.0" y="639.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">/TEACH-ME</text>
+    <text x="862" y="676.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• teach-me isolated explainer workflow</text>
+    <text x="862" y="699.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Runs inside a throw-away subagent</text>
+    <text x="872" y="723.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">so learning never pollutes work chat</text>
+    <text x="862" y="746.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Saves verified Brief+ notes outside</text>
+    <text x="872" y="770.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">active memory (study_briefs/)</text>
+    <text x="862" y="793.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Day-to-day: Learn fast, stay focused</text>
+  </g>
+  <g>
+    <rect x="1248.0" y="618.0" width="384.0" height="224.0" rx="8" fill="#251E38" stroke="#A78BFA" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="1248.0" y="618.0" width="384.0" height="34" rx="8" fill="#A78BFA"/>
+    <rect x="1248.0" y="644.0" width="384.0" height="8" fill="#A78BFA"/>
+    <text x="1262.0" y="640.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">Pack: voice</text>
+    <rect x="1492.0" y="625.0" width="128.0" height="20" rx="10" fill="#141417" stroke="#A78BFA" stroke-width="1"/>
+    <text x="1556.0" y="639.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">AUTHOR CADENCE</text>
+    <text x="1262" y="676.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• author-voice-cadence (drop-in)</text>
+    <text x="1262" y="699.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Extracts rhythm, beat swing &amp; idioms</text>
+    <text x="1272" y="723.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">from your own blog/Discord corpus</text>
+    <text x="1262" y="746.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Calibrates 4 modes (Blog to Manuals)</text>
+    <text x="1262" y="770.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Learns from edits via /voice-learn</text>
+    <text x="1262" y="793.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Day-to-day: Docs sound like YOU</text>
+  </g>
+  <g id="footer">
+    <text x="32" y="886" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r1.0.1 — Core Workflows &amp; Modular Skill Packs</text>
+    <text x="1648" y="886" text-anchor="end" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">github.com/Alchemical-3D/Homunculus</text>
+  </g>
+</svg>

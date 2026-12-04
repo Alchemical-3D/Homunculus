@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 980" width="1680" height="980">
+  <defs>
+    <linearGradient id="banner-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#141417"/>
+      <stop offset="55%" stop-color="#282830"/>
+      <stop offset="100%" stop-color="#C90448"/>
+    </linearGradient>
+    <filter id="card-shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.26"/>
+    </filter>
+    <filter id="glow-pink" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glow-soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="arrow-pink" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#FF3985"/>
+    </marker>
+    <marker id="arrow-crimson" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#C90448"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#2ECC71"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#FFB800"/>
+    </marker>
+    <marker id="arrow-cyan" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#808080"/>
+    </marker>
+        <radialGradient id="hub-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF3985" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#C90448" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#141417" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shared-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2ECC71" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#141417" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dot-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="16" cy="16" r="1.1" fill="#2E2E3A"/>
+    </pattern>
+  </defs>
+  <rect x="0" y="0" width="1680" height="980" fill="#1E1E24"/>
+  <g id="banner">
+    <rect x="24" y="18" width="1632" height="86" rx="10" fill="url(#banner-grad)" stroke="#FF3985" stroke-width="1.6" filter="url(#card-shadow)"/>
+    <text x="48" y="54" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="22.5" font-weight="bold" fill="#FFFFFF">OBSIDIAN NEURAL KNOWLEDGE GRAPH — CONNECTED, WRITABLE &amp; ISOLATED</text>
+    <text x="48" y="83" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="14" fill="#FF3985">Markdown [[wikilinks]] Form a Live Graph You Can Browse in Obsidian While FTS5 + Nomic Index Every Node</text>
+    <rect x="1436" y="39" width="200" height="36" rx="18" fill="#141417" stroke="#FF3985" stroke-width="1.5"/>
+    <text x="1536.0" y="62" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="bold" fill="#FFFFFF">OBSIDIAN GRAPH</text>
+  </g>
+  <g id="graph-canvas">
+    <rect x="32" y="122" width="1616" height="738" rx="12" fill="#141417" stroke="#595959" stroke-width="1.6"/>
+    <rect x="34" y="124" width="1612" height="734" rx="10" fill="url(#dot-grid)"/>
+  </g>
+  <g id="zones">
+    <!-- Active Entity Zone -->
+    <rect x="52" y="142" width="1060" height="528" rx="14" fill="#1A1A22" fill-opacity="0.62" stroke="#FF3985" stroke-width="1.4" stroke-dasharray="8,5"/>
+    <rect x="68" y="154" width="320" height="26" rx="13" fill="#141417" stroke="#FF3985" stroke-width="1.2"/>
+    <text x="228" y="171" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11.5" font-weight="bold" fill="#FF3985">ACTIVE ENTITY SCOPE (entity: Project_Org)</text>
+    <circle cx="585" cy="408" r="245" fill="url(#hub-halo)"/>
+
+    <!-- Shared Cleanroom Shelf Zone (Top Right) -->
+    <rect x="1142" y="142" width="486" height="296" rx="14" fill="#16221C" fill-opacity="0.72" stroke="#2ECC71" stroke-width="1.5"/>
+    <rect x="1158" y="154" width="302" height="26" rx="13" fill="#141417" stroke="#2ECC71" stroke-width="1.2"/>
+    <text x="1309" y="171" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11.5" font-weight="bold" fill="#2ECC71">SHARED CLEANROOM SHELF (entity: shared)</text>
+    <circle cx="1385" cy="296" r="145" fill="url(#shared-halo)"/>
+
+    <!-- Quarantine Zone (Bottom Left) -->
+    <rect x="52" y="688" width="540" height="152" rx="12" fill="#231E14" fill-opacity="0.80" stroke="#FFB800" stroke-width="1.5" stroke-dasharray="6,4"/>
+    <rect x="68" y="700" width="318" height="24" rx="12" fill="#141417" stroke="#FFB800" stroke-width="1.2"/>
+    <text x="227" y="716" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11" font-weight="bold" fill="#FFB800">QUARANTINE (DO NOT CITE AS FACT)</text>
+
+    <!-- Isolated Entity B Zone (Bottom Right) -->
+    <rect x="1142" y="468" width="486" height="372" rx="14" fill="#21171C" fill-opacity="0.82" stroke="#C90448" stroke-width="2" stroke-dasharray="10,5"/>
+    <rect x="1158" y="480" width="366" height="26" rx="13" fill="#141417" stroke="#C90448" stroke-width="1.2"/>
+    <text x="1341" y="497" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11.5" font-weight="bold" fill="#C90448">ISOLATED ENTITY B (SQL ENTITY FIREWALL)</text>
+
+    <!-- Vertical Firewall Label between Active Entity and Entity B -->
+    <rect x="1036" y="544" width="176" height="32" rx="16" fill="#C90448" filter="url(#card-shadow)"/>
+    <text x="1124" y="564" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11" font-weight="bold" fill="#FFFFFF">ZERO CROSS-LEAK</text>
+  </g>
+  <g id="synapses">
+    <path d="M 585 404 Q 409.9 353.9 255 258" fill="none" stroke="#38BDF8" stroke-width="2.5" stroke-opacity="0.72"/>
+    <circle cx="414.9" cy="342.4" r="3.2" fill="#38BDF8" fill-opacity="0.9"/>
+    <path d="M 585 404 Q 411.5 401.0 240 428" fill="none" stroke="#C90448" stroke-width="3.2" stroke-opacity="0.72"/>
+    <circle cx="412.0" cy="408.5" r="3.2" fill="#C90448" fill-opacity="0.9"/>
+    <path d="M 585 404 Q 467.2 475.6 375 578" fill="none" stroke="#FF3985" stroke-width="2.4" stroke-opacity="0.72"/>
+    <circle cx="473.6" cy="483.3" r="3.2" fill="#FF3985" fill-opacity="0.9"/>
+    <path d="M 585 404 Q 572.0 307.1 595 212" fill="none" stroke="#FFB800" stroke-width="2.4" stroke-opacity="0.72"/>
+    <circle cx="581.0" cy="307.5" r="3.2" fill="#FFB800" fill-opacity="0.9"/>
+    <path d="M 585 404 Q 730.0 305.4 895 246" fill="none" stroke="#2ECC71" stroke-width="2.4" stroke-opacity="0.72"/>
+    <circle cx="735.0" cy="315.2" r="3.2" fill="#2ECC71" fill-opacity="0.9"/>
+    <path d="M 585 404 Q 754.1 430.0 925 424" fill="none" stroke="#A78BFA" stroke-width="2.4" stroke-opacity="0.72"/>
+    <circle cx="754.5" cy="422.0" r="3.2" fill="#A78BFA" fill-opacity="0.9"/>
+    <path d="M 585 404 Q 688.3 509.4 820 576" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-opacity="0.72" stroke-dasharray="6,5"/>
+    <path d="M 255 258 Q 262.4 344.3 240 428" fill="none" stroke="#38BDF8" stroke-width="1.6" stroke-opacity="0.72"/>
+    <circle cx="255.0" cy="343.7" r="3.2" fill="#38BDF8" fill-opacity="0.9"/>
+    <path d="M 240 428 Q 296.4 513.0 375 578" fill="none" stroke="#C90448" stroke-width="1.8" stroke-opacity="0.72"/>
+    <circle cx="301.9" cy="508.0" r="3.2" fill="#C90448" fill-opacity="0.9"/>
+    <path d="M 375 578 Q 253.2 584.0 132 570" fill="none" stroke="#595959" stroke-width="1.5" stroke-opacity="0.72" stroke-dasharray="6,5"/>
+    <path d="M 595 212 Q 747.0 211.1 895 246" fill="none" stroke="#FFB800" stroke-width="1.6" stroke-opacity="0.72"/>
+    <circle cx="746.0" cy="220.1" r="3.2" fill="#FFB800" fill-opacity="0.9"/>
+    <path d="M 925 424 Q 768.1 305.4 595 212" fill="none" stroke="#A78BFA" stroke-width="1.5" stroke-opacity="0.72"/>
+    <circle cx="764.1" cy="311.7" r="3.2" fill="#A78BFA" fill-opacity="0.9"/>
+    <path d="M 255 258 Q 510.5 464.9 820 576" fill="none" stroke="#38BDF8" stroke-width="1.4" stroke-opacity="0.72" stroke-dasharray="6,5"/>
+    <path d="M 240 428 Q 518.9 545.6 820 576" fill="none" stroke="#C90448" stroke-width="1.4" stroke-opacity="0.72" stroke-dasharray="6,5"/>
+    <path d="M 375 578 Q 597.6 595.0 820 576" fill="none" stroke="#FF3985" stroke-width="1.5" stroke-opacity="0.72" stroke-dasharray="6,5"/>
+    <path d="M 585 404 Q 917.0 286.0 1268 256" fill="none" stroke="#2ECC71" stroke-width="2.2" stroke-opacity="0.72"/>
+    <circle cx="921.7" cy="308.0" r="3.2" fill="#2ECC71" fill-opacity="0.9"/>
+    <path d="M 375 578 Q 958.3 522.9 1505 312" fill="none" stroke="#2ECC71" stroke-width="2.0" stroke-opacity="0.72" stroke-dasharray="6,5"/>
+    <path d="M 925 424 Q 1211.2 348.4 1505 312" fill="none" stroke="#2ECC71" stroke-width="1.8" stroke-opacity="0.72"/>
+    <circle cx="1213.1" cy="358.2" r="3.2" fill="#2ECC71" fill-opacity="0.9"/>
+    <path d="M 1268 256 Q 1389.3 272.3 1505 312" fill="none" stroke="#2ECC71" stroke-width="2.0" stroke-opacity="0.72"/>
+    <circle cx="1387.9" cy="278.2" r="3.2" fill="#2ECC71" fill-opacity="0.9"/>
+    <path d="M 375 578 Q 267.3 659.2 185 766" fill="none" stroke="#FFB800" stroke-width="1.5" stroke-opacity="0.72" stroke-dasharray="6,5"/>
+    <path d="M 1385 628 Q 1326.8 700.6 1252 756" fill="none" stroke="#C90448" stroke-width="2.0" stroke-opacity="0.72"/>
+    <circle cx="1322.7" cy="696.3" r="3.2" fill="#C90448" fill-opacity="0.9"/>
+    <path d="M 1385 628 Q 1443.2 700.6 1518 756" fill="none" stroke="#C90448" stroke-width="2.0" stroke-opacity="0.72"/>
+    <circle cx="1447.3" cy="696.3" r="3.2" fill="#C90448" fill-opacity="0.9"/>
+    <path d="M 1385 628 Q 1345.6 436.0 1268 256" fill="none" stroke="#2ECC71" stroke-width="1.8" stroke-opacity="0.72" stroke-dasharray="6,5"/>
+    <path d="M 1385 628 Q 1459.0 475.3 1505 312" fill="none" stroke="#2ECC71" stroke-width="1.8" stroke-opacity="0.72" stroke-dasharray="6,5"/>
+  </g>
+  <g id="graph-callouts">
+    <rect x="640" y="704" width="460" height="122" rx="10" fill="#282830" stroke="#38BDF8" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <text x="658" y="728" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11.5" font-weight="bold" fill="#38BDF8">HOW OBSIDIAN + HOMUNCULUS STAY IN SYNC</text>
+    <text x="658" y="751" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.2" fill="#F5F5F7">• Every circle above is a plain Markdown (.md) file in your vault</text>
+    <text x="658" y="772" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.2" fill="#F5F5F7">• Clicking links in Obsidian's Graph View walks the exact same synapses</text>
+    <text x="658" y="793" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.2" fill="#F5F5F7">• Edit, link, or archive any note — FTS5 + Nomic refresh automatically</text>
+    <text x="658" y="814" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.2" fill="#F5F5F7">• Promote general lessons to Principles/ without leaking project names</text>
+
+    <text x="330" y="766" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#F5F5F7">Raw ideas &amp; web clippings stay</text>
+    <text x="330" y="784" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#F5F5F7">isolated here until verified —</text>
+    <text x="330" y="802" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#FFB800">never cited as truth by AI.</text>
+  </g>
+  <g id="nodes">
+    <circle cx="585" cy="404" r="69" fill="none" stroke="#FF3985" stroke-width="1.4" stroke-opacity="0.55"/>
+    <circle cx="585" cy="404" r="62" fill="#36182B" stroke="#FF3985" stroke-width="2.6" filter="url(#glow-pink)"/>
+    <text x="585" y="400" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#FFFFFF">Project Hub</text>
+    <text x="585" y="419" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#F5F5F7">AUTO-TREE + Handoff</text>
+    <circle cx="255" cy="258" r="30" fill="#162632" stroke="#38BDF8" stroke-width="2.6" filter="url(#card-shadow)"/>
+    <circle cx="255" cy="258" r="8.4" fill="#38BDF8" fill-opacity="0.85"/>
+    <rect x="177.8" y="295.0" width="154.4" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#38BDF8" stroke-width="1.1"/>
+    <text x="255" y="309.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Telemetry</text>
+    <text x="255" y="323.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">_Software / _Hardware</text>
+    <circle cx="240" cy="428" r="45" fill="none" stroke="#C90448" stroke-width="1.4" stroke-opacity="0.55"/>
+    <circle cx="240" cy="428" r="38" fill="#351520" stroke="#C90448" stroke-width="2.6" filter="url(#glow-pink)"/>
+    <circle cx="240" cy="428" r="10.6" fill="#C90448" fill-opacity="0.85"/>
+    <rect x="175.6" y="473.0" width="128.8" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#C90448" stroke-width="1.1"/>
+    <text x="240" y="487.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Pinned Traps</text>
+    <text x="240" y="501.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">Invariants (1.5x)</text>
+    <circle cx="375" cy="578" r="30" fill="#282830" stroke="#FF3985" stroke-width="2.6" filter="url(#card-shadow)"/>
+    <circle cx="375" cy="578" r="8.4" fill="#FF3985" fill-opacity="0.85"/>
+    <rect x="311.8" y="615.0" width="126.4" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#FF3985" stroke-width="1.1"/>
+    <text x="375" y="629.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Active Lessons</text>
+    <text x="375" y="643.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">TRADE-OFF / WIN</text>
+    <circle cx="132" cy="570" r="24" fill="#141417" stroke="#595959" stroke-width="2.6" stroke-dasharray="5,4" filter="url(#card-shadow)"/>
+    <circle cx="132" cy="570" r="6.7" fill="#595959" fill-opacity="0.85"/>
+    <rect x="86.8" y="601.0" width="90.4" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#595959" stroke-width="1.1"/>
+    <text x="132" y="615.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Archived</text>
+    <text x="132" y="629.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">0.0x Recall</text>
+    <circle cx="595" cy="212" r="30" fill="#2B2414" stroke="#FFB800" stroke-width="2.6" filter="url(#card-shadow)"/>
+    <circle cx="595" cy="212" r="8.4" fill="#FFB800" fill-opacity="0.85"/>
+    <rect x="543.4" y="249.0" width="103.2" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#FFB800" stroke-width="1.1"/>
+    <text x="595" y="263.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Playbooks</text>
+    <text x="595" y="277.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">PB-01 / PB-02</text>
+    <circle cx="895" cy="246" r="30" fill="#192B22" stroke="#2ECC71" stroke-width="2.6" filter="url(#card-shadow)"/>
+    <circle cx="895" cy="246" r="8.4" fill="#2ECC71" fill-opacity="0.85"/>
+    <rect x="843.2" y="283.0" width="103.6" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#2ECC71" stroke-width="1.1"/>
+    <text x="895" y="297.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Tasks Board</text>
+    <text x="895" y="311.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">Single-Writer</text>
+    <circle cx="925" cy="424" r="30" fill="#251E38" stroke="#A78BFA" stroke-width="2.6" filter="url(#card-shadow)"/>
+    <circle cx="925" cy="424" r="8.4" fill="#A78BFA" fill-opacity="0.85"/>
+    <rect x="847.8" y="461.0" width="154.4" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#A78BFA" stroke-width="1.1"/>
+    <text x="925" y="475.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Standards</text>
+    <text x="925" y="489.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">Brand / Voice / Rules</text>
+    <circle cx="820" cy="576" r="30" fill="#162632" stroke="#38BDF8" stroke-width="2.6" filter="url(#card-shadow)"/>
+    <circle cx="820" cy="576" r="8.4" fill="#38BDF8" fill-opacity="0.85"/>
+    <rect x="746.0" y="613.0" width="148.0" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#38BDF8" stroke-width="1.1"/>
+    <text x="820" y="627.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">FTS5 + Nomic</text>
+    <text x="820" y="641.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">.cache/memory_fts.db</text>
+    <circle cx="1268" cy="256" r="30" fill="#192B22" stroke="#2ECC71" stroke-width="2.6" filter="url(#card-shadow)"/>
+    <circle cx="1268" cy="256" r="8.4" fill="#2ECC71" fill-opacity="0.85"/>
+    <rect x="1197.2" y="293.0" width="141.6" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#2ECC71" stroke-width="1.1"/>
+    <text x="1268" y="307.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Decision Profile</text>
+    <text x="1268" y="321.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">Pinned Global Law</text>
+    <circle cx="1505" cy="312" r="30" fill="#192B22" stroke="#2ECC71" stroke-width="2.6" filter="url(#card-shadow)"/>
+    <circle cx="1505" cy="312" r="8.4" fill="#2ECC71" fill-opacity="0.85"/>
+    <rect x="1437.4" y="349.0" width="135.2" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#2ECC71" stroke-width="1.1"/>
+    <text x="1505" y="363.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Principles</text>
+    <text x="1505" y="377.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">Promoted Cleanroom</text>
+    <circle cx="185" cy="766" r="26" fill="#2B2414" stroke="#FFB800" stroke-width="2.6" stroke-dasharray="5,4" filter="url(#card-shadow)"/>
+    <circle cx="185" cy="766" r="7.3" fill="#FFB800" fill-opacity="0.85"/>
+    <rect x="120.6" y="799.0" width="128.8" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#FFB800" stroke-width="1.1"/>
+    <text x="185" y="813.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Quarantine</text>
+    <text x="185" y="827.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">Unverified Drafts</text>
+    <circle cx="1385" cy="628" r="38" fill="#2A1822" stroke="#C90448" stroke-width="2.6" filter="url(#card-shadow)"/>
+    <circle cx="1385" cy="628" r="10.6" fill="#C90448" fill-opacity="0.85"/>
+    <rect x="1329.4" y="673.0" width="111.2" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#C90448" stroke-width="1.1"/>
+    <text x="1385" y="687.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Client B Hub</text>
+    <text x="1385" y="701.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">Separate Scope</text>
+    <circle cx="1252" cy="756" r="24" fill="#282830" stroke="#808080" stroke-width="2.6" filter="url(#card-shadow)"/>
+    <circle cx="1252" cy="756" r="6.7" fill="#808080" fill-opacity="0.85"/>
+    <rect x="1188.8" y="787.0" width="126.4" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#808080" stroke-width="1.1"/>
+    <text x="1252" y="801.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Client B Traps</text>
+    <text x="1252" y="815.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">Isolated</text>
+    <circle cx="1518" cy="756" r="24" fill="#282830" stroke="#808080" stroke-width="2.6" filter="url(#card-shadow)"/>
+    <circle cx="1518" cy="756" r="6.7" fill="#808080" fill-opacity="0.85"/>
+    <rect x="1454.8" y="787.0" width="126.4" height="34" rx="7" fill="#141417" fill-opacity="0.94" stroke="#808080" stroke-width="1.1"/>
+    <text x="1518" y="801.0" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF">Client B Specs</text>
+    <text x="1518" y="815.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="9.5" fill="#B4B4C0">Isolated</text>
+  </g>
+  <g id="legend">
+    <rect x="32" y="876" width="1616" height="58" rx="8" fill="#282830" stroke="#595959" stroke-width="1.2"/>
+    <circle cx="64" cy="905" r="8" fill="#36182B" stroke="#FF3985" stroke-width="2.4"/>
+    <text x="82" y="909" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">Project Hub / Active Node</text>
+    <circle cx="290" cy="905" r="8" fill="#351520" stroke="#C90448" stroke-width="2.4"/>
+    <text x="308" y="909" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">Pinned Trap / Entity Wall</text>
+    <circle cx="520" cy="905" r="8" fill="#192B22" stroke="#2ECC71" stroke-width="2.4"/>
+    <text x="538" y="909" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">Shared Cleanroom Shelf</text>
+    <circle cx="748" cy="905" r="8" fill="#162632" stroke="#38BDF8" stroke-width="2.4"/>
+    <text x="766" y="909" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">Verified Telemetry / Index</text>
+    <circle cx="990" cy="905" r="8" fill="#2B2414" stroke="#FFB800" stroke-width="2.4" stroke-dasharray="3,2"/>
+    <text x="1008" y="909" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">Playbooks / Quarantine</text>
+    <circle cx="1220" cy="905" r="8" fill="#141417" stroke="#595959" stroke-width="2.2" stroke-dasharray="3,2"/>
+    <text x="1238" y="909" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#B4B4C0">Archived (0.0x Recall, Still Editable)</text>
+  </g>
+  <g id="footer">
+    <text x="32" y="966" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r1.0.1 — Obsidian Neural Knowledge Graph &amp; Entity Isolation</text>
+    <text x="1648" y="966" text-anchor="end" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">github.com/Alchemical-3D/Homunculus</text>
+  </g>
+</svg>

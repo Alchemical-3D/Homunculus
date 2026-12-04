@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 860" width="1680" height="860">
+  <defs>
+    <linearGradient id="banner-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#141417"/>
+      <stop offset="55%" stop-color="#282830"/>
+      <stop offset="100%" stop-color="#C90448"/>
+    </linearGradient>
+    <filter id="card-shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.26"/>
+    </filter>
+    <filter id="glow-pink" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glow-soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="arrow-pink" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#FF3985"/>
+    </marker>
+    <marker id="arrow-crimson" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#C90448"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#2ECC71"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#FFB800"/>
+    </marker>
+    <marker id="arrow-cyan" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#808080"/>
+    </marker>
+    
+  </defs>
+  <rect x="0" y="0" width="1680" height="860" fill="#1E1E24"/>
+  <g id="banner">
+    <rect x="24" y="18" width="1632" height="86" rx="10" fill="url(#banner-grad)" stroke="#FF3985" stroke-width="1.6" filter="url(#card-shadow)"/>
+    <text x="48" y="54" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="22.5" font-weight="bold" fill="#FFFFFF">THE KICKSTART -&gt; PREFLIGHT -&gt; HANDOFF LOOP</text>
+    <text x="48" y="83" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="14" fill="#FF3985">Eliminate Cold-Start Re-Explaining Across Daily Sessions &amp; Multi-Month Engineering Projects</text>
+    <rect x="1416" y="39" width="220" height="36" rx="18" fill="#141417" stroke="#FF3985" stroke-width="1.5"/>
+    <text x="1526.0" y="62" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="bold" fill="#FFFFFF">SESSION CONTINUITY</text>
+  </g>
+  <g>
+    <rect x="48.0" y="148.0" width="296.0" height="266.0" rx="8" fill="#282830" stroke="#FF3985" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="48.0" y="148.0" width="296.0" height="34" rx="8" fill="#FF3985"/>
+    <rect x="48.0" y="174.0" width="296.0" height="8" fill="#FF3985"/>
+    <text x="62.0" y="170.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">1. Turn-1 Kickstart</text>
+    <rect x="228.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#FF3985" stroke-width="1"/>
+    <text x="280.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">OPEN CHAT</text>
+    <text x="62" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Runs homunculus_memory</text>
+    <text x="72" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">action=&quot;kickstart&quot;</text>
+    <text x="62" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Loads Project Hub &amp; last</text>
+    <text x="72" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">SESSION-HANDOFF baton</text>
+    <text x="62" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Surfaces pinned Invariants</text>
+    <text x="72" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">+ top relevant lessons</text>
+    <text x="62" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Zero re-explaining needed!</text>
+  </g>
+  <line x1="346.0" y1="281.0" x2="367.0" y2="281.0" stroke="#FF3985" stroke-width="2.6" marker-end="url(#arrow-pink)"/>  <g>
+    <rect x="370.0" y="148.0" width="296.0" height="266.0" rx="8" fill="#2B2414" stroke="#FFB800" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="370.0" y="148.0" width="296.0" height="34" rx="8" fill="#FFB800"/>
+    <rect x="370.0" y="174.0" width="296.0" height="8" fill="#FFB800"/>
+    <text x="384.0" y="170.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">2. Pre-Edit Preflight</text>
+    <rect x="550.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#FFB800" stroke-width="1"/>
+    <text x="602.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">TRAP RADAR</text>
+    <text x="384" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Runs action=&quot;preflight&quot;</text>
+    <text x="394" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">on target_file first</text>
+    <text x="384" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Flags file-bound [TRAP] &amp;</text>
+    <text x="394" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">[DEAD-END] warnings</text>
+    <text x="384" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Surfaces Chesterton&#x27;s Fence</text>
+    <text x="394" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">invariants before editing</text>
+    <text x="384" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Stops repeating old bugs!</text>
+  </g>
+  <line x1="668.0" y1="281.0" x2="689.0" y2="281.0" stroke="#FF3985" stroke-width="2.6" marker-end="url(#arrow-pink)"/>  <g>
+    <rect x="692.0" y="148.0" width="296.0" height="266.0" rx="8" fill="#162632" stroke="#38BDF8" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="692.0" y="148.0" width="296.0" height="34" rx="8" fill="#38BDF8"/>
+    <rect x="692.0" y="174.0" width="296.0" height="8" fill="#38BDF8"/>
+    <text x="706.0" y="170.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">3. Build &amp; Verify</text>
+    <rect x="872.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#38BDF8" stroke-width="1"/>
+    <text x="924.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">TRUTH GATE</text>
+    <text x="706" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Do real engineering work</text>
+    <text x="716" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">in a clean, lean chat</text>
+    <text x="706" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Run homunculus_verify on</text>
+    <text x="716" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">specs, math &amp; #L links</text>
+    <text x="706" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Test risky scripts inside</text>
+    <text x="716" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">homunculus_sandbox</text>
+    <text x="706" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• 0 unbacked claims shipped!</text>
+  </g>
+  <line x1="990.0" y1="281.0" x2="1011.0" y2="281.0" stroke="#FF3985" stroke-width="2.6" marker-end="url(#arrow-pink)"/>  <g>
+    <rect x="1014.0" y="148.0" width="296.0" height="266.0" rx="8" fill="#192B22" stroke="#2ECC71" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="1014.0" y="148.0" width="296.0" height="34" rx="8" fill="#2ECC71"/>
+    <rect x="1014.0" y="174.0" width="296.0" height="8" fill="#2ECC71"/>
+    <text x="1028.0" y="170.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">4. Capture &amp; Curate</text>
+    <rect x="1194.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#2ECC71" stroke-width="1"/>
+    <text x="1246.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">LIVE MEMORY</text>
+    <text x="1028" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Save verified lessons via</text>
+    <text x="1038" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">action=&quot;add&quot; (TRAP/WIN)</text>
+    <text x="1028" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Archive outdated notes</text>
+    <text x="1038" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">(0.0x recall weight)</text>
+    <text x="1028" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Or edit directly in Obsidian</text>
+    <text x="1038" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">— FTS5 syncs in &lt; 5 ms</text>
+    <text x="1028" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Zero context poisoning!</text>
+  </g>
+  <line x1="1312.0" y1="281.0" x2="1333.0" y2="281.0" stroke="#FF3985" stroke-width="2.6" marker-end="url(#arrow-pink)"/>  <g>
+    <rect x="1336.0" y="148.0" width="296.0" height="266.0" rx="8" fill="#282830" stroke="#C90448" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="1336.0" y="148.0" width="296.0" height="34" rx="8" fill="#C90448"/>
+    <rect x="1336.0" y="174.0" width="296.0" height="8" fill="#C90448"/>
+    <text x="1350.0" y="170.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">5. Session Handoff</text>
+    <rect x="1516.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#C90448" stroke-width="1"/>
+    <text x="1568.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">PASS BATON</text>
+    <text x="1350" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Runs action=&quot;handoff&quot;</text>
+    <text x="1360" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">+ &quot;sync_tree&quot; at wrap-up</text>
+    <text x="1350" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Updates AUTO-TREE file map</text>
+    <text x="1360" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">&amp; HEAD commit SHA</text>
+    <text x="1350" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Writes concise Summary +</text>
+    <text x="1360" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">Next Steps into Hub .md</text>
+    <text x="1350" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Ready for next session!</text>
+  </g>
+  <g id="return-loop">
+    <path d="M 1484.0 418 L 1484.0 488 L 196.0 488 L 196.0 424" fill="none" stroke="#2ECC71" stroke-width="3" stroke-dasharray="10,6" marker-end="url(#arrow-green)"/>
+    <rect x="470" y="468" width="740" height="40" rx="20" fill="#141417" stroke="#2ECC71" stroke-width="1.8" filter="url(#card-shadow)"/>
+    <text x="840" y="493" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="bold" fill="#2ECC71">NEXT DAY, NEXT WEEK, OR 3 MONTHS LATER -> START A FRESH CHAT -> INSTANT CONTEXT</text>
+  </g>
+  <g>
+    <rect x="32" y="540" width="1616" height="280" rx="10" fill="#18181D" stroke="#C90448" stroke-width="1.6"/>
+    <rect x="32" y="540" width="1616" height="30" rx="10" fill="#C90448"/>
+    <rect x="32" y="560" width="1616" height="10" fill="#C90448"/>
+    <text x="50" y="560" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#FFFFFF">WHAT THIS CHANGES ON LONG-RUNNING ENGINEERING PROJECTS (DAY 1 -&gt; DAY 90)</text>
+  </g>
+  <g>
+    <rect x="48.0" y="586.0" width="780.0" height="214.0" rx="8" fill="#2B2414" stroke="#FFB800" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="48.0" y="586.0" width="780.0" height="34" rx="8" fill="#FFB800"/>
+    <rect x="48.0" y="612.0" width="780.0" height="8" fill="#FFB800"/>
+    <text x="62.0" y="608.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">Without Kickstart &amp; Handoff (Stock Cloud AI)</text>
+    <rect x="687.6" y="593.0" width="128.4" height="20" rx="10" fill="#141417" stroke="#FFB800" stroke-width="1"/>
+    <text x="751.8" y="607.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">COLD START TAX</text>
+    <text x="62" y="644.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Every fresh chat starts with total amnesia — you re-explain goals, hardware &amp; constraints</text>
+    <text x="62" y="671.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Keeping one giant chat alive bloats context, slows replies, and causes instruction drift</text>
+    <text x="62" y="698.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• An AI suggests a &quot;fix&quot; you already tried and rejected 3 weeks ago (repeating dead-ends)</text>
+    <text x="62" y="725.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Critical safety rules get buried under thousands of lines of old chat history</text>
+    <text x="62" y="752.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Switching between 4 active projects causes specs and habits to bleed across repos</text>
+  </g>
+  <g>
+    <rect x="852.0" y="586.0" width="780.0" height="214.0" rx="8" fill="#192B22" stroke="#2ECC71" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="852.0" y="586.0" width="780.0" height="34" rx="8" fill="#2ECC71"/>
+    <rect x="852.0" y="612.0" width="780.0" height="8" fill="#2ECC71"/>
+    <text x="866.0" y="608.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">With Homunculus Kickstart, Preflight &amp; Handoff</text>
+    <rect x="1461.2" y="593.0" width="158.8" height="20" rx="10" fill="#141417" stroke="#2ECC71" stroke-width="1"/>
+    <text x="1540.6" y="607.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">COMPOUNDING MEMORY</text>
+    <text x="866" y="644.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Open a fresh, fast chat every day — kickstart loads the exact handoff baton in seconds</text>
+    <text x="866" y="671.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Preflight warns about file-specific traps BEFORE a single line of code or CAD doc changes</text>
+    <text x="866" y="698.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Every solved bug or hardware lesson becomes a permanent [TRAP] guardrail for future chats</text>
+    <text x="866" y="725.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Outdated decisions archive in 1 edit (0.0x weight) so memory stays sharp, never stale</text>
+    <text x="866" y="752.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Jump between projects freely — each Hub carries its own isolated entity &amp; live AUTO-TREE</text>
+  </g>
+  <g id="footer">
+    <text x="32" y="846" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r1.0.1 — Session Kickstart, Preflight &amp; Handoff Loop</text>
+    <text x="1648" y="846" text-anchor="end" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">github.com/Alchemical-3D/Homunculus</text>
+  </g>
+</svg>
