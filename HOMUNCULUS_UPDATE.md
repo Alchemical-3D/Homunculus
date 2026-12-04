@@ -162,8 +162,9 @@ Next Step       : Wave 4 (Offline Verification Gate & Fresh-Chat Handoff)
 **Goal**: Prove the upgraded installation passes offline CoreGuard, memory, safety, installer, and status checks before the user starts their next session.
 
 ### Wave 4 — `SHALL DO`
-1. From the **new** Homunculus directory, run the offline verification gate:
+1. From the **new** Homunculus directory, run the offline verification gate (confirm `--inspect` reports `in_sync: true` and `installed_read_only: true` for every wired client; note `homunculus status` from the source checkout checks workspace memory while `CoreGuard: ON` loads from the installed plugin in your next fresh chat):
    ```bash
+   python3 -B scripts/install.py --inspect
    python3 -B -m unittest discover -s tests -p "test_*.py" -v
    python3 -B -m homunculus status
    ```

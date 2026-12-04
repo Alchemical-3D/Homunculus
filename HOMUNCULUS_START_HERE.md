@@ -114,13 +114,16 @@ Create `.homunculus.json` in the workspace root (leave `embeddings.enabled` as `
 
 ## Phase 5 — Offline Verification Gate
 
-Verify the installed runtime, CoreGuard, memory store, and packaging tests offline:
+Verify the installed client wiring, workspace memory status, and offline test suite:
 
 ```bash
-# Fast status check
+# 1. Confirm installed client(s) show in_sync=true, installed_read_only=true, and your chosen packs
+python3 -B scripts/install.py --inspect
+
+# 2. Verify workspace memory & embedding discovery (CoreGuard: ON activates from the installed plugin in your next fresh chat)
 python3 -B -m homunculus status
 
-# Offline test suite (CoreGuard, FTS5/Nomic memory, verify/audit/sandbox/MCP, installer)
+# 3. Offline test suite (CoreGuard, FTS5/Nomic memory, verify/audit/sandbox/MCP, installer)
 python3 -B -m unittest discover -s tests -p "test_*.py" -v
 ```
 
