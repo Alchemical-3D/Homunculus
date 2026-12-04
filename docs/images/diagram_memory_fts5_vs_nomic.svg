@@ -135,9 +135,9 @@
     <rect x="1256.0" y="306.0" width="374.0" height="34" rx="8" fill="#38BDF8"/>
     <rect x="1256.0" y="332.0" width="374.0" height="8" fill="#38BDF8"/>
     <text x="1270.0" y="328.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">Track 2: Nomic Embed v1.5</text>
-    <rect x="1520.0" y="313.0" width="98.0" height="20" rx="10" fill="#141417" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1569.0" y="327.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">0 VRAM CPU</text>
-    <text x="1270" y="364.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Runs locally on CPU (~200 MB RAM, 0 VRAM)</text>
+    <rect x="1497.2" y="313.0" width="120.8" height="20" rx="10" fill="#141417" stroke="#38BDF8" stroke-width="1"/>
+    <text x="1557.6" y="327.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">3RD-PARTY CPU</text>
+    <text x="1270" y="364.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Open-weights model by Nomic AI (0 VRAM CPU)</text>
     <text x="1270" y="384.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Uses search_query: / search_document: prefixes</text>
     <text x="1270" y="404.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Maps concepts by meaning (768-dim vectors)</text>
     <text x="1270" y="424.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Adaptive cosine filter strips low-signal noise</text>
@@ -173,7 +173,7 @@
     <text x="876" y="858.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Tests the single query first — if the local Nomic service is stopped, drops silently to Pure FTS5</text>
   </g>
   <g id="footer">
-    <text x="32" y="946" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r1.0.1 — Pure FTS5 vs. Opt-In CPU Nomic Hybrid Search</text>
+    <text x="32" y="946" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r1.0.1 — SQLite FTS5 vs. Optional Local Embeddings (e.g. Nomic Embed v1.5 by Nomic AI)</text>
     <text x="1648" y="946" text-anchor="end" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">github.com/Alchemical-3D/Homunculus</text>
   </g>
 </svg>

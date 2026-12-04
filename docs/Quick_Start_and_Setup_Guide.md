@@ -15,7 +15,7 @@
 - **Python `3.10+`** (uses Python's built-in standard library only—**zero `pip install`**, **zero virtual environments**, and **zero Admin rights**).
 - **Any supported OS**: Windows, macOS, or Linux.
 - **Any supported AI editor**: Antigravity, Claude Code, Cursor, or any generic MCP / `AGENTS.md` client.
-- **Optional (not required to start)**: [Obsidian](https://obsidian.md) if you want a visual neural graph over your Markdown memory folder, and a lightweight local CPU `nomic-embed-text-v1.5` server if you want meaning-based hybrid search alongside SQLite FTS5.
+- **Optional (not required to start)**: [Obsidian](https://obsidian.md) if you want a visual neural graph over your Markdown memory folder, and a lightweight local CPU embedding server (such as [`llama.cpp`](https://github.com/ggml-org/llama.cpp), [LM Studio](https://lmstudio.ai), or [Ollama](https://ollama.com) running [Nomic AI](https://www.nomic.ai)'s [`nomic-embed-text-v1.5`](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF) from [Hugging Face](https://huggingface.co)) if you want meaning-based hybrid search alongside [SQLite FTS5](https://www.sqlite.org/fts5.html).
 
 ---
 
@@ -101,9 +101,9 @@ Then place a small `.homunculus.json` in your workspace root pointing to that fo
 ```
 
 > [!TIP]
-> **Optional: Adding `0 VRAM` CPU Nomic Embeddings Later**
+> **Optional: Adding `0 VRAM` CPU Embeddings Later**
 >
-> You do not need any embedding server to get fast `< 10 ms` recall. Whenever you want meaning-based hybrid search on top of SQLite FTS5, start a tiny local CPU `llama-server` embedding endpoint on `127.0.0.1:8085` (or LM Studio / Ollama) serving `nomic-embed-text-v1.5` and flip `"enabled": true` in `.homunculus.json`. See the **[🧠 Memory & Obsidian Guide](Memory_and_Obsidian_Guide.md#4-setting-up-optional-0-vram-cpu-nomic-embeddings)** for exact flags and service templates.
+> You do not need any embedding server to get fast `< 10 ms` recall. Whenever you want meaning-based hybrid search on top of SQLite FTS5, download an open-weights GGUF model from [Hugging Face](https://huggingface.co) (such as [Nomic AI](https://www.nomic.ai)'s [`nomic-embed-text-v1.5-GGUF`](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF)), serve it locally on `127.0.0.1:8085` via [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (or [LM Studio](https://lmstudio.ai) / [Ollama](https://ollama.com)), and flip `"enabled": true` in `.homunculus.json`. See the **[🧠 Memory & Obsidian Guide](Memory_and_Obsidian_Guide.md#4-setting-up-optional-0-vram-cpu-nomic-embeddings)** for exact download links and flags.
 
 Restart your AI editor (or open a fresh chat) so the `homunculus` MCP server and `homunculus-guard` hook load cleanly, then verify:
 

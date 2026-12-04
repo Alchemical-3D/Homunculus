@@ -45,7 +45,7 @@ Confirm which editor harness(es) to wire up and show the exact destination direc
 | :--- | :--- | :--- |
 | **`core`** *(always on)* | `project-memory`, `claim-verification`, `pre-commit-gate`, `engineering-sandbox`, `subagent-orchestrator`, `skill-architect` | Dynamic FTS5 memory, `VRF` claim verification, secret/PII boundary gate, CoW sandbox, parallel research & skill hygiene. |
 | **`studio`** | `doc-and-card-studio`, `visual-studio` | Engineering READMEs/BOMs, link & alert audits, `#FFFFFF` showcase cards, and zero-collision SVG diagrams. |
-| **`hardware`** | `hardware-cad-inspector` | Pure-stdlib STEP/STL outer envelopes, closed-mesh volumes (`cm³`), STEP<->STL parity, and Klipper `.cfg` pinout tables. |
+| **`hardware`** | `hardware-cad-inspector` | Pure-stdlib STEP/STL outer envelopes, closed-mesh volumes (`cm³`), STEP<->STL parity, and [Klipper](https://www.klipper3d.org) `.cfg` pinout tables. |
 | **`learning`** | `teach-me` | Isolated `/teach-me` throw-away subagent explanations saved cleanly outside active memory (`study_briefs/`). |
 | **`voice`** | `author-voice-cadence` | Calibrates technical prose to match your own writing rhythm and cadence (`/voice-learn` diff loop). |
 | **`all`** | Every pack above | Full engineering, hardware, documentation, learning, and voice suite. |
@@ -53,11 +53,11 @@ Confirm which editor harness(es) to wire up and show the exact destination direc
 ### Slice C — Dynamic Memory Mode (`headless` vs. `obsidian`) & Location
 Ask where `<memory_root>/` should live (for example `<workspace>/memory`) and which mode they prefer:
 - **`headless`**: Clean Git-backed Markdown folder (`Projects/`, `Standards_and_Specs/`, `Principles/`, `Tasks/`, `Profile/`). Great for pure terminal/editor users.
-- **`obsidian`** *(Recommended if using Obsidian)*: Identical writable Markdown layout with Obsidian-friendly `[[wikilinks]]`, YAML frontmatter, and graph-ready Hubs. Opening `<memory_root>/` in Obsidian gives you a live neural knowledge graph with zero lock-in.
+- **`obsidian`** *(Recommended if using [Obsidian](https://obsidian.md))*: Identical writable Markdown layout with Obsidian-friendly `[[wikilinks]]`, YAML frontmatter, and graph-ready Hubs. Opening `<memory_root>/` in Obsidian gives you a live neural knowledge graph with zero lock-in.
 
-### Slice D — Search Mode (Pure FTS5 Default vs. Opt-In `0 VRAM` CPU Nomic Embeddings)
-- **Pure SQLite FTS5 *(Recommended default to start)***: Zero extra services, `0 MB` extra RAM, `< 10 ms` warm recall for exact IDs, filenames, symbols, and keywords.
-- **FTS5 + Local Nomic Embed v1.5 (`0 VRAM` CPU) *(Opt-In Hybrid RRF)***: Adds meaning-based semantic recall (e.g., matching *"X-axis stall"* to *"linear rail burr carriage hang"*) via Reciprocal Rank Fusion on a tiny local CPU endpoint (`~200 MB` RAM, `0 VRAM`)—with automatic fail-fast fallback to pure FTS5 whenever the service is off. *(See [`docs/Memory_and_Obsidian_Guide.md`](docs/Memory_and_Obsidian_Guide.md) for setup details.)*
+### Slice D — Search Mode (Pure FTS5 Default vs. Opt-In `0 VRAM` CPU Embeddings)
+- **Pure [SQLite FTS5](https://www.sqlite.org/fts5.html) *(Recommended default to start)***: Zero extra services, `0 MB` extra RAM, `< 10 ms` warm recall for exact IDs, filenames, symbols, and keywords.
+- **FTS5 + Optional Local CPU Embeddings *(Opt-In Hybrid RRF)***: Adds meaning-based semantic recall (e.g., matching *"X-axis stall"* to *"linear rail burr carriage hang"*) via Reciprocal Rank Fusion using any OpenAI-compatible local `/v1/embeddings` model—such as [Nomic AI](https://www.nomic.ai)'s open-weights [`nomic-embed-text-v1.5`](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF) from [Hugging Face](https://huggingface.co) served via [`llama.cpp`](https://github.com/ggml-org/llama.cpp), [LM Studio](https://lmstudio.ai), or [Ollama](https://ollama.com) (`~200 MB` RAM, `0 VRAM`)—with automatic fail-fast fallback to pure FTS5 whenever the service is off. *(See [`docs/Memory_and_Obsidian_Guide.md`](docs/Memory_and_Obsidian_Guide.md) for download and setup details.)*
 
 ---
 

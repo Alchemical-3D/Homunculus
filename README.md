@@ -36,10 +36,10 @@ Keep one giant chat open to avoid that, and a different problem shows up. Contex
 
 **Homunculus** fixes that by separating **immutable engineering tooling** from **100% writable Markdown memory**, all under one priority law (`1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed`):
 
-1. **Dynamic Memory You Actually Own (Headless or Obsidian)**: Every project hub, handoff baton, invariant table, and lesson lives as plain, Git-backed Markdown with zero read-only locks. A disposable local SQLite FTS5 cache gives `< 10 ms` warm keyword recall out of the box, and you can add an optional **`0 VRAM` CPU Nomic Embed v1.5** service anytime for meaning-based hybrid search.
+1. **Dynamic Memory You Actually Own (Headless or [Obsidian](https://obsidian.md))**: Every project hub, handoff baton, invariant table, and lesson lives as plain, Git-backed Markdown with zero read-only locks. A disposable local [SQLite FTS5](https://www.sqlite.org/fts5.html) cache gives `< 10 ms` warm keyword recall out of the box, and you can connect an optional **`0 VRAM` CPU embedding server**—such as [Nomic AI](https://www.nomic.ai)'s open-weights [`nomic-embed-text-v1.5`](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF) from [Hugging Face](https://huggingface.co)—anytime for meaning-based hybrid search.
 2. **Clean Session Continuity (`kickstart` -> `preflight` -> `handoff`)**: Open a fresh, lean chat every day. `kickstart` pulls your latest handoff and pinned invariants on Turn 1, `preflight` warns you about file-specific traps *before* you edit critical modules, and `handoff` leaves a crisp baton for next week or three months from now.
 3. **Proof Over Guesswork (`homunculus_verify`)**: Checks numbers, `[CALC]` dimensional math, and `#L` source citations against real workspace files, issuing cryptographic `VRF-<12hex>` receipts and forcing explicit `[TBD: ...]` markers instead of silent guesses.
-4. **Data Safety & Copy-on-Write Sandboxing (`homunculus_audit` + `homunculus_sandbox`)**: Scans staged files and pushes for secrets, PII, and cross-client leaks across `private`, `public`, and `cleanroom` compartments, while testing risky scripts inside isolated Copy-on-Write sandboxes (`bwrap` on Linux, APFS clones on macOS, isolated copies on Windows).
+4. **Data Safety & Copy-on-Write Sandboxing (`homunculus_audit` + `homunculus_sandbox`)**: Scans staged files and pushes for secrets, PII, and cross-client leaks across `private`, `public`, and `cleanroom` compartments, while testing risky scripts inside isolated Copy-on-Write sandboxes ([Bubblewrap (`bwrap`)](https://github.com/containers/bubblewrap) on Linux, APFS clones on macOS, isolated copies on Windows).
 
 > [!TIP]
 > **Zero Lock-In, Zero `pip` Installs, Zero GPU Required**
@@ -70,7 +70,7 @@ Keep one giant chat open to avoid that, and a different problem shows up. Contex
 
 Most AI memory tools force an annoying trade-off: either lock your notes inside an opaque cloud database you cannot edit, or dump flat Markdown files into a folder until the AI can no longer find what matters. Homunculus keeps every note as **100% writable Markdown** and layers a fast local search engine on top.
 
-Out of the box, Homunculus builds a disposable SQLite **FTS5** index (`.cache/memory_fts.db`) that answers exact keyword, filename, and lesson-ID lookups in under `10 ms` with zero background services. When you want your assistant to connect *meaning* across different wording—like linking *"why did the X-axis stall on reversal?"* to a 3-month-old note titled *"linear rail burr causes carriage hang"*—you can enable a lightweight local **`0 VRAM` CPU Nomic Embed v1.5** service and let **Reciprocal Rank Fusion (RRF)** combine both rankings automatically.
+Out of the box, Homunculus builds a disposable [SQLite FTS5](https://www.sqlite.org/fts5.html) index (`.cache/memory_fts.db`) that answers exact keyword, filename, and lesson-ID lookups in under `10 ms` with zero background services. When you want your assistant to connect *meaning* across different wording—like linking *"why did the X-axis stall on reversal?"* to a 3-month-old note titled *"linear rail burr causes carriage hang"*—you can point `.homunculus.json` at any local OpenAI-compatible `/v1/embeddings` server (we test with [Nomic AI](https://www.nomic.ai)'s [`nomic-embed-text-v1.5`](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF) running on CPU at `0 VRAM` via [`llama.cpp`](https://github.com/ggml-org/llama.cpp)) and let **Reciprocal Rank Fusion (RRF)** combine both rankings automatically.
 
 <p align="center">
   <img src="docs/images/diagram_memory_fts5_vs_nomic.svg" alt="Homunculus Memory System — Pure FTS5 vs FTS5 + Nomic Embed v1.5" width="100%" />
@@ -82,7 +82,7 @@ And if you turn that CPU service off (or unplug a laptop), Homunculus tests the 
 
 ## 🕸️ Obsidian Neural Knowledge Graph (Connected, Writable & Isolated)
 
-Because every Homunculus memory file is standard Markdown with clean `[[wikilinks]]` and YAML frontmatter, opening `<memory_root>/` in **Obsidian** gives you a living neural network of your engineering brain—Hubs, Hardware/Software Telemetry, Pinned Traps, Playbooks, Standards, and promoted cleanroom Principles—all visually wired together.
+Because every Homunculus memory file is standard Markdown with clean `[[wikilinks]]` and YAML frontmatter, opening `<memory_root>/` in **[Obsidian](https://obsidian.md)** gives you a living neural network of your engineering brain—Hubs, Hardware/Software Telemetry, Pinned Traps, Playbooks, Standards, and promoted cleanroom Principles—all visually wired together.
 
 Even better, you can run multiple completely separate organizations or client projects inside one vault without worrying about cross-talk. Every project declares an `entity:` scope, so SQL entity isolation walls off separate clients while still letting you share cleanroom `Principles/` and your global `Decision_Profile.md`.
 
@@ -121,7 +121,7 @@ Homunculus ships with **6 always-ready Core workflows** (`--packs core`) plus **
 Skip databases, cloud accounts, and Python virtual environments. Homunculus runs on Python `3.10+` stdlib with zero `pip` installs, deploys safely through an AI-guided setup (`HOMUNCULUS_START_HERE.md`) or direct terminal scripts, and protects its installed runtime with read-only `0444` CoreGuard while leaving your memory folder `100%` yours to edit.
 
 ### 🛠️ Power Users, Hardware Makers & Multi-Client Teams
-Whether you maintain 3D printer CAD assemblies, Klipper firmware configs, or multi-repo software systems, Homunculus scales cleanly across **Antigravity**, **Claude Code**, **Cursor**, and **generic MCP** on **Windows, macOS, and Linux**. Strict compartment policies (`private`, `public`, `cleanroom`), live `pre-commit`/`pre-push` boundary hooks, and pure-stdlib STEP/STL CAD inspection keep private client work isolated and public releases verified.
+Whether you maintain 3D printer CAD assemblies, [Klipper](https://www.klipper3d.org) firmware configs, or multi-repo software systems, Homunculus scales cleanly across **Antigravity**, **[Claude Code](https://claude.ai)**, **[Cursor](https://www.cursor.com)**, and **generic [MCP](https://modelcontextprotocol.io)** on **Windows, macOS, and Linux**. Strict compartment policies (`private`, `public`, `cleanroom`), live `pre-commit`/`pre-push` boundary hooks, and pure-stdlib STEP/STL CAD inspection keep private client work isolated and public releases verified.
 
 ---
 
@@ -151,6 +151,26 @@ Free and open-source under **Apache License 2.0** ([`LICENSE.md`](LICENSE.md))�
 - **💬 Community & Setup Help**: Join the [**Alchemical-3D Discord**](https://discord.gg/aE49DW2xXe) to ask setup questions, share Obsidian vault layouts, or suggest new skill packs.
 - **🐛 Feedback & Issues**: Open a ticket anytime on the [**GitHub Issue Tracker**](https://github.com/Alchemical-3D/Homunculus/issues).
 - **🔗 Ecosystem**: Pairs cleanly with **[⚙️ Apprentice](https://github.com/Alchemical-3D/Apprentice)** — explore all of our open-source hardware, 3D printing, and AI projects at **[🧪 Alchemical-3D](https://github.com/Alchemical-3D)**.
+
+---
+
+## 🙏 Third-Party Tools, Models & Acknowledgements
+
+Homunculus is built on pure Python `3.10+` standard library and integrates cleanly with several outstanding independent open-source projects, standards, and open-weights models. None of these third-party tools are owned by Alchemical-3D—please visit their official websites and repositories to support their work and download optional models or runtimes:
+
+| Project / Resource | Official Link | Role With Homunculus |
+| :--- | :--- | :--- |
+| **Nomic AI (`nomic-embed-text-v1.5`)** | [nomic.ai](https://www.nomic.ai) • [GitHub](https://github.com/nomic-ai) • [HF Model Card](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5) | Optional third-party open-weights (`Apache-2.0`) embedding model tested for `0 VRAM` CPU hybrid memory recall (any other local `/v1/embeddings` model works too). |
+| **Hugging Face** | [huggingface.co](https://huggingface.co) • [Nomic GGUF Weights](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF) | Open model hub for browsing and downloading GGUF embedding models locally. |
+| **`llama.cpp` (`llama-server`)** | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | Optional open-source (`MIT`) local C++ inference & `/v1/embeddings` server. |
+| **LM Studio & Ollama** | [lmstudio.ai](https://lmstudio.ai) • [ollama.com](https://ollama.com) | Optional local model hosts supporting OpenAI-compatible `/v1/embeddings`. |
+| **Obsidian** | [obsidian.md](https://obsidian.md) | Optional Markdown knowledge-graph application for visually browsing and editing `<memory_root>/`. |
+| **SQLite FTS5** | [sqlite.org/fts5.html](https://www.sqlite.org/fts5.html) | Public-domain full-text search engine powering `.cache/memory_fts.db` through Python's built-in `sqlite3`. |
+| **Bubblewrap (`bwrap`)** | [github.com/containers/bubblewrap](https://github.com/containers/bubblewrap) | Unprivileged Linux namespace sandboxing engine used as Tier 1 isolation inside `homunculus_sandbox`. |
+| **Model Context Protocol (MCP)** | [modelcontextprotocol.io](https://modelcontextprotocol.io) | Open JSON-RPC protocol enabling Homunculus's `4-tool` stdio server across compatible AI editors. |
+| **Pillow (`PIL`)** | [python-pillow.org](https://python-pillow.org) | Optional lazy-loaded imaging library used only when rendering new `#FFFFFF` showcase PNG cards in the `studio` pack. |
+
+*All third-party names, models, and trademarks (including Nomic Embed, Hugging Face, Obsidian, `llama.cpp`, LM Studio, Ollama, Bubblewrap, Antigravity, Claude Code, and Cursor) belong to their respective owners. Homunculus is an independent open-source project and is not affiliated with or endorsed by these projects.*
 
 ---
 

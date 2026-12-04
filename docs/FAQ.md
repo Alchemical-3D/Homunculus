@@ -34,13 +34,13 @@ Homunculus runs on **Windows, macOS, and Linux** and ships native installers for
 
 ## 2. Memory, Obsidian & Nomic Embeddings
 
-### Q2.1: Do I have to use Obsidian?
-**No.** Homunculus supports both **`headless`** (plain Git-backed Markdown) and **`obsidian`** modes. Obsidian is completely optional—opening `<memory_root>/` in Obsidian simply gives you a visual neural graph and convenient note editor over the exact same Markdown files.
+### Q2.1: Do I have to use [Obsidian](https://obsidian.md)?
+**No.** Homunculus supports both **`headless`** (plain Git-backed Markdown) and **`obsidian`** modes. [Obsidian](https://obsidian.md) is an independent application and completely optional—opening `<memory_root>/` in Obsidian simply gives you a visual neural graph and convenient note editor over the exact same Markdown files.
 
 ### Q2.2: What is the real difference between Pure FTS5 and FTS5 + Nomic Embed v1.5?
-- **Pure SQLite FTS5 (default)**: Instant `< 10 ms` keyword, filename, and lesson-ID search with zero background services. If you search for `LL-07`, `homunculus_verify`, or `M3x8`, FTS5 nails it every time.
-- **FTS5 + Nomic Embed v1.5 (`0 VRAM` CPU, opt-in)**: Adds meaning-based semantic search via Reciprocal Rank Fusion (RRF), so asking *"Why did the X-axis stall on direction change?"* still finds a 3-month-old lesson titled *"Linear rail burr causes carriage hang under belt tension"*.
-- **Automatic fallback**: If the local CPU Nomic endpoint is stopped or unreachable, Homunculus tests the single query first and drops silently back to Pure FTS5 with zero hangs.
+- **Pure [SQLite FTS5](https://www.sqlite.org/fts5.html) (default)**: Instant `< 10 ms` keyword, filename, and lesson-ID search with zero background services. If you search for `LL-07`, `homunculus_verify`, or `M3x8`, FTS5 nails it every time.
+- **FTS5 + Local CPU Embeddings (opt-in)**: Connects to any local OpenAI-compatible `/v1/embeddings` server (such as [`llama.cpp`](https://github.com/ggml-org/llama.cpp), [LM Studio](https://lmstudio.ai), or [Ollama](https://ollama.com)) running an open-weights model from [Hugging Face](https://huggingface.co)—we test with [Nomic AI](https://www.nomic.ai)'s [`nomic-embed-text-v1.5-GGUF`](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF) (`Apache-2.0`, `0 VRAM` CPU). Meaning-based Reciprocal Rank Fusion (RRF) means asking *"Why did the X-axis stall on direction change?"* still finds a 3-month-old lesson titled *"Linear rail burr causes carriage hang under belt tension"*.
+- **Automatic fallback**: If the local CPU embedding endpoint is stopped or unreachable, Homunculus tests the single query first and drops silently back to Pure FTS5 with zero hangs.
 
 ### Q2.3: What happens if a memory becomes outdated or starts steering the AI wrong?
 **Archive or edit it immediately.** `<memory_root>/` is `100%` writable—there are zero read-only locks on your notes. Either ask your AI to run `homunculus_memory(action="set_status", status="archived")` (which drops default recall weight to `0.0x`), or open the Markdown file in Obsidian/your editor and change or delete it directly. `.cache/memory_fts.db` re-indexes your edit automatically in `< 5 ms`.

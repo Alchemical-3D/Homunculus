@@ -29,7 +29,7 @@ Here is what each Core workflow actually does in a normal engineering day:
 | **`project-memory`** | Start of chat (`kickstart`), before key edits (`preflight`), and wrap-up (`handoff`). | Eliminates cold-start re-explaining, warns about file-specific traps before edits, and keeps stale notes archived out of recall. |
 | **`claim-verification`** | Whenever drafting or updating technical READMEs, BOMs, specs, or reports. | Runs `homunculus_verify` against real workspace sources (`27` qualifier groups, `[CALC]` math, `#L` code citations, 24-byte PNG dimensions) and issues a `VRF-<12hex>` receipt—stopping silent guesses and forcing `[TBD: ...]` markers instead. |
 | **`pre-commit-gate`** | At milestone wrap-up, before `git commit` or `git push`. | Batches memory sync, claim receipts, live secret/compartment boundary scanning (`homunculus_audit`), and zero-PII portability checks into one clean release gate. |
-| **`engineering-sandbox`** | Whenever testing risky scripts, parsers, validators, or repo migrations. | Runs commands inside a Copy-on-Write sandbox (`bwrap` hardened namespaces on Linux -> APFS clones on macOS -> isolated copy + host SHA-256 check on Windows) so live host files cannot be accidentally mutated. |
+| **`engineering-sandbox`** | Whenever testing risky scripts, parsers, validators, or repo migrations. | Runs commands inside a Copy-on-Write sandbox ([Bubblewrap (`bwrap`)](https://github.com/containers/bubblewrap) hardened namespaces on Linux -> APFS clones on macOS -> isolated copy + host SHA-256 check on Windows) so live host files cannot be accidentally mutated. |
 | **`subagent-orchestrator`** | Multi-file exploration, broad audits, or parallel research angles. | Splits wide read-only research across parallel scoped subagents and anchors every finding on exact file/line citations, keeping your main conversation crisp and uncluttered. |
 | **`skill-architect`** | Creating or auditing your own custom AI skills. | Checks new skills for trigger collisions, bloated rules, and duplicated guardrails so your agent setup stays sharp over time. |
 
@@ -49,11 +49,11 @@ bash install.sh --client antigravity --packs all
 
 ### Pack 1 — `studio` (`doc-and-card-studio` + `visual-studio`)
 - **Best for**: Engineers maintaining public GitHub repositories, assembly guides, BOMs, or technical architecture docs.
-- **Day-to-day impact**: Audits every relative Markdown/HTML link and GitHub alert (`audit_repo_docs.py`), formats screenshots and CAD renders into clean `#FFFFFF` rounded-corner drop-shadow cards (`format_image.py`, lazy `Pillow` with pure-stdlib PNG inspection fallback), and renders collision-checked engineering SVGs (`render_diagram.py`).
+- **Day-to-day impact**: Audits every relative Markdown/HTML link and GitHub alert (`audit_repo_docs.py`), formats screenshots and CAD renders into clean `#FFFFFF` rounded-corner drop-shadow cards (`format_image.py`, lazy optional [Pillow](https://python-pillow.org) with pure-stdlib PNG inspection fallback), and renders collision-checked engineering SVGs (`render_diagram.py`).
 
 ### Pack 2 — `hardware` (`hardware-cad-inspector`)
-- **Best for**: 3D printer designers, mechanical engineers, and Klipper/firmware builders.
-- **Day-to-day impact**: Measures exact STEP and STL outer bounding boxes (`X × Y × Z mm`), computes closed-mesh volumes (`cm³`), checks STEP<->STL mesh parity, and extracts Klipper `.cfg` pinout tables in pure Python stdlib—stopping an AI from guessing part dimensions or inventing COTS fasteners (`[CAD STOP GATE]`).
+- **Best for**: 3D printer designers, mechanical engineers, and [Klipper](https://www.klipper3d.org)/firmware builders.
+- **Day-to-day impact**: Measures exact STEP and STL outer bounding boxes (`X × Y × Z mm`), computes closed-mesh volumes (`cm³`), checks STEP<->STL mesh parity, and extracts [Klipper](https://www.klipper3d.org) `.cfg` pinout tables in pure Python stdlib—stopping an AI from guessing part dimensions or inventing COTS fasteners (`[CAD STOP GATE]`).
 
 ### Pack 3 — `learning` (`teach-me`)
 - **Best for**: Learning a new protocol, circuit topology, or software architecture mid-project without derailing your work chat.

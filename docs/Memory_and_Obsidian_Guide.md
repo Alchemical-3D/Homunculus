@@ -14,8 +14,8 @@
 
 If you do not live inside search-engine plumbing every day, a few terms below show up throughout Homunculus. Here is what they mean in plain English:
 
-- **SQLite FTS5**: Built-in full-text search inside Python's standard SQLite library. Think of it like a lightning-fast back-of-the-book index (`< 10 ms`) that finds exact words, filenames, and IDs with zero extra software.
-- **Embeddings / Nomic Embed v1.5**: A tiny local AI model (`~200 MB` RAM on CPU, **`0 VRAM`**) that turns sentences into number vectors based on *meaning* rather than exact spelling—so *"X-axis stall"* lands right next to *"linear rail carriage hang"*.
+- **[SQLite FTS5](https://www.sqlite.org/fts5.html)**: Built-in full-text search inside Python's standard SQLite library. Think of it like a lightning-fast back-of-the-book index (`< 10 ms`) that finds exact words, filenames, and IDs with zero extra software.
+- **Embeddings / [Nomic Embed v1.5](https://www.nomic.ai)**: An optional third-party open-weights (`Apache-2.0`) model by [Nomic AI](https://github.com/nomic-ai) (available on [Hugging Face](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF), `~200 MB` RAM on CPU, **`0 VRAM`**) that turns sentences into number vectors based on *meaning* rather than exact spelling—so *"X-axis stall"* lands right next to *"linear rail carriage hang"*. Any other local OpenAI-compatible `/v1/embeddings` model works too.
 - **RRF (Reciprocal Rank Fusion)**: A simple, battle-tested formula (`1 / (k + rank)`) that blends the FTS5 exact-word shortlist and the Nomic meaning shortlist into one ranked list so you get the best of both worlds.
 - **3-State Gravity (`pinned` / `active` / `archived`)**: How Homunculus decides which notes deserve priority in your AI's limited context window, and how it stops outdated notes from poisoning future answers.
 - **Entity Isolation**: A hard SQL wall based on the `entity:` tag in each project's frontmatter, making sure memories from Company A or Client A never leak into Company B's chats.
@@ -68,9 +68,12 @@ Because `<memory_root>/` has **zero read-only locks**, you never have to run a c
 
 ## 4. Setting Up Optional `0 VRAM` CPU Nomic Embeddings
 
-Nomic Embed v1.5 is tiny (`~140 MB` GGUF at `Q8_0`), so running it on **CPU only** (`-ngl 0`) takes roughly `~200 MB` of system RAM and **`0 MB` of GPU VRAM**—leaving 100% of your graphics card free for CAD, games, or a local LLM sidecar like Apprentice.
+[Nomic Embed v1.5](https://www.nomic.ai) (`nomic-embed-text-v1.5`, `Apache-2.0`) is an independent open-weights embedding model created by **[Nomic AI](https://github.com/nomic-ai)**—not an Alchemical-3D product. Homunculus supports *any* local OpenAI-compatible `/v1/embeddings` model, though we test and recommend `nomic-embed-text-v1.5` because its `Q8_0` GGUF is tiny (`~140 MB`) and runs cleanly on **CPU only** (`-ngl 0`) at roughly `~200 MB` of system RAM and **`0 MB` of GPU VRAM**—leaving 100% of your graphics card free for CAD, games, or a local LLM sidecar like Apprentice.
 
-1. Run any local OpenAI-compatible `/v1/embeddings` server on loopback (for example, `llama-server` with `nomic-embed-text-v1.5.Q8_0.gguf` on CPU):
+1. **Download the GGUF model weights from [Hugging Face](https://huggingface.co)**:
+   - Official Nomic AI GGUF repository: **[`nomic-ai/nomic-embed-text-v1.5-GGUF`](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF)** *(grab `nomic-embed-text-v1.5.Q8_0.gguf`, or browse [Hugging Face](https://huggingface.co/models?pipeline_tag=feature-extraction) if you prefer another local embedding model)*.
+   - Full model card and license details: **[`nomic-ai/nomic-embed-text-v1.5`](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5)**.
+2. **Start a local OpenAI-compatible `/v1/embeddings` server on loopback** (for example, [`llama-server`](https://github.com/ggml-org/llama.cpp) on CPU):
    ```bash
    llama-server \
      -m /path/to/nomic-embed-text-v1.5.Q8_0.gguf \
@@ -80,8 +83,8 @@ Nomic Embed v1.5 is tiny (`~140 MB` GGUF at `Q8_0`), so running it on **CPU only
      --host 127.0.0.1 \
      --port 8085
    ```
-   *(LM Studio on `:1234` and Ollama on `:11434` also work if you prefer them—just point `endpoint` to their `/v1/embeddings` URL.)*
-2. Enable it in your workspace `.homunculus.json`:
+   *([LM Studio](https://lmstudio.ai) on `:1234` and [Ollama](https://ollama.com) on `:11434` also work if you prefer them—just point `endpoint` to their `/v1/embeddings` URL.)*
+3. **Enable it in your workspace `.homunculus.json`**:
    ```json
    {
      "schema_version": "2.0.0",
@@ -94,7 +97,7 @@ Nomic Embed v1.5 is tiny (`~140 MB` GGUF at `Q8_0`), so running it on **CPU only
      }
    }
    ```
-3. Run `python3 -B -m homunculus status`—you will see `FTS5+embed` active. On the next `kickstart` or `recall`, Homunculus embeds only new or edited chunks and caches the vectors inside `.cache/memory_fts.db`.
+4. **Verify**: Run `python3 -B -m homunculus status`—you will see `FTS5+embed` active. On the next `kickstart` or `recall`, Homunculus embeds only new or edited chunks and caches the vectors inside `.cache/memory_fts.db`.
 
 ---
 
@@ -118,7 +121,7 @@ Homunculus replaces mega-chats with a crisp **5-stage continuity loop** so you c
 
 ## 6. The Obsidian Neural Knowledge Graph (Connected, Writable & Isolated)
 
-Because Homunculus writes clean Markdown files with standard `[[wikilinks]]` and YAML frontmatter, opening `<memory_root>/` as an **Obsidian Vault** turns your engineering memory into an interactive neural graph you can explore visually at any time.
+Because Homunculus writes clean Markdown files with standard `[[wikilinks]]` and YAML frontmatter, opening `<memory_root>/` as an **[Obsidian](https://obsidian.md) Vault** turns your engineering memory into an interactive neural graph you can explore visually at any time.
 
 <p align="center">
   <img src="images/diagram_obsidian_neural_graph.svg" alt="Obsidian Neural Knowledge Graph — Connected, Writable & Isolated" width="100%" />
@@ -133,9 +136,9 @@ Because Homunculus writes clean Markdown files with standard `[[wikilinks]]` and
 - **SQL Entity Isolation Wall**: Distinct `entity:` scopes (for example, your personal open-source org vs. a private consulting client) live safely inside the same vault with **zero cross-linking or cross-entity recall**.
 
 > [!TIP]
-> **Obsidian Sync & `.cache/` Tip**
+> **Vault Sync & `.cache/` Tip**
 >
-> `.cache/memory_fts.db` is strictly disposable—ignore `.cache/` in `.gitignore` and Syncthing/Obsidian Sync. Whenever you sync your Markdown vault onto another workstation or laptop, Homunculus rebuilds `.cache/memory_fts.db` automatically on the first call.
+> `.cache/memory_fts.db` is strictly disposable—exclude `.cache/` in `.gitignore` and in any file-sync tool (such as Obsidian Sync). Whenever you sync your Markdown vault onto another workstation or laptop, Homunculus rebuilds `.cache/memory_fts.db` automatically on the first call.
 
 ***
 
