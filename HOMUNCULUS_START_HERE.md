@@ -1,5 +1,14 @@
 # 🧬 HOMUNCULUS — START HERE (`AI-Guided Setup, Memory Vault & Deployment Launchpad`)
 
+> [!NOTE]
+> **Built for Your AI Agent to Execute — Not a Manual Setup Checklist**
+>
+> You do not need to work through these 6 phases by hand. This document is a structured setup runbook written specifically for your **AI coding assistant or agent harness** (Antigravity, Claude Code, Cursor, etc.) to execute safely on your behalf—simply open a chat inside your `Homunculus` folder and tell your assistant: *"Please read `HOMUNCULUS_START_HERE.md` and walk me through setting up Homunculus on this machine."*
+>
+> Your assistant will inspect your machine first, explain each choice in plain English, preview changes with `--dry-run`, and ask your confirmation before writing anything. Everything stays plain and human-readable though, so feel free to use this page as reference material—or jump to the **[Quick-Start & Setup Guide](docs/Quick_Start_and_Setup_Guide.md)** if you prefer running the terminal installer manually.
+
+---
+
 > [!IMPORTANT]
 > **AI Agent Bootstrap & Safety Directive (Default Preferred Install Method)**
 >
