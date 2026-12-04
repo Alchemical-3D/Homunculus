@@ -1,69 +1,24 @@
 #!/usr/bin/env bash
-# Homunculus Non-Blocking Git Working-Tree Directory Sync Hook (post-checkout / post-merge / post-rewrite)
-# Governed by: 1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed
-# Refreshes <memory_root>/Directory/*.md and AUTO-TREE (write-if-changed, ~1.7ms cached / ~25ms rebuild)
-# whenever Git switches branches, merges/pulls, or rebases, without blocking Git operations.
-# === DEVELOPER & AI NAVIGATION MAP ===
-#   Owning Module : Non-Blocking Git Post-Worktree Directory Sync Hook (`templates/hooks/post-worktree-sync.sh`)
-#   Installed By  : `scripts/build_adapters.py --install-git-hooks` -> `.git/hooks/{post-checkout,post-merge,post-rewrite}`
-#   Callees       : `scripts/homunculus_paths.py --workspace <repo> --ensure-fresh --quiet`
-#   Section Index : Repo Root Resolution (#L14-L21) | Python Discovery (#L23-L30) | Homunculus Root Probe (#L32-L63) | Freshness Trigger (#L65-L69)
-# === END NAVIGATION MAP ===
+# Homunculus v2 Non-Blocking Git Post-Worktree Hook (post-checkout / post-merge / post-rewrite)
+# Silently refreshes the disposable SQLite FTS5 cache (.cache/memory_fts.db) if a vault is configured.
 set -uo pipefail
 
-CALLER_DIR="$(cd "$(dirname "$0")" && pwd)"
-if [[ "$(basename "$CALLER_DIR")" == "hooks" && "$(basename "$(dirname "$CALLER_DIR")")" == ".git" ]]; then
-    REPO_ROOT="$(cd "${CALLER_DIR}/../.." && pwd)"
-elif REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"; then
-    :
-else
-    exit 0
-fi
+PYTHON_BIN="$(command -v python3 2>/dev/null || command -v python 2>/dev/null || true)"
+[[ -n "$PYTHON_BIN" ]] || exit 0
 
-PYTHON_BIN=""
-if command -v python3 >/dev/null 2>&1; then
-    PYTHON_BIN="python3"
-elif command -v python >/dev/null 2>&1; then
-    PYTHON_BIN="python"
-else
-    exit 0
-fi
+V2_ROOT="${HOMUNCULUS_INSTALLED_ROOT:-${HOME}/.gemini/config/plugins/homunculus}"
+[[ -f "${V2_ROOT}/homunculus/__init__.py" ]] || exit 0
 
-HOMUNCULUS_ROOT="$("$PYTHON_BIN" - "$REPO_ROOT" << 'PY' 2>/dev/null || true
-import json, os, sys
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+PYTHONPATH="${V2_ROOT}" "$PYTHON_BIN" -B - "$REPO_ROOT" << 'PY' >/dev/null 2>&1 || true
+import sys
 from pathlib import Path
 
-repo = Path(sys.argv[1]).resolve()
-env_root = os.environ.get("HOMUNCULUS_ROOT", "").strip()
-if env_root and Path(env_root).is_dir():
-    print(Path(env_root).resolve())
-    sys.exit(0)
+from homunculus.config import resolve_memory_root
+from homunculus.memory.fts_index import MemoryIndex
 
-for d in (repo, *repo.parents):
-    cfg = d / ".homunculus.json"
-    if cfg.is_file():
-        try:
-            data = json.loads(cfg.read_text(encoding="utf-8"))
-            rel = data.get("homunculus_rel_path", "")
-            if rel:
-                cand = (d / rel).resolve()
-                if (cand / "HOMUNCULUS_START_HERE.md").is_file():
-                    print(cand)
-                    sys.exit(0)
-        except Exception:
-            pass
-    if (d / "HOMUNCULUS_START_HERE.md").is_file():
-        print(d)
-        sys.exit(0)
-    if (d / "Homunculus" / "HOMUNCULUS_START_HERE.md").is_file():
-        print((d / "Homunculus").resolve())
-        sys.exit(0)
-print("")
+mem_root = resolve_memory_root(Path(sys.argv[1]).resolve())
+if mem_root and mem_root.is_dir():
+    MemoryIndex(mem_root).sync()
 PY
-)"
-
-if [[ -n "$HOMUNCULUS_ROOT" && -f "${HOMUNCULUS_ROOT}/scripts/homunculus_paths.py" ]]; then
-    "$PYTHON_BIN" "${HOMUNCULUS_ROOT}/scripts/homunculus_paths.py" \
-        --workspace "$REPO_ROOT" --ensure-fresh --quiet >/dev/null 2>&1 || true
-fi
 exit 0

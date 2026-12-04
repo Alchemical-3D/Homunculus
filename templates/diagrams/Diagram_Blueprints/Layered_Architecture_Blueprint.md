@@ -140,7 +140,7 @@ Compatible with all registered color palettes (`--palette default_dark`, `--pale
         },
         {
           "id": "c_gate",
-          "title": "sync_memory.py Unified Gate",
+          "title": "homunculus_memory Unified Gate",
           "badge": "EXIT CODE 0",
           "style": "warn",
           "weight": 1.0,

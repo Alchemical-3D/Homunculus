@@ -1,7 +1,7 @@
 # `Brief+` Subagent Authoring, `[CALC]` Dimensional Math & Promotion Playbook
 
 > **Audience**: Delegated `teach-me` throw-away subagents (or dedicated standalone study windows).
-> **Anti-Snooping Law (`co-engineering-partner.md` Two-Mode `.py` Rule)**: During routine `Brief+` authoring, **never** read, `grep`, `sed`, `cat`, `import`, or `python3 -c "open(...)"` `verify_claims.py` or `teach_brief.py` source code unless porting, auditing, or diagnosing a traceback. `teach_brief.py --verify` executes `verify_claims.py` deterministically for you—rely strictly on its CLI `[Hint]` diagnostics and the closed-world rules below.
+> **Anti-Snooping Law (`plugin/rules/homunculus.md` Two-Mode `.py` Rule)**: During routine `Brief+` authoring, **never** read, `grep`, `sed`, `cat`, `import`, or `python3 -c "open(...)"` `homunculus_verify` or `teach_brief.py` source code unless porting, auditing, or diagnosing a traceback. `teach_brief.py --verify` executes `homunculus_verify` deterministically for you—rely strictly on its CLI `[Hint]` diagnostics and the closed-world rules below.
 
 ---
 
@@ -84,7 +84,7 @@ created_at: "YYYY-MM-DD"
 ````
 
 ### Closed-World First-Pass Verification & Anti-Negative-Hallucination Rules (`Sections 3 & 4`)
-1. **Keep Generic CLI Syntax, Candidate Hypotheticals & `[EXTERNAL SCIENCE]` Figures in Sections 1–2**: Outside `FIRST-PRINCIPLES-THEORY`, `verify_claims.py` audits prose backticked tokens (`[LITERAL_ID]`), hardware counts (`[COUNTED_ENTITY]`), and number+units (`[QUANTITY_UNIT]`) against `--sources`.
+1. **Keep Generic CLI Syntax, Candidate Hypotheticals & `[EXTERNAL SCIENCE]` Figures in Sections 1–2**: Outside `FIRST-PRINCIPLES-THEORY`, `homunculus_verify` audits prose backticked tokens (`[LITERAL_ID]`), hardware counts (`[COUNTED_ENTITY]`), and number+units (`[QUANTITY_UNIT]`) against `--sources`.
    - **Automatic `PROVENANCE_REF` & `Anchor:` Handling**: `(Source: `<source_path>#L<start>-L<end>`)` and fenced `Anchor:\n```text ... ``` ` blocks are verified automatically against disk.
    - **Memory Guardrail Capsules (`[MEMORY GUARDRAIL: <ID>]`)**: Summarize qualitative lessons from `seed_pack_path` using `[MEMORY GUARDRAIL: <ID>]`—never pass `*_Lessons_Learned.md` to `--sources` and never quote numbers from `Lessons_Learned` in Sections 3–4 unless those numbers also exist in `--sources`.
    - **Candidate Thread Hypotheticals vs. Baseline Repo Truth**: Evaluate hypothetical candidate numbers from `--thread-context` (e.g., *"what if we reduce `<d_base>` tube to `<d_cand>`?"*) inside Sections 1–2 Trade-Off Tables and dimensionless `[CALC]` ratios, while Section 3 cites baseline repository `--sources` (or `[CONTEXT ANALOGY]` + `[TBD: active_workspace_parameter]` when `project: "General"` has zero `--sources`).
@@ -94,7 +94,7 @@ created_at: "YYYY-MM-DD"
 3. **Preserve Hazard/Prohibition Polarity & Never Cite Quarantined Dossier Zones**: Whenever citing within 5 lines of a source `[!WARNING]`, `[!CAUTION]`, or prohibition (`never`, `do not`, `prohibited`, `banned`, `[QUARANTINED — DO NOT CITE AS FACT]`), include an explicit hazard/negation word (`warning`, `caution`, `hazard`, `never`, `do not`, `avoid`, `damage`, `strip`, `crack`) in your claiming bullet (`WARNING_CONTEXT_CITATION`). Never cite lines inside `<!-- SESSION-HANDOFF:START/END -->`, `<!-- QUARANTINE-ZONE:START/END -->`, or `Open [TBD]` ledgers (`QUARANTINED_ZONE_CITATION`).
 
 ### Step 3: Single-Call Verification + In-Place Smart Whole-Word Naming (`teach_brief.py --verify --auto-slug --require-depth`)
-Run **one** CLI command to create `<study_briefs_root>/README.md`, rename the file **in-place inside its existing parent directory**, enforce synthesis depth + Anti-Negative-Hallucination gates, verify all claims via `verify_claims.py`, and stamp `VRF-<12hex>` + `compartment` + the visible model-tier header badge (`[TIER: HYD // FAST]`, `[TIER: HYD // DEEP]`, `[TIER: NEON // DEEP]`, or `[TIER: CARB // DEEP]`):
+Run **one** CLI command to create `<study_briefs_root>/README.md`, rename the file **in-place inside its existing parent directory**, enforce synthesis depth + Anti-Negative-Hallucination gates, verify all claims via `homunculus_verify`, and stamp `VRF-<12hex>` + `compartment` + the visible model-tier header badge (`[TIER: HYD // FAST]`, `[TIER: HYD // DEEP]`, `[TIER: NEON // DEEP]`, or `[TIER: CARB // DEEP]`):
 ```bash
 python3 <HOMUNCULUS_ROOT>/skills/teach-me/scripts/teach_brief.py \
   --verify <path_to_written_brief.md> \
@@ -140,7 +140,7 @@ python3 <HOMUNCULUS_ROOT>/skills/teach-me/scripts/teach_brief.py \
 python3 <HOMUNCULUS_ROOT>/skills/teach-me/scripts/teach_brief.py --list
 python3 <HOMUNCULUS_ROOT>/skills/teach-me/scripts/teach_brief.py --rename-clean <path_to_brief.md>
 
-# Promote transactionally into <memory_root>/ via MEMORY_SDK_V1 (requires --ack-external-refs on ALL targets when external_references is non-empty):
+# Promote transactionally into <memory_root>/ via homunculus.memory (requires --ack-external-refs on ALL targets when external_references is non-empty):
 python3 <HOMUNCULUS_ROOT>/skills/teach-me/scripts/teach_brief.py \
   --promote <path_to_brief.md> --project "<ProjectName>" --target <project-extension|project-doc|lessons-learned|playbook|standards> [--ack-external-refs] --sources <sources...>
 ```

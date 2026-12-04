@@ -47,12 +47,15 @@ from typing import Dict, List, Optional, Tuple
 sys.dont_write_bytecode = True
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-_HOM_ROOT = _SCRIPT_DIR.parents[2]
-for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT / "scripts")):
+_HOM_ROOT = next(
+    (p for p in _SCRIPT_DIR.parents if (p / "homunculus" / "__init__.py").is_file()),
+    _SCRIPT_DIR.parents[2],
+)
+for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import homunculus_paths  # noqa: E402
-import memory_gateway  # noqa: E402
+from homunculus import _compat_gateway as memory_gateway  # noqa: E402
+from homunculus import _compat_paths as homunculus_paths  # noqa: E402
 
 DEFAULT_VAULT = "./memory"
 DEFAULT_REPOS_ROOT = "."

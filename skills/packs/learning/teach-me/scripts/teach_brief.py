@@ -104,13 +104,16 @@ for _seg in _raw_s.split("/"):
             elif _ts not in ("", "."):
                 _boot_parts.append(_ts)
 SCRIPT_DIR = Path(("/" if _raw_s.startswith("/") else "") + "/".join(_boot_parts[:-1]))
-HOMUNCULUS_ROOT = SCRIPT_DIR.parent.parent.parent
-for _p in (str(SCRIPT_DIR), str(HOMUNCULUS_ROOT / "scripts")):
+HOMUNCULUS_ROOT = next(
+    (p for p in SCRIPT_DIR.parents if (p / "homunculus" / "__init__.py").is_file()),
+    SCRIPT_DIR.parent.parent.parent,
+)
+for _p in (str(SCRIPT_DIR), str(HOMUNCULUS_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import homunculus_paths  # noqa: E402
-import memory_gateway  # noqa: E402  # MEMORY_SDK_V1
+from homunculus import _compat_gateway as memory_gateway  # noqa: E402
+from homunculus import _compat_paths as homunculus_paths  # noqa: E402
 
 _norm_slash_path = homunculus_paths.norm_slash_path
 homunculus_paths.enforce_anti_snoop_gate("teach_brief.py", _RAW_FILE, __name__, str(HOMUNCULUS_ROOT))

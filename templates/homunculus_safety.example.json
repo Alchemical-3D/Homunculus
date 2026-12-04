@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "description": "Declarative Multi-Compartment Data-Boundary & Remote Firewall Configuration for Homunculus (audit_data_boundary.py).",
+  "description": "Declarative Multi-Compartment Data-Boundary & Remote Firewall Configuration for Homunculus (homunculus_audit).",
   "default_compartment": "public",
   "enforce_posix_win_user_paths_in_public": true,
   "compartments": {

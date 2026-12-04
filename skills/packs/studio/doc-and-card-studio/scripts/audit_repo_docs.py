@@ -53,16 +53,19 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from urllib.parse import unquote
 
 import importlib
+from pathlib import Path
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
-_HOM_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "..", ".."))
+_HOM_ROOT = next(
+    (p for p in Path(SCRIPT_DIR).parents if (p / "homunculus" / "__init__.py").is_file()),
+    Path(SCRIPT_DIR).parents[2],
+)
 BRAND_CONFIG_FILENAME = ".homunculus_brand.json"
 sys.dont_write_bytecode = True
-if SCRIPT_DIR not in sys.path:
-    sys.path.insert(0, SCRIPT_DIR)
-if os.path.join(_HOM_ROOT, "scripts") not in sys.path:
-    sys.path.insert(0, os.path.join(_HOM_ROOT, "scripts"))
-import homunculus_paths  # noqa: E402
+for _p in (SCRIPT_DIR, str(_HOM_ROOT)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+from homunculus import _compat_paths as homunculus_paths  # noqa: E402
 from format_image import _inspect_png_stdlib, is_already_formatted  # noqa: E402
 
 

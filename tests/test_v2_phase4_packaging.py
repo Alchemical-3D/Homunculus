@@ -101,8 +101,8 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
         uninstall_homunculus("antigravity", target_dir=hom_dir)
 
     def test_v2_portability_and_boundary_cleanroom_gates(self) -> None:
-        # Audit all new v2 package, plugin, core skill, installer, and runbook surfaces.
-        for sub in ("homunculus", "plugin", "skills/core"):
+        # Audit all shipped v2 package, plugin, core/pack skill, docs, and template surfaces.
+        for sub in ("homunculus", "plugin", "skills/core", "skills/packs", "docs", "templates"):
             res = audit_repository(REPO_ROOT / sub)
             self.assertEqual(res["violations"], [], msg=f"Portability violations in {sub}: {res['violations']}")
 
@@ -117,6 +117,15 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
         ]
         bnd = scan_paths(key_files, compartment="cleanroom")
         self.assertEqual(bnd["status"], "ok", msg=f"Boundary findings: {bnd['findings']}")
+
+    def test_resolve_all_optional_pack_scripts(self) -> None:
+        from homunculus.packs import _PACK_SCRIPTS, resolve_pack_script
+
+        for key in _PACK_SCRIPTS:
+            found = resolve_pack_script(key)
+            self.assertIsNotNone(found, msg=f"Pack script not resolved for key={key!r}")
+            assert found is not None
+            self.assertTrue(found.is_file(), msg=f"Pack script missing on disk: {found}")
 
 
 if __name__ == "__main__":

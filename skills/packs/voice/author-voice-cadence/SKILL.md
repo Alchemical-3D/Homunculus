@@ -3,9 +3,9 @@ name: author-voice-cadence
 description: Optional side-loaded Drop-In add-on skill. Use whenever ingesting an author's writing/devlog corpus (Discord exports, Markdown blogs, engineering notes), drafting or editing long-form technical content (READMEs, Assembly Guides, devlogs, runbooks, blog posts) to match the author's natural writing voice and cadence, or running the Continuous Edit-Diff Learning loop (/voice-learn) after the author revises a draft.
 ---
 
-# Author Voice & Cadence Studio (`addons/author-voice-cadence` — Drop-In Add-On)
+# Author Voice & Cadence Studio (`skills/packs/voice/author-voice-cadence` — Drop-In Add-On)
 
-This module is packaged as a **side-loaded Drop-In Add-On** inside `Homunculus/addons/author-voice-cadence/` because extracting an authentic voice profile requires the installer's own historical writing corpus (blog posts, devlogs, or Discord/forum exports) once they have time to gather it.
+This module is packaged as a **side-loaded Drop-In Add-On** inside `Homunculus/skills/packs/voice/author-voice-cadence/` because extracting an authentic voice profile requires the installer's own historical writing corpus (blog posts, devlogs, or Discord/forum exports) once they have time to gather it.
 
 > **Priority Invariant (`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`)**:
 > Factual engineering accuracy (`verifiable-accuracy.md`) always outranks stylistic cadence. Never alter a numeric specification, tolerance, part identifier, or `[TBD: <var>]` marker to make a sentence sound smoother.
@@ -15,8 +15,8 @@ This module is packaged as a **side-loaded Drop-In Add-On** inside `Homunculus/a
 ## 1. Zero-Install Drop-In Activation & Memory Standard Discovery
 
 1. **Drop-In Activation**:
-   - Symlink or copy `addons/author-voice-cadence/` into your active client skills directory (e.g., `.gemini/config/skills/author-voice-cadence` or `skills/author-voice-cadence/`), or reference `addons/author-voice-cadence/SKILL.md` directly.
-   - Optionally re-run `python3 <HOMUNCULUS_ROOT>/scripts/build_adapters.py --workspace <workspace>` if you want client adapter tables refreshed automatically.
+   - Symlink or copy `skills/packs/voice/author-voice-cadence/` into your active client skills directory (e.g., `.gemini/config/skills/author-voice-cadence` or `skills/author-voice-cadence/`), or reference `skills/packs/voice/author-voice-cadence/SKILL.md` directly.
+   - Optionally re-run `python3 <HOMUNCULUS_ROOT>/scripts/scripts/install.py --workspace <workspace>` if you want client adapter tables refreshed automatically.
 2. **Pre-Flight Voice Standard & Exemplar Discovery (`<memory_root>/Standards_and_Specs/`)**:
    - Inspect `<memory_root>/Standards_and_Specs/Standards_Index.md` for calibrated voice standards:
      - `<memory_root>/Standards_and_Specs/Author_Voice_and_Cadence.md` (quantitative rhythm, clause-linking syntax, asymmetric contractions, and `Instead of X -> Write Y` ledger).
@@ -46,7 +46,7 @@ Before drafting or revising prose, select the target **Register Mode**:
 Run the pure-stdlib stylometric extractor across your corpus inbox (`Messages/` Discord exports or `.md`/`.txt`/`.json`/`.csv` folders) to measure 5-band sentence length distribution, beat-to-beat burstiness (`|S_{i+1} - S_i|`), paragraph chunking, clause-pivot connectors, contraction ratios, and stratified verbatim exemplars:
 
 ```bash
-python3 <HOMUNCULUS_ROOT>/addons/author-voice-cadence/scripts/extract_voice_cadence.py \
+python3 <HOMUNCULUS_ROOT>/skills/packs/voice/author-voice-cadence/scripts/extract_voice_cadence.py \
   --inbox ./voice_inbox \
   --scope maker \
   --min-words 60 \
@@ -54,7 +54,7 @@ python3 <HOMUNCULUS_ROOT>/addons/author-voice-cadence/scripts/extract_voice_cade
   --output <memory_root>/Standards_and_Specs/Author_Voice_Cadence_Telemetry_Report.md
 ```
 
-Present extracted candidate exemplars to the user for clearance before mutating `Author_Voice_and_Cadence.md` or `Author_Voice_Verbatim_Exemplars.md`, then run `<HOMUNCULUS_ROOT>/skills/project-memory/scripts/sync_memory.py --memory-root <memory_root> --audit`.
+Present extracted candidate exemplars to the user for clearance before mutating `Author_Voice_and_Cadence.md` or `Author_Voice_Verbatim_Exemplars.md`, then run `<HOMUNCULUS_ROOT>/homunculus_memory --memory-root <memory_root> --audit`.
 
 ### Gate 2 — Enforce Cadence, Contraction & Anti-Parroting Guardrails
 When drafting or editing long-form prose:
@@ -63,14 +63,14 @@ When drafting or editing long-form prose:
 - **Both-Sides Asymmetric Contractions**: Keep **`cannot`**, **`I am`**, **`I will`**, and **`I have`** uncontracted for deliberate emphasis, while actively using conversational **`it's`** and **`doesn't`** (plus natural `don't` / `won't` in Mode A) so prose never reads like stiff robotic text.
 - **Strict Anti-Parroting & Anti-AI Lexicon**: Emulate the *acoustic rhythm and sentence structure* of `Author_Voice_Verbatim_Exemplars.md`—**never** copy-paste or recycle specific metaphors, jokes, or verbatim phrases from the exemplar bank into unrelated hardware documents. Prefer `use` over `utilize` (`99%`), and strip all banned LLM clichés (`delve`, `tapestry`, `seamlessly`, `testament to`, `meticulously`, `furthermore`, `moreover`, `in conclusion`, `it is important to note`).
 
-### Gate 3 — Closed-World Truth & Post-Draft Claim Verification (`verify_claims.py`)
+### Gate 3 — Closed-World Truth & Post-Draft Claim Verification (`homunculus_verify`)
 - Ground every quantitative spec, COTS designator, material grade, and `[Part] -> [Fastener] -> [Target]` pairing on Tier 1 sources (`Projects/<Project>/<Project>_Hardware.md`, `.cfg` files, locked standards, clean `git HEAD` commits). Never dodge missing specs, borrow `ABS/ASA` settings onto `TPU`, or hide source conflicts—insert explicit `[TBD: <specific_missing_variable>]` or `[TBD: CONFLICT — <source_A> vs <source_B>]` inline.
-- Run `<HOMUNCULUS_ROOT>/skills/claim-verification/scripts/verify_claims.py --target <draft_file> --sources <verified_source_files>` (without `--fail-on-tbd` during drafting) to confirm `0` unbacked claims (`VRF-<12hex>`).
+- Run `<HOMUNCULUS_ROOT>/homunculus_verify --target <draft_file> --sources <verified_source_files>` (without `--fail-on-tbd` during drafting) to confirm `0` unbacked claims (`VRF-<12hex>`).
 
 ### Gate 4 — Continuous Edit-Diff Learning Loop (`/voice-learn`)
 Whenever the user revises a draft or corrects phrasing:
 1. Diff the original AI draft against the user's revised wording (`git diff` or side-by-side comparison) to identify the concrete phrasing delta.
-2. When requested via `/voice-learn`, append the verified rule to Section 4.2 of `<memory_root>/Standards_and_Specs/Author_Voice_and_Cadence.md` (and any standout `>= 60`-word user-written paragraph to `Author_Voice_Verbatim_Exemplars.md`), then run `sync_memory.py --memory-root <memory_root> --audit`.
+2. When requested via `/voice-learn`, append the verified rule to Section 4.2 of `<memory_root>/Standards_and_Specs/Author_Voice_and_Cadence.md` (and any standout `>= 60`-word user-written paragraph to `Author_Voice_Verbatim_Exemplars.md`), then run `homunculus_memory --memory-root <memory_root> --audit`.
 
 ---
 

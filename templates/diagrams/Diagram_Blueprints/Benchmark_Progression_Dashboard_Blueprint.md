@@ -71,7 +71,7 @@ Read tokens dynamically from `templates/diagrams/Diagram_Palettes.json` (or `<me
 ```json diagram_spec
 {
   "archetype": "benchmark_progression",
-  "title": "SYSTEM BENCHMARK PROGRESSION (v0.1.0 -> v0.3.0)",
+  "title": "SYSTEM BENCHMARK PROGRESSION (v0.1.0 -> v2.0)",
   "subtitle": "Full-Suite Telemetry Across Tagged Baselines • Zero Regressions",
   "badge": "3 VERSIONS PINNED",
   "width": 1800,
@@ -102,7 +102,7 @@ Read tokens dynamically from `templates/diagrams/Diagram_Palettes.json` (or `<me
       "style": "warn"
     }
   ],
-  "x_labels": ["v0.1.0", "v0.2.0", "v0.3.0"],
+  "x_labels": ["v0.1.0", "v0.2.0", "v2.0"],
   "panels": [
     {
       "id": "panel_a",

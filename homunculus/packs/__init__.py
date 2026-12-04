@@ -10,25 +10,25 @@ from typing import Any
 from homunculus._compat_paths import load_engine_module
 from homunculus.config import resolve_runtime_root
 
-_PACK_SCRIPTS: dict[str, tuple[str, str]] = {
-    "repo_docs": ("doc-and-card-studio", "scripts/audit_repo_docs.py"),
-    "format_image": ("doc-and-card-studio", "scripts/format_image.py"),
-    "render_diagram": ("visual-studio", "scripts/render_diagram.py"),
-    "hardware_cad": ("hardware-cad-inspector", "scripts/inspect_hardware_ecosystem.py"),
-    "teach_brief": ("teach-me", "scripts/teach_brief.py"),
-    "voice_cadence": ("author-voice-cadence", "scripts/extract_voice_cadence.py"),
+# Maps tool_key -> (pack_category, skill_name, relative_script_path)
+_PACK_SCRIPTS: dict[str, tuple[str, str, str]] = {
+    "repo_docs": ("studio", "doc-and-card-studio", "scripts/audit_repo_docs.py"),
+    "format_image": ("studio", "doc-and-card-studio", "scripts/format_image.py"),
+    "render_diagram": ("studio", "visual-studio", "scripts/render_diagram.py"),
+    "hardware_cad": ("hardware", "hardware-cad-inspector", "scripts/inspect_hardware_ecosystem.py"),
+    "teach_brief": ("learning", "teach-me", "scripts/teach_brief.py"),
+    "voice_cadence": ("voice", "author-voice-cadence", "scripts/extract_voice_cadence.py"),
 }
 
 
 def resolve_pack_script(tool_key: str) -> Path | None:
     if tool_key not in _PACK_SCRIPTS:
         return None
-    skill_name, rel_script = _PACK_SCRIPTS[tool_key]
+    pack_cat, skill_name, rel_script = _PACK_SCRIPTS[tool_key]
     root = resolve_runtime_root()
     candidates = [
         root / "skills" / skill_name / rel_script,
-        root / "skills" / "packs" / skill_name / rel_script,
-        root / "addons" / skill_name / rel_script,
+        root / "skills" / "packs" / pack_cat / skill_name / rel_script,
     ]
     for cand in candidates:
         if cand.is_file():

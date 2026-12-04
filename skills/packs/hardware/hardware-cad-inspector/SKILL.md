@@ -5,7 +5,7 @@ description: Optional Drop-In add-on for one-pass STEP/STL outer envelopes, mesh
 
 # Deterministic Hardware CAD & Firmware Envelope Inspector (`hardware-cad-inspector`)
 
-This optional side-loaded add-on (`addons/hardware-cad-inspector/`, activatable by copying into `skills/hardware-cad-inspector/`) extracts **base outer dimensional envelopes (`X × Y × Z mm`), mesh volumes (`cm³`), STEP↔STL outer envelope parity, closed `360°` circular surface histograms (`Ø mm`), and firmware (`.cfg`) pinouts** in a single deterministic pass (`~0.18s`) under **`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`**.
+This optional side-loaded add-on (`skills/packs/hardware/hardware-cad-inspector/`, activatable by copying into `skills/hardware-cad-inspector/`) extracts **base outer dimensional envelopes (`X × Y × Z mm`), mesh volumes (`cm³`), STEP↔STL outer envelope parity, closed `360°` circular surface histograms (`Ø mm`), and firmware (`.cfg`) pinouts** in a single deterministic pass (`~0.18s`) under **`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`**.
 
 > [!IMPORTANT]
 > **CAD Epistemic Boundary (Structure vs. Human Design Intent)**:
@@ -22,7 +22,7 @@ Before running `inspect_hardware_ecosystem.py` on a hardware or hybrid repositor
    - If `<Project>_Hardware.md` is already present and `inspect_hardware_ecosystem.py --memory-root <memory_root> --project <Project> --check-cache` exits `0` (`CACHE_VALID`), use the cached manifest directly (`0` re-parse turns).
 2. **Zero Ad-Hoc CAD Parsing (`ZERO_ADHOC_CAD_PARSING`)**:
    - Never call `read_file`, `grep`, `sed`, `awk`, or custom `python3` scripts on raw `.step`, `.stp`, `.stl`, `.3mf`, `.iges`, or `.fcstd` files.
-   - Resolve [`inspect_hardware_ecosystem.py`](scripts/inspect_hardware_ecosystem.py) directly from `<HOMUNCULUS_ROOT>/addons/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py` (or `skills/hardware-cad-inspector/` when promoted).
+   - Resolve [`inspect_hardware_ecosystem.py`](scripts/inspect_hardware_ecosystem.py) directly from `<HOMUNCULUS_ROOT>/skills/packs/hardware/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py` (or `skills/hardware-cad-inspector/` when promoted).
 
 ---
 
@@ -33,7 +33,7 @@ Execute `inspect_hardware_ecosystem.py` once per repository (do **not** export o
 
 ```bash
 # Read-only stdout summary (safe for subagents and Primary Thread)
-python3 <HOMUNCULUS_ROOT>/addons/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py \
+python3 <HOMUNCULUS_ROOT>/skills/packs/hardware/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py \
   --repo /path/to/repo \
   [--memory-root ./memory] \
   [--project <Project>]
@@ -41,7 +41,7 @@ python3 <HOMUNCULUS_ROOT>/addons/hardware-cad-inspector/scripts/inspect_hardware
 
 - **Primary Thread Manifest Sync** (when updating `<memory_root>/Projects/<Project>/<Project>_Hardware.md` prior to `pre-commit-gate`):
   ```bash
-  python3 <HOMUNCULUS_ROOT>/addons/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py \
+  python3 <HOMUNCULUS_ROOT>/skills/packs/hardware/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py \
     --repo /path/to/repo \
     --memory-root ./memory \
     --project <Project> \
@@ -54,13 +54,13 @@ Once `inspect_hardware_ecosystem.py` prints `[CAD STOP GATE — ONE-PASS TELEMET
 2. **Do Not Guess Missing Assembly Specs from Diameters**: If `Assembly_Guide.md` or `BOM.md` omits a fastener count, screw length, or mating relationship, do **not** count `Ø3.00mm` / `Ø3.20mm` surfaces in STEP files to invent a fastener BOM row—emit **`[TBD: <missing_fastener_or_mating_spec>]`** inline and ask the engineer.
 
 ### Step 3 — End-of-Pass Claim Verification (`claim-verification` & `pre-commit-gate`)
-- Whenever authoring or auditing a hardware README, BOM, Assembly Guide, or audit report, validate the drafted `.md` file via `verify_claims.py` (`VRF-<12hex>`):
+- Whenever authoring or auditing a hardware README, BOM, Assembly Guide, or audit report, validate the drafted `.md` file via `homunculus_verify` (`VRF-<12hex>`):
   ```bash
-  python3 <HOMUNCULUS_ROOT>/skills/claim-verification/scripts/verify_claims.py \
+  python3 <HOMUNCULUS_ROOT>/homunculus_verify \
     --target <draft.md> \
     --sources /path/to/repo [/path/to/scratch/hw_telemetry.json]
   ```
-- Defer memory tree and visual refreshes (`sync_memory.py --sync-trees`) to `pre-commit-gate` (`X -> Y -> Z`) prior to commit, and validate any script/skill modifications via `engineering-sandbox` (`sandbox_runner.py` `OS Dry-Run` / `[SANDBOX-PENDING]`).
+- Defer memory tree and visual refreshes (`homunculus_memory --sync-trees`) to `pre-commit-gate` (`X -> Y -> Z`) prior to commit, and validate any script/skill modifications via `engineering-sandbox` (`homunculus_sandbox` `OS Dry-Run` / `[SANDBOX-PENDING]`).
 
 ---
 

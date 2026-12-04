@@ -53,9 +53,9 @@ Compatible with all registered color palettes (`--palette default_dark`, `--pale
   "nodes": [
     {"id": "n_hub", "zone": "z_mem", "x": 90, "y": 255, "w": 290, "h": 110, "style": "primary", "title": "Ecosystem_Index.md", "lines": ["Master Graph Hub", "Active project dossiers"]},
     {"id": "n_quar", "zone": "z_mem", "x": 540, "y": 255, "w": 290, "h": 110, "style": "warn", "dashed": true, "title": "Open [TBD] Ledger", "lines": ["Quarantined zone", "Excluded from whitelist"]},
-    {"id": "n_rule", "zone": "z_rules", "x": 1090, "y": 255, "w": 480, "h": 110, "style": "secondary", "title": "co-engineering-partner.md", "lines": ["Root-cause engineering", "State Ledger accounting"]},
+    {"id": "n_rule", "zone": "z_rules", "x": 1090, "y": 255, "w": 480, "h": 110, "style": "secondary", "title": "plugin/rules/homunculus.md", "lines": ["Root-cause engineering", "State Ledger accounting"]},
     {"id": "n_swarm", "zone": "z_exec", "x": 360, "y": 640, "w": 400, "h": 120, "style": "primary", "title": "subagent-orchestrator", "lines": ["Turn-1 parallel shards", "Anchored Evidence Packets"]},
-    {"id": "n_vrf", "zone": "z_exec", "x": 1000, "y": 640, "w": 400, "h": 120, "style": "pass", "title": "verify_claims.py", "lines": ["Closed-world oracle", "VRF-<12hex> SHA-256 receipt"]}
+    {"id": "n_vrf", "zone": "z_exec", "x": 1000, "y": 640, "w": 400, "h": 120, "style": "pass", "title": "homunculus_verify", "lines": ["Closed-world oracle", "VRF-<12hex> SHA-256 receipt"]}
   ],
   "edges": [
     {"from": "n_hub", "from_side": "right", "to": "n_quar", "to_side": "left", "style": "warn", "dashed": true, "label": "quarantined"},

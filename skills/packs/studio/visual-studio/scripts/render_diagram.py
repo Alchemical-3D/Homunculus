@@ -47,17 +47,28 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-_HOM_ROOT = _SCRIPT_DIR.parents[2]
-for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT / "scripts")):
+_HOM_ROOT = next(
+    (p for p in _SCRIPT_DIR.parents if (p / "homunculus" / "__init__.py").is_file()),
+    _SCRIPT_DIR.parents[2],
+)
+for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import homunculus_paths  # noqa: E402
+from homunculus import _compat_paths as homunculus_paths  # noqa: E402
 
 VAULT_TEMPLATES_DIR = _HOM_ROOT / "templates" / "diagrams"
 DIAGRAM_PALETTES_JSON = VAULT_TEMPLATES_DIR / "Diagram_Palettes.json"
 BLUEPRINTS_DIR = VAULT_TEMPLATES_DIR / "Diagram_Blueprints"
-FORMAT_IMAGE_SCRIPT = (
-    _HOM_ROOT / "skills" / "doc-and-card-studio" / "scripts" / "format_image.py"
+FORMAT_IMAGE_SCRIPT = next(
+    (
+        c
+        for c in (
+            _HOM_ROOT / "skills" / "doc-and-card-studio" / "scripts" / "format_image.py",
+            _HOM_ROOT / "skills" / "packs" / "studio" / "doc-and-card-studio" / "scripts" / "format_image.py",
+        )
+        if c.is_file()
+    ),
+    _HOM_ROOT / "skills" / "doc-and-card-studio" / "scripts" / "format_image.py",
 )
 
 
