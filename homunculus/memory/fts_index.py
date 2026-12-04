@@ -18,12 +18,13 @@ from typing import Any
 from homunculus.memory.store import MemoryChunk, parse_markdown_file
 
 CACHE_DB_REL = Path(".cache") / "memory_fts.db"
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 
 # N1 Non-Numeric Recall Filter: strip standalone numeric/unit literals from FTS indexing
-# so searching specs/counts/dimensions doesn't cause cross-project false matches.
+# so searching specs/counts/dimensions doesn't cause cross-project false matches,
+# while preserving alphanumeric/hyphenated identifiers like LL-037, PRIN-09, M106, or LL-HOST-03.
 _NUMERIC_NOISE_RE = re.compile(
-    r"\b\d+(?:[.,]\d+)?\s*(?:mm|cm|m|in|px|kb|mb|gb|gib|b|ms|s|hz|khz|mhz|v|mv|a|ma|w|kpa|pa|nm|deg|%|x)?\b",
+    r"(?<![A-Za-z0-9_-])\d+(?:[.,]\d+)?\s*(?:mm|cm|m|in|px|kb|mb|gb|gib|b|ms|s|hz|khz|mhz|v|mv|a|ma|w|kpa|pa|nm|deg|%|x)?(?![A-Za-z0-9_-])",
     re.IGNORECASE,
 )
 _FTS_TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{1,}")

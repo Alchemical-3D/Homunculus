@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "env PYTHONPATH={{HOMUNCULUS_INSTALLED_ROOT}} HOMUNCULUS_INSTALLED_ROOT={{HOMUNCULUS_INSTALLED_ROOT}} {{PYTHON_BIN}} -B -m homunculus hook",
+            "command": "\"{{PYTHON_BIN}}\" -B \"{{HOMUNCULUS_INSTALLED_ROOT}}/homunculus/hook.py\"",
             "timeout": 5
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "env PYTHONPATH={{HOMUNCULUS_INSTALLED_ROOT}} HOMUNCULUS_INSTALLED_ROOT={{HOMUNCULUS_INSTALLED_ROOT}} {{PYTHON_BIN}} -B -m homunculus hook",
+            "command": "\"{{PYTHON_BIN}}\" -B \"{{HOMUNCULUS_INSTALLED_ROOT}}/homunculus/hook.py\"",
             "timeout": 5
           }
         ]

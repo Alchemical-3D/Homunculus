@@ -22,9 +22,9 @@ ARCHETYPE_WEIGHTS: dict[str, float] = {
 }
 
 STATUS_WEIGHTS: dict[str, float] = {
-    "pinned": 2.50,
+    "pinned": 1.50,
     "active": 1.00,
-    "archived": 0.25,
+    "archived": 0.85,
 }
 
 
@@ -133,6 +133,21 @@ def recall(
     embed_cfg = _resolve_embed_cfg(root, embeddings_override)
     retrieval_mode = "fts5"
 
+    if not query or not query.strip():
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        return {
+            "status": "ok",
+            "query": query,
+            "entity": resolved_entity,
+            "project": project,
+            "retrieval_mode": retrieval_mode,
+            "include_archived": include_archived,
+            "sync": {"updated": 0, "removed": 0, "unchanged": 0},
+            "elapsed_ms": elapsed_ms,
+            "count": 0,
+            "results": [],
+        }
+
     with MemoryIndex(root) as idx:
         sync_stats = idx.sync()
         fts_hits = idx.search_fts(
@@ -153,7 +168,7 @@ def recall(
                 timeout_s=float(embed_cfg.get("timeout_s", 5.0)),
                 include_shared=include_shared,
                 include_archived=include_archived,
-                limit=30,
+                limit=12,
             )
             if vec_hits is not None:
                 merged_hits = reciprocal_rank_fusion(fts_hits, vec_hits)

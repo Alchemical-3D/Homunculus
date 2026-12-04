@@ -73,11 +73,14 @@ class TestHomunculusV2Phase2Memory(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_n1_numeric_filter(self) -> None:
-        cleaned = strip_numeric_noise("Use 5mm OD x 3mm ID aluminum tube at 70 kPa with 4096 bytes")
+        cleaned = strip_numeric_noise("Use 5mm OD x 3mm ID aluminum tube at 70 kPa with 4096 bytes for LL-037 PRIN-09 LL-HOST-03")
         self.assertNotIn("5mm", cleaned)
         self.assertNotIn("4096", cleaned)
         self.assertIn("aluminum", cleaned)
         self.assertIn("tube", cleaned)
+        self.assertIn("LL-037", cleaned)
+        self.assertIn("PRIN-09", cleaned)
+        self.assertIn("LL-HOST-03", cleaned)
 
     def test_dynamic_edit_archive_and_entity_isolation(self) -> None:
         add_lesson(
@@ -204,6 +207,178 @@ class TestHomunculusV2Phase2Memory(unittest.TestCase):
         )
         self.assertEqual(res_fb["retrieval_mode"], "fts5_fallback")
         self.assertGreaterEqual(res_fb["count"], 1)
+
+    def test_nomic_prefix_and_adaptive_cosine_filter(self) -> None:
+        from homunculus.memory.embeddings import _cache_model_key, _format_embed_text
+
+        self.assertEqual(
+            _format_embed_text("gpu stall", model="text-embedding-nomic-embed-text-v1.5", is_query=True),
+            "search_query: gpu stall",
+        )
+        self.assertEqual(
+            _format_embed_text("doc body", model="text-embedding-nomic-embed-text-v1.5", is_query=False),
+            "search_document: doc body",
+        )
+        self.assertEqual(
+            _format_embed_text("doc body", model="bge-small-en", is_query=False),
+            "doc body",
+        )
+        self.assertTrue(_cache_model_key("text-embedding-nomic-embed-text-v1.5").endswith("#nomic-v1"))
+
+        # Seed 5 unrelated pinned chunks + 1 relevant active chunk; verify dense-cone tail noise
+        # (cos ~0.50 on all unrelated docs vs ~0.95 on the true hit) does not drown out the #1 answer.
+        for i in range(5):
+            add_lesson(
+                self.vault,
+                "Alpha_App",
+                f"Unrelated pinned law {i}",
+                symptom=f"Unrelated topic {i}",
+                root_cause="Unrelated cause",
+                guardrail="Unrelated guardrail",
+                status="pinned",
+            )
+        add_lesson(
+            self.vault,
+            "Alpha_App",
+            "Vulkan driver spillover to host RAM",
+            symptom="GPU layers spilled into system memory after auto upgrade",
+            root_cause="Backend 2.84 regression",
+            guardrail="Pin Vulkan backend to 2.83.0",
+            status="active",
+        )
+
+        class _AnisotropicEmbedHandler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+                return
+
+            def do_POST(self) -> None:  # noqa: N802
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                inputs = body.get("input", [])
+                data = []
+                for idx, txt in enumerate(inputs):
+                    low = str(txt).lower()
+                    # Shared base component [0.7, ...] puts unrelated docs around cos=0.50.
+                    if "vulkan" in low or "spilling gpu" in low:
+                        vec = [0.7, 0.7, 0.0, 0.0]
+                    else:
+                        vec = [0.7, 0.0, 0.7, 0.0]
+                    data.append({"index": idx, "embedding": vec})
+                payload = json.dumps({"data": data}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), _AnisotropicEmbedHandler)
+        port = server.server_address[1]
+        t = threading.Thread(target=server.serve_forever, daemon=True)
+        t.start()
+        try:
+            res = recall(
+                self.vault,
+                "spilling gpu layers into ram",
+                project="Alpha_App",
+                embeddings_override={
+                    "enabled": True,
+                    "endpoint": f"http://127.0.0.1:{port}/v1/embeddings",
+                    "model": "text-embedding-nomic-embed-text-v1.5",
+                    "timeout_s": 2.0,
+                },
+            )
+            self.assertEqual(res["retrieval_mode"], "fts5+embeddings_rrf")
+            self.assertGreaterEqual(res["count"], 1)
+            self.assertIn("Vulkan driver spillover", res["results"][0]["title"])
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_embeddings_red_team_nan_corrupt_blob_hung_and_empty_query(self) -> None:
+        import time
+
+        add_lesson(
+            self.vault,
+            "Alpha_App",
+            "Vulkan backend spillover",
+            symptom="GPU weights spilled to RAM",
+            root_cause="Backend regression",
+            guardrail="Pin Vulkan backend",
+            status="active",
+        )
+        mode_box = {"mode": "nan"}
+
+        class _HostileHandler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+                return
+
+            def do_POST(self) -> None:  # noqa: N802
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                n = len(body.get("input", []))
+                m = mode_box["mode"]
+                if m == "nan":
+                    items = ",".join(f'{{"index":{i},"embedding":[NaN, 1.0, 0.0]}}' for i in range(n))
+                    payload = f'{{"data":[{items}]}}'.encode()
+                elif m == "inf":
+                    items = ",".join(f'{{"index":{i},"embedding":[Infinity, 1.0, 0.0]}}' for i in range(n))
+                    payload = f'{{"data":[{items}]}}'.encode()
+                elif m == "zero":
+                    payload = json.dumps({"data": [{"index": i, "embedding": [0.0, 0.0, 0.0]} for i in range(n)]}).encode()
+                elif m == "hang":
+                    time.sleep(1.5)
+                    payload = json.dumps({"data": [{"index": i, "embedding": [1.0, 0.0, 0.0]} for i in range(n)]}).encode()
+                else:
+                    payload = json.dumps({"data": [{"index": i, "embedding": [1.0, 0.0, 0.0]} for i in range(n)]}).encode()
+                try:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                except BrokenPipeError:
+                    return
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _HostileHandler)
+        port = server.server_address[1]
+        t = threading.Thread(target=server.serve_forever, daemon=True)
+        t.start()
+        try:
+            ep = f"http://127.0.0.1:{port}/v1/embeddings"
+            # 1. NaN / Inf / all-zero vectors are rejected and NEVER cached.
+            for bad in ("nan", "inf", "zero"):
+                mode_box["mode"] = bad
+                r = recall(self.vault, "Vulkan spillover", project="Alpha_App", embeddings_override={"enabled": True, "endpoint": ep, "model": "hostile", "timeout_s": 1.0})
+                self.assertEqual(r["retrieval_mode"], "fts5_fallback")
+                with MemoryIndex(self.vault) as idx:
+                    self.assertEqual(idx.stats()["vectors_cached"], 0)
+
+            # 2. Hung server fails fast within query timeout_s (never amplified by 15s bulk sync timeout).
+            mode_box["mode"] = "hang"
+            t0 = time.perf_counter()
+            r_hang = recall(self.vault, "Vulkan spillover", project="Alpha_App", embeddings_override={"enabled": True, "endpoint": ep, "model": "hostile", "timeout_s": 0.3})
+            elapsed = time.perf_counter() - t0
+            self.assertEqual(r_hang["retrieval_mode"], "fts5_fallback")
+            self.assertLess(elapsed, 0.9)
+
+            # 3. Corrupted SQLite vec_blob never crashes recall().
+            mode_box["mode"] = "ok"
+            recall(self.vault, "Vulkan", project="Alpha_App", embeddings_override={"enabled": True, "endpoint": ep, "model": "hostile", "timeout_s": 1.0})
+            with MemoryIndex(self.vault) as idx:
+                idx.conn.execute("UPDATE chunks_vec SET vec_blob = X'deadbeef', dims = 768")
+                idx.conn.commit()
+            r_corrupt = recall(self.vault, "Vulkan", project="Alpha_App", embeddings_override={"enabled": True, "endpoint": ep, "model": "hostile", "timeout_s": 1.0})
+            self.assertEqual(r_corrupt["status"], "ok")
+            self.assertGreaterEqual(r_corrupt["count"], 1)
+
+            # 4. Empty / whitespace queries short-circuit cleanly with 0 results and 0 HTTP calls.
+            for empty_q in ("", "   "):
+                r_empty = recall(self.vault, empty_q, project="Alpha_App", embeddings_override={"enabled": True, "endpoint": ep, "model": "hostile", "timeout_s": 1.0})
+                self.assertEqual(r_empty["count"], 0)
+                self.assertEqual(r_empty["retrieval_mode"], "fts5")
+        finally:
+            server.shutdown()
+            server.server_close()
 
     def test_hygiene_principle_bleed_and_tree_sync(self) -> None:
         with self.assertRaises(ValueError):

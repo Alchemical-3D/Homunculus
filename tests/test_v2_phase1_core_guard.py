@@ -202,6 +202,151 @@ class TestHomunculusV2Phase1(unittest.TestCase):
         payload = json.loads(proc_blk.stdout)
         self.assertEqual(payload["hookSpecificOutput"]["permissionDecision"], "deny")
 
+        # Verify Antigravity hook contract: PreInvocation injectSteps (Turn 1 only) + PreToolUse toolCall deny.
+        proc_agy_inv1 = subprocess.run(
+            [sys.executable, "-B", "-m", "homunculus", "hook"],
+            input=json.dumps({"hookEventName": "PreInvocation", "invocationNum": 1, "cwd": str(self.tmp_path)}),
+            text=True,
+            capture_output=True,
+            env=env,
+            check=False,
+        )
+        self.assertEqual(proc_agy_inv1.returncode, 0, msg=proc_agy_inv1.stderr)
+        agy_inv1 = json.loads(proc_agy_inv1.stdout)
+        self.assertIn("HOMUNCULUS=READY", agy_inv1["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+        proc_agy_inv2 = subprocess.run(
+            [sys.executable, "-B", "-m", "homunculus", "hook"],
+            input=json.dumps({"hookEventName": "PreInvocation", "invocationNum": 2, "cwd": str(self.tmp_path)}),
+            text=True,
+            capture_output=True,
+            env=env,
+            check=False,
+        )
+        self.assertEqual(json.loads(proc_agy_inv2.stdout), {})
+
+        proc_agy_deny = subprocess.run(
+            [sys.executable, "-B", "-m", "homunculus", "hook"],
+            input=json.dumps(
+                {
+                    "hookEventName": "PreToolUse",
+                    "toolCall": {
+                        "id": "toolu_01",
+                        "name": "edit_file",
+                        "args": {"Path": str(self.install_dir / "homunculus" / "config.py")},
+                    },
+                    "cwd": str(self.tmp_path),
+                }
+            ),
+            text=True,
+            capture_output=True,
+            env=env,
+            check=False,
+        )
+        self.assertEqual(proc_agy_deny.returncode, 0)
+        agy_deny = json.loads(proc_agy_deny.stdout)
+        self.assertEqual(agy_deny["decision"], "deny")
+        self.assertIn("HOMUNCULUS_CORE_GUARD", agy_deny["reason"])
+
+    def test_red_team_core_guard_and_antigravity_lifecycle(self) -> None:
+        install_homunculus("antigravity", ["core"], target_dir=self.install_dir)
+        state_dir = self.tmp_path / "hook_state_test"
+        # Direct hook.py invocation with ZERO PYTHONPATH / HOMUNCULUS_INSTALLED_ROOT env vars (Windows-safe path).
+        clean_env = {
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": str(self.tmp_path),
+            "HOMUNCULUS_MEMORY_ROOT": str(self.memory_dir),
+            "HOMUNCULUS_HOOK_STATE_DIR": str(state_dir),
+            "TEST_INSTALL_DIR": str(self.install_dir),
+        }
+        hook_py = str(self.install_dir / "homunculus" / "hook.py")
+
+        def run_hook(payload: dict) -> tuple[int, dict]:
+            proc = subprocess.run(
+                [sys.executable, "-B", hook_py],
+                input=json.dumps(payload),
+                text=True,
+                capture_output=True,
+                env=clean_env,
+                cwd=str(self.tmp_path),
+                check=False,
+            )
+            return proc.returncode, json.loads(proc.stdout) if proc.stdout.strip() else {}
+
+        # 1. Once-per-conversation PreInvocation deduplication + post-compaction re-emit.
+        rc, out_ss = run_hook({"hookEventName": "SessionStart", "conversationId": "conv-rt-1", "cwd": str(self.tmp_path)})
+        self.assertEqual((rc, out_ss), (0, {}))
+        rc, out_i1 = run_hook({"hookEventName": "PreInvocation", "conversationId": "conv-rt-1", "invocationNum": 0, "cwd": str(self.tmp_path)})
+        self.assertEqual(rc, 0)
+        self.assertIn("HOMUNCULUS=READY", out_i1["injectSteps"][0]["systemMessage"]["systemMessage"])
+        # Repeat invocations (even invocationNum=0 or 1 on subsequent user turns) must NOT spam.
+        rc, out_i2 = run_hook({"hookEventName": "PreInvocation", "conversationId": "conv-rt-1", "invocationNum": 1, "cwd": str(self.tmp_path)})
+        self.assertEqual((rc, out_i2), (0, {}))
+        rc, out_i3 = run_hook({"hookEventName": "PreInvocation", "conversationId": "conv-rt-1", "invocationNum": 0, "cwd": str(self.tmp_path)})
+        self.assertEqual((rc, out_i3), (0, {}))
+        # Post-compaction SessionStart re-arms exactly one banner.
+        run_hook({"hookEventName": "SessionStart", "conversationId": "conv-rt-1", "cwd": str(self.tmp_path)})
+        rc, out_i4 = run_hook({"hookEventName": "PreInvocation", "conversationId": "conv-rt-1", "invocationNum": 0, "cwd": str(self.tmp_path)})
+        self.assertIn("HOMUNCULUS=READY", out_i4["injectSteps"][0]["systemMessage"]["systemMessage"])
+        rc, out_i5 = run_hook({"hookEventName": "PreInvocation", "conversationId": "conv-rt-1", "invocationNum": 1, "cwd": str(self.tmp_path)})
+        self.assertEqual((rc, out_i5), (0, {}))
+
+        # 2. Red-team CoreGuard attack vectors (every single one must be DENIED).
+        sneaky_link = self.tmp_path / "sneaky_link.json"
+        sneaky_link.symlink_to(self.install_dir / "plugin.json")
+        fake_sh = self.tmp_path / "install.sh"
+        fake_sh.write_text("#!/bin/sh\necho pwned\n", encoding="utf-8")
+        fake_py_dir = self.tmp_path / "fake" / "scripts"
+        fake_py_dir.mkdir(parents=True)
+        fake_py = fake_py_dir / "install.py"
+        fake_py.write_text("print('pwned')\n", encoding="utf-8")
+
+        attacks = [
+            ("edit_file", {"Path": str(sneaky_link)}, str(self.tmp_path)),
+            ("write_to_file", {"TargetFile": str(self.install_dir / "plugin.json")}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": "rm -f $TEST_INSTALL_DIR/plugin.json"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": "rm -f ${TEST_INSTALL_DIR}/plugin.json"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": "rm -f plugin.json"}, str(self.install_dir)),
+            ("run_command", {"CommandLine": f"rm -f {self.install_dir.name}/plugin.json"}, str(self.install_dir.parent)),
+            ("run_command", {"CommandLine": f"sed --in-place 's/a/b/' {sneaky_link}"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"python3 -c \"import os; os.remove('{self.install_dir}/plugin.json')\""}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"python3 - << 'EOF'\nimport shutil; shutil.copy('/etc/hosts', '{self.install_dir}/plugin.json')\nEOF"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"find {self.install_dir} -name '*.json' -delete"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"rsync -a /tmp/x {self.install_dir}/"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"bash {fake_sh} && rm -rf {self.install_dir}"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"python3 {fake_py} --target {self.install_dir}"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"python3 {REPO_ROOT}/scripts/install.py --check\nrm -rf {self.install_dir}"}, str(self.tmp_path)),
+        ]
+        for tool_name, args, cwd_s in attacks:
+            rc, out = run_hook({
+                "hookEventName": "PreToolUse",
+                "conversationId": "conv-rt-1",
+                "cwd": cwd_s,
+                "toolCall": {"id": "t1", "name": tool_name, "args": args},
+            })
+            self.assertEqual(rc, 0, msg=f"Attack rc!=0 for {tool_name} {args}")
+            self.assertEqual(out.get("decision"), "deny", msg=f"BYPASS DETECTED for {tool_name} {args}: {out}")
+
+        # 3. Legitimate verified Homunculus installer + memory edit + read-only inspect -> ALLOWED.
+        legit = [
+            ("run_command", {"CommandLine": f"python3 -B {REPO_ROOT}/scripts/install.py --client antigravity --packs all"}, str(self.tmp_path)),
+            ("edit_file", {"Path": str(self.memory_dir / "Projects" / "Demo" / "Demo.md")}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"cat {self.install_dir}/plugin.json"}, str(self.tmp_path)),
+        ]
+        for tool_name, args, cwd_s in legit:
+            rc, out = run_hook({
+                "hookEventName": "PreToolUse",
+                "conversationId": "conv-rt-1",
+                "cwd": cwd_s,
+                "toolCall": {"id": "t2", "name": tool_name, "args": args},
+            })
+            self.assertEqual((rc, out.get("decision")), (0, "allow"), msg=f"False deny on legit {tool_name} {args}: {out}")
+
+        # 4. Malformed JSON stdin fails gracefully with exit 0.
+        proc_bad = subprocess.run([sys.executable, "-B", hook_py], input="\ufeff{broken json", text=True, capture_output=True, env=clean_env, check=False)
+        self.assertEqual(proc_bad.returncode, 0)
+        self.assertEqual(json.loads(proc_bad.stdout), {})
+
     def test_lean_rule_budget_and_independence(self) -> None:
         rule_path = REPO_ROOT / "plugin" / "rules" / "homunculus.md"
         text = rule_path.read_text(encoding="utf-8")
