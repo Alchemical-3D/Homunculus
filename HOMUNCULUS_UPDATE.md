@@ -1,5 +1,14 @@
 # 🔄 HOMUNCULUS — UPDATE GUIDE (`4-Wave, Compaction-Safe AI-Guided Upgrade`)
 
+> [!NOTE]
+> **Built for Your AI Agent to Execute — Not a Manual Checklist**
+>
+> You do not need to run these steps by hand. This document is a structured runbook written specifically for your **AI coding assistant or agent harness** (Antigravity, Claude Code, Cursor, etc.) to execute safely on your behalf—simply open a fresh chat inside your `Homunculus` folder and tell your assistant: *"Please read `HOMUNCULUS_UPDATE.md` and update Homunculus for me."*
+>
+> Your assistant will inspect your current setup, preview every change with `--dry-run`, and stop to ask for your confirmation before mutating files. Everything stays plain and human-readable though, so feel free to use this page as reference material to see exactly what your agent is (and is not) allowed to touch, or to run any command manually if you prefer.
+
+---
+
 > [!IMPORTANT]
 > **Start in a Fresh Chat With Full Context**
 >
