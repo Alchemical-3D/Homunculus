@@ -1,0 +1,429 @@
+"""Pure-stdlib JSON-RPC 2.0 MCP stdio server for Homunculus v2.
+
+Zero third-party dependencies (no `pip install mcp`).
+Supports both newline-delimited JSON-RPC and `Content-Length` framed streams.
+Exposes 4 focused engineering tools:
+  - homunculus_memory  (Markdown-first FTS5 + opt-in local embeddings)
+  - homunculus_verify  (deterministic claim/math verification with VRF- receipts)
+  - homunculus_audit   (data boundary, portability, memory hygiene, optional repo docs)
+  - homunculus_sandbox (Cross-OS CoW dry-run sandbox)
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+
+from homunculus import __version__
+from homunculus.claims import verify_target
+from homunculus.config import resolve_memory_root
+from homunculus.memory import (
+    add_lesson,
+    audit_vault,
+    init_memory,
+    init_project,
+    kickstart,
+    migrate_vault,
+    preflight,
+    promote_principle,
+    recall,
+    save_handoff,
+    set_lesson_status,
+    sync_directory_indexes,
+    sync_project_tree,
+)
+from homunculus.packs import run_repo_docs_audit
+from homunculus.safety import audit_repository, scan_paths, scan_staged, scan_worktree
+from homunculus.sandbox import run_dry_run, sandbox_status
+
+_MAX_FRAME_BYTES = 16 * 1024 * 1024
+
+
+def get_tool_definitions() -> list[dict[str, Any]]:
+    return [
+        {
+            "name": "homunculus_memory",
+            "description": (
+                "Dynamic Markdown-first FTS5 (+ opt-in local embeddings) engineering memory. "
+                "Actions: kickstart, preflight, recall, add, set_status, handoff, sync_tree, "
+                "audit, promote_principle, migrate, init, init_project."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": [
+                            "kickstart",
+                            "preflight",
+                            "recall",
+                            "add",
+                            "set_status",
+                            "handoff",
+                            "sync_tree",
+                            "audit",
+                            "promote_principle",
+                            "migrate",
+                            "init",
+                            "init_project",
+                        ],
+                    },
+                    "memory_root": {"type": "string", "description": "Optional explicit <memory_root> path"},
+                    "project": {"type": "string"},
+                    "entity": {"type": "string"},
+                    "compartment": {"type": "string"},
+                    "repo_path": {"type": "string"},
+                    "query": {"type": "string"},
+                    "target_file": {"type": "string"},
+                    "lesson_id": {"type": "string"},
+                    "title": {"type": "string"},
+                    "symptom": {"type": "string"},
+                    "root_cause": {"type": "string"},
+                    "guardrail": {"type": "string"},
+                    "context": {"type": "string"},
+                    "rule": {"type": "string"},
+                    "summary": {"type": "string"},
+                    "next_steps": {"type": "array", "items": {"type": "string"}},
+                    "head_sha": {"type": "string"},
+                    "status": {"type": "string", "enum": ["pinned", "active", "archived"]},
+                    "archetype": {"type": "string", "enum": ["TRAP", "DEAD-END", "TRADE-OFF", "WIN", "NOTE"]},
+                    "scope": {"type": "string"},
+                    "files": {"type": "array", "items": {"type": "string"}},
+                    "reason": {"type": "string"},
+                    "include_archived": {"type": "boolean"},
+                    "dry_run": {"type": "boolean"},
+                    "top_k": {"type": "integer"},
+                    "char_budget": {"type": "integer"},
+                    "mode": {"type": "string", "enum": ["headless", "obsidian"]},
+                },
+                "required": ["action"],
+            },
+        },
+        {
+            "name": "homunculus_verify",
+            "description": (
+                "Deterministic claim, dimensional math, and citation verification producing a VRF-<12hex> receipt."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "target": {"type": "string", "description": "Path to target Markdown document to verify"},
+                    "sources": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Authoritative source files or directories",
+                    },
+                    "repo_root": {"type": "string", "description": "Optional repository root for relative anchors"},
+                    "no_cache": {"type": "boolean"},
+                },
+                "required": ["target", "sources"],
+            },
+        },
+        {
+            "name": "homunculus_audit",
+            "description": (
+                "Run data-boundary/secret scan, portability check, memory hygiene lint, or optional repo docs audit."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "mode": {
+                        "type": "string",
+                        "enum": [
+                            "boundary_worktree",
+                            "boundary_staged",
+                            "boundary_paths",
+                            "portability",
+                            "memory_hygiene",
+                            "repo_docs",
+                        ],
+                    },
+                    "repo": {"type": "string"},
+                    "paths": {"type": "array", "items": {"type": "string"}},
+                    "safety_config": {"type": "string"},
+                    "memory_root": {"type": "string"},
+                },
+                "required": ["mode"],
+            },
+        },
+        {
+            "name": "homunculus_sandbox",
+            "description": "Cross-OS Copy-on-Write sandbox status and isolated dry-run execution.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "mode": {"type": "string", "enum": ["status", "dry_run"]},
+                    "target_dir": {"type": "string"},
+                    "command": {"type": "array", "items": {"type": "string"}},
+                    "timeout_s": {"type": "integer"},
+                },
+                "required": ["mode"],
+            },
+        },
+    ]
+
+
+def _req(args: dict[str, Any], key: str, tool: str) -> str:
+    val = args.get(key)
+    if not isinstance(val, str) or not val.strip():
+        raise ValueError(f"{tool} missing required argument '{key}'")
+    return val.strip()
+
+
+def _resolve_mem(args: dict[str, Any]) -> Path:
+    explicit = args.get("memory_root")
+    if isinstance(explicit, str) and explicit.strip():
+        return Path(explicit.strip()).expanduser().resolve()
+    found = resolve_memory_root()
+    if found is None:
+        raise ValueError("Could not locate <memory_root>. Provide memory_root or configure .homunculus.json.")
+    return found
+
+
+def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
+    args = dict(arguments or {})
+
+    if name == "homunculus_memory":
+        action = _req(args, "action", name)
+        root = _resolve_mem(args)
+        if action == "init":
+            return init_memory(root, mode=str(args.get("mode") or "headless"))
+        if action == "init_project":
+            return init_project(
+                root,
+                _req(args, "project", name),
+                _req(args, "entity", name),
+                compartment=str(args.get("compartment") or "private"),
+                repo_path=str(args.get("repo_path") or ""),
+            )
+        if action == "kickstart":
+            return kickstart(
+                root,
+                _req(args, "project", name),
+                query=args.get("query"),
+                preflight_file=args.get("target_file"),
+                char_budget=int(args.get("char_budget") or 7200),
+            )
+        if action == "preflight":
+            return preflight(
+                root,
+                _req(args, "project", name),
+                _req(args, "target_file", name),
+                char_budget=int(args.get("char_budget") or 7200),
+            )
+        if action == "recall":
+            return recall(
+                root,
+                _req(args, "query", name),
+                project=args.get("project"),
+                entity=args.get("entity"),
+                include_archived=bool(args.get("include_archived", False)),
+                top_k=int(args.get("top_k") or 8),
+                char_budget=int(args.get("char_budget") or 7200),
+            )
+        if action == "add":
+            return add_lesson(
+                root,
+                _req(args, "project", name),
+                _req(args, "title", name),
+                _req(args, "symptom", name),
+                _req(args, "root_cause", name),
+                _req(args, "guardrail", name),
+                status=str(args.get("status") or "active"),
+                archetype=str(args.get("archetype") or "TRAP"),
+                scope=str(args.get("scope") or "global"),
+                files=args.get("files"),
+                lesson_id=args.get("lesson_id"),
+            )
+        if action == "set_status":
+            return set_lesson_status(
+                root,
+                _req(args, "project", name),
+                _req(args, "lesson_id", name),
+                _req(args, "status", name),
+                reason=str(args.get("reason") or ""),
+            )
+        if action == "handoff":
+            return save_handoff(
+                root,
+                _req(args, "project", name),
+                _req(args, "summary", name),
+                next_steps=args.get("next_steps"),
+                repo_head_sha=args.get("head_sha"),
+            )
+        if action == "sync_tree":
+            proj = args.get("project")
+            if isinstance(proj, str) and proj.strip():
+                rp = Path(args["repo_path"]) if args.get("repo_path") else None
+                return sync_project_tree(root, proj.strip(), repo_path=rp)
+            return sync_directory_indexes(root)
+        if action == "audit":
+            return audit_vault(root)
+        if action == "promote_principle":
+            return promote_principle(
+                root,
+                _req(args, "title", name),
+                _req(args, "context", name),
+                _req(args, "rule", name),
+                archetype=str(args.get("archetype") or "TRAP"),
+                scope=str(args.get("scope") or "global"),
+            )
+        if action == "migrate":
+            return migrate_vault(root, dry_run=bool(args.get("dry_run", True)))
+        raise ValueError(f"Unknown homunculus_memory action: {action}")
+
+    if name == "homunculus_verify":
+        target = _req(args, "target", name)
+        sources = args.get("sources")
+        if not isinstance(sources, list) or not sources:
+            raise ValueError("homunculus_verify requires a non-empty 'sources' list")
+        return verify_target(
+            target,
+            sources,
+            repo_root=args.get("repo_root"),
+            no_cache=bool(args.get("no_cache", False)),
+        )
+
+    if name == "homunculus_audit":
+        mode = _req(args, "mode", name)
+        if mode == "boundary_worktree":
+            return scan_worktree(_req(args, "repo", name), safety_config=args.get("safety_config"))
+        if mode == "boundary_staged":
+            return scan_staged(_req(args, "repo", name), safety_config=args.get("safety_config"))
+        if mode == "boundary_paths":
+            paths = args.get("paths")
+            if not isinstance(paths, list) or not paths:
+                raise ValueError("boundary_paths requires non-empty 'paths'")
+            return scan_paths(paths, safety_config=args.get("safety_config"))
+        if mode == "portability":
+            return audit_repository(_req(args, "repo", name))
+        if mode == "memory_hygiene":
+            return audit_vault(_resolve_mem(args))
+        if mode == "repo_docs":
+            return run_repo_docs_audit(_req(args, "repo", name))
+        raise ValueError(f"Unknown homunculus_audit mode: {mode}")
+
+    if name == "homunculus_sandbox":
+        mode = _req(args, "mode", name)
+        if mode == "status":
+            return sandbox_status()
+        if mode == "dry_run":
+            cmd = args.get("command")
+            if not isinstance(cmd, list) or not cmd:
+                raise ValueError("homunculus_sandbox dry_run requires non-empty 'command' array")
+            return run_dry_run(
+                _req(args, "target_dir", name),
+                [str(c) for c in cmd],
+                timeout_s=int(args.get("timeout_s") or 120),
+            )
+        raise ValueError(f"Unknown homunculus_sandbox mode: {mode}")
+
+    raise ValueError(f"Unknown MCP tool: {name}")
+
+
+def handle_jsonrpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
+    method = str(msg.get("method") or "")
+    req_id = msg.get("id")
+    params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
+    if req_id is None and method.startswith("notifications/"):
+        return None
+
+    def _ok(result: dict[str, Any]) -> dict[str, Any]:
+        return {"jsonrpc": "2.0", "id": req_id, "result": result}
+
+    def _err(code: int, message: str) -> dict[str, Any]:
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
+
+    if method == "initialize":
+        return _ok(
+            {
+                "protocolVersion": str(params.get("protocolVersion") or "2024-11-05"),
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": {"name": "homunculus", "version": __version__},
+                "instructions": (
+                    "Homunculus v2 engineering rigor server: dynamic Markdown/FTS5 memory "
+                    "(homunculus_memory), deterministic claim verification (homunculus_verify), "
+                    "data/portability/hygiene audits (homunculus_audit), and CoW sandbox (homunculus_sandbox)."
+                ),
+            }
+        )
+    if method == "ping":
+        return _ok({})
+    if method == "tools/list":
+        return _ok({"tools": get_tool_definitions()})
+    if method == "tools/call":
+        tool_name = str(params.get("name") or "")
+        tool_args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+        try:
+            payload = dispatch_tool_call(tool_name, tool_args)
+            return _ok(
+                {
+                    "content": [{"type": "text", "text": json.dumps(payload, separators=(",", ":"), ensure_ascii=False)}],
+                    "isError": False,
+                }
+            )
+        except (Exception, SystemExit) as exc:
+            return _ok(
+                {
+                    "content": [{"type": "text", "text": json.dumps({"status": "error", "error": str(exc)}, separators=(",", ":"))}],
+                    "isError": True,
+                }
+            )
+    return None if req_id is None else _err(-32601, f"Method not found: {method}")
+
+
+def _write_reply(stdout: Any, reply: dict[str, Any], use_content_length: bool, lock: threading.Lock) -> None:
+    encoded = json.dumps(reply, separators=(",", ":")).encode("utf-8")
+    frame = f"Content-Length: {len(encoded)}\r\n\r\n".encode("ascii") + encoded if use_content_length else encoded + b"\n"
+    with lock:
+        stdout.write(frame)
+        stdout.flush()
+
+
+def serve_stdio() -> int:
+    stdin = sys.stdin.buffer
+    stdout = sys.stdout.buffer
+    use_content_length = False
+    write_lock = threading.Lock()
+
+    def _run_tool(request: dict[str, Any], framed: bool) -> None:
+        res = handle_jsonrpc_message(request)
+        if res is not None:
+            _write_reply(stdout, res, framed, write_lock)
+
+    with ThreadPoolExecutor(max_workers=4, thread_name_prefix="homunculus-mcp") as pool:
+        while first_line := stdin.readline():
+            stripped = first_line.strip()
+            if not stripped:
+                continue
+            if stripped.lower().startswith(b"content-length:"):
+                use_content_length = True
+                try:
+                    length = int(stripped.split(b":", 1)[1].strip())
+                except ValueError:
+                    continue
+                while (hdr := stdin.readline()) and hdr not in (b"\r\n", b"\n"):
+                    pass
+                if length <= 0 or length > _MAX_FRAME_BYTES:
+                    break
+                raw_body = stdin.read(length)
+            else:
+                raw_body = stripped
+            try:
+                msg = json.loads(raw_body.decode("utf-8"))
+            except Exception:
+                continue
+            if not isinstance(msg, dict):
+                continue
+            framed_req = use_content_length
+            if str(msg.get("method") or "") == "tools/call":
+                pool.submit(_run_tool, msg, framed_req)
+                continue
+            reply = handle_jsonrpc_message(msg)
+            if reply is not None:
+                _write_reply(stdout, reply, framed_req, write_lock)
+    return 0

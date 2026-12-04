@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "homunculus": {
+      "command": "{{PYTHON_BIN}}",
+      "args": [
+        "-B",
+        "-m",
+        "homunculus",
+        "mcp"
+      ],
+      "env": {
+        "PYTHONPATH": "{{HOMUNCULUS_INSTALLED_ROOT}}",
+        "HOMUNCULUS_INSTALLED_ROOT": "{{HOMUNCULUS_INSTALLED_ROOT}}"
+      }
+    }
+  }
+}
