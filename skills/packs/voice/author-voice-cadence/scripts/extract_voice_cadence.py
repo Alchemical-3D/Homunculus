@@ -1383,6 +1383,12 @@ def discover_and_load_inbox(
 
 
 def main() -> int:
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            try:
+                _stream.reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
     parser = argparse.ArgumentParser(
         description="Deep stylometric & cadence extractor for Maker Orgs, Supplier Companies & Primary Author Blog/R&D."
     )

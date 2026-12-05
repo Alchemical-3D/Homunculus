@@ -733,8 +733,11 @@ class GitWorktreeCache:
             try:
                 proc = subprocess.run(
                     ["git", "-C", pdir, "rev-parse", "--show-toplevel"],
+                    stdin=subprocess.DEVNULL,
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     check=False,
                     timeout=2.0,
                 )
@@ -760,8 +763,11 @@ class GitWorktreeCache:
             try:
                 proc = subprocess.run(
                     ["git", "--no-optional-locks", "-C", repo_root, "status", "--porcelain", "-uall"],
+                    stdin=subprocess.DEVNULL,
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     check=False,
                     timeout=5.0,
                 )
@@ -808,8 +814,11 @@ def inspect_source_provenance(fp: str, text: str, git_cache: Optional[GitWorktre
         try:
             proc = subprocess.run(
                 ["git", "-C", parent_dir, "status", "--porcelain", "--", abs_fp],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=2.0,
                 check=False,
             )
@@ -1668,8 +1677,11 @@ class SourceIndex:
                         try:
                             proc_h = subprocess.run(
                                 ["git", "--no-optional-locks", "-C", cur_g, "rev-parse", "--verify", "--quiet", "HEAD"],
+                                stdin=subprocess.DEVNULL,
                                 capture_output=True,
                                 text=True,
+                                encoding="utf-8",
+                                errors="replace",
                                 timeout=2.0,
                                 check=False,
                             )
@@ -1747,8 +1759,11 @@ class SourceIndex:
                 try:
                     proc_c = subprocess.run(
                         ["git", "--no-optional-locks", "-C", g_root, "rev-parse", "--verify", "--quiet", f"{tok_low}^{{commit}}"],
+                        stdin=subprocess.DEVNULL,
                         capture_output=True,
                         text=True,
+                        encoding="utf-8",
+                        errors="replace",
                         timeout=2.0,
                         check=False,
                     )

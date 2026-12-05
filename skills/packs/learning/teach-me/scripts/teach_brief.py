@@ -119,7 +119,7 @@ for _p in (str(SCRIPT_DIR), str(HOMUNCULUS_ROOT)):
 
 from homunculus import _compat_gateway as memory_gateway  # noqa: E402
 from homunculus import _compat_paths as homunculus_paths  # noqa: E402
-from homunculus._shell import path_basename, split_shell_tokens  # noqa: E402
+from homunculus._shell import ensure_utf8_stdio, path_basename, split_shell_tokens  # noqa: E402
 
 _norm_slash_path = homunculus_paths.norm_slash_path
 homunculus_paths.enforce_anti_snoop_gate("teach_brief.py", _RAW_FILE, __name__, str(HOMUNCULUS_ROOT))
@@ -2022,7 +2022,15 @@ def verify_and_stamp_brief(
             if strict_provenance:
                 cmd.append("--strict-provenance")
 
-            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            proc = subprocess.run(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+            )
             vc_exit_code = proc.returncode
             if proc.stdout.strip():
                 try:
@@ -2891,6 +2899,7 @@ def _dedupe_cli_unbacked_claims(unbacked_list: list[dict[str, Any]]) -> list[dic
 
 
 def main(argv: list[str] | None = None) -> int:
+    ensure_utf8_stdio()
     parser = argparse.ArgumentParser(
         description="Homunculus Universal Engineering & Technical Learning Engine (teach_brief.py)."
     )

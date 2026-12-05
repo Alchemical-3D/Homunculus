@@ -570,6 +570,7 @@ def _scan_git_tree_entries_with_paths(
     if treeish_or_index is None:
         raw = subprocess.check_output(
             ["git", "-C", str(repo_root), "ls-files", "--stage", "-z"],
+            stdin=subprocess.DEVNULL,
         ).decode("utf-8", errors="surrogateescape")
         entries = [e for e in raw.split("\x00") if e]
         for entry in entries:
@@ -580,7 +581,9 @@ def _scan_git_tree_entries_with_paths(
             if mode == "120000":
                 target = subprocess.check_output(
                     ["git", "-C", str(repo_root), "cat-file", "-p", oid],
+                    stdin=subprocess.DEVNULL,
                     text=True,
+                    encoding="utf-8",
                     errors="replace",
                 ).strip()
                 err = check_symlink_escape(rel_path, target)
@@ -591,6 +594,7 @@ def _scan_git_tree_entries_with_paths(
     else:
         raw = subprocess.check_output(
             ["git", "-C", str(repo_root), "ls-tree", "-r", "-z", treeish_or_index],
+            stdin=subprocess.DEVNULL,
         ).decode("utf-8", errors="surrogateescape")
         entries = [e for e in raw.split("\x00") if e]
         for entry in entries:
@@ -601,7 +605,9 @@ def _scan_git_tree_entries_with_paths(
             if mode == "120000":
                 target = subprocess.check_output(
                     ["git", "-C", str(repo_root), "cat-file", "-p", oid],
+                    stdin=subprocess.DEVNULL,
                     text=True,
+                    encoding="utf-8",
                     errors="replace",
                 ).strip()
                 err = check_symlink_escape(rel_path, target)
@@ -840,6 +846,7 @@ def audit_staged(repo_root: Path, compartment: str) -> list[str]:
     findings: list[str] = []
     raw_staged = subprocess.check_output(
         ["git", "-C", str(repo_root), "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR"],
+        stdin=subprocess.DEVNULL,
     ).decode("utf-8", errors="surrogateescape")
     staged_files = [f for f in raw_staged.split("\x00") if f]
     findings.extend(scan_filenames(staged_files, compartment))
@@ -848,7 +855,9 @@ def audit_staged(repo_root: Path, compartment: str) -> list[str]:
 
     diff_txt = subprocess.check_output(
         ["git", "-C", str(repo_root), "-c", "core.quotePath=false", "diff", "--cached", "-U0", "--diff-filter=ACMR"],
+        stdin=subprocess.DEVNULL,
         text=True,
+        encoding="utf-8",
         errors="replace",
     )
     grouped: dict[str, list[tuple[int, str]]] = {}
@@ -902,7 +911,10 @@ def verify_remote_and_author_for_push(
     if expected_author and commit_range_args:
         log_out = subprocess.check_output(
             ["git", "-C", str(repo_root), "log", *commit_range_args, "--format=%h %ae"],
+            stdin=subprocess.DEVNULL,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         ).splitlines()
         for line in log_out:
             if not line.strip():
@@ -938,6 +950,7 @@ def audit_push_stdin(
         if remote_oid != ZERO_OID:
             rc = subprocess.run(
                 ["git", "-C", str(repo_root), "merge-base", "--is-ancestor", remote_oid, local_oid],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
             ).returncode
             is_anc = rc == 0
@@ -958,12 +971,15 @@ def audit_push_stdin(
 
         raw_changed_names = subprocess.check_output(
             ["git", "-C", str(repo_root), "log", "--name-only", "-z", "--pretty=format:", *range_args],
+            stdin=subprocess.DEVNULL,
         ).decode("utf-8", errors="surrogateescape")
         changed_files = [f for f in raw_changed_names.split("\x00") if f.strip()]
 
         diff_txt = subprocess.check_output(
             ["git", "-C", str(repo_root), "-c", "core.quotePath=false", "log", "-p", "-U0", *range_args],
+            stdin=subprocess.DEVNULL,
             text=True,
+            encoding="utf-8",
             errors="replace",
         )
         grouped: dict[str, list[tuple[int, str]]] = {}
@@ -1046,6 +1062,7 @@ def _rg_prefilter_utf8_files(
                     *chunk,
                 ],
                 cwd=str(repo_root),
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
             )
         except OSError:
@@ -1065,6 +1082,7 @@ def audit_worktree(repo_root: Path, compartment: str) -> list[str]:
     if (repo_root / ".git").exists():
         raw_ls = subprocess.check_output(
             ["git", "-C", str(repo_root), "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+            stdin=subprocess.DEVNULL,
         ).decode("utf-8", errors="surrogateescape")
         raw_files = [f for f in raw_ls.split("\x00") if f]
     else:

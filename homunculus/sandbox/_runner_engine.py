@@ -378,8 +378,11 @@ def clone_cow_directory(src: str, dst: str, *, allowed_parent: Optional[str] = N
     if sys.platform.startswith("linux") and shutil.which("cp"):
         proc = subprocess.run(
             ["cp", "-a", "--reflink=auto", src, dst],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         if proc.returncode == 0:
@@ -388,8 +391,11 @@ def clone_cow_directory(src: str, dst: str, *, allowed_parent: Optional[str] = N
     elif sys.platform == "darwin" and shutil.which("cp"):
         proc = subprocess.run(
             ["cp", "-R", "-p", "-c", src, dst],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         if proc.returncode == 0:
@@ -555,8 +561,11 @@ def _is_bwrap_usable() -> bool:
                 "--new-session",
                 "true",
             ],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         _BWRAP_USABLE_CACHE = proc.returncode == 0
@@ -602,6 +611,7 @@ def run_in_bwrap(
                 cwd=remapped_cwd,
                 env=env,
                 shell=not isinstance(cmd_arg, list),
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -627,6 +637,7 @@ def run_in_bwrap(
     try:
         proc = subprocess.run(
             bwrap_cmd,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             encoding="utf-8",

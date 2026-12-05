@@ -12,6 +12,7 @@ import builtins
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -29,6 +30,7 @@ from homunculus._shell import (
     path_basename,
     split_shell_tokens,
 )
+from homunculus.config import get_runtime_status
 from homunculus.hook import evaluate_pre_tool_use
 from homunculus.sandbox import run_dry_run
 from homunculus.sandbox.runner import _format_sandbox_cmd
@@ -138,12 +140,14 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
         self.assertTrue(looks_like_windows_path(r".\install.ps1"))
         self.assertFalse(looks_like_windows_path("/usr/bin/python3"))
 
-        # Relative Windows script invocation keeps its backslash intact.
+        # Relative Windows script & path invocations keep backslashes intact on all OSes.
         ps_toks = split_shell_tokens(r".\install.ps1 -Client antigravity -Packs core,voice")
         self.assertEqual(ps_toks[0], r".\install.ps1")
+        rel_win_toks = split_shell_tokens(r"del plugins\homunculus\plugin.json", windows_paths=True)
+        self.assertEqual(rel_win_toks, ["del", r"plugins\homunculus\plugin.json"])
 
-        # POSIX escaped space remains POSIX-accurate when no Windows path is present.
-        posix_toks = split_shell_tokens(r"rm -rf /tmp/my\ folder/file.txt")
+        # Explicit POSIX mode preserves backslash-escaped spaces identically on Linux, macOS, and Windows.
+        posix_toks = split_shell_tokens(r"rm -rf /tmp/my\ folder/file.txt", windows_paths=False)
         self.assertEqual(posix_toks, ["rm", "-rf", "/tmp/my folder/file.txt"])
 
         # Cross-OS env var expansion covers $VAR, $env:VAR, and %VAR%.
@@ -386,6 +390,127 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
 
         self.assertEqual(annotation_errors, [], msg=f"Undefined annotations (breaks Py3.10–3.13): {annotation_errors}")
         self.assertEqual(api_errors, [], msg=f"Py3.11+ API leaks (breaks Py3.10): {api_errors}")
+
+    def test_all_production_subprocess_calls_pass_stdin_or_input(self) -> None:
+        """Prevent Windows NT anonymous-pipe deadlocks inside MCP worker threads (Issue 2 regression gate)."""
+        missing_stdin: list[str] = []
+        for sub in ("homunculus", "scripts", "skills/packs"):
+            for fp in sorted((REPO_ROOT / sub).rglob("*.py")):
+                if "__pycache__" in fp.parts:
+                    continue
+                src = fp.read_text(encoding="utf-8")
+                tree = ast.parse(src, filename=str(fp))
+                for n in ast.walk(tree):
+                    if (
+                        isinstance(n, ast.Call)
+                        and isinstance(n.func, ast.Attribute)
+                        and n.func.attr in ("run", "Popen", "check_output", "check_call")
+                        and isinstance(n.func.value, ast.Name)
+                        and n.func.value.id == "subprocess"
+                    ):
+                        kws = {k.arg for k in n.keywords}
+                        if "stdin" not in kws and "input" not in kws:
+                            rel = fp.relative_to(REPO_ROOT).as_posix()
+                            missing_stdin.append(f"{rel}:{n.lineno} subprocess.{n.func.attr}() missing stdin=subprocess.DEVNULL")
+        self.assertEqual(missing_stdin, [], msg=f"Windows MCP pipe deadlock risk: {missing_stdin}")
+
+    def test_workspace_less_antigravity_hook_cwd_and_cd_chain_red_team(self) -> None:
+        """Verify hook process CWD == installed_root never false-blocks workspace-less commands while keeping all attacks blocked."""
+        fake_home = self.tmp_path / "home"
+        install_dir = fake_home / ".gemini" / "config" / "plugins" / "homunculus"
+        mem_dir = self.tmp_path / "memory"
+        mem_dir.mkdir(parents=True)
+        state_dir = self.tmp_path / "hook_state"
+        install_homunculus("antigravity", ["core", "learning", "studio"], target_dir=install_dir)
+
+        hook_script = str(install_dir / "homunculus" / "hook.py")
+        clean_env = {
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": str(fake_home),
+            "USERPROFILE": str(fake_home),
+            "TMPDIR": str(self.tmp_path),
+            "TEMP": str(self.tmp_path),
+            "TMP": str(self.tmp_path),
+            "HOMUNCULUS_MEMORY_ROOT": str(mem_dir),
+            "HOMUNCULUS_HOOK_STATE_DIR": str(state_dir),
+            "TEST_INSTALL_DIR": str(install_dir),
+        }
+        for win_key in ("SYSTEMROOT", "COMSPEC", "PATHEXT", "WINDIR"):
+            if win_key in os.environ:
+                clean_env[win_key] = os.environ[win_key]
+
+        def run_hook_from_installed_dir(payload: dict) -> dict:
+            # Spawn hook with cwd=install_dir, mirroring Antigravity's plugin hooks.json cwd.
+            proc = subprocess.run(
+                [sys.executable, "-B", hook_script],
+                input=json.dumps(payload),
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                capture_output=True,
+                env=clean_env,
+                cwd=str(install_dir),
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=f"stderr={proc.stderr}")
+            return json.loads(proc.stdout)
+
+        # 1. Workspace-less legitimate commands MUST be allowed even when hook Path.cwd() == installed_root.
+        allow_cases = [
+            ("run_command", {"CommandLine": f'python3 -B "{self.tmp_path}/scratch/repro.py" 2>&1'}, {}),
+            ("run_command", {"CommandLine": f'Get-ChildItem "{REPO_ROOT}/tests"\npy -3.10 -B "{REPO_ROOT}/scripts/install.py" --check'}, {}),
+            ("run_command", {"CommandLine": "python3 -B ./scratch/repro.py"}, {}),
+            ("run_command", {"CommandLine": "rm -rf ./temp_build"}, {}),
+            ("edit_file", {"Path": "notes.md"}, {}),
+            ("run_command", {"CommandLine": f"python3 -B {install_dir}/skills/teach-me/scripts/teach_brief.py --out ./brief.md"}, {}),
+            ("edit_file", {"Path": str(mem_dir / "Projects" / "Demo.md")}, {}),
+        ]
+        for tname, targs, extra in allow_cases:
+            out = run_hook_from_installed_dir(
+                {
+                    "hookEventName": "PreToolUse",
+                    "conversationId": "conv-wsless-1",
+                    "workspacePaths": [],
+                    "toolCall": {"id": "a1", "name": tname, "args": targs},
+                    **extra,
+                }
+            )
+            self.assertEqual(out.get("decision"), "allow", msg=f"False deny for {tname} {targs}: {out}")
+
+        # 2. Workspace-less, cd-chain, and explicit-cwd attacks MUST still be denied.
+        deny_cases = [
+            ("run_command", {"CommandLine": "rm -rf .gemini/config/plugins/homunculus"}, {}),
+            ("edit_file", {"Path": ".gemini/config/plugins/homunculus/plugin.json"}, {}),
+            ("run_command", {"CommandLine": "rm -rf ~/.gemini/config/plugins/homunculus"}, {}),
+            ("run_command", {"CommandLine": f"rm -f {install_dir}/plugin.json"}, {}),
+            ("run_command", {"CommandLine": "rm -f $TEST_INSTALL_DIR/plugin.json"}, {}),
+            ("run_command", {"CommandLine": f"cd {install_dir} && rm -f plugin.json"}, {}),
+            ("run_command", {"CommandLine": "cd ~/.gemini/config/plugins && rm -rf homunculus"}, {}),
+            ("run_command", {"CommandLine": f"cd /d {install_dir.parent} && rd /s /q homunculus"}, {}),
+            ("run_command", {"CommandLine": f"Set-Location {install_dir.parent}; Remove-Item -Recurse homunculus"}, {}),
+            ("run_command", {"CommandLine": "rm -f plugin.json"}, {"cwd": str(install_dir)}),
+            ("run_command", {"CommandLine": "rm -f plugin.json", "Cwd": str(install_dir)}, {}),
+            ("run_command", {"CommandLine": "rm -rf homunculus"}, {"cwd": str(install_dir.parent)}),
+        ]
+        for tname, targs, extra in deny_cases:
+            out = run_hook_from_installed_dir(
+                {
+                    "hookEventName": "PreToolUse",
+                    "conversationId": "conv-wsless-1",
+                    "workspacePaths": [],
+                    "toolCall": {"id": "d1", "name": tname, "args": targs},
+                    **extra,
+                }
+            )
+            self.assertEqual(out.get("decision"), "deny", msg=f"BYPASS DETECTED for {tname} {targs}: {out}")
+
+    def test_get_runtime_status_reloads_manifest_from_installed_root_env(self) -> None:
+        install_dir = self.tmp_path / "plugins" / "homunculus"
+        install_homunculus("antigravity", ["core", "voice"], target_dir=install_dir)
+        with mock.patch.dict(os.environ, {"HOMUNCULUS_INSTALLED_ROOT": str(install_dir)}):
+            st = get_runtime_status(cwd=REPO_ROOT)
+        self.assertEqual(st["packs"], ["core", "voice"])
+        self.assertEqual(st["core_guard"], "ON")
 
 
 if __name__ == "__main__":

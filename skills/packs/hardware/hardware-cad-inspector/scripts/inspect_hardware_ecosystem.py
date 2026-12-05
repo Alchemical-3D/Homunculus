@@ -969,6 +969,12 @@ def resolve_projects(
 
 
 def main() -> int:
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            try:
+                _stream.reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
     parser = argparse.ArgumentParser(
         description="Inspect STEP/STL outer CAD envelopes, Klipper firmware, and sync Project Memory Hardware Manifests."
     )
@@ -1138,15 +1144,21 @@ def main() -> int:
             try:
                 proc_st = subprocess.run(
                     ["git", "-C", local_path, "status", "--short"],
+                    stdin=subprocess.DEVNULL,
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     timeout=2.0,
                     check=False,
                 )
                 proc_lg = subprocess.run(
                     ["git", "-C", local_path, "log", "-n", "3", "--oneline"],
+                    stdin=subprocess.DEVNULL,
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     timeout=2.0,
                     check=False,
                 )

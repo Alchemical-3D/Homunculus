@@ -577,6 +577,12 @@ def format_combined_pair(
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            try:
+                _stream.reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
     parser = argparse.ArgumentParser(
         description="Format or inspect images using the Homunculus #FFFFFF rounded card & drop-shadow specification."
     )

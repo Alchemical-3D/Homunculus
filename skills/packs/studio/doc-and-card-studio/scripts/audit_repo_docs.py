@@ -690,6 +690,12 @@ def audit_markdown_file(
 
 
 def main() -> int:
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            try:
+                _stream.reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
     parser = argparse.ArgumentParser(
         description="Audit an Homunculus repository or Markdown file for style, link, CAD filename, and #FFFFFF image formatting compliance."
     )

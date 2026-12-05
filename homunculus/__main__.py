@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from homunculus import __version__
+from homunculus._shell import ensure_utf8_stdio
 from homunculus.claims import verify_target
 from homunculus.config import get_runtime_status, resolve_memory_root
 from homunculus.hook import main as hook_main
@@ -217,6 +218,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command != "mcp":
+        ensure_utf8_stdio()
 
     if args.command == "version":
         print(f"homunculus {__version__}")

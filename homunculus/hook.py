@@ -25,6 +25,7 @@ if _RUNTIME_ROOT_STR not in sys.path:
     sys.path.insert(0, _RUNTIME_ROOT_STR)
 
 from homunculus._shell import (
+    ensure_utf8_stdio,
     expand_env_vars_cross_os,
     looks_like_windows_path,
     path_basename,
@@ -135,12 +136,10 @@ def _token_targets_installed_root(tok: str, root_resolved: Path, cwd: Path | Non
     for part in parts:
         if not part or part.startswith("-"):
             continue
-        if "/" in part or "\\" in part or part.startswith("~") or part.startswith("."):
-            try:
-                if _is_within(_expand_path(part, cwd=cwd), root_resolved):
-                    return True
-            except OSError:
-                continue
+        bare_can_hit = cwd is not None and _is_within(root_resolved, cwd)
+        if "/" in part or "\\" in part or part.startswith("~") or part.startswith(".") or bare_can_hit:
+            if _path_targets_root(part, root_resolved, cwd=cwd):
+                return True
     return False
 
 
@@ -178,6 +177,8 @@ def _is_installed_skill_script_command(
     if idx >= len(tokens):
         return False
     script_path = _expand_path(tokens[idx], cwd=cwd)
+    if cwd is None and not script_path.is_absolute():
+        return False
     try:
         resolved_script = script_path.resolve()
     except OSError:
@@ -352,7 +353,15 @@ def _is_antigravity_payload(payload: dict[str, Any]) -> bool:
     return any(k in payload for k in ("hookEventName", "toolCall", "conversationId", "invocationNum", "workspacePaths"))
 
 
-def _extract_cwd(payload: dict[str, Any]) -> Path | None:
+_CD_COMMANDS: frozenset[str] = frozenset({"cd", "chdir", "set-location", "sl", "push-location", "pushd"})
+
+
+def _extract_cwd(payload: dict[str, Any], tool_input: dict[str, Any] | None = None) -> Path | None:
+    if isinstance(tool_input, dict):
+        for key in ("Cwd", "cwd", "WorkingDirectory", "working_directory"):
+            val = tool_input.get(key)
+            if isinstance(val, str) and val.strip():
+                return _expand_path(val.strip())
     cwd_raw = payload.get("cwd")
     if isinstance(cwd_raw, str) and cwd_raw.strip():
         return _expand_path(cwd_raw.strip())
@@ -362,6 +371,42 @@ def _extract_cwd(payload: dict[str, Any]) -> Path | None:
             if isinstance(item, str) and item.strip():
                 return _expand_path(item.strip())
     return None
+
+
+def _resolve_tool_cwd(
+    payload: dict[str, Any],
+    tool_input: dict[str, Any],
+    installed_root: Path,
+) -> Path | None:
+    """Resolve effective tool cwd without mistaking Antigravity's hook launch dir (installed_root) for user cwd."""
+    explicit = _extract_cwd(payload, tool_input=tool_input)
+    if explicit is not None:
+        return explicit
+    try:
+        proc_cwd = Path.cwd()
+    except OSError:
+        return None
+    if _is_within(proc_cwd, installed_root):
+        return None
+    return proc_cwd
+
+
+def _path_targets_root(raw: str, root_resolved: Path, cwd: Path | None = None) -> bool:
+    """Check if raw path targets root_resolved without leaking hook os.getcwd() when cwd is None."""
+    expanded = expand_env_vars_cross_os(raw)
+    p = Path(expanded).expanduser()
+    try:
+        if p.is_absolute():
+            return _is_within(p, root_resolved)
+        if cwd is not None:
+            return _is_within(cwd / p, root_resolved)
+        # Workspace-less session (cwd=None): never resolve relative to os.getcwd() (hook dir);
+        # check relative to Path.home() (default workspace-less shell dir) for path-like tokens.
+        if "/" in expanded or "\\" in expanded:
+            return _is_within(Path.home().expanduser() / p, root_resolved)
+    except OSError:
+        return False
+    return False
 
 
 def _extract_tool_name(payload: dict[str, Any]) -> str:
@@ -394,35 +439,59 @@ def _extract_file_paths(tool_input: dict[str, Any]) -> list[str]:
 
 
 def _command_targets_installed_root(command: str, installed_root: Path, cwd: Path | None = None) -> bool:
-    """Return True if a shell command references a path inside installed_root (including $HOME, $env:, %VAR%, ~, relative cwd, symlinks)."""
+    """Return True if a shell command references a path inside installed_root (including $HOME, $env:, %VAR%, ~, cd chains, relative cwd, symlinks)."""
     root_resolved = installed_root.resolve()
     expanded_cmd = expand_env_vars_cross_os(command)
     if _string_mentions_root(command, root_resolved) or _string_mentions_root(expanded_cmd, root_resolved):
         return True
     if cwd is not None and _is_within(cwd, root_resolved):
         return True
-    try:
-        tokens = split_shell_tokens(expanded_cmd)
-    except ValueError:
-        tokens = expanded_cmd.split()
-    for tok in tokens:
-        cleaned = tok.strip("\"'`()[]{};,&|<>")
-        if not cleaned or cleaned.startswith("-"):
+
+    eff_cwd = cwd
+    for seg in _CMD_SEGMENT_SPLIT_RE.split(expanded_cmd):
+        seg = seg.strip()
+        if not seg:
             continue
-        # Handle flag=value tokens (e.g., --target=/path/to/plugins/homunculus)
-        parts = [cleaned]
-        if "=" in cleaned:
-            parts.append(cleaned.split("=", 1)[1].strip("\"'"))
-        for part in parts:
-            if not part or part.startswith("-"):
+        try:
+            tokens = split_shell_tokens(seg)
+        except ValueError:
+            tokens = seg.split()
+        if not tokens:
+            continue
+
+        # Track in-command directory changes (e.g. `cd ~/.gemini/config/plugins && rm -rf homunculus`).
+        cmd0 = path_basename(tokens[0]).lower()
+        if cmd0 in _CD_COMMANDS and len(tokens) >= 2:
+            dir_tok = next(
+                (t for t in tokens[1:] if t and not t.startswith("-") and t.lower() != "/d"),
+                "",
+            )
+            if dir_tok:
+                cand_dir = Path(expand_env_vars_cross_os(dir_tok.strip("\"'"))).expanduser()
+                if cand_dir.is_absolute():
+                    eff_cwd = cand_dir
+                elif eff_cwd is not None:
+                    eff_cwd = eff_cwd / cand_dir
+                else:
+                    eff_cwd = Path.home().expanduser() / cand_dir
+                if _is_within(eff_cwd, root_resolved):
+                    return True
+            continue
+
+        for tok in tokens:
+            cleaned = tok.strip("\"'`()[]{};,&|<>")
+            if not cleaned or cleaned.startswith("-"):
                 continue
-            if "/" in part or "\\" in part or part.startswith("~") or part.startswith("."):
-                try:
-                    candidate = _expand_path(part, cwd=cwd)
-                    if _is_within(candidate, root_resolved):
-                        return True
-                except OSError:
+            parts = [cleaned]
+            if "=" in cleaned:
+                parts.append(cleaned.split("=", 1)[1].strip("\"'"))
+            bare_can_hit = eff_cwd is not None and _is_within(root_resolved, eff_cwd)
+            for part in parts:
+                if not part or part.startswith("-"):
                     continue
+                if "/" in part or "\\" in part or part.startswith("~") or part.startswith(".") or bare_can_hit:
+                    if _path_targets_root(part, root_resolved, cwd=eff_cwd):
+                        return True
     return False
 
 
@@ -496,12 +565,12 @@ def evaluate_pre_tool_use(
 
     tool_name = _extract_tool_name(payload)
     tool_input = _extract_tool_input(payload)
-    cwd = _extract_cwd(payload) or Path.cwd()
+    cwd = _resolve_tool_cwd(payload, tool_input, installed_root)
 
     if tool_name in FILE_MUTATING_TOOLS:
+        root_resolved = installed_root.resolve()
         for raw_path in _extract_file_paths(tool_input):
-            candidate = _expand_path(raw_path, cwd=cwd)
-            if _is_within(candidate, installed_root):
+            if _path_targets_root(raw_path, root_resolved, cwd=cwd):
                 return {
                     "decision": "block",
                     "reason": (
@@ -646,6 +715,7 @@ def _read_bounded_stdin() -> str:
 
 def main() -> int:
     """Read hook JSON payload from stdin and emit response."""
+    ensure_utf8_stdio()
     raw = _read_bounded_stdin() if not sys.stdin.isatty() else ""
     if not raw:
         try:

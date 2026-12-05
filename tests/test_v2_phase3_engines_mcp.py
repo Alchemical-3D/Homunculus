@@ -90,8 +90,18 @@ class TestHomunculusV2Phase3(unittest.TestCase):
         src.write_text("Voltage rating: `24V`.\n", encoding="utf-8")
         doc = self.tmp_path / "doc.md"
         doc.write_text("Supply rail operates at `24V`.\n", encoding="utf-8")
+        clean_repo = self.tmp_path / "clean_repo"
+        clean_repo.mkdir()
+        (clean_repo / "README.md").write_text("# Clean Repo\nAll values verified.\n", encoding="utf-8")
+        subprocess.run(
+            ["git", "init", "-q", str(clean_repo)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=False,
+        )
 
         install_homunculus("antigravity", ["core"], target_dir=install_dir)
+        proc: subprocess.Popen[str] | None = None
         try:
             env = os.environ.copy()
             env["PYTHONPATH"] = str(install_dir)
@@ -105,6 +115,8 @@ class TestHomunculusV2Phase3(unittest.TestCase):
                 stderr=subprocess.PIPE,
                 env=env,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
             )
             assert proc.stdin is not None and proc.stdout is not None
 
@@ -171,11 +183,24 @@ class TestHomunculusV2Phase3(unittest.TestCase):
             aud_payload = json.loads(aud_r["result"]["content"][0]["text"])
             self.assertEqual(aud_payload["error_count"], 0)
 
-            # 6. homunculus_sandbox (status)
-            sbx_r = send_recv(
+            # 6. homunculus_audit (boundary_worktree — exercises git subprocess while stdin pipe remains open!)
+            bw_r = send_recv(
                 {
                     "jsonrpc": "2.0",
                     "id": 6,
+                    "method": "tools/call",
+                    "params": {"name": "homunculus_audit", "arguments": {"mode": "boundary_worktree", "repo": str(clean_repo)}},
+                }
+            )
+            self.assertFalse(bw_r["result"]["isError"])
+            bw_payload = json.loads(bw_r["result"]["content"][0]["text"])
+            self.assertEqual(bw_payload["status"], "ok", msg=bw_payload)
+
+            # 7. homunculus_sandbox (status)
+            sbx_r = send_recv(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 7,
                     "method": "tools/call",
                     "params": {"name": "homunculus_sandbox", "arguments": {"mode": "status"}},
                 }
@@ -190,6 +215,16 @@ class TestHomunculusV2Phase3(unittest.TestCase):
                 proc.stderr.close()
             self.assertEqual(proc.returncode, 0)
         finally:
+            if proc is not None and proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+            if proc is not None:
+                for st in (proc.stdin, proc.stdout, proc.stderr):
+                    if st is not None and not st.closed:
+                        st.close()
             uninstall_homunculus("antigravity", target_dir=install_dir)
 
 

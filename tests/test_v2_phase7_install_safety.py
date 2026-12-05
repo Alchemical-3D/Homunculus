@@ -89,6 +89,8 @@ class TestHomunculusV2Phase7InstallSafety(unittest.TestCase):
             [sys.executable, "-B", str(REPO_ROOT / "scripts" / "install.py"), "--uninstall", "--target", str(user_dir)],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         self.assertEqual(proc.returncode, 2)

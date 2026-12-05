@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import sys
 
 # Detects Windows drive-letter, UNC, or relative backslash paths inside a command string.
 _WIN_PATH_IN_CMD_RE = re.compile(
@@ -97,3 +98,14 @@ def split_shell_tokens(command: str, *, windows_paths: bool | None = None) -> li
         return shlex.split(command, posix=True)
     raw_tokens = shlex.split(command, posix=False)
     return [strip_matched_quotes(tok) for tok in raw_tokens]
+
+
+def ensure_utf8_stdio() -> None:
+    """Reconfigure stdout/stderr to UTF-8 when supported so stock Windows cp1252 never mangles/crashes CLI output."""
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass

@@ -174,6 +174,8 @@ class TestHomunculusV2Phase1(unittest.TestCase):
             [sys.executable, "-B", "-m", "homunculus", "hook"],
             input=json.dumps({"hook_event_name": "SessionStart", "cwd": str(self.tmp_path)}),
             text=True,
+            encoding="utf-8",
+            errors="replace",
             capture_output=True,
             env=env,
             check=False,
@@ -194,6 +196,8 @@ class TestHomunculusV2Phase1(unittest.TestCase):
                 }
             ),
             text=True,
+            encoding="utf-8",
+            errors="replace",
             capture_output=True,
             env=env,
             check=False,
@@ -207,6 +211,8 @@ class TestHomunculusV2Phase1(unittest.TestCase):
             [sys.executable, "-B", "-m", "homunculus", "hook"],
             input=json.dumps({"hookEventName": "PreInvocation", "invocationNum": 1, "cwd": str(self.tmp_path)}),
             text=True,
+            encoding="utf-8",
+            errors="replace",
             capture_output=True,
             env=env,
             check=False,
@@ -219,6 +225,8 @@ class TestHomunculusV2Phase1(unittest.TestCase):
             [sys.executable, "-B", "-m", "homunculus", "hook"],
             input=json.dumps({"hookEventName": "PreInvocation", "invocationNum": 2, "cwd": str(self.tmp_path)}),
             text=True,
+            encoding="utf-8",
+            errors="replace",
             capture_output=True,
             env=env,
             check=False,
@@ -239,6 +247,8 @@ class TestHomunculusV2Phase1(unittest.TestCase):
                 }
             ),
             text=True,
+            encoding="utf-8",
+            errors="replace",
             capture_output=True,
             env=env,
             check=False,
@@ -273,6 +283,8 @@ class TestHomunculusV2Phase1(unittest.TestCase):
                 [sys.executable, "-B", hook_py],
                 input=json.dumps(payload),
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 capture_output=True,
                 env=clean_env,
                 cwd=str(self.tmp_path),
@@ -365,7 +377,7 @@ class TestHomunculusV2Phase1(unittest.TestCase):
             self.assertEqual((rc, out.get("decision")), (0, "allow"), msg=f"False deny on legit {tool_name} {args}: {out}")
 
         # 4. Malformed JSON stdin fails gracefully with exit 0.
-        proc_bad = subprocess.run([sys.executable, "-B", hook_py], input="\ufeff{broken json", text=True, capture_output=True, env=clean_env, check=False)
+        proc_bad = subprocess.run([sys.executable, "-B", hook_py], input="\ufeff{broken json", text=True, encoding="utf-8", errors="replace", capture_output=True, env=clean_env, check=False)
         self.assertEqual(proc_bad.returncode, 0)
         self.assertEqual(json.loads(proc_bad.stdout), {})
 

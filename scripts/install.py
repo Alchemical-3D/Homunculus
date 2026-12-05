@@ -28,7 +28,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from homunculus import PACKAGE_NAME, __version__
-from homunculus._shell import looks_like_windows_path
+from homunculus._shell import ensure_utf8_stdio, looks_like_windows_path
 from homunculus.config import MANIFEST_FILENAME, PACK_SKILLS, parse_packs, resolve_memory_root
 
 _T = TypeVar("_T")
@@ -68,8 +68,11 @@ def _probe_repo_git(repo_root: Path) -> dict[str, Any]:
         try:
             proc = subprocess.run(
                 ["git", "-C", str(repo_root), *args],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=5,
                 check=False,
             )
@@ -905,6 +908,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    ensure_utf8_stdio()
     args = build_parser().parse_args(argv)
 
     if sys.version_info < (3, 10):

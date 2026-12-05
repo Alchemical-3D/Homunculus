@@ -268,10 +268,21 @@ class TestHomunculusV2Phase2Memory(unittest.TestCase):
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Connection", "close")
                 self.end_headers()
-                self.wfile.write(payload)
+                try:
+                    self.wfile.write(payload)
+                except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                    return
 
-        server = http.server.HTTPServer(("127.0.0.1", 0), _AnisotropicEmbedHandler)
+        class _QuietHTTPServer(http.server.HTTPServer):
+            def handle_error(self, request: object, client_address: object) -> None:
+                exc = sys.exc_info()[1]
+                if isinstance(exc, (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+                    return
+                super().handle_error(request, client_address)
+
+        server = _QuietHTTPServer(("127.0.0.1", 0), _AnisotropicEmbedHandler)
         port = server.server_address[1]
         t = threading.Thread(target=server.serve_forever, daemon=True)
         t.start()

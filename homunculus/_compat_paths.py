@@ -16,6 +16,7 @@ import os
 import re
 import sys
 import tempfile
+import threading
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -321,18 +322,20 @@ def ensure_directory_fresh(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
 
 
 _ENGINE_CACHE: dict[str, ModuleType] = {}
+_ENGINE_CACHE_LOCK = threading.RLock()
 
 
 def load_engine_module(cache_key: str, engine_path: Path) -> ModuleType:
     """Load a bundled legacy engine with this v2 compat shim bound as `homunculus_paths`."""
-    if cache_key in _ENGINE_CACHE:
-        return _ENGINE_CACHE[cache_key]
-    sys.modules["homunculus_paths"] = sys.modules[__name__]
-    spec = importlib.util.spec_from_file_location(cache_key, str(engine_path))
-    if spec is None or spec.loader is None:
-        raise ImportError(f"Unable to load Homunculus engine module from {engine_path}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[cache_key] = mod
-    spec.loader.exec_module(mod)
-    _ENGINE_CACHE[cache_key] = mod
-    return mod
+    with _ENGINE_CACHE_LOCK:
+        if cache_key in _ENGINE_CACHE:
+            return _ENGINE_CACHE[cache_key]
+        sys.modules["homunculus_paths"] = sys.modules[__name__]
+        spec = importlib.util.spec_from_file_location(cache_key, str(engine_path))
+        if spec is None or spec.loader is None:
+            raise ImportError(f"Unable to load Homunculus engine module from {engine_path}")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[cache_key] = mod
+        spec.loader.exec_module(mod)
+        _ENGINE_CACHE[cache_key] = mod
+        return mod

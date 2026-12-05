@@ -20,8 +20,11 @@ def _git_head_sha(repo_path: Path) -> str:
     try:
         proc = subprocess.run(
             ["git", "-C", str(repo_path), "rev-parse", "--short=12", "HEAD"],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=3,
             check=False,
         )

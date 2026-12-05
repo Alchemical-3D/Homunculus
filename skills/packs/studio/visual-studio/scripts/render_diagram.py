@@ -1615,6 +1615,7 @@ def convert_svg_to_png(svg_path: Path, png_path: Path, zoom: float = 2.0) -> boo
     if rsvg:
         subprocess.run(
             [rsvg, "-z", str(zoom), "-f", "png", "-o", str(png_path), str(svg_path)],
+            stdin=subprocess.DEVNULL,
             check=True,
         )
         return True
@@ -1630,6 +1631,7 @@ def convert_svg_to_png(svg_path: Path, png_path: Path, zoom: float = 2.0) -> boo
                     "--window-size=3200,2200",
                     str(svg_path),
                 ],
+                stdin=subprocess.DEVNULL,
                 check=True,
             )
             return True
@@ -1637,6 +1639,12 @@ def convert_svg_to_png(svg_path: Path, png_path: Path, zoom: float = 2.0) -> boo
 
 
 def main() -> int:
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            try:
+                _stream.reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
     parser = argparse.ArgumentParser(
         description="Render publication-grade SVG technical diagrams (plus opt-in 300 DPI PNG / GitHub showcase cards) using Obsidian Vault Color Palettes and Blueprints."
     )
@@ -1765,6 +1773,7 @@ def main() -> int:
                     str(card_path),
                     "--force",
                 ],
+                stdin=subprocess.DEVNULL,
                 check=True,
             )
 

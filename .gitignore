@@ -8,6 +8,9 @@ venv/
 # Local environment, derived caches & runtime scratch
 .env
 .env.*
+.homunculus.json
+/memory/
+/study_briefs/
 scratch/
 sandbox_runs/
 **/.cache/*_scoring_vectors.json

@@ -70,6 +70,7 @@ def run_dry_run(
             "--cmd",
             cmd_str,
         ],
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         encoding="utf-8",

@@ -142,6 +142,8 @@ def get_runtime_status(cwd: Path | None = None) -> dict[str, Any]:
         if installed_root_env
         else (Path(manifest["installed_root"]).resolve() if manifest.get("installed_root") else None)
     )
+    if not manifest and installed_root is not None:
+        manifest = load_install_manifest(installed_root)
     cfg, cfg_path = load_config(cwd)
     memory_root = resolve_memory_root(cwd)
     packs = manifest.get("packs") or ["core"]

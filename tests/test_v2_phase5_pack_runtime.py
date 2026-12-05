@@ -116,6 +116,8 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
             env=self._clean_env(),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         self.assertEqual(p_seed.returncode, 0, msg=f"stderr={p_seed.stderr}\nstdout={p_seed.stdout}")
@@ -153,6 +155,8 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
             env=self._clean_env(),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         self.assertEqual(p_init.returncode, 0, msg=f"stderr={p_init.stderr}\nstdout={p_init.stdout}")
@@ -217,6 +221,8 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
             env=self._clean_env(),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         self.assertEqual(p_ver.returncode, 0, msg=f"stderr={p_ver.stderr}\nstdout={p_ver.stdout}")
@@ -248,6 +254,8 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
             env=self._clean_env(),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         self.assertEqual(p_prom.returncode, 0, msg=f"stderr={p_prom.stderr}\nstdout={p_prom.stdout}")
@@ -284,6 +292,8 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
             env=self._clean_env(),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         self.assertEqual(p_pal.returncode, 0, msg=p_pal.stderr)
@@ -295,6 +305,8 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
             env=self._clean_env(),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         self.assertEqual(p_bp.returncode, 0, msg=p_bp.stderr)
@@ -308,6 +320,8 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
             env=self._clean_env(),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         self.assertEqual(p_ard.returncode, 0, msg=f"stderr={p_ard.stderr}\nstdout={p_ard.stdout}")
@@ -320,6 +334,8 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
             env=self._clean_env(),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         self.assertEqual(p_cad.returncode, 0, msg=f"stderr={p_cad.stderr}\nstdout={p_cad.stdout}")
