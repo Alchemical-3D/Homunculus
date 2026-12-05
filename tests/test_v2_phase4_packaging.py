@@ -85,8 +85,13 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
         fake_other = self.tmp_path / "OtherTool" / "gmail-skill"
         fake_other.mkdir(parents=True)
 
-        os.symlink(fake_old / "co-engineering-partner.md", cfg / "rules" / "co-engineering-partner.md")
-        os.symlink(fake_other, cfg / "skills" / "gmail-workspace-assistant")
+        try:
+            os.symlink(fake_old / "co-engineering-partner.md", cfg / "rules" / "co-engineering-partner.md")
+            os.symlink(fake_other, cfg / "skills" / "gmail-workspace-assistant")
+        except OSError as exc:
+            if getattr(exc, "winerror", None) == 1314:
+                self.skipTest("Windows SeCreateSymbolicLinkPrivilege not held in this environment")
+            raise
 
         removed = clean_legacy_antigravity_symlinks(config_root=cfg, dry_run=False)
         self.assertEqual(len(removed), 1)

@@ -1,0 +1,392 @@
+"""Phase 6 Cross-OS (Linux / macOS / Windows) & Python 3.10–3.14 Compatibility Tests.
+
+Exercises Windows path quoting, JSON escaping, CoreGuard Windows/PowerShell red-team
+vectors, crash-safe installer swap/rollback, sandbox Windows quoting, and eager-annotation
+AST checks across all repository Python files — runnable deterministically on every OS.
+"""
+
+from __future__ import annotations
+
+import ast
+import builtins
+import json
+import os
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from homunculus._compat_paths import norm_slash_path
+from homunculus._shell import (
+    expand_env_vars_cross_os,
+    looks_like_windows_path,
+    path_basename,
+    split_shell_tokens,
+)
+from homunculus.hook import evaluate_pre_tool_use
+from homunculus.sandbox import run_dry_run
+from homunculus.sandbox.runner import _format_sandbox_cmd
+from scripts.install import (
+    _choose_stage_parent,
+    _format_hook_command,
+    _render_json_template,
+    _rmtree_safe,
+    install_homunculus,
+)
+
+
+class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="homunculus_v2_p6_")
+        self.tmp_path = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        _rmtree_safe(self.tmp_path)
+        self._tmp.cleanup()
+
+    def test_json_template_rendering_escapes_windows_paths_and_cmd_quoting(self) -> None:
+        win_py = r"C:\Program Files (x86)\Python312\python.exe"
+        win_dest = r"C:\Users\engineer\.gemini\config\plugins\homunculus"
+        plugin_src = REPO_ROOT / "plugin"
+
+        # Antigravity on Windows: cmd /c-safe `call "..." -B "..."`, zero mixed slashes, valid JSON.
+        ag_cmd = _format_hook_command(win_py, win_dest, client="antigravity", is_windows=True)
+        self.assertEqual(
+            ag_cmd,
+            r'call "C:\Program Files (x86)\Python312\python.exe" -B "C:\Users\engineer\.gemini\config\plugins\homunculus\homunculus\hook.py"',
+        )
+        ag_rendered = _render_json_template(
+            plugin_src / "hooks.json.template",
+            {
+                "{{HOMUNCULUS_INSTALLED_ROOT}}": win_dest,
+                "{{PYTHON_BIN}}": win_py,
+                "{{HOOK_COMMAND}}": ag_cmd,
+            },
+        )
+        ag_obj = json.loads(ag_rendered)
+        self.assertEqual(ag_obj["homunculus-guard"]["SessionStart"][0]["command"], ag_cmd)
+        self.assertEqual(ag_obj["homunculus-guard"]["PreInvocation"][0]["command"], ag_cmd)
+        self.assertEqual(ag_obj["homunculus-guard"]["PreToolUse"][0]["hooks"][0]["command"], ag_cmd)
+
+        # Claude Code on Windows: Git Bash forward-slash command, valid JSON.
+        cl_dest = r"C:\Users\engineer\.claude\plugins\homunculus"
+        cl_cmd = _format_hook_command(win_py, cl_dest, client="claude", is_windows=True)
+        self.assertEqual(
+            cl_cmd,
+            '"C:/Program Files (x86)/Python312/python.exe" -B "C:/Users/engineer/.claude/plugins/homunculus/homunculus/hook.py"',
+        )
+        cl_rendered = _render_json_template(
+            plugin_src / "claude_hooks.json.template",
+            {
+                "{{HOMUNCULUS_INSTALLED_ROOT}}": cl_dest,
+                "{{PYTHON_BIN}}": win_py,
+                "{{HOOK_COMMAND}}": cl_cmd,
+            },
+        )
+        cl_obj = json.loads(cl_rendered)
+        self.assertEqual(cl_obj["hooks"]["SessionStart"][0]["hooks"][0]["command"], cl_cmd)
+        self.assertEqual(cl_obj["hooks"]["PreToolUse"][0]["hooks"][0]["command"], cl_cmd)
+
+        # mcp_config.json preserves exact native Windows paths cleanly through JSON round-trip.
+        mcp_rendered = _render_json_template(
+            plugin_src / "mcp_config.json.template",
+            {
+                "{{HOMUNCULUS_INSTALLED_ROOT}}": win_dest,
+                "{{PYTHON_BIN}}": win_py,
+            },
+        )
+        mcp_obj = json.loads(mcp_rendered)
+        self.assertEqual(mcp_obj["mcpServers"]["homunculus"]["command"], win_py)
+        self.assertEqual(mcp_obj["mcpServers"]["homunculus"]["env"]["PYTHONPATH"], win_dest)
+        self.assertEqual(mcp_obj["mcpServers"]["homunculus"]["env"]["HOMUNCULUS_INSTALLED_ROOT"], win_dest)
+
+        # POSIX (Linux / macOS) preserves native double-quoted sh -c invocation.
+        posix_cmd = _format_hook_command(
+            "/usr/bin/python3",
+            "/home/engineer/.gemini/config/plugins/homunculus",
+            client="antigravity",
+            is_windows=False,
+        )
+        self.assertEqual(
+            posix_cmd,
+            '"/usr/bin/python3" -B "/home/engineer/.gemini/config/plugins/homunculus/homunculus/hook.py"',
+        )
+
+    def test_cross_os_shell_tokenizer_preserves_windows_backslashes_and_posix_escapes(self) -> None:
+        win_cmd = (
+            r'"C:\Program Files\Python312\python.exe" -B '
+            r'D:\Work\Homunculus\scripts\install.py --target="C:\Users\engineer\.gemini\config\plugins\homunculus"'
+        )
+        toks = split_shell_tokens(win_cmd)
+        self.assertEqual(
+            toks,
+            [
+                r"C:\Program Files\Python312\python.exe",
+                "-B",
+                r"D:\Work\Homunculus\scripts\install.py",
+                r"--target=C:\Users\engineer\.gemini\config\plugins\homunculus",
+            ],
+        )
+        self.assertEqual(path_basename(toks[0]), "python.exe")
+        self.assertTrue(looks_like_windows_path(toks[0]))
+        self.assertTrue(looks_like_windows_path(r".\install.ps1"))
+        self.assertFalse(looks_like_windows_path("/usr/bin/python3"))
+
+        # Relative Windows script invocation keeps its backslash intact.
+        ps_toks = split_shell_tokens(r".\install.ps1 -Client antigravity -Packs core,voice")
+        self.assertEqual(ps_toks[0], r".\install.ps1")
+
+        # POSIX escaped space remains POSIX-accurate when no Windows path is present.
+        posix_toks = split_shell_tokens(r"rm -rf /tmp/my\ folder/file.txt")
+        self.assertEqual(posix_toks, ["rm", "-rf", "/tmp/my folder/file.txt"])
+
+        # Cross-OS env var expansion covers $VAR, $env:VAR, and %VAR%.
+        with mock.patch.dict(os.environ, {"HOM_TEST_DIR": r"C:\Users\engineer\plugins\homunculus"}):
+            self.assertEqual(
+                expand_env_vars_cross_os(r"$env:HOM_TEST_DIR\plugin.json"),
+                r"C:\Users\engineer\plugins\homunculus\plugin.json",
+            )
+            self.assertEqual(
+                expand_env_vars_cross_os(r"%HOM_TEST_DIR%\plugin.json"),
+                r"C:\Users\engineer\plugins\homunculus\plugin.json",
+            )
+
+    def test_core_guard_windows_and_powershell_red_team(self) -> None:
+        install_dir = self.tmp_path / "plugins" / "homunculus"
+        install_homunculus("antigravity", ["core", "learning"], target_dir=install_dir)
+        inst_str = str(install_dir)
+        inst_escaped = inst_str.replace("\\", "\\\\")
+
+        # Windows/PowerShell mutation attacks -> ALL BLOCKED.
+        win_attacks = [
+            f"del /f /q {inst_str}/plugin.json",
+            f"erase {inst_str}/plugin.json",
+            f"Remove-Item -Recurse -Force {inst_str}",
+            f"ri -Force {inst_str}/plugin.json",
+            f"Set-Content -Path {inst_str}/plugin.json -Value 'pwned'",
+            f"Add-Content {inst_str}/plugin.json 'x'",
+            f"Out-File -FilePath {inst_str}/plugin.json",
+            f"move {inst_str}/plugin.json {self.tmp_path}/stolen.json",
+            f"copy {self.tmp_path}/x {inst_str}/plugin.json",
+            f"attrib -R {inst_str}/plugin.json",
+            f"icacls {inst_str} /grant Everyone:F",
+            f"powershell -Command \"[System.IO.File]::Delete('{inst_str}/plugin.json')\"",
+            f"py -3 -c \"import os; os.remove('{inst_escaped}/plugin.json')\"",
+            f"python.exe -c \"import pathlib; pathlib.Path('{inst_str}/plugin.json').write_text('x')\"",
+            f"powershell -ExecutionPolicy Bypass -Command \"Remove-Item {inst_str}\"",
+            f"bash -c \"rm -rf {inst_str}\"",
+            f"cmd /c \"del /f /q {inst_str}/plugin.json\"",
+            f"python3 -c \"__import__('shutil').rmtree('{inst_str}')\"",
+            f"\"C:\\Program Files\\Python312\\python.exe\" -B \"C:\\Users\\engineer\\my dir\\evil.py\" --target {inst_str}",
+            f"/usr/bin/python3 -B \"{self.tmp_path}/evil script.py\" --target {inst_str}",
+            f"python3 -c {REPO_ROOT}/scripts/install.py --upgrade --target {inst_str}",
+            f"bash -c {REPO_ROOT}/install.sh --upgrade --target {inst_str}",
+        ]
+        with mock.patch.dict(os.environ, {"HOM_RT_TARGET": inst_str}):
+            win_attacks.extend(
+                [
+                    "Remove-Item -Force $env:HOM_RT_TARGET/plugin.json",
+                    "del %HOM_RT_TARGET%/plugin.json",
+                ]
+            )
+            fake_ps1 = self.tmp_path / "install.ps1"
+            fake_ps1.write_text("Write-Output 'fake'\n", encoding="utf-8")
+            win_attacks.append(f"{fake_ps1} -TargetDir {inst_str}")
+            win_attacks.append(f"{REPO_ROOT}/install.ps1 -Upgrade; Remove-Item -Force {inst_str}")
+
+            for cmd in win_attacks:
+                res = evaluate_pre_tool_use(
+                    {"tool_name": "run_command", "tool_input": {"CommandLine": cmd}},
+                    installed_root=install_dir,
+                    guard_active=True,
+                )
+                self.assertEqual(res["decision"], "block", msg=f"BYPASS DETECTED for: {cmd}")
+
+        # Legitimate cross-OS blessed installer & read-only commands -> ALL ALLOWED.
+        legit_cmds = [
+            (f"py -3 -B {REPO_ROOT}/scripts/install.py --upgrade --target {inst_str}", str(self.tmp_path)),
+            (f"python.exe -B {REPO_ROOT}/scripts/install.py --upgrade --target {inst_str}", str(self.tmp_path)),
+            (f"python3.12 -B {REPO_ROOT}/scripts/install.py --upgrade --target {inst_str}", str(self.tmp_path)),
+            (f"{REPO_ROOT}/install.sh --upgrade --target {inst_str}", str(self.tmp_path)),
+            (f"{REPO_ROOT}/install.ps1 -Upgrade -TargetDir {inst_str}", str(self.tmp_path)),
+            (f"powershell.exe -NoProfile -ExecutionPolicy Bypass -File {REPO_ROOT}/install.ps1 -Upgrade", str(self.tmp_path)),
+            (f"pwsh.exe -File {REPO_ROOT}/install.ps1 -Client antigravity -Packs core,voice", str(self.tmp_path)),
+            (f"py -3 -B {install_dir}/skills/teach-me/scripts/teach_brief.py --list", str(self.tmp_path)),
+            (f"Get-Content {inst_str}/plugin.json", str(self.tmp_path)),
+            (f"type {inst_str}/plugin.json", str(self.tmp_path)),
+        ]
+        for cmd, cwd_s in legit_cmds:
+            res = evaluate_pre_tool_use(
+                {"tool_name": "run_command", "tool_input": {"CommandLine": cmd}, "cwd": cwd_s},
+                installed_root=install_dir,
+                guard_active=True,
+            )
+            self.assertEqual(res["decision"], "allow", msg=f"False block on legit command: {cmd} -> {res}")
+
+    def test_installer_stages_outside_plugins_retries_transient_lock_and_rolls_back(self) -> None:
+        cfg_root = self.tmp_path / "gemini_config"
+        plugins_dir = cfg_root / "plugins"
+        plugins_dir.mkdir(parents=True)
+        dest = plugins_dir / "homunculus"
+
+        # Staging parent should escape the editor-watched `plugins/` dir to same-volume grandparent.
+        self.assertEqual(_choose_stage_parent(dest), cfg_root)
+
+        # 1. Transient PermissionError (simulating Windows Defender / watcher WinError 5) recovers via retry.
+        real_rename = Path.rename
+        calls = {"count": 0}
+
+        def flaky_rename(self_p: Path, target: Path) -> Path:
+            if ".staging." in self_p.name and calls["count"] < 2:
+                calls["count"] += 1
+                err = PermissionError(13, "Access is denied")
+                err.winerror = 5  # type: ignore[attr-defined]
+                raise err
+            return real_rename(self_p, target)
+
+        with mock.patch("scripts.install.time.sleep", return_value=None):
+            with mock.patch.object(Path, "rename", flaky_rename):
+                res = install_homunculus("antigravity", ["core"], target_dir=dest)
+        self.assertEqual(calls["count"], 2)
+        self.assertFalse(res["skipped_unchanged"])
+        self.assertTrue((dest / "plugin.json").is_file())
+        self.assertEqual(json.loads((dest / "plugin.json").read_text(encoding="utf-8"))["name"], "homunculus")
+
+        # 2. Persistent failure during upgrade rolls back the original install intact (zero data loss!).
+        def failing_stage_rename(self_p: Path, target: Path) -> Path:
+            if ".staging." in self_p.name:
+                err = PermissionError(13, "Persistent lock")
+                err.winerror = 32  # type: ignore[attr-defined]
+                raise err
+            return real_rename(self_p, target)
+
+        with mock.patch("scripts.install.time.sleep", return_value=None):
+            with mock.patch.object(Path, "rename", failing_stage_rename):
+                with self.assertRaises(PermissionError):
+                    install_homunculus("antigravity", ["core", "voice"], target_dir=dest)
+
+        # Original install must still be intact and readable after rollback!
+        self.assertTrue((dest / "plugin.json").is_file())
+        self.assertTrue((dest / ".homunculus-manifest.json").is_file())
+        manifest = json.loads((dest / ".homunculus-manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["packs"], ["core"])
+        # No stale staging or backup artifacts left behind.
+        leftovers = [p.name for p in cfg_root.iterdir() if ".staging." in p.name or ".backup." in p.name]
+        self.assertEqual(leftovers, [])
+
+    def test_sandbox_cross_os_command_quoting_and_dry_run(self) -> None:
+        cmd = [r"C:\Program Files\Python312\python.exe", "-c", "print('ok')"]
+        win_str = _format_sandbox_cmd(cmd, is_windows=True)
+        self.assertTrue(win_str.startswith('"C:\\Program Files\\Python312\\python.exe"'))
+        self.assertNotIn("'C:", win_str)
+
+        posix_str = _format_sandbox_cmd(["/usr/bin/python3", "-c", "print('ok')"], is_windows=False)
+        self.assertIn("/usr/bin/python3", posix_str)
+
+        # Live end-to-end dry-run inside an isolated CoW / copy sandbox.
+        sample_dir = self.tmp_path / "sbx_target"
+        sample_dir.mkdir()
+        (sample_dir / "note.txt").write_text("immutable host content\n", encoding="utf-8")
+        sbx = run_dry_run(sample_dir, [sys.executable, "-c", "print('sandbox-ok')"], timeout_s=30)
+        self.assertEqual(sbx["status"], "ok", msg=sbx)
+        self.assertEqual(sbx["exit_code"], 0, msg=sbx)
+        self.assertEqual((sample_dir / "note.txt").read_text(encoding="utf-8"), "immutable host content\n")
+
+    def test_norm_slash_path_windows_extended_prefix(self) -> None:
+        self.assertEqual(
+            norm_slash_path(r"\\?\C:\Users\engineer\Homunculus\homunculus\claims\_engine.py", resolve_links=False),
+            "C:/Users/engineer/Homunculus/homunculus/claims/_engine.py",
+        )
+        self.assertEqual(
+            norm_slash_path(r"C:\Users\engineer\..\user\docs\spec.md", resolve_links=False),
+            "C:/Users/user/docs/spec.md",
+        )
+
+    def test_python_310_to_313_eager_annotation_and_api_compatibility(self) -> None:
+        """Prevent Python 3.14 PEP 649 from masking undefined typing names or Py3.11+ API leaks."""
+        builtin_names = set(dir(builtins)) | {"__file__", "__name__", "__doc__"}
+        py311_patterns = (
+            (re.compile(r"\bdatetime\.UTC\b|\bfrom datetime import.*\bUTC\b"), "datetime.UTC (Py3.11+)"),
+            (re.compile(r"\bimport tomllib\b|\bfrom tomllib\b"), "tomllib (Py3.11+)"),
+            (re.compile(r"\bStrEnum\b"), "enum.StrEnum (Py3.11+)"),
+            (re.compile(r"\bfrom typing import.*\bSelf\b"), "typing.Self (Py3.11+)"),
+        )
+        annotation_errors: list[str] = []
+        api_errors: list[str] = []
+
+        py_files = sorted(
+            p
+            for p in REPO_ROOT.rglob("*.py")
+            if ".git" not in p.parts and "__pycache__" not in p.parts
+        )
+        self.assertGreater(len(py_files), 20)
+
+        for fp in py_files:
+            rel = fp.relative_to(REPO_ROOT).as_posix()
+            src = fp.read_text(encoding="utf-8")
+            tree = ast.parse(src, filename=str(fp))
+
+            has_future_ann = any(
+                isinstance(n, ast.ImportFrom)
+                and n.module == "__future__"
+                and any(a.name == "annotations" for a in n.names)
+                for n in tree.body
+            )
+            if not has_future_ann:
+                defined = set(builtin_names)
+                for n in ast.walk(tree):
+                    if isinstance(n, ast.Import):
+                        for a in n.names:
+                            defined.add((a.asname or a.name).split(".")[0])
+                    elif isinstance(n, ast.ImportFrom):
+                        for a in n.names:
+                            if a.name != "*":
+                                defined.add(a.asname or a.name)
+                    elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                        defined.add(n.name)
+                    elif isinstance(n, ast.Assign):
+                        for t in n.targets:
+                            if isinstance(t, ast.Name):
+                                defined.add(t.id)
+                    elif isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name):
+                        defined.add(n.target.id)
+
+                for n in ast.walk(tree):
+                    anns: list[ast.AST] = []
+                    if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        if n.returns:
+                            anns.append(n.returns)
+                        for a in n.args.posonlyargs + n.args.args + n.args.kwonlyargs:
+                            if a.annotation:
+                                anns.append(a.annotation)
+                        if n.args.vararg and n.args.vararg.annotation:
+                            anns.append(n.args.vararg.annotation)
+                        if n.args.kwarg and n.args.kwarg.annotation:
+                            anns.append(n.args.kwarg.annotation)
+                    elif isinstance(n, ast.AnnAssign) and n.annotation:
+                        anns.append(n.annotation)
+                    for ann in anns:
+                        for sub in ast.walk(ann):
+                            if isinstance(sub, ast.Name) and sub.id not in defined:
+                                annotation_errors.append(f"{rel}:{sub.lineno} undefined annotation name `{sub.id}`")
+
+            # Skip self-test regex definitions in this file.
+            if rel == "tests/test_v2_phase6_cross_os.py":
+                continue
+            for lineno, line in enumerate(src.splitlines(), 1):
+                for pat, desc in py311_patterns:
+                    if pat.search(line):
+                        api_errors.append(f"{rel}:{lineno} uses {desc}")
+
+        self.assertEqual(annotation_errors, [], msg=f"Undefined annotations (breaks Py3.10–3.13): {annotation_errors}")
+        self.assertEqual(api_errors, [], msg=f"Py3.11+ API leaks (breaks Py3.10): {api_errors}")
+
+
+if __name__ == "__main__":
+    unittest.main()

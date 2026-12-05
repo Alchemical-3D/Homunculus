@@ -1,0 +1,55 @@
+name: Homunculus Cross-OS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python-version: "3.10"
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: ubuntu-latest
+            python-version: "3.14"
+          - os: macos-latest
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.10"
+          - os: windows-latest
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.14"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Installer check (POSIX)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          bash install.sh --check
+          bash install.sh --client antigravity --packs core,voice --dry-run
+
+      - name: Installer check (Windows PowerShell, unquoted and quoted -Packs)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          .\install.ps1 -Check
+          .\install.ps1 -Client antigravity -Packs core,voice -DryRun
+          .\install.ps1 -Client antigravity -Packs "core,voice" -DryRun
+
+      - name: Run full offline test suite
+        run: python -B -m unittest discover -s tests -p "test_*.py" -v

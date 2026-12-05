@@ -8,7 +8,7 @@ Resolves a real Python 3.10+ interpreter (skipping Microsoft Store stubs) and de
 param(
     [ValidateSet("antigravity", "claude", "cursor", "generic")]
     [string]$Client = "antigravity",
-    [string]$Packs = "core",
+    [string[]]$Packs = @("core"),
     [string]$TargetDir = "",
     [string]$Workspace = "",
     [string]$PythonBin = "",
@@ -58,7 +58,9 @@ function Resolve-RealPython([string]$Requested) {
 }
 
 $PyExe = Resolve-RealPython -Requested $PythonBin
-$ArgsList = @("-B", (Join-Path $RepoRoot "scripts\install.py"), "--client", $Client, "--packs", $Packs, "--python", $PyExe)
+$PacksJoined = (($Packs | Where-Object { $_ -and $_.Trim() }) -join ",")
+if (-not $PacksJoined) { $PacksJoined = "core" }
+$ArgsList = @("-B", (Join-Path $RepoRoot "scripts\install.py"), "--client", $Client, "--packs", $PacksJoined, "--python", $PyExe)
 if ($TargetDir) { $ArgsList += @("--target", $TargetDir) }
 if ($Workspace) { $ArgsList += @("--workspace", $Workspace) }
 if ($Dev) { $ArgsList += "--dev" }

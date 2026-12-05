@@ -1020,6 +1020,15 @@ def main() -> int:
     args = parser.parse_args()
     if args.vault == DEFAULT_VAULT and not os.path.isdir(os.path.join(args.vault, "Projects")):
         cand_mem = os.path.join(str(_HOM_ROOT.parent), "memory")
+        if not os.path.isdir(os.path.join(cand_mem, "Projects")):
+            try:
+                from homunculus.config import resolve_memory_root as _resolve_v2_mem  # noqa: E402
+
+                found_mem = _resolve_v2_mem(Path(args.repo).resolve() if args.repo else Path.cwd())
+                if found_mem is not None:
+                    cand_mem = str(found_mem)
+            except Exception:
+                pass
         if os.path.isdir(os.path.join(cand_mem, "Projects")):
             if not args.repo:
                 args.vault = cand_mem

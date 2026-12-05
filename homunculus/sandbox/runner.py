@@ -28,6 +28,12 @@ def sandbox_status() -> dict[str, Any]:
     }
 
 
+def _format_sandbox_cmd(command: list[str], *, is_windows: bool | None = None) -> str:
+    """Format an argv list into a shell command valid for POSIX sh or Windows cmd.exe."""
+    use_win = (os.name == "nt") if is_windows is None else is_windows
+    return subprocess.list2cmdline(command) if use_win else shlex.join(command)
+
+
 def run_dry_run(
     target_dir: str | Path,
     command: list[str],
@@ -39,7 +45,7 @@ def run_dry_run(
     runtime_root = resolve_runtime_root()
     env = os.environ.copy()
     env["PYTHONPATH"] = str(runtime_root)
-    cmd_str = shlex.join(command)
+    cmd_str = _format_sandbox_cmd(command)
     # Bootstrap homunculus._compat_paths as homunculus_paths before executing _runner_engine.
     bootstrap = (
         "import sys, runpy; "
@@ -66,6 +72,8 @@ def run_dry_run(
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         env=env,
         timeout=max(10, timeout_s + 15),
         check=False,

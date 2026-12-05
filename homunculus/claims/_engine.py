@@ -70,7 +70,7 @@ import struct
 import subprocess
 import sys
 import tempfile
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple, Union
 
 _RAW_FILE = globals().get("__file__", "")
 if not _RAW_FILE or any(a in ("-c", "-") for a in getattr(sys, "orig_argv", [])[1:4]):
@@ -81,6 +81,7 @@ if not _RAW_FILE or any(a in ("-c", "-") for a in getattr(sys, "orig_argv", [])[
 _raw_s = _RAW_FILE.replace("\\", "/")
 if not _raw_s.startswith("/") and not (len(_raw_s) > 2 and _raw_s[1:3] == ":/"):
     _raw_s = os.getcwd().replace("\\", "/").rstrip("/") + "/" + _raw_s
+_boot_prefix = "/" if _raw_s.startswith("/") else ""
 _boot_parts: List[str] = []
 for _seg in _raw_s.split("/"):
     if _seg in ("", "."):
@@ -92,10 +93,14 @@ for _seg in _raw_s.split("/"):
     _boot_parts.append(_seg)
     for _ in range(16):
         try:
-            _lnk = os.readlink(("/" if _raw_s.startswith("/") else "") + "/".join(_boot_parts)).replace("\\", "/")
+            _lnk = os.readlink(_boot_prefix + "/".join(_boot_parts)).replace("\\", "/")
         except OSError:
             break
-        _raw_t = _lnk if (_lnk.startswith("/") or _lnk[1:3] == ":/") else ("/" + "/".join(_boot_parts[:-1]) + "/" + _lnk)
+        if _lnk.startswith("//?/"):
+            _lnk = _lnk[4:]
+        _lnk_is_abs = _lnk.startswith("/") or (len(_lnk) > 2 and _lnk[1:3] == ":/")
+        _raw_t = _lnk if _lnk_is_abs else (_boot_prefix + "/".join(_boot_parts[:-1]) + "/" + _lnk)
+        _boot_prefix = "/" if _raw_t.startswith("/") else ""
         _boot_parts = []
         for _ts in _raw_t.split("/"):
             if _ts == "..":
@@ -103,8 +108,13 @@ for _seg in _raw_s.split("/"):
                     _boot_parts.pop()
             elif _ts not in ("", "."):
                 _boot_parts.append(_ts)
-_SCRIPT_DIR = ("/" if _raw_s.startswith("/") else "") + "/".join(_boot_parts[:-1])
-_HOM_ROOT = ("/" if _raw_s.startswith("/") else "") + "/".join(_boot_parts[:-4])
+_SCRIPT_DIR = _boot_prefix + "/".join(_boot_parts[:-1])
+_HOM_ROOT = _boot_prefix + "/".join(_boot_parts[:-3])
+for _up in range(1, min(len(_boot_parts), 6)):
+    _cand_root = _boot_prefix + "/".join(_boot_parts[:-_up])
+    if os.path.isfile(os.path.join(_cand_root, "homunculus", "__init__.py")):
+        _HOM_ROOT = _cand_root
+        break
 for _p in (_SCRIPT_DIR, _HOM_ROOT + "/scripts"):
     if _p and _p not in sys.path:
         sys.path.insert(0, _p)

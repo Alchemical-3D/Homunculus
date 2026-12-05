@@ -114,8 +114,11 @@ def parse_frontmatter(text: str) -> dict[str, str]:
 
 def norm_slash_path(p: str, resolve_links: bool = False) -> str:
     s = p.replace("\\", "/")
+    if s.startswith("//?/"):
+        s = s[4:]
     if not s.startswith("/") and not (len(s) > 2 and s[1:3] == ":/"):
         s = os.getcwd().replace("\\", "/").rstrip("/") + "/" + s
+    prefix = "/" if s.startswith("/") else ""
     parts: list[str] = []
     for seg in s.split("/"):
         if seg in ("", "."):
@@ -126,19 +129,22 @@ def norm_slash_path(p: str, resolve_links: bool = False) -> str:
             continue
         parts.append(seg)
         if resolve_links:
-            cur = ("/" if s.startswith("/") else "") + "/".join(parts)
+            cur = prefix + "/".join(parts)
             for _ in range(16):
                 try:
                     target = os.readlink(cur).replace("\\", "/")
                 except OSError:
                     break
+                if target.startswith("//?/"):
+                    target = target[4:]
                 if target.startswith("/") or (len(target) > 2 and target[1:3] == ":/"):
                     cur = norm_slash_path(target, resolve_links=False)
                 else:
-                    parent = ("/" + "/".join(parts[:-1])) if len(parts) > 1 else "/"
+                    parent = (prefix + "/".join(parts[:-1])) if len(parts) > 1 else prefix
                     cur = norm_slash_path(parent.rstrip("/") + "/" + target, resolve_links=False)
+                prefix = "/" if cur.startswith("/") else ""
                 parts = [x for x in cur.split("/") if x]
-    return ("/" if s.startswith("/") else "") + "/".join(parts)
+    return prefix + "/".join(parts)
 
 
 def decode_file_text(raw_bytes: bytes) -> str:
@@ -268,14 +274,29 @@ def inspect_python_ast_and_map(
     return {"syntax_error": None, "non_stdlib_imports": non_stdlib}
 
 
-def resolve_workspace_config(homunculus_root: str | Path | None = None, workspace: str | Path | None = None) -> dict[str, Any]:
-    start = Path(workspace) if workspace else Path.cwd()
+def resolve_workspace_config(
+    homunculus_root: str | Path | None = None,
+    workspace: str | Path | None = None,
+    workspace_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    raw_ws = workspace if workspace is not None else workspace_dir
+    start = Path(raw_ws).expanduser() if raw_ws else Path.cwd()
     cfg, cfg_path = load_config(start)
     mem_root = resolve_memory_root(start)
+    base_dir = cfg_path.parent if cfg_path else start.resolve()
+    briefs_dir_cfg = str(cfg.get("study_briefs_dir") or "").strip()
+    if briefs_dir_cfg:
+        bp = Path(briefs_dir_cfg).expanduser()
+        study_briefs_root = str(bp.resolve() if bp.is_absolute() else (base_dir / bp).resolve())
+    elif mem_root is not None:
+        study_briefs_root = str((mem_root.parent / "study_briefs").resolve())
+    else:
+        study_briefs_root = str((base_dir / "study_briefs").resolve())
     return {
         "homunculus_root": str(Path(homunculus_root).resolve() if homunculus_root else resolve_runtime_root()),
-        "workspace_root": str(cfg_path.parent if cfg_path else start.resolve()),
+        "workspace_root": str(base_dir),
         "memory_root": str(mem_root) if mem_root else "",
+        "study_briefs_root": study_briefs_root,
         "memory_mode": cfg.get("memory_mode", "headless"),
         "config": cfg,
     }

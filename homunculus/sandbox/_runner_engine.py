@@ -50,9 +50,22 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from typing import Dict, List, Optional, Tuple
+
+_PY_EXE = sys.executable or "python3"
+
+
+def _shell_join(argv: List[str], *, is_windows: Optional[bool] = None) -> str:
+    use_win = (os.name == "nt") if is_windows is None else is_windows
+    return subprocess.list2cmdline(argv) if use_win else shlex.join(argv)
+
+
+def _shell_quote(arg: str, *, is_windows: Optional[bool] = None) -> str:
+    use_win = (os.name == "nt") if is_windows is None else is_windows
+    return subprocess.list2cmdline([arg]) if use_win else shlex.quote(arg)
 
 try:
     import pwd
@@ -329,7 +342,32 @@ def build_unified_diff(
     return "\n".join(chunks)
 
 
-def clone_cow_directory(src: str, dst: str) -> None:
+def _safe_rmtree_within(target: str, *, allowed_parent: Optional[str] = None, src_guard: Optional[str] = None) -> None:
+    """Fail-closed rmtree strictly confined to an ephemeral sandbox parent (never follows symlinks)."""
+    if not target or os.path.islink(target):
+        raise ValueError(f"[SAFETY BLOCK] Refusing sandbox rmtree on empty or symlink path: {target}")
+    t_abs = os.path.abspath(target)
+    t_real = os.path.realpath(t_abs)
+    if t_real == os.path.dirname(t_real):
+        raise ValueError(f"[SAFETY BLOCK] Refusing sandbox rmtree on filesystem root: {t_real}")
+    home_real = os.path.realpath(os.path.expanduser("~"))
+    if t_real == home_real:
+        raise ValueError(f"[SAFETY BLOCK] Refusing sandbox rmtree on user home directory: {t_real}")
+    if src_guard is not None and t_real == os.path.realpath(src_guard):
+        raise ValueError(f"[SAFETY BLOCK] Refusing sandbox rmtree on live source directory: {t_real}")
+    if allowed_parent is not None:
+        parent_real = os.path.realpath(allowed_parent)
+        try:
+            common = os.path.commonpath([t_real, parent_real])
+        except ValueError as exc:
+            raise ValueError(f"[SAFETY BLOCK] Sandbox rmtree path {t_real} outside {parent_real}") from exc
+        if t_real == parent_real or common != parent_real:
+            raise ValueError(f"[SAFETY BLOCK] Refusing sandbox rmtree outside {parent_real}: {t_real}")
+    if os.path.isdir(t_abs):
+        shutil.rmtree(t_abs, ignore_errors=True)
+
+
+def clone_cow_directory(src: str, dst: str, *, allowed_parent: Optional[str] = None) -> None:
     """
     Cross-OS Copy-on-Write tree cloner:
     - Tier 1 (Linux Btrfs/XFS): `cp -a --reflink=auto`
@@ -346,7 +384,7 @@ def clone_cow_directory(src: str, dst: str) -> None:
         )
         if proc.returncode == 0:
             return
-        shutil.rmtree(dst, ignore_errors=True)
+        _safe_rmtree_within(dst, allowed_parent=allowed_parent, src_guard=src)
     elif sys.platform == "darwin" and shutil.which("cp"):
         proc = subprocess.run(
             ["cp", "-R", "-p", "-c", src, dst],
@@ -356,7 +394,7 @@ def clone_cow_directory(src: str, dst: str) -> None:
         )
         if proc.returncode == 0:
             return
-        shutil.rmtree(dst, ignore_errors=True)
+        _safe_rmtree_within(dst, allowed_parent=allowed_parent, src_guard=src)
     shutil.copytree(
         src,
         dst,
@@ -557,7 +595,7 @@ def run_in_bwrap(
         os.makedirs(isolated_tmp, exist_ok=True)
         os.makedirs(isolated_home, exist_ok=True)
         env = build_sanitized_sandbox_env(home_dir=isolated_home, tmp_dir=isolated_tmp)
-        cmd_arg = ["bash", "-c", remapped_cmd] if shutil.which("bash") else remapped_cmd
+        cmd_arg = ["bash", "-c", remapped_cmd] if (os.name != "nt" and shutil.which("bash")) else remapped_cmd
         try:
             proc = subprocess.run(
                 cmd_arg,
@@ -566,6 +604,8 @@ def run_in_bwrap(
                 shell=not isinstance(cmd_arg, list),
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=timeout_sec,
                 check=False,
             )
@@ -589,6 +629,8 @@ def run_in_bwrap(
             bwrap_cmd,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout_sec,
             check=False,
         )
@@ -920,17 +962,21 @@ def _audit_arm_deliverables(
         tbd_tags = TBD_TAG_RE.findall(text)
         conflict_tags = CONFLICT_TBD_RE.findall(text)
 
+        tmp_root = os.path.abspath(tempfile.gettempdir())
         extra_ro = [
             p for p in ([repo_root] + list(compare_sources))
-            if p and p.startswith("/tmp/") and os.path.exists(p)
+            if p and (p.startswith("/tmp/") or _is_path_equal_or_within(p, [tmp_root])) and os.path.exists(p)
         ]
 
         # 1. Run audit_repo_docs.py
         doc_rc = 0
         doc_lb_issues: List[str] = []
         if os.path.isfile(DEFAULT_AUDIT_DOCS_SCRIPT):
-            repo_root_arg = f"--repo-root {shlex.quote(repo_root)} " if repo_root else ""
-            doc_cmd = f"python3 {shlex.quote(DEFAULT_AUDIT_DOCS_SCRIPT)} {repo_root_arg}{shlex.quote(abs_f)}"
+            doc_argv = [_PY_EXE, DEFAULT_AUDIT_DOCS_SCRIPT]
+            if repo_root:
+                doc_argv.extend(["--repo-root", repo_root])
+            doc_argv.append(abs_f)
+            doc_cmd = _shell_join(doc_argv)
             doc_rc, d_out, d_err, _ = run_in_bwrap(
                 shell_cmd=doc_cmd,
                 cwd=cwd,
@@ -957,10 +1003,8 @@ def _audit_arm_deliverables(
             if vrf_id and vrf_id not in vrf_receipts_out:
                 vrf_receipts_out.append(vrf_id)
         elif compare_sources and os.path.isfile(DEFAULT_VERIFY_CLAIMS_SCRIPT):
-            srcs_quoted = " ".join(shlex.quote(s) for s in compare_sources)
-            vrf_cmd = (
-                f"python3 {shlex.quote(DEFAULT_VERIFY_CLAIMS_SCRIPT)} "
-                f"--target {shlex.quote(abs_f)} --sources {srcs_quoted} --json"
+            vrf_cmd = _shell_join(
+                [_PY_EXE, DEFAULT_VERIFY_CLAIMS_SCRIPT, "--target", abs_f, "--sources", *compare_sources, "--json"]
             )
             vrf_rc, v_out, v_err, _ = run_in_bwrap(
                 shell_cmd=vrf_cmd,
@@ -1465,7 +1509,7 @@ def main() -> int:
         spec_allow_net = bool(spec_obj.get("allow_net", False))
         def _norm_cmd(val: object) -> str:
             if isinstance(val, list):
-                return shlex.join(str(x) for x in val)
+                return _shell_join([str(x) for x in val])
             return str(val or "")
 
         for ctrl in spec_obj.get("controls") or []:
@@ -1493,7 +1537,7 @@ def main() -> int:
                             else:
                                 mut_stmts.append(f"p=pathlib.Path({f_q}); p.write_text({c_q}, encoding='utf-8')")
                     if mut_stmts:
-                        s_cmd = shlex.join(["python3", "-c", "import pathlib; " + "; ".join(mut_stmts)])
+                        s_cmd = _shell_join([_PY_EXE, "-c", "import pathlib; " + "; ".join(mut_stmts)])
                 v_cmd = _norm_cmd(flt.get("validator_cmd") or flt.get("cmd")).replace("<HOMUNCULUS_ROOT>", HOMUNCULUS_ROOT).strip()
                 if v_cmd:
                     args.fault_cases.append(f"{s_cmd} :: {v_cmd}" if s_cmd else v_cmd)
@@ -1664,7 +1708,7 @@ def main() -> int:
         primary_binds: List[Tuple[str, str]] = []
         for idx, td in enumerate(target_dirs):
             clone_p = os.path.join(primary_overlay_dir, f"t{idx}_{os.path.basename(td)}")
-            clone_cow_directory(td, clone_p)
+            clone_cow_directory(td, clone_p, allowed_parent=overlays_root)
             primary_binds.append((clone_p, td))
 
         for c_idx, cmd_str in enumerate(args.cmds, 1):
@@ -1780,7 +1824,7 @@ def main() -> int:
             f_binds: List[Tuple[str, str]] = []
             for idx, td in enumerate(target_dirs):
                 f_clone = os.path.join(f_overlay_dir, f"t{idx}_{os.path.basename(td)}")
-                clone_cow_directory(td, f_clone)
+                clone_cow_directory(td, f_clone, allowed_parent=overlays_root)
                 f_binds.append((f_clone, td))
 
             inline_exp_tokens: List[str] = []
@@ -1945,7 +1989,7 @@ def main() -> int:
 
     finally:
         if not args.keep_overlay and os.path.isdir(overlays_root):
-            shutil.rmtree(overlays_root, ignore_errors=True)
+            _safe_rmtree_within(overlays_root, allowed_parent=os.path.join(DEFAULT_CACHE_ROOT, "work"))
 
     # 4. Verify live host integrity (`Live Files Mutated == 0`)
     host_mutations = 0

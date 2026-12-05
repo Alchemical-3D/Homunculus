@@ -50,6 +50,7 @@ def migrate_vault(memory_root: Path, *, dry_run: bool = True, update_agents_md: 
     unlocked_count = 0
     archived_seals: list[str] = []
     agents_updated = False
+    agents_md_backup: str | None = None
 
     if not dry_run:
         # 1. Unlock all 0444 memory files (memory is 100% writable in v2).
@@ -61,10 +62,11 @@ def migrate_vault(memory_root: Path, *, dry_run: bool = True, update_agents_md: 
             except OSError:
                 pass
 
+        ts = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        backup_dir = root / ".cache" / f"legacy_v038_backup_{ts}"
+
         # 2. Move legacy governance seal artifacts into .cache/legacy_v038_backup/ (non-destructive).
         if legacy_seals_present:
-            ts = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-            backup_dir = root / ".cache" / f"legacy_v038_backup_{ts}"
             backup_dir.mkdir(parents=True, exist_ok=True)
             for rel in legacy_seals_present:
                 src = root / rel
@@ -81,18 +83,25 @@ def migrate_vault(memory_root: Path, *, dry_run: bool = True, update_agents_md: 
                     fh.write("\n")
                 fh.write(".cache/\n*.db\n*.db-wal\n*.db-shm\n")
 
-        # 4. Update memory/AGENTS.md to clean v2 dynamic-memory rules (never 0444).
+        # 4. Update memory/AGENTS.md to clean v2 dynamic-memory rules (never 0444; back up prior file first).
         if update_agents_md:
             agents_path = root / "AGENTS.md"
-            agents_path.write_text(
+            new_agents_text = (
                 "# Homunculus Dynamic Memory Rules\n\n"
                 "1. **Markdown Source of Truth:** All files under `<memory_root>/` are 100% writable and Git-backed. "
                 "Edit, archive, or delete stale/poisoning notes directly in Obsidian/editor or via `homunculus_memory`—`.cache/memory_fts.db` re-indexes automatically.\n"
                 "2. **3-State Gravity:** `pinned` (always surfaced for active project/scope), `active` (ranked via FTS5 + optional local embeddings), "
                 "`archived` (excluded from default recall, freely editable).\n"
-                "3. **Entity Isolation & Quarantine:** Never cross-link distinct `entity:` scopes without approval; keep unverified notes in `Projects/<Project>/Quarantine/`.\n",
-                encoding="utf-8",
+                "3. **Entity Isolation & Quarantine:** Never cross-link distinct `entity:` scopes without approval; keep unverified notes in `Projects/<Project>/Quarantine/`.\n"
             )
+            if agents_path.is_file() and not agents_path.is_symlink():
+                old_text = agents_path.read_text(encoding="utf-8", errors="replace")
+                if old_text != new_agents_text:
+                    backup_dir.mkdir(parents=True, exist_ok=True)
+                    bak_path = backup_dir / "AGENTS.md"
+                    shutil.copy2(str(agents_path), str(bak_path))
+                    agents_md_backup = str(bak_path)
+            agents_path.write_text(new_agents_text, encoding="utf-8")
             agents_updated = True
 
     # 5. Verify full FTS5 indexing (in dry-run mode, use an in-memory/temp check if desired;
@@ -144,5 +153,6 @@ def migrate_vault(memory_root: Path, *, dry_run: bool = True, update_agents_md: 
         "legacy_seals_found": legacy_seals_present,
         "legacy_seals_archived": archived_seals,
         "agents_md_updated": agents_updated,
+        "agents_md_backup": agents_md_backup,
         "index_summary": index_summary,
     }

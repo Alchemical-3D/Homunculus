@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import sys
 import tempfile
 import time
@@ -25,6 +24,12 @@ _RUNTIME_ROOT_STR = str(Path(__file__).resolve().parent.parent)
 if _RUNTIME_ROOT_STR not in sys.path:
     sys.path.insert(0, _RUNTIME_ROOT_STR)
 
+from homunculus._shell import (
+    expand_env_vars_cross_os,
+    looks_like_windows_path,
+    path_basename,
+    split_shell_tokens,
+)
 from homunculus.config import get_runtime_status, load_install_manifest, resolve_runtime_root
 
 _MAX_HOOK_STDIN_BYTES = 4 * 1024 * 1024
@@ -46,34 +51,156 @@ FILE_MUTATING_TOOLS: frozenset[str] = frozenset(
 
 SHELL_TOOLS: frozenset[str] = frozenset({"run_command", "Bash", "bash", "shell"})
 
-# Shell tokens that indicate a potentially mutating command.
+# Shell tokens that indicate a potentially mutating command (POSIX + Windows cmd/PowerShell).
 _SHELL_MUTATION_RE = re.compile(
-    r"(?:^|[;&|\r\n]\s*|\s)(?:rm|mv|cp|chmod|chown|touch|truncate|dd|tee|ln|unlink|rmdir|mkdir|rsync|patch|install|tar|unzip)\b"
+    r"(?:^|[;&|\r\n\"']\s*|\s)(?:"
+    r"rm|mv|cp|chmod|chown|touch|truncate|dd|tee|ln|unlink|rmdir|mkdir|rsync|patch|install|tar|unzip"
+    r"|del|erase|ren|rename|move|copy|xcopy|robocopy|attrib|icacls|takeown|mklink|rd|md"
+    r"|remove-item|ri|set-content|sc|add-content|ac|clear-content|clc|out-file"
+    r"|move-item|mi|copy-item|cpi|rename-item|rni|new-item|ni|set-itemproperty|sp|clear-item|cli|expand-archive"
+    r")\b"
     r"|\bsed\s+(?:-[^\s]*i|--in-place)\b"
     r"|\bperl\s+-[^\s]*i"
     r"|\bfind\b[^\r\n]*(?:-delete\b|-exec(?:dir)?\b)"
     r"|\bgit\s+(?:checkout|reset|clean|apply|rm|mv)\b"
     r"|(?:^|[^0-9])>{1,2}\s*\S"
-    r"|\bpython3?(?:\.\d+)?\b[\s\S]*(?:(?:-c\b|<<)[\s\S]*(?:open\(|write_text|write_bytes|unlink|remove|rmtree|chmod|rename|replace|copy|move|os\.|shutil\.|Path\())",
+    r"|\[(?:System\.)?IO\.(?:File|Directory)\]::(?:Delete|Write|Move|Copy|Replace|Create)"
+    r"|\b(?:python3?(?:\.\d+)?|py)(?:\.exe)?\b[\s\S]*(?:(?:-c\b|<<)[\s\S]*(?:open\(|write_text|write_bytes|unlink|remove|rmtree|chmod|rename|replace|copy|move|os\.|shutil\.|Path\())",
     re.IGNORECASE,
 )
 
-# Detects non-blessed script execution (e.g. fake /tmp/install.py or /tmp/patch.sh) passing installed_root as an arg.
-_UNVERIFIED_SCRIPT_EXEC_RE = re.compile(
-    r"(?:^|[;&|\r\n]\s*)(?:python3?(?:\.\d+)?|py|bash|sh|pwsh|powershell(?:\.exe)?)\s+(?:-[A-Za-z0-9]+\s+)*(?!-m\b|-c\b|-)(?:[^\s;&|\r\n]+\.(?:py|sh|ps1))\b",
-    re.IGNORECASE,
-)
+_SCRIPT_EXTS: tuple[str, ...] = (".py", ".sh", ".ps1", ".bat", ".cmd")
+_CMD_SEGMENT_SPLIT_RE = re.compile(r"[;&|\r\n]+")
 
 # Blessed installer entrypoints allowed to atomically upgrade/reconfigure the installed runtime.
 # Strictly forbids shell chaining operators (including newlines/redirections) so nothing piggybacks on install.py.
 _SHELL_CHAIN_RE = re.compile(r"[;&|`><\r\n]|(?:\$\()")
 _BLESSED_INSTALLER_NAMES: frozenset[str] = frozenset({"install.py", "install.sh", "install.ps1"})
-_BLESSED_RUNNERS: frozenset[str] = frozenset({"python", "python3", "py", "bash", "sh", "pwsh", "powershell", "powershell.exe"})
+_BLESSED_SHELL_RUNNERS: frozenset[str] = frozenset(
+    {"bash", "bash.exe", "sh", "sh.exe", "pwsh", "pwsh.exe", "powershell", "powershell.exe"}
+)
+_SAFE_PY_FLAGS: frozenset[str] = frozenset({"-B", "-u", "-E", "-I", "-s", "-S", "-O", "-OO"})
+_PY_LAUNCHER_VER_RE = re.compile(r"^-3(?:\.\d+)?(?:-(?:32|64))?$")
+_SAFE_PS_SINGLE_FLAGS: frozenset[str] = frozenset({"-noprofile", "-noninteractive", "-nologo", "-file"})
+_SAFE_PS_EXEC_POLICIES: frozenset[str] = frozenset({"bypass", "remotesigned", "unrestricted", "allsigned", "default"})
+_ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def _is_python_runner(exe_name: str) -> bool:
+    low = path_basename(exe_name).lower()
+    if low.endswith(".exe"):
+        low = low[:-4]
+    return low in ("python", "python3", "py") or (low.startswith("python3.") and low[8:].isdigit())
+
+
+def _is_py_launcher(exe_name: str) -> bool:
+    low = path_basename(exe_name).lower()
+    return low in ("py", "py.exe")
+
+
+def _is_safe_py_flag(flag: str, runner_name: str) -> bool:
+    if flag in _SAFE_PY_FLAGS:
+        return True
+    return _is_py_launcher(runner_name) and bool(_PY_LAUNCHER_VER_RE.match(flag))
+
+
+def _string_mentions_root(text: str, root_resolved: Path) -> bool:
+    """Return True if text mentions root_resolved under POSIX, Windows, escaped-backslash, or case-folded forms."""
+    root_str = str(root_resolved)
+    root_posix = root_str.replace("\\", "/")
+    candidates = [root_str, root_posix]
+    if "\\" in root_str:
+        candidates.append(root_str.replace("\\", "\\\\"))
+    elif "/" in root_str:
+        candidates.append(root_str.replace("/", "\\"))
+
+    case_insensitive = os.name == "nt" or looks_like_windows_path(root_str)
+    if case_insensitive:
+        text_low = text.lower()
+        return any(c.lower() in text_low for c in candidates)
+    return any(c in text for c in candidates)
+
+
+def _token_targets_installed_root(tok: str, root_resolved: Path, cwd: Path | None = None) -> bool:
+    """Return True if a single CLI argument token (or --flag=value) references installed_root."""
+    expanded = expand_env_vars_cross_os(tok)
+    if _string_mentions_root(tok, root_resolved) or _string_mentions_root(expanded, root_resolved):
+        return True
+    cleaned = expanded.strip("\"'`()[]{};,&|<>")
+    if not cleaned:
+        return False
+    parts = [cleaned]
+    if "=" in cleaned:
+        parts.append(cleaned.split("=", 1)[1].strip("\"'"))
+    for part in parts:
+        if not part or part.startswith("-"):
+            continue
+        if "/" in part or "\\" in part or part.startswith("~") or part.startswith("."):
+            try:
+                if _is_within(_expand_path(part, cwd=cwd), root_resolved):
+                    return True
+            except OSError:
+                continue
+    return False
+
+
+def _is_installed_skill_script_command(
+    command: str,
+    *,
+    cwd: Path | None = None,
+    installed_root: Path | None = None,
+) -> bool:
+    """Allow single, unchained Python execution of installed skills/<skill>/scripts/*.py when no args target installed_root."""
+    if installed_root is None or _SHELL_CHAIN_RE.search(command):
+        return False
+    root_resolved = installed_root.resolve()
+    if cwd is not None and _is_within(cwd, root_resolved):
+        return False
+    try:
+        tokens = split_shell_tokens(command)
+    except ValueError:
+        return False
+    idx = 0
+    while idx < len(tokens) and _ENV_ASSIGN_RE.match(tokens[idx]):
+        if _token_targets_installed_root(tokens[idx], root_resolved, cwd=cwd):
+            return False
+        idx += 1
+    if idx + 1 >= len(tokens):
+        return False
+    runner_name = path_basename(tokens[idx])
+    if not _is_python_runner(runner_name):
+        return False
+    idx += 1
+    while idx < len(tokens) and tokens[idx].startswith("-"):
+        if not _is_safe_py_flag(tokens[idx], runner_name):
+            return False
+        idx += 1
+    if idx >= len(tokens):
+        return False
+    script_path = _expand_path(tokens[idx], cwd=cwd)
+    try:
+        resolved_script = script_path.resolve()
+    except OSError:
+        return False
+    if not resolved_script.is_file() or resolved_script.suffix.lower() != ".py":
+        return False
+    skills_root = (root_resolved / "skills").resolve()
+    try:
+        rel_parts = resolved_script.relative_to(skills_root).parts
+    except ValueError:
+        return False
+    if len(rel_parts) != 3 or rel_parts[1] != "scripts":
+        return False
+    # Verify NO post-script argument targets installed_root (prevents --out / --briefs-root into runtime).
+    for arg in tokens[idx + 1 :]:
+        if _token_targets_installed_root(arg, root_resolved, cwd=cwd):
+            return False
+    return True
 
 
 def _expand_path(raw: str, cwd: Path | None = None) -> Path:
-    """Expand env vars ($HOME, ${HOME}, %USERPROFILE%), ~, and relative paths against cwd."""
-    expanded = os.path.expandvars(raw)
+    """Expand env vars ($HOME, ${HOME}, $env:USERPROFILE, %USERPROFILE%), ~, and relative paths against cwd."""
+    expanded = expand_env_vars_cross_os(raw)
     p = Path(expanded).expanduser()
     if not p.is_absolute() and cwd is not None:
         p = cwd / p
@@ -94,26 +221,97 @@ def _is_verified_homunculus_installer_path(script_path: Path, installed_root: Pa
     return (repo_root / "homunculus" / "__init__.py").is_file() and (repo_root / "plugin" / "plugin.json").is_file()
 
 
+def _is_unverified_script_or_inline_exec(command: str) -> bool:
+    """Detect non-blessed script or inline code execution targeting installed_root across POSIX & Windows."""
+    for seg in _CMD_SEGMENT_SPLIT_RE.split(command):
+        seg = seg.strip()
+        if not seg:
+            continue
+        try:
+            tokens = split_shell_tokens(seg)
+        except ValueError:
+            tokens = [t.strip("\"'") for t in seg.split()]
+        idx = 0
+        while idx < len(tokens) and (tokens[idx] == "env" or _ENV_ASSIGN_RE.match(tokens[idx])):
+            idx += 1
+        if idx >= len(tokens):
+            continue
+        first_name = path_basename(tokens[idx]).lower()
+        if first_name.endswith(_SCRIPT_EXTS):
+            return True
+        if first_name in ("cmd", "cmd.exe"):
+            if any(t.lower() in ("/c", "/k") for t in tokens[idx + 1 :]):
+                return True
+            continue
+        if not (_is_python_runner(first_name) or first_name in _BLESSED_SHELL_RUNNERS):
+            continue
+        idx += 1
+        while idx < len(tokens):
+            tok = tokens[idx]
+            low = tok.lower()
+            if low in ("-c", "-", "-command", "-encodedcommand", "-enc"):
+                return True
+            if low == "-m":
+                break
+            if low in ("-executionpolicy", "-ep"):
+                idx += 2
+                continue
+            if tok.startswith("-"):
+                idx += 1
+                continue
+            if path_basename(tok).lower().endswith(_SCRIPT_EXTS):
+                return True
+            break
+    return False
+
+
 def _is_blessed_installer_command(command: str, *, cwd: Path | None = None, installed_root: Path | None = None) -> bool:
     """Return True only if command is a single, unchained invocation of a verified Homunculus installer."""
     if _SHELL_CHAIN_RE.search(command):
         return False
     try:
-        tokens = shlex.split(command)
+        tokens = split_shell_tokens(command)
     except ValueError:
         return False
-    if len(tokens) < 2:
+    if not tokens:
         return False
-    runner = Path(tokens[0]).name.lower()
-    if runner not in _BLESSED_RUNNERS:
-        return False
-    idx = 1
-    while idx < len(tokens) and tokens[idx].startswith("-"):
-        idx += 1
-    if idx >= len(tokens):
-        return False
-    script_tok = tokens[idx]
-    script_name = Path(script_tok).name.lower()
+
+    first_name = path_basename(tokens[0]).lower()
+    if first_name in ("install.sh", "install.ps1"):
+        script_tok = tokens[0]
+    else:
+        if len(tokens) < 2:
+            return False
+        is_py = _is_python_runner(first_name)
+        is_sh = first_name in _BLESSED_SHELL_RUNNERS
+        if not (is_py or is_sh):
+            return False
+        idx = 1
+        if is_py:
+            while idx < len(tokens) and tokens[idx].startswith("-"):
+                if not _is_safe_py_flag(tokens[idx], first_name):
+                    return False
+                idx += 1
+        elif first_name in ("pwsh", "pwsh.exe", "powershell", "powershell.exe"):
+            while idx < len(tokens) and tokens[idx].startswith("-"):
+                low_flag = tokens[idx].lower()
+                if low_flag in ("-executionpolicy", "-ep"):
+                    if idx + 1 >= len(tokens) or tokens[idx + 1].lower() not in _SAFE_PS_EXEC_POLICIES:
+                        return False
+                    idx += 2
+                elif low_flag in _SAFE_PS_SINGLE_FLAGS:
+                    idx += 1
+                else:
+                    return False
+        else:
+            # bash / sh: refuse -c inline execution or unknown flags before script path.
+            if tokens[idx].startswith("-"):
+                return False
+        if idx >= len(tokens):
+            return False
+        script_tok = tokens[idx]
+
+    script_name = path_basename(script_tok).lower()
     if script_name not in _BLESSED_INSTALLER_NAMES:
         return False
     if script_name == "install.py":
@@ -196,16 +394,15 @@ def _extract_file_paths(tool_input: dict[str, Any]) -> list[str]:
 
 
 def _command_targets_installed_root(command: str, installed_root: Path, cwd: Path | None = None) -> bool:
-    """Return True if a shell command references a path inside installed_root (including $HOME, ~, relative cwd, symlinks)."""
+    """Return True if a shell command references a path inside installed_root (including $HOME, $env:, %VAR%, ~, relative cwd, symlinks)."""
     root_resolved = installed_root.resolve()
-    root_str = str(root_resolved)
-    expanded_cmd = os.path.expandvars(command)
-    if root_str in command or root_str in expanded_cmd:
+    expanded_cmd = expand_env_vars_cross_os(command)
+    if _string_mentions_root(command, root_resolved) or _string_mentions_root(expanded_cmd, root_resolved):
         return True
     if cwd is not None and _is_within(cwd, root_resolved):
         return True
     try:
-        tokens = shlex.split(expanded_cmd)
+        tokens = split_shell_tokens(expanded_cmd)
     except ValueError:
         tokens = expanded_cmd.split()
     for tok in tokens:
@@ -322,8 +519,10 @@ def evaluate_pre_tool_use(
             return {"decision": "allow", "reason": ""}
         if _is_blessed_installer_command(cmd, cwd=cwd, installed_root=installed_root):
             return {"decision": "allow", "reason": ""}
+        if _is_installed_skill_script_command(cmd, cwd=cwd, installed_root=installed_root):
+            return {"decision": "allow", "reason": ""}
         if (
-            (_SHELL_MUTATION_RE.search(cmd) or _UNVERIFIED_SCRIPT_EXEC_RE.search(cmd))
+            (_SHELL_MUTATION_RE.search(cmd) or _is_unverified_script_or_inline_exec(cmd))
             and _command_targets_installed_root(cmd, installed_root, cwd=cwd)
         ):
             return {

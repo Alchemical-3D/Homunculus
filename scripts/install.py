@@ -12,20 +12,34 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import ntpath
 import os
+import posixpath
 import shutil
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, TypeVar
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from homunculus import PACKAGE_NAME, __version__
-from homunculus.config import MANIFEST_FILENAME, PACK_SKILLS, parse_packs
+from homunculus._shell import looks_like_windows_path
+from homunculus.config import MANIFEST_FILENAME, PACK_SKILLS, parse_packs, resolve_memory_root
+
+_T = TypeVar("_T")
+_RETRYABLE_WINERRORS: frozenset[int] = frozenset({5, 32, 33})
+_LEGACY_HOMUNCULUS_SYMLINK_NAMES: frozenset[str] = frozenset(
+    {
+        "co-engineering-partner.md",
+        "homunculus.md",
+        *(skill.lower() for skills in PACK_SKILLS.values() for skill in skills),
+    }
+)
 
 
 def _default_plugin_dir(client: str, *, home: Path | None = None) -> Path:
@@ -101,37 +115,225 @@ def _is_homunculus_owned_dir(path: Path) -> bool:
     return False
 
 
-def _make_writable_recursive(path: Path) -> None:
-    """Clear read-only bits recursively (Linux/macOS/Windows NTFS safe)."""
-    if not path.exists():
+def _is_same_or_within(child: Path, parent: Path) -> bool:
+    try:
+        child.relative_to(parent)
+        return True
+    except ValueError:
+        return False
+
+
+def _is_homunculus_source_repo(path: Path) -> bool:
+    return (
+        path.is_dir()
+        and (path / "homunculus" / "__init__.py").is_file()
+        and (path / "plugin" / "plugin.json").is_file()
+    )
+
+
+def _is_homunculus_symlink(path: Path) -> bool:
+    """Return True only if symlink at `path` points to a Homunculus install/repo or is a dangling `homunculus` link."""
+    if not path.is_symlink():
+        return False
+    try:
+        resolved = path.resolve(strict=True)
+    except OSError:
+        # Dangling symlink: allow unlinking only if the link itself is explicitly named `homunculus`.
+        return path.name.lower() == PACKAGE_NAME
+    return _is_homunculus_owned_dir(resolved) or _is_homunculus_source_repo(resolved)
+
+
+def _normalize_target_no_follow(raw: Path, *, action: str) -> Path:
+    """Resolve parent symlinks without following a symlink at the final path component."""
+    abs_p = Path(os.path.abspath(str(raw.expanduser())))
+    if abs_p == abs_p.parent:
+        raise ValueError(f"[SAFETY BLOCK] Refusing to {action} at filesystem root: {abs_p}")
+    return abs_p.parent.resolve() / abs_p.name
+
+
+def _forbidden_container_dirs(home: Path) -> set[Path]:
+    """Client container directories that hold sibling plugins/configs and must never be targeted directly."""
+    return {
+        home / ".gemini",
+        home / ".gemini" / "config",
+        home / ".gemini" / "config" / "plugins",
+        home / ".claude",
+        home / ".claude" / "plugins",
+        home / ".cursor",
+        home / ".local",
+        home / ".local" / "share",
+    }
+
+
+def _looks_like_memory_vault(path: Path) -> bool:
+    if path.is_symlink() or not path.is_dir():
+        return False
+    if (path / ".cache" / "memory_fts.db").is_file():
+        return True
+    return (path / "Projects").is_dir() and (path / "Principles").is_dir()
+
+
+def _assert_safe_rmtree_path(path: Path) -> None:
+    """Defense-in-depth floor inside _rmtree_safe preventing catastrophic deletes of root/home/repo."""
+    if path.is_symlink():
         return
-    for root, dirs, files in os.walk(path):
+    try:
+        resolved = path.resolve()
+    except OSError:
+        return
+    if resolved == resolved.parent:
+        raise ValueError(f"[SAFETY BLOCK] Refusing recursive delete on filesystem root: {resolved}")
+    home_res = Path.home().expanduser().resolve()
+    if resolved == home_res or _is_same_or_within(home_res, resolved):
+        raise ValueError(f"[SAFETY BLOCK] Refusing recursive delete on home directory or ancestor: {resolved}")
+    repo_res = REPO_ROOT.resolve()
+    if resolved == repo_res or _is_same_or_within(repo_res, resolved):
+        raise ValueError(f"[SAFETY BLOCK] Refusing recursive delete on Homunculus source repository: {resolved}")
+
+
+def _validate_target_dir(dest: Path, *, action: str) -> None:
+    """Fail-closed ownership & blast-radius gate for install and uninstall target paths."""
+    if dest == dest.parent:
+        raise ValueError(f"[SAFETY BLOCK] Refusing to {action} at filesystem root: {dest}")
+
+    home_res = Path.home().expanduser().resolve()
+    if dest == home_res or _is_same_or_within(home_res, dest):
+        raise ValueError(f"[SAFETY BLOCK] Refusing to {action} at user home directory or ancestor: {dest}")
+
+    if dest in _forbidden_container_dirs(home_res):
+        raise ValueError(
+            f"[SAFETY BLOCK] Refusing to {action} directly on client container directory {dest}. "
+            f"Target the dedicated '{PACKAGE_NAME}' subdirectory (e.g. {dest / PACKAGE_NAME})."
+        )
+
+    repo_res = REPO_ROOT.resolve()
+    if _is_same_or_within(dest, repo_res) or _is_same_or_within(repo_res, dest):
+        raise ValueError(
+            f"[SAFETY BLOCK] Refusing to {action} targeting the Homunculus source repository ({repo_res}): {dest}"
+        )
+
+    # Check symlink BEFORE dereferencing so a symlink target is never wiped.
+    if dest.is_symlink():
+        if not _is_homunculus_symlink(dest):
+            raise ValueError(
+                f"[SAFETY BLOCK] Refusing to {action} non-Homunculus symlink {dest}. "
+                "Remove or retarget it manually."
+            )
+        return
+
+    if dest.exists() and not dest.is_dir():
+        raise ValueError(f"[SAFETY BLOCK] Refusing to {action} non-directory file: {dest}")
+
+    if not dest.is_dir():
+        return
+
+    dest_res = dest.resolve()
+    if (dest_res / ".git").exists():
+        raise ValueError(f"[SAFETY BLOCK] Refusing to {action} a Git repository directory: {dest_res}")
+
+    try:
+        active_mem = resolve_memory_root()
+    except OSError:
+        active_mem = None
+    if _looks_like_memory_vault(dest_res) or (
+        active_mem is not None and (dest_res == active_mem or _is_same_or_within(active_mem, dest_res))
+    ):
+        raise ValueError(f"[SAFETY BLOCK] Refusing to {action} a user memory vault directory: {dest_res}")
+
+    if action == "uninstall":
+        if not _is_homunculus_owned_dir(dest_res):
+            raise ValueError(
+                f"[SAFETY BLOCK] Refusing to uninstall {dest_res}: missing Homunculus manifest/plugin.json ownership proof."
+            )
+    elif action == "install":
+        if not _is_homunculus_owned_dir(dest_res):
+            try:
+                has_entries = any(dest_res.iterdir())
+            except OSError:
+                has_entries = True
+            if has_entries:
+                raise ValueError(
+                    f"[SAFETY BLOCK] Refusing to overwrite non-empty, non-Homunculus directory: {dest_res}. "
+                    "Choose a dedicated subdirectory (e.g. .../homunculus) or empty target."
+                )
+
+
+def _make_writable_recursive(path: Path) -> None:
+    """Clear read-only bits recursively without following symlinks (Linux/macOS/Windows NTFS safe)."""
+    if path.is_symlink() or not path.exists():
+        return
+    for root, dirs, files in os.walk(path, followlinks=False):
         root_p = Path(root)
         for item in (root_p, *(root_p / d for d in dirs)):
+            if item.is_symlink():
+                continue
             try:
                 os.chmod(item, item.stat().st_mode | stat.S_IWUSR | stat.S_IRUSR | stat.S_IXUSR)
             except OSError:
                 pass
         for name in files:
             fp = root_p / name
+            if fp.is_symlink():
+                continue
             try:
                 os.chmod(fp, fp.stat().st_mode | stat.S_IWUSR | stat.S_IRUSR)
             except OSError:
                 pass
 
 
+def _is_retryable_fs_error(exc: OSError) -> bool:
+    return isinstance(exc, PermissionError) or getattr(exc, "winerror", None) in _RETRYABLE_WINERRORS
+
+
+def _retry_fs_op(fn: Callable[[], _T], *, retries: int = 8, base_delay: float = 0.05) -> _T:
+    """Retry transient Windows Defender / editor-watcher locks (WinError 5/32/33) with bounded backoff."""
+    for attempt in range(retries):
+        try:
+            return fn()
+        except OSError as exc:
+            if attempt + 1 >= retries or not _is_retryable_fs_error(exc):
+                raise
+            time.sleep(min(0.4, base_delay * (2**attempt)))
+    return fn()
+
+
 def _rmtree_safe(path: Path) -> None:
     if not path.exists() and not path.is_symlink():
         return
-    if path.is_symlink() or path.is_file():
-        try:
-            os.chmod(path, stat.S_IWUSR | stat.S_IRUSR)
-        except OSError:
-            pass
-        path.unlink()
+    if path.is_symlink():
+        _retry_fs_op(lambda: path.unlink() if path.is_symlink() else None)
         return
-    _make_writable_recursive(path)
-    shutil.rmtree(path)
+    _assert_safe_rmtree_path(path)
+    if path.is_file():
+        def _unlink_one() -> None:
+            try:
+                os.chmod(path, stat.S_IWUSR | stat.S_IRUSR)
+            except OSError:
+                pass
+            if path.exists():
+                path.unlink()
+
+        _retry_fs_op(_unlink_one)
+        return
+
+    def _clear_and_retry(func: Callable[..., Any], target: str, _exc: Any) -> None:
+        if not os.path.islink(target):
+            try:
+                os.chmod(target, stat.S_IWUSR | stat.S_IRUSR | stat.S_IXUSR)
+            except OSError:
+                pass
+        func(target)
+
+    def _rm_tree() -> None:
+        if not path.exists() and not path.is_symlink():
+            return
+        _make_writable_recursive(path)
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(path, onexc=_clear_and_retry)
+        else:
+            shutil.rmtree(path, onerror=_clear_and_retry)
+
+    _retry_fs_op(_rm_tree)
 
 
 def _lock_readonly_recursive(path: Path) -> None:
@@ -180,6 +382,76 @@ def _render_template(src: Path, replacements: dict[str, str]) -> str:
     return text
 
 
+def _format_hook_command(
+    py_bin: str,
+    installed_root: Path | str,
+    *,
+    client: str,
+    is_windows: bool | None = None,
+) -> str:
+    """Format a shell-safe hook command across Linux, macOS, and Windows.
+
+    - Linux/macOS (`sh -c`): `"<py>" -B "<root>/homunculus/hook.py"`
+    - Windows Antigravity/Cursor/Generic (`cmd /c`): `call "<py>" -B "<root>\\homunculus\\hook.py"`
+      (`call` prevents `cmd /c` from stripping outer quotes when paths contain spaces or parens,
+      and stays valid under `cmd /c <cmd>`, `cmd /c "<cmd>"`, and `cmd /d /s /c "<cmd>"`).
+    - Windows Claude Code (Git Bash `sh -c`): `"<py_posix>" -B "<root_posix>/homunculus/hook.py"`.
+    """
+    root_str = str(installed_root)
+    use_win = (
+        is_windows
+        if is_windows is not None
+        else (os.name == "nt" or looks_like_windows_path(py_bin) or looks_like_windows_path(root_str))
+    )
+    if use_win:
+        hook_win = ntpath.join(root_str.replace("/", "\\"), "homunculus", "hook.py")
+        if client == "claude":
+            py_posix = py_bin.replace("\\", "/")
+            hook_posix = hook_win.replace("\\", "/")
+            return f'"{py_posix}" -B "{hook_posix}"'
+        return f'call "{py_bin}" -B "{hook_win}"'
+    hook_posix = posixpath.join(root_str, "homunculus", "hook.py")
+    return f'"{py_bin}" -B "{hook_posix}"'
+
+
+def _replace_json_strings(node: Any, replacements: dict[str, str]) -> Any:
+    if isinstance(node, str):
+        out = node
+        for key, val in replacements.items():
+            out = out.replace(key, val)
+        return out
+    if isinstance(node, list):
+        return [_replace_json_strings(item, replacements) for item in node]
+    if isinstance(node, dict):
+        return {
+            _replace_json_strings(k, replacements) if isinstance(k, str) else k: _replace_json_strings(v, replacements)
+            for k, v in node.items()
+        }
+    return node
+
+
+def _render_json_template(src: Path, replacements: dict[str, str]) -> str:
+    """Parse JSON template, substitute placeholders structurally, and emit validated JSON."""
+    parsed = json.loads(src.read_text(encoding="utf-8"))
+    rendered = _replace_json_strings(parsed, replacements)
+    out = json.dumps(rendered, indent=2) + "\n"
+    json.loads(out)
+    return out
+
+
+def _choose_stage_parent(dest: Path) -> Path:
+    """Stage outside a live watched `plugins/` dir when its parent is same-volume & writable."""
+    parent = dest.parent
+    grand = parent.parent
+    if parent.name.lower() == "plugins" and grand != parent and grand.is_dir():
+        try:
+            if os.access(grand, os.W_OK) and parent.stat().st_dev == grand.stat().st_dev:
+                return grand
+        except OSError:
+            pass
+    return parent
+
+
 def _find_skill_source(skill_name: str, pack_name: str) -> Path | None:
     candidates = [
         REPO_ROOT / "skills" / "core" / skill_name,
@@ -200,8 +472,50 @@ def _copy_tree_clean(src: Path, dst: Path) -> None:
     shutil.copytree(src, dst, ignore=_ignore)
 
 
+def _has_homunculus_ancestor_marker(target: Path) -> bool:
+    cur = target if target.is_dir() else target.parent
+    for _ in range(5):
+        if (
+            _is_homunculus_source_repo(cur)
+            or _is_homunculus_owned_dir(cur)
+            or (cur / "scripts" / "homunculus_paths.py").is_file()
+        ):
+            return True
+        if cur == cur.parent:
+            break
+        cur = cur.parent
+    return False
+
+
+def _is_legacy_homunculus_symlink(entry: Path) -> bool:
+    """Return True only for symlinks pointing into a Homunculus tree AND matching known Homunculus rules/skills or markers."""
+    if not entry.is_symlink():
+        return False
+    try:
+        raw_link = os.readlink(entry)
+    except OSError:
+        return False
+    resolved: Path | None = None
+    try:
+        resolved = entry.resolve(strict=False)
+    except OSError:
+        resolved = None
+
+    raw_parts = [p.lower() for p in Path(raw_link.replace("\\", "/")).parts]
+    res_parts = [p.lower() for p in resolved.parts] if resolved is not None else []
+    mentions_homunculus = any("homunculus" in p for p in (*raw_parts, *res_parts))
+    if not mentions_homunculus:
+        return False
+
+    if entry.name.lower() in _LEGACY_HOMUNCULUS_SYMLINK_NAMES:
+        return True
+    if resolved is not None and resolved.exists() and _has_homunculus_ancestor_marker(resolved):
+        return True
+    return False
+
+
 def clean_legacy_antigravity_symlinks(config_root: Path | None = None, *, dry_run: bool = False) -> list[str]:
-    """Remove only legacy v0.3.8 ~/.gemini/config/{rules,skills} symlinks pointing to Homunculus."""
+    """Remove only verified legacy v0.3.8 ~/.gemini/config/{rules,skills} symlinks pointing to Homunculus."""
     cfg = (config_root or (Path.home() / ".gemini" / "config")).expanduser().resolve()
     removed: list[str] = []
     for sub in ("rules", "skills"):
@@ -209,18 +523,23 @@ def clean_legacy_antigravity_symlinks(config_root: Path | None = None, *, dry_ru
         if not d.is_dir():
             continue
         for entry in sorted(d.iterdir()):
-            if not entry.is_symlink():
+            if not _is_legacy_homunculus_symlink(entry):
                 continue
-            try:
-                target_str = str(entry.resolve())
-                raw_link = os.readlink(entry)
-            except OSError:
-                continue
-            if "Homunculus" in target_str or "Homunculus" in raw_link:
-                removed.append(str(entry))
-                if not dry_run:
-                    entry.unlink()
+            removed.append(str(entry))
+            if not dry_run:
+                entry.unlink()
     return removed
+
+
+def _is_homunculus_managed_rule_file(path: Path) -> bool:
+    """Return True if an existing rule file was generated by Homunculus (safe to refresh in-place)."""
+    if not path.is_file() or path.is_symlink():
+        return False
+    try:
+        head = path.read_text(encoding="utf-8", errors="replace")[:512]
+    except OSError:
+        return False
+    return head.lstrip().startswith("# Homunculus —") or "description: Homunculus v2 —" in head
 
 
 def _render_cursor_mdc(rule_text: str) -> str:
@@ -243,7 +562,8 @@ def install_homunculus(
     dry_run: bool = False,
 ) -> dict[str, Any]:
     """Install or upgrade Homunculus cleanly into target_dir."""
-    dest = (target_dir or _default_plugin_dir(client)).expanduser().resolve()
+    dest = _normalize_target_no_follow(target_dir or _default_plugin_dir(client), action="install")
+    _validate_target_dir(dest, action="install")
     py_bin = python_bin or sys.executable or "python3"
 
     selected_skills: list[tuple[str, str, Path]] = []
@@ -274,7 +594,8 @@ def install_homunculus(
         return plan
 
     dest.parent.mkdir(parents=True, exist_ok=True)
-    stage_dir = dest.parent / f".{dest.name}.staging.{os.getpid()}"
+    stage_parent = _choose_stage_parent(dest)
+    stage_dir = stage_parent / f".{dest.name}.staging.{os.getpid()}"
     _rmtree_safe(stage_dir)
     stage_dir.mkdir(parents=True, exist_ok=True)
 
@@ -282,11 +603,12 @@ def install_homunculus(
         # 1. Copy homunculus Python package.
         _copy_tree_clean(REPO_ROOT / "homunculus", stage_dir / "homunculus")
 
-        # 2. Render plugin manifests & hooks.
+        # 2. Render plugin manifests & hooks (structurally JSON-escaped for all OS paths).
         plugin_src = REPO_ROOT / "plugin"
         replacements = {
             "{{HOMUNCULUS_INSTALLED_ROOT}}": str(dest),
             "{{PYTHON_BIN}}": py_bin,
+            "{{HOOK_COMMAND}}": _format_hook_command(py_bin, dest, client=client),
         }
         shutil.copy2(plugin_src / "plugin.json", stage_dir / "plugin.json")
         hooks_tpl = (
@@ -294,9 +616,9 @@ def install_homunculus(
             if client == "claude"
             else plugin_src / "hooks.json.template"
         )
-        (stage_dir / "hooks.json").write_text(_render_template(hooks_tpl, replacements), encoding="utf-8")
+        (stage_dir / "hooks.json").write_text(_render_json_template(hooks_tpl, replacements), encoding="utf-8")
         (stage_dir / "mcp_config.json").write_text(
-            _render_template(plugin_src / "mcp_config.json.template", replacements),
+            _render_json_template(plugin_src / "mcp_config.json.template", replacements),
             encoding="utf-8",
         )
 
@@ -310,14 +632,16 @@ def install_homunculus(
         elif client == "generic":
             (stage_dir / "AGENTS.md").write_text(rule_text, encoding="utf-8")
 
-        # 4. Copy selected skill packs.
+        # 4. Copy selected skill packs (and studio diagram templates when studio pack is enabled).
         skills_dst = stage_dir / "skills"
         skills_dst.mkdir(parents=True, exist_ok=True)
         for _pack, skill_name, skill_src in selected_skills:
             _copy_tree_clean(skill_src, skills_dst / skill_name)
+        if "studio" in packs and (REPO_ROOT / "templates" / "diagrams").is_dir():
+            _copy_tree_clean(REPO_ROOT / "templates" / "diagrams", stage_dir / "templates" / "diagrams")
 
         # 5. Diff-aware check (LL-HOST-01): skip destructive dir swap if installed tree is already identical.
-        if dest.is_dir() and _dir_content_digest(dest) == _dir_content_digest(stage_dir):
+        if not dest.is_symlink() and dest.is_dir() and _dir_content_digest(dest) == _dir_content_digest(stage_dir):
             prev_manifest = dest / MANIFEST_FILENAME
             prev_dev = False
             if prev_manifest.is_file():
@@ -348,34 +672,74 @@ def install_homunculus(
         }
         (stage_dir / MANIFEST_FILENAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
-        # 7. Atomic swap into dest and lock installed copy 0444 (unless --dev).
-        if dest.exists() or dest.is_symlink():
-            _rmtree_safe(dest)
-        stage_dir.rename(dest)
+        # 7. Crash-safe swap with rollback + Windows transient lock retry, then lock 0444 (unless --dev).
+        backup_dir: Path | None = None
+        moved_old = False
+        placed_new = False
+        try:
+            if dest.exists() or dest.is_symlink():
+                if dest.is_symlink() or dest.is_file():
+                    _rmtree_safe(dest)
+                else:
+                    backup_dir = stage_parent / f".{dest.name}.backup.{os.getpid()}"
+                    _rmtree_safe(backup_dir)
+                    _retry_fs_op(lambda: dest.rename(backup_dir))
+                    moved_old = True
+            _retry_fs_op(lambda: stage_dir.rename(dest))
+            placed_new = True
+        except Exception:
+            if moved_old and not placed_new and backup_dir is not None and backup_dir.exists() and not dest.exists():
+                try:
+                    _retry_fs_op(lambda: backup_dir.rename(dest))
+                except OSError:
+                    pass
+            raise
+        finally:
+            if placed_new and backup_dir is not None and backup_dir.exists():
+                try:
+                    _rmtree_safe(backup_dir)
+                except OSError:
+                    pass
         if not dev_mode:
             _lock_readonly_recursive(dest)
 
-        # 8. Optional workspace adapter export for Cursor / Generic clients.
+        # 8. Optional workspace adapter export for Cursor / Generic clients (non-destructive on user files).
         if workspace_dir:
             ws = workspace_dir.expanduser().resolve()
             if client == "cursor":
                 mdc_path = ws / ".cursor" / "rules" / "homunculus.mdc"
                 mdc_path.parent.mkdir(parents=True, exist_ok=True)
-                mdc_path.write_text(_render_cursor_mdc(rule_text), encoding="utf-8")
-                plan["exported_adapters"].append(str(mdc_path))
+                if mdc_path.exists() and not _is_homunculus_managed_rule_file(mdc_path):
+                    alt_mdc = ws / ".cursor" / "rules" / "homunculus_v2.mdc"
+                    alt_mdc.write_text(_render_cursor_mdc(rule_text), encoding="utf-8")
+                    plan["exported_adapters"].append(str(alt_mdc))
+                    plan.setdefault("preserved_existing_files", []).append(str(mdc_path))
+                else:
+                    mdc_path.write_text(_render_cursor_mdc(rule_text), encoding="utf-8")
+                    plan["exported_adapters"].append(str(mdc_path))
             elif client == "generic":
                 agents_path = ws / "AGENTS.md"
-                agents_path.write_text(rule_text, encoding="utf-8")
-                plan["exported_adapters"].append(str(agents_path))
+                if agents_path.exists() and not _is_homunculus_managed_rule_file(agents_path):
+                    alt_agents = ws / "HOMUNCULUS_AGENTS.md"
+                    alt_agents.write_text(rule_text, encoding="utf-8")
+                    plan["exported_adapters"].append(str(alt_agents))
+                    plan.setdefault("preserved_existing_files", []).append(str(agents_path))
+                else:
+                    agents_path.write_text(rule_text, encoding="utf-8")
+                    plan["exported_adapters"].append(str(agents_path))
     except Exception:
-        _rmtree_safe(stage_dir)
+        try:
+            _rmtree_safe(stage_dir)
+        except OSError:
+            pass
         raise
 
     return plan
 
 
 def uninstall_homunculus(client: str, target_dir: Path | None = None, dry_run: bool = False) -> dict[str, Any]:
-    dest = (target_dir or _default_plugin_dir(client)).expanduser().resolve()
+    dest = _normalize_target_no_follow(target_dir or _default_plugin_dir(client), action="uninstall")
+    _validate_target_dir(dest, action="uninstall")
     existed = dest.exists() or dest.is_symlink()
     if not dry_run and existed:
         _rmtree_safe(dest)
@@ -589,19 +953,23 @@ def main(argv: list[str] | None = None) -> int:
     if args.clean_legacy_symlinks:
         legacy_removed = clean_legacy_antigravity_symlinks(dry_run=args.dry_run)
 
-    if args.uninstall:
-        res = uninstall_homunculus(args.client, target_dir=args.target, dry_run=args.dry_run)
-    else:
-        packs = parse_packs(args.packs)
-        res = install_homunculus(
-            client=args.client,
-            packs=packs,
-            target_dir=args.target,
-            workspace_dir=args.workspace,
-            python_bin=args.python_bin,
-            dev_mode=args.dev,
-            dry_run=args.dry_run,
-        )
+    try:
+        if args.uninstall:
+            res = uninstall_homunculus(args.client, target_dir=args.target, dry_run=args.dry_run)
+        else:
+            packs = parse_packs(args.packs)
+            res = install_homunculus(
+                client=args.client,
+                packs=packs,
+                target_dir=args.target,
+                workspace_dir=args.workspace,
+                python_bin=args.python_bin,
+                dev_mode=args.dev,
+                dry_run=args.dry_run,
+            )
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
 
     if legacy_removed:
         res["legacy_symlinks_removed"] = legacy_removed

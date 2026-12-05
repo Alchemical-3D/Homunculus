@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"{{PYTHON_BIN}}\" -B \"{{HOMUNCULUS_INSTALLED_ROOT}}/homunculus/hook.py\"",
+            "command": "{{HOOK_COMMAND}}",
             "timeout": 5
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"{{PYTHON_BIN}}\" -B \"{{HOMUNCULUS_INSTALLED_ROOT}}/homunculus/hook.py\"",
+            "command": "{{HOOK_COMMAND}}",
             "timeout": 5
           }
         ]

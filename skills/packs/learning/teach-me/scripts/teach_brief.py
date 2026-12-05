@@ -81,6 +81,7 @@ if not _RAW_FILE or any(a in ("-c", "-") for a in getattr(sys, "orig_argv", [])[
 _raw_s = _RAW_FILE.replace("\\", "/")
 if not _raw_s.startswith("/") and not (len(_raw_s) > 2 and _raw_s[1:3] == ":/"):
     _raw_s = os.getcwd().replace("\\", "/").rstrip("/") + "/" + _raw_s
+_boot_prefix = "/" if _raw_s.startswith("/") else ""
 _boot_parts: list[str] = []
 for _seg in _raw_s.split("/"):
     if _seg in ("", "."):
@@ -92,10 +93,14 @@ for _seg in _raw_s.split("/"):
     _boot_parts.append(_seg)
     for _ in range(16):
         try:
-            _lnk = os.readlink(("/" if _raw_s.startswith("/") else "") + "/".join(_boot_parts)).replace("\\", "/")
+            _lnk = os.readlink(_boot_prefix + "/".join(_boot_parts)).replace("\\", "/")
         except OSError:
             break
-        _raw_t = _lnk if (_lnk.startswith("/") or _lnk[1:3] == ":/") else ("/" + "/".join(_boot_parts[:-1]) + "/" + _lnk)
+        if _lnk.startswith("//?/"):
+            _lnk = _lnk[4:]
+        _lnk_is_abs = _lnk.startswith("/") or (len(_lnk) > 2 and _lnk[1:3] == ":/")
+        _raw_t = _lnk if _lnk_is_abs else (_boot_prefix + "/".join(_boot_parts[:-1]) + "/" + _lnk)
+        _boot_prefix = "/" if _raw_t.startswith("/") else ""
         _boot_parts = []
         for _ts in _raw_t.split("/"):
             if _ts == "..":
@@ -103,7 +108,7 @@ for _seg in _raw_s.split("/"):
                     _boot_parts.pop()
             elif _ts not in ("", "."):
                 _boot_parts.append(_ts)
-SCRIPT_DIR = Path(("/" if _raw_s.startswith("/") else "") + "/".join(_boot_parts[:-1]))
+SCRIPT_DIR = Path(_boot_prefix + "/".join(_boot_parts[:-1]))
 HOMUNCULUS_ROOT = next(
     (p for p in SCRIPT_DIR.parents if (p / "homunculus" / "__init__.py").is_file()),
     SCRIPT_DIR.parent.parent.parent,
@@ -114,6 +119,7 @@ for _p in (str(SCRIPT_DIR), str(HOMUNCULUS_ROOT)):
 
 from homunculus import _compat_gateway as memory_gateway  # noqa: E402
 from homunculus import _compat_paths as homunculus_paths  # noqa: E402
+from homunculus._shell import path_basename, split_shell_tokens  # noqa: E402
 
 _norm_slash_path = homunculus_paths.norm_slash_path
 homunculus_paths.enforce_anti_snoop_gate("teach_brief.py", _RAW_FILE, __name__, str(HOMUNCULUS_ROOT))
@@ -1940,9 +1946,36 @@ def verify_and_stamp_brief(
         else:
             resolved_sources = [str(Path(s.replace("\\", "/")).expanduser().resolve()) for s in sources]
 
-        # Pairing B: Dual-Mode In-Process Fast-Path (~2.66x faster) with automatic Subprocess Fallback
+        # Pairing B: Native Homunculus v2 in-process claim verification (falls back cleanly if legacy script present).
         inproc_ok = False
-        if verify_script.is_file():
+        try:
+            from homunculus.claims.verify import _get_engine as _get_verify_engine  # noqa: E402
+
+            _vc_mod = _get_verify_engine()
+            claim_report = dict(
+                _vc_mod.verify_target_inprocess(
+                    target_path=str(brief_path),
+                    sources=resolved_sources,
+                    entity=entity,
+                )
+            )
+            has_forged = any(
+                any("forged" in str(r) or "hash mismatch" in str(r) for r in pw.get("reasons", []))
+                for pw in claim_report.get("provenance_warnings", [])
+            )
+            if has_forged:
+                vc_exit_code = 3
+            elif int(claim_report.get("unbacked_count", 0)) > 0:
+                vc_exit_code = 1
+            elif strict_provenance and int(claim_report.get("provenance_warning_count", 0)) > 0:
+                vc_exit_code = 3
+            elif fail_on_tbd and int(claim_report.get("tbd_count", 0)) > 0:
+                vc_exit_code = 2
+            inproc_ok = True
+        except Exception:
+            inproc_ok = False
+
+        if not inproc_ok and verify_script.is_file():
             try:
                 vc_dir = str(verify_script.parent)
                 if vc_dir not in sys.path:
@@ -2103,7 +2136,7 @@ def rename_brief_clean(brief_path: Path, slug_override: str = "") -> dict[str, A
     )
     dst_p = src_p.parent / f"{date_prefix}_{clean_slug}.md"
     if dst_p != src_p:
-        src_p.rename(dst_p)
+        src_p.replace(dst_p)
     return {
         "status": "RENAMED" if dst_p != src_p else "UNCHANGED",
         "old_path": str(src_p),
@@ -2558,7 +2591,7 @@ def _is_sanctioned_subagent_shell_cmd(cmd_str: str, allow_promote: bool = False)
     if hazard:
         return False, f"Shell chaining, subshell, or output redirection ({hazard}) prohibited in teach-me subagent: `{s[:120]}`"
     try:
-        argv = shlex.split(s_check)
+        argv = split_shell_tokens(s_check)
     except ValueError as exc:
         return False, f"Malformed shell command quoting ({exc}): `{s[:120]}`"
 
@@ -2568,16 +2601,25 @@ def _is_sanctioned_subagent_shell_cmd(cmd_str: str, allow_promote: bool = False)
     if idx >= len(argv):
         return False, f"Missing executable in command: `{s[:120]}`"
 
-    exe_name = Path(argv[idx].replace("\\", "/")).name.lower()
+    exe_name = path_basename(argv[idx]).lower()
     if not (exe_name.startswith("python") or exe_name in ("py", "py.exe")):
         return False, f"Non-Python shell executable `{exe_name}` prohibited in teach-me subagent."
     if idx + 1 >= len(argv):
         return False, "Bare python invocation prohibited."
-    if argv[idx + 1] in ("-c", "-m", "-"):
-        return False, f"Inline `python {argv[idx + 1]}` execution prohibited (`[ANTI-SNOOP / CONTAINMENT GATE]`)."
+    arg_idx = idx + 1
+    is_py_launcher = exe_name in ("py", "py.exe")
+    while arg_idx < len(argv) and (
+        argv[arg_idx] in ("-B", "-u", "-E", "-I", "-s", "-S", "-O", "-OO")
+        or (is_py_launcher and re.fullmatch(r"-3(?:\.\d+)?(?:-(?:32|64))?", argv[arg_idx]))
+    ):
+        arg_idx += 1
+    if arg_idx >= len(argv):
+        return False, "Bare python invocation prohibited."
+    if argv[arg_idx] in ("-c", "-m", "-"):
+        return False, f"Inline `python {argv[arg_idx]}` execution prohibited (`[ANTI-SNOOP / CONTAINMENT GATE]`)."
 
-    script_bname = Path(argv[idx + 1].replace("\\", "/")).name
-    rest_args = argv[idx + 2 :]
+    script_bname = path_basename(argv[arg_idx])
+    rest_args = argv[arg_idx + 1 :]
     if script_bname == "teach_brief.py":
         if not allow_promote and any(a == "--promote" or a.startswith("--promote=") for a in rest_args):
             return False, "Unsolicited `--promote` inside `/teach-me` subagent is prohibited (Protocol 3 & 5)."
