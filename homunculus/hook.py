@@ -105,27 +105,42 @@ def _is_safe_py_flag(flag: str, runner_name: str) -> bool:
     return _is_py_launcher(runner_name) and bool(_PY_LAUNCHER_VER_RE.match(flag))
 
 
-def _string_mentions_root(text: str, root_resolved: Path) -> bool:
-    """Return True if text mentions root_resolved under POSIX, Windows, escaped-backslash, or case-folded forms."""
-    root_str = str(root_resolved)
-    root_posix = root_str.replace("\\", "/")
-    candidates = [root_str, root_posix]
-    if "\\" in root_str:
-        candidates.append(root_str.replace("\\", "\\\\"))
-    elif "/" in root_str:
-        candidates.append(root_str.replace("/", "\\"))
+def _string_mentions_root(text: str, root_resolved: Path, raw_root: Path | None = None) -> bool:
+    """Return True if text mentions root_resolved or raw_root under POSIX, Windows, escaped-backslash, or case-folded forms."""
+    candidates: list[str] = []
+    for root_p in (root_resolved, raw_root):
+        if root_p is None:
+            continue
+        root_str = str(root_p)
+        root_posix = root_str.replace("\\", "/")
+        for item in (root_str, root_posix):
+            if item and item not in candidates:
+                candidates.append(item)
+            if "\\" in item:
+                esc = item.replace("\\", "\\\\")
+                if esc not in candidates:
+                    candidates.append(esc)
+            elif "/" in item:
+                win = item.replace("/", "\\")
+                if win not in candidates:
+                    candidates.append(win)
 
-    case_insensitive = os.name == "nt" or looks_like_windows_path(root_str)
+    case_insensitive = os.name == "nt" or looks_like_windows_path(str(root_resolved))
     if case_insensitive:
         text_low = text.lower()
         return any(c.lower() in text_low for c in candidates)
     return any(c in text for c in candidates)
 
 
-def _token_targets_installed_root(tok: str, root_resolved: Path, cwd: Path | None = None) -> bool:
+def _token_targets_installed_root(
+    tok: str,
+    root_resolved: Path,
+    cwd: Path | None = None,
+    raw_root: Path | None = None,
+) -> bool:
     """Return True if a single CLI argument token (or --flag=value) references installed_root."""
     expanded = expand_env_vars_cross_os(tok)
-    if _string_mentions_root(tok, root_resolved) or _string_mentions_root(expanded, root_resolved):
+    if _string_mentions_root(tok, root_resolved, raw_root=raw_root) or _string_mentions_root(expanded, root_resolved, raw_root=raw_root):
         return True
     cleaned = expanded.strip("\"'`()[]{};,&|<>")
     if not cleaned:
@@ -161,7 +176,7 @@ def _is_installed_skill_script_command(
         return False
     idx = 0
     while idx < len(tokens) and _ENV_ASSIGN_RE.match(tokens[idx]):
-        if _token_targets_installed_root(tokens[idx], root_resolved, cwd=cwd):
+        if _token_targets_installed_root(tokens[idx], root_resolved, cwd=cwd, raw_root=installed_root):
             return False
         idx += 1
     if idx + 1 >= len(tokens):
@@ -194,7 +209,7 @@ def _is_installed_skill_script_command(
         return False
     # Verify NO post-script argument targets installed_root (prevents --out / --briefs-root into runtime).
     for arg in tokens[idx + 1 :]:
-        if _token_targets_installed_root(arg, root_resolved, cwd=cwd):
+        if _token_targets_installed_root(arg, root_resolved, cwd=cwd, raw_root=installed_root):
             return False
     return True
 
@@ -397,7 +412,17 @@ def _path_targets_root(raw: str, root_resolved: Path, cwd: Path | None = None) -
     p = Path(expanded).expanduser()
     try:
         if p.is_absolute():
-            return _is_within(p, root_resolved)
+            if _is_within(p, root_resolved):
+                return True
+            base = Path(p.anchor) if p.anchor else Path("/")
+            for part in p.parts:
+                if part == "..":
+                    if _is_within(base, root_resolved):
+                        return True
+                    base = base.parent
+                elif part not in ("", ".", p.anchor):
+                    base = base / part
+            return False
         if cwd is not None:
             return _is_within(cwd / p, root_resolved)
         # Workspace-less session (cwd=None): never resolve relative to os.getcwd() (hook dir);
@@ -442,7 +467,7 @@ def _command_targets_installed_root(command: str, installed_root: Path, cwd: Pat
     """Return True if a shell command references a path inside installed_root (including $HOME, $env:, %VAR%, ~, cd chains, relative cwd, symlinks)."""
     root_resolved = installed_root.resolve()
     expanded_cmd = expand_env_vars_cross_os(command)
-    if _string_mentions_root(command, root_resolved) or _string_mentions_root(expanded_cmd, root_resolved):
+    if _string_mentions_root(command, root_resolved, raw_root=installed_root) or _string_mentions_root(expanded_cmd, root_resolved, raw_root=installed_root):
         return True
     if cwd is not None and _is_within(cwd, root_resolved):
         return True
@@ -485,6 +510,8 @@ def _command_targets_installed_root(command: str, installed_root: Path, cwd: Pat
             parts = [cleaned]
             if "=" in cleaned:
                 parts.append(cleaned.split("=", 1)[1].strip("\"'"))
+            if "(" in cleaned or "," in cleaned:
+                parts.extend(seg_p.strip("\"'`()[]{};,&|<> ") for seg_p in re.split(r"[(),]", cleaned))
             bare_can_hit = eff_cwd is not None and _is_within(root_resolved, eff_cwd)
             for part in parts:
                 if not part or part.startswith("-"):

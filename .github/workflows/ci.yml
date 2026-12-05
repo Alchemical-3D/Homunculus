@@ -1,15 +1,19 @@
 name: Homunculus Cross-OS CI
 
+# Manual trigger by default while private-repo Actions minutes are conserved;
+# re-enable push/pull_request triggers after monthly quota reset or repo public launch.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: homunculus-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:

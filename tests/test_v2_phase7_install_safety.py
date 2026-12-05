@@ -219,7 +219,7 @@ class TestHomunculusV2Phase7InstallSafety(unittest.TestCase):
         res = install_homunculus("generic", ["core"], target_dir=gen_dir, workspace_dir=ws)
         self.assertEqual(custom_agents.read_text(encoding="utf-8"), "# My Custom Project Rules\nDo not clobber!\n")
         self.assertTrue((ws / "HOMUNCULUS_AGENTS.md").is_file())
-        self.assertIn(str(custom_agents), res.get("preserved_existing_files", []))
+        self.assertIn(str(custom_agents.resolve()), res.get("preserved_existing_files", []))
         uninstall_homunculus("generic", target_dir=gen_dir)
 
         # Cursor custom homunculus.mdc is also preserved non-destructively.
@@ -230,7 +230,7 @@ class TestHomunculusV2Phase7InstallSafety(unittest.TestCase):
         res_c = install_homunculus("cursor", ["core"], target_dir=cur_dir, workspace_dir=ws)
         self.assertIn("Keep me.", custom_mdc.read_text(encoding="utf-8"))
         self.assertTrue((ws / ".cursor" / "rules" / "homunculus_v2.mdc").is_file())
-        self.assertIn(str(custom_mdc), res_c.get("preserved_existing_files", []))
+        self.assertIn(str(custom_mdc.resolve()), res_c.get("preserved_existing_files", []))
         uninstall_homunculus("cursor", target_dir=cur_dir)
 
         # Vault migration backs up pre-existing AGENTS.md before updating it.
