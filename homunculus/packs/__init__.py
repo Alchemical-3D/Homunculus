@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import contextlib
-import io
+import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
-from homunculus._compat_paths import load_engine_module
 from homunculus.config import resolve_runtime_root
 
 # Maps tool_key -> (pack_category, skill_name, relative_script_path)
@@ -36,8 +36,16 @@ def resolve_pack_script(tool_key: str) -> Path | None:
     return None
 
 
-def run_repo_docs_audit(repo_dir: str | Path) -> dict[str, Any]:
-    """Run optional studio pack audit_repo_docs if installed."""
+def _decode_stream(data: str | bytes | None) -> str:
+    if data is None:
+        return ""
+    if isinstance(data, bytes):
+        return data.decode("utf-8", errors="replace").strip()
+    return data.strip()
+
+
+def run_repo_docs_audit(repo_dir: str | Path, *, timeout_s: int = 120) -> dict[str, Any]:
+    """Run optional studio pack audit_repo_docs in an isolated subprocess if installed."""
     script = resolve_pack_script("repo_docs")
     if script is None:
         return {
@@ -45,18 +53,40 @@ def run_repo_docs_audit(repo_dir: str | Path) -> dict[str, Any]:
             "pack": "studio",
             "detail": "Optional 'studio' pack (doc-and-card-studio) is not installed. Run install.py --packs core,studio.",
         }
-    eng = load_engine_module("homunculus._pack_audit_repo_docs", script)
-    stdout_buf = io.StringIO()
-    stderr_buf = io.StringIO()
-    rc = 0
-    with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
-        try:
-            rc = int(eng.main([str(Path(repo_dir).expanduser().resolve())]) or 0)
-        except SystemExit as exc:
-            rc = int(exc.code) if isinstance(exc.code, int) else 1
+    target_repo = Path(repo_dir).expanduser().resolve()
+    runtime_root = str(resolve_runtime_root())
+    env = os.environ.copy()
+    existing_pp = env.get("PYTHONPATH", "").strip()
+    env["PYTHONPATH"] = f"{runtime_root}{os.pathsep}{existing_pp}" if existing_pp else runtime_root
+    sub_kwargs: dict[str, Any] = {}
+    if os.name == "nt":
+        create_no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        if create_no_window:
+            sub_kwargs["creationflags"] = create_no_window
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-B", str(script), str(target_repo)],
+            cwd=str(target_repo) if target_repo.is_dir() else None,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            timeout=max(10, int(timeout_s)),
+            check=False,
+            **sub_kwargs,
+        )
+    except subprocess.TimeoutExpired as exc:
+        return {
+            "status": "error",
+            "exit_code": 124,
+            "output": _decode_stream(exc.stdout),
+            "stderr": _decode_stream(exc.stderr) or f"audit_repo_docs timed out after {max(10, int(timeout_s))}s",
+        }
     return {
-        "status": "ok" if rc == 0 else "issues_found",
-        "exit_code": rc,
-        "output": stdout_buf.getvalue().strip(),
-        "stderr": stderr_buf.getvalue().strip(),
+        "status": "ok" if proc.returncode == 0 else "issues_found",
+        "exit_code": proc.returncode,
+        "output": (proc.stdout or "").strip(),
+        "stderr": (proc.stderr or "").strip(),
     }

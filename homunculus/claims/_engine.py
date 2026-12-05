@@ -80,7 +80,10 @@ if not _RAW_FILE or any(a in ("-c", "-") for a in getattr(sys, "orig_argv", [])[
     )
 _raw_s = _RAW_FILE.replace("\\", "/")
 if not _raw_s.startswith("/") and not (len(_raw_s) > 2 and _raw_s[1:3] == ":/"):
-    _raw_s = os.getcwd().replace("\\", "/").rstrip("/") + "/" + _raw_s
+    try:
+        _raw_s = os.getcwd().replace("\\", "/").rstrip("/") + "/" + _raw_s
+    except OSError:
+        pass
 _boot_prefix = "/" if _raw_s.startswith("/") else ""
 _boot_parts: List[str] = []
 for _seg in _raw_s.split("/"):
@@ -639,12 +642,25 @@ AUTO_TREE_ROLLUP_COUNT_RE = re.compile(
 _SCRIPT_ENG_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 
 
+def _safe_getcwd() -> str:
+    try:
+        return os.getcwd()
+    except OSError:
+        return ""
+
+
 def normalize_source_relpath(fp: str) -> str:
-    abs_fp = os.path.abspath(fp)
+    cwd_str = _safe_getcwd()
+    if os.path.isabs(fp):
+        abs_fp = os.path.abspath(fp)
+    elif cwd_str:
+        abs_fp = os.path.normpath(os.path.join(cwd_str, fp))
+    else:
+        abs_fp = os.path.normpath(fp)
     for base in (
         _SCRIPT_ENG_ROOT,
         os.path.dirname(_SCRIPT_ENG_ROOT),
-        os.getcwd(),
+        cwd_str,
         os.path.expanduser("~"),
     ):
         if base and abs_fp == base:
@@ -4111,6 +4127,8 @@ def verify_target_inprocess(
     target_path: str,
     sources: List[str],
     entity: str = "",
+    *,
+    use_cache: bool = True,
 ) -> Dict[str, object]:
     """In-process fast-path (`Pairing B`) for `teach_brief.py` and parent orchestrators (skips duplicate process startup)."""
     if not os.path.isfile(target_path):
@@ -4133,6 +4151,7 @@ def verify_target_inprocess(
             excluded_circular=excluded_circular,
             excluded_lessons=excluded_lessons,
             excluded_nonauth=excluded_nonauth,
+            use_cache=use_cache,
         )
         t_dir = os.path.dirname(os.path.abspath(target_path))
         rep = audit_target(target_text, idx, target_dir=t_dir, default_entity=entity)

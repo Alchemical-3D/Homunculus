@@ -1638,7 +1638,7 @@ def convert_svg_to_png(svg_path: Path, png_path: Path, zoom: float = 2.0) -> boo
     return False
 
 
-def main() -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     for _stream in (sys.stdout, sys.stderr):
         if hasattr(_stream, "reconfigure"):
             try:
@@ -1662,7 +1662,7 @@ def main() -> int:
     parser.add_argument("--github-card", action="store_true", help="Also generate a 300 DPI PNG + GitHub showcase card PNG via format_image.py")
     parser.add_argument("--svg-only", action="store_true", help="Explicit alias for default SVG-only mode (skips repo PNG rasterization)")
     parser.add_argument("--strict", action="store_true", help="Exit non-zero if any layout warning is emitted")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     active_mem = (
         Path(args.memory_root).expanduser().resolve()

@@ -21,7 +21,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from homunculus.config import load_config, resolve_memory_root, resolve_runtime_root
+from homunculus.config import load_config, resolve_memory_root, resolve_runtime_root, safe_cwd
 
 try:
     import fcntl
@@ -118,7 +118,9 @@ def norm_slash_path(p: str, resolve_links: bool = False) -> str:
     if s.startswith("//?/"):
         s = s[4:]
     if not s.startswith("/") and not (len(s) > 2 and s[1:3] == ":/"):
-        s = os.getcwd().replace("\\", "/").rstrip("/") + "/" + s
+        cwd = safe_cwd()
+        if cwd is not None:
+            s = str(cwd).replace("\\", "/").rstrip("/") + "/" + s
     prefix = "/" if s.startswith("/") else ""
     parts: list[str] = []
     for seg in s.split("/"):
@@ -281,7 +283,7 @@ def resolve_workspace_config(
     workspace_dir: str | Path | None = None,
 ) -> dict[str, Any]:
     raw_ws = workspace if workspace is not None else workspace_dir
-    start = Path(raw_ws).expanduser() if raw_ws else Path.cwd()
+    start = Path(raw_ws).expanduser() if raw_ws else (safe_cwd(fallback=Path.home()) or Path.home())
     cfg, cfg_path = load_config(start)
     mem_root = resolve_memory_root(start)
     base_dir = cfg_path.parent if cfg_path else start.resolve()

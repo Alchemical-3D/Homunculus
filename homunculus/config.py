@@ -71,14 +71,41 @@ def parse_packs(packs_arg: str | list[str] | None) -> list[str]:
     return ordered
 
 
+def safe_cwd(fallback: Path | None = None) -> Path | None:
+    """Return resolved Path.cwd() if accessible, else fallback (never raises on unlinked CWD)."""
+    try:
+        return Path.cwd().expanduser().resolve()
+    except OSError:
+        if fallback is not None:
+            try:
+                return Path(fallback).expanduser().resolve()
+            except OSError:
+                return None
+        return None
+
+
+def _safe_resolve_dir(start_dir: Path | None) -> Path | None:
+    if start_dir is None:
+        return safe_cwd()
+    try:
+        return Path(start_dir).expanduser().resolve()
+    except OSError:
+        return safe_cwd()
+
+
 def discover_config_path(start_dir: Path | None = None) -> Path | None:
     """Walk upward from start_dir (or HOMUNCULUS_CONFIG env) to locate .homunculus.json."""
     env_cfg = os.environ.get("HOMUNCULUS_CONFIG")
     if env_cfg:
-        candidate = Path(env_cfg).expanduser().resolve()
-        if candidate.is_file():
+        try:
+            candidate = Path(env_cfg).expanduser().resolve()
+        except OSError:
+            candidate = None
+        if candidate is not None and candidate.is_file():
             return candidate
-    current = (start_dir or Path.cwd()).expanduser().resolve()
+    current = _safe_resolve_dir(start_dir)
+    if current is None:
+        return None
     if current.is_file():
         current = current.parent
     for parent in (current, *current.parents):
@@ -110,12 +137,17 @@ def resolve_memory_root(start_dir: Path | None = None) -> Path | None:
     cfg, cfg_path = load_config(start_dir)
     mem_dir = cfg.get("memory_dir")
     if isinstance(mem_dir, str) and mem_dir.strip():
-        base = cfg_path.parent if cfg_path else (start_dir or Path.cwd()).resolve()
         p = Path(mem_dir).expanduser()
-        return p.resolve() if p.is_absolute() else (base / p).resolve()
-    local_default = (start_dir or Path.cwd()).expanduser().resolve() / "memory"
-    if local_default.is_dir():
-        return local_default
+        if p.is_absolute():
+            return p.resolve()
+        base = cfg_path.parent if cfg_path else _safe_resolve_dir(start_dir)
+        if base is not None:
+            return (base / p).resolve()
+    base = _safe_resolve_dir(start_dir)
+    if base is not None:
+        local_default = base / "memory"
+        if local_default.is_dir():
+            return local_default
     return None
 
 

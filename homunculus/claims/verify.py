@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 
@@ -15,30 +14,28 @@ def _get_engine():
     return load_engine_module("homunculus._verify_claims_engine", _ENGINE_PATH)
 
 
+def _resolve_under(raw: str | Path, base_dir: Path | None) -> str:
+    p = Path(raw).expanduser()
+    if not p.is_absolute() and base_dir is not None:
+        return str((base_dir / p).resolve())
+    return str(p.resolve())
+
+
 def verify_target(
     target: str | Path,
     sources: list[str | Path],
     *,
-    repo_root: str | Path | None = None,  # noqa: ARG001 - reserved for API parity
+    repo_root: str | Path | None = None,
     entity: str = "",
     no_cache: bool = False,
 ) -> dict[str, Any]:
     """Run deterministic in-process claim verification against authoritative sources."""
     eng = _get_engine()
-    tgt = str(Path(target).expanduser().resolve())
-    src_paths = [str(Path(s).expanduser().resolve()) for s in sources]
+    base_dir = Path(repo_root).expanduser().resolve() if repo_root else None
+    tgt = _resolve_under(target, base_dir)
+    src_paths = [_resolve_under(s, base_dir) for s in sources]
 
-    prev_disable = os.environ.get("HOMUNCULUS_DISABLE_FASTPATH")
-    if no_cache:
-        os.environ["HOMUNCULUS_DISABLE_FASTPATH"] = "1"
-    try:
-        rep = eng.verify_target_inprocess(tgt, src_paths, entity=entity)
-    finally:
-        if no_cache:
-            if prev_disable is None:
-                os.environ.pop("HOMUNCULUS_DISABLE_FASTPATH", None)
-            else:
-                os.environ["HOMUNCULUS_DISABLE_FASTPATH"] = prev_disable
+    rep = eng.verify_target_inprocess(tgt, src_paths, entity=entity, use_cache=not no_cache)
 
     unbacked_count = int(rep.get("unbacked_count", 0))
     ok = unbacked_count == 0

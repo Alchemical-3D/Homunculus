@@ -968,7 +968,7 @@ def resolve_projects(
     return results
 
 
-def main() -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     for _stream in (sys.stdout, sys.stderr):
         if hasattr(_stream, "reconfigure"):
             try:
@@ -1023,7 +1023,7 @@ def main() -> int:
         action="store_true",
         help="Force full STEP/STL geometric re-parse even when inventory_sha256 cache is valid",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.vault == DEFAULT_VAULT and not os.path.isdir(os.path.join(args.vault, "Projects")):
         cand_mem = os.path.join(str(_HOM_ROOT.parent), "memory")
         if not os.path.isdir(os.path.join(cand_mem, "Projects")):

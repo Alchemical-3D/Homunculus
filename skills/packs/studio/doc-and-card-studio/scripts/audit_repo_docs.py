@@ -689,7 +689,7 @@ def audit_markdown_file(
     return errors, warnings, [x[1] for x in checked_images]
 
 
-def main() -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     for _stream in (sys.stdout, sys.stderr):
         if hasattr(_stream, "reconfigure"):
             try:
@@ -743,7 +743,7 @@ def main() -> int:
         action="store_true",
         help="Disable automatic .homunculus_brand.json discovery.",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     raw_targets = list(args.target) + list(args.files)
     if not raw_targets and args.repo_root:

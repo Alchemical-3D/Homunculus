@@ -1382,7 +1382,7 @@ def discover_and_load_inbox(
     return records, combined_domain_summary, combined_org_breakdown
 
 
-def main() -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     for _stream in (sys.stdout, sys.stderr):
         if hasattr(_stream, "reconfigure"):
             try:
@@ -1414,7 +1414,7 @@ def main() -> int:
     )
     parser.add_argument("--exemplars-per-cat", type=int, default=6, help="Candidate exemplars per category (default: 6)")
     parser.add_argument("--output", default=DEFAULT_OUTPUT, help="Output Markdown telemetry report path")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.tier_config:
         cfg_p = args.tier_config.replace("\\", "/")

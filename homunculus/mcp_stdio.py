@@ -178,6 +178,16 @@ def _resolve_mem(args: dict[str, Any]) -> Path:
     explicit = args.get("memory_root")
     if isinstance(explicit, str) and explicit.strip():
         return Path(explicit.strip()).expanduser().resolve()
+    for hint_key in ("repo_path", "repo", "target_file"):
+        raw_hint = args.get(hint_key)
+        if isinstance(raw_hint, str) and raw_hint.strip():
+            try:
+                hint_path = Path(raw_hint.strip()).expanduser().resolve()
+                found = resolve_memory_root(hint_path)
+                if found is not None:
+                    return found
+            except OSError:
+                continue
     found = resolve_memory_root()
     if found is None:
         raise ValueError("Could not locate <memory_root>. Provide memory_root or configure .homunculus.json.")
