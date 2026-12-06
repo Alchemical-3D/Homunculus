@@ -48,6 +48,9 @@ Homunculus runs on **Windows, macOS, and Linux** and ships native installers for
 ### Q2.4: Should I commit `.cache/memory_fts.db` to Git or sync it in Obsidian Sync?
 **No.** `.cache/memory_fts.db` is a disposable local cache containing the SQLite FTS5 index and cached vector blobs. Keep `.cache/` ignored—Homunculus rebuilds it automatically on any machine from your plain Markdown files.
 
+### Q2.5: Is session handoff automatic, or do I trigger it myself?
+**It is intentionally manual today** via the dedicated **`session-handoff`** core skill—there is no background hook that auto-writes handoffs when a chat closes. When you are ready to wrap up a session or milestone, ask your AI to create a handoff; it authors a context-rich, deep-linked Markdown file under `<memory_root>/Handoffs/<Project>/YYYY-MM-DD_HHMM_<slug>.md` (Git-tracked with your vault, excluded from FTS5/Nomic recall), verifies it with `homunculus_verify`, and updates the hub pointer. On your next chat, `kickstart` loads the newest file by default—or any earlier dated handoff you specify to fork/rewind—and automatically reports interim Git and embedded-memory drift.
+
 ---
 
 ## 3. Pairing With Apprentice & Other Plugins

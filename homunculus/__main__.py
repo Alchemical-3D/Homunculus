@@ -20,6 +20,7 @@ from homunculus.memory import (
     init_memory,
     init_project,
     kickstart,
+    list_handoffs,
     migrate_vault,
     preflight,
     promote_principle,
@@ -60,10 +61,11 @@ def _add_memory_subparser(sub: argparse._SubParsersAction[argparse.ArgumentParse
     p_ip.add_argument("--compartment", default="private")
     p_ip.add_argument("--repo-path", default="")
 
-    p_ks = msub.add_parser("kickstart", help="Turn-1 project kickoff packet (hub + pinned + recall)")
+    p_ks = msub.add_parser("kickstart", help="Turn-1 project kickoff packet (dated handoff + drift + pinned manifest)")
     p_ks.add_argument("--project", required=True)
     p_ks.add_argument("--query", default=None)
     p_ks.add_argument("--preflight", dest="preflight_file", default=None)
+    p_ks.add_argument("--handoff-file", default=None, help="Optional earlier dated handoff file or substring to fork/rewind from")
     p_ks.add_argument("--budget", type=int, default=7200)
 
     p_pf = msub.add_parser("preflight", help="Pre-edit radar for a target file")
@@ -96,11 +98,19 @@ def _add_memory_subparser(sub: argparse._SubParsersAction[argparse.ArgumentParse
     p_st.add_argument("--status", choices=("pinned", "active", "archived"), required=True)
     p_st.add_argument("--reason", default="")
 
-    p_ho = msub.add_parser("handoff", help="Update SESSION-HANDOFF in a project hub")
+    p_ho = msub.add_parser("handoff", help="Write a dated Markdown handoff under Handoffs/<Project>/ and update hub pointer")
     p_ho.add_argument("--project", required=True)
-    p_ho.add_argument("--summary", required=True)
+    p_ho.add_argument("--summary", default="")
+    p_ho.add_argument("--body-file", type=Path, default=None, help="Path to rich Markdown handoff body file")
+    p_ho.add_argument("--title", default=None)
     p_ho.add_argument("--next", dest="next_steps", nargs="*", default=None)
     p_ho.add_argument("--head-sha", default=None)
+    p_ho.add_argument("--vrf-receipt", default=None)
+    p_ho.add_argument("--anchors", nargs="*", default=None, help="Explicit embedded memory anchors (LL-*, PRIN-*, INV:*)")
+    p_ho.add_argument("--ref-files", nargs="*", default=None, help="Explicit referenced workspace files")
+
+    p_lh = msub.add_parser("list-handoffs", help="List dated handoffs under Handoffs/<Project>/ (newest first)")
+    p_lh.add_argument("--project", required=True)
 
     p_tr = msub.add_parser("sync-tree", help="Sync AUTO-TREE and Directory indexes")
     p_tr.add_argument("--project", default=None)
@@ -128,7 +138,14 @@ def _dispatch_memory(args: argparse.Namespace) -> int:
     elif act == "init-project":
         res = init_project(root, args.project, args.entity, compartment=args.compartment, repo_path=args.repo_path)
     elif act == "kickstart":
-        res = kickstart(root, args.project, query=args.query, preflight_file=args.preflight_file, char_budget=args.budget)
+        res = kickstart(
+            root,
+            args.project,
+            query=args.query,
+            preflight_file=args.preflight_file,
+            handoff_file=args.handoff_file,
+            char_budget=args.budget,
+        )
     elif act == "preflight":
         res = preflight(root, args.project, args.target_file, char_budget=args.budget)
     elif act == "recall":
@@ -157,7 +174,22 @@ def _dispatch_memory(args: argparse.Namespace) -> int:
     elif act == "set-status":
         res = set_lesson_status(root, args.project, args.lesson_id, args.status, reason=args.reason)
     elif act == "handoff":
-        res = save_handoff(root, args.project, args.summary, next_steps=args.next_steps, repo_head_sha=args.head_sha)
+        body_text = args.body_file.read_text(encoding="utf-8") if args.body_file else None
+        res = save_handoff(
+            root,
+            args.project,
+            summary=args.summary,
+            next_steps=args.next_steps,
+            repo_head_sha=args.head_sha,
+            body=body_text,
+            title=args.title,
+            memory_anchors=args.anchors,
+            referenced_files=args.ref_files,
+            vrf_receipt=args.vrf_receipt,
+        )
+    elif act == "list-handoffs":
+        items = list_handoffs(root, args.project)
+        res = {"status": "ok", "project": args.project, "count": len(items), "handoffs": items}
     elif act == "sync-tree":
         res = sync_project_tree(root, args.project, repo_path=args.repo_path) if args.project else sync_directory_indexes(root)
     elif act == "audit":

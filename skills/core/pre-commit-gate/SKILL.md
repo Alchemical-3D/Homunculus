@@ -10,8 +10,8 @@ Activate **once** prior to `git commit` / `git push` or at end-of-task wrap-up s
 ## Ordered Release Sequence (`X -> Y -> Z`)
 1. **Stage X — Memory & Tree Sync (when `<memory_root>/` is active):**
    - `homunculus_memory(action="sync_tree", project="<Project>")`
-   - `homunculus_memory(action="handoff", project="<Project>", summary="...", next_steps=[...])`
-   - `homunculus_memory(action="audit")` (check for cross-entity links or cleanroom bleed)
+   - If the user also requested a session wrap-up, invoke `session-handoff` (`action="handoff"` -> dated file in `Handoffs/<Project>/` + `homunculus_verify` closure check)
+   - `homunculus_memory(action="audit")` (check for cross-entity links or cleanroom bleed across `Projects/` and `Handoffs/`)
 2. **Stage Y — Optional Pack Derived Assets (if `studio` pack is installed & visuals/docs changed):**
    - Run `homunculus_audit(mode="repo_docs", repo="<repo>")` and any deferred diagram renders once.
 3. **Stage Z — Fail-Closed Safety, Portability & Truth Gates:**

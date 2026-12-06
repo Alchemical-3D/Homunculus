@@ -2,7 +2,7 @@
 
 # 🧩 Workflows, Modular Skill Packs & Data Safety Guide
 
-**How Homunculus's 6 Core Workflows, 4 Optional Drop-In Packs & Compartment Firewalls Impact Your Day-to-Day Engineering**
+**How Homunculus's 7 Core Workflows, 4 Optional Drop-In Packs & Compartment Firewalls Impact Your Day-to-Day Engineering**
 
 [**🏠 Main Landing Page**](../README.md) &nbsp;•&nbsp; [**🚀 Quick-Start Guide**](Quick_Start_and_Setup_Guide.md) &nbsp;•&nbsp; [**🧠 Memory & Obsidian**](Memory_and_Obsidian_Guide.md) &nbsp;•&nbsp; [**❓ FAQ**](FAQ.md) &nbsp;•&nbsp; [**🏗️ Technical Specs**](../ARCHITECTURE.md)
 
@@ -12,7 +12,7 @@
 
 ## 1. Visual Map: Core Workflows & Drop-In Packs
 
-Homunculus keeps your AI editor lean by shipping **6 essential Core workflows** by default (`--packs core`) and packaging domain-specific tools into **4 optional drop-in packs** (`studio`, `hardware`, `learning`, `voice`) that you snap in only when you need them.
+Homunculus keeps your AI editor lean by shipping **7 essential Core workflows** by default (`--packs core`) and packaging domain-specific tools into **4 optional drop-in packs** (`studio`, `hardware`, `learning`, `voice`) that you snap in only when you need them.
 
 <p align="center">
   <img src="images/diagram_workflows_and_packs.svg" alt="Day-to-Day Engineering Workflows & Modular Skill Packs" width="100%" />
@@ -20,13 +20,14 @@ Homunculus keeps your AI editor lean by shipping **6 essential Core workflows** 
 
 ---
 
-## 2. The 6 Core Workflows (`--packs core` — Always Included)
+## 2. The 7 Core Workflows (`--packs core` — Always Included)
 
 Here is what each Core workflow actually does in a normal engineering day:
 
 | Core Skill | When It Fires | How It Helps Day to Day |
 | :--- | :--- | :--- |
-| **`project-memory`** | Start of chat (`kickstart`), before key edits (`preflight`), and wrap-up (`handoff`). | Eliminates cold-start re-explaining, warns about file-specific traps before edits, and keeps stale notes archived out of recall. |
+| **`project-memory`** | Mid-session recall (`recall`), before key edits (`preflight`), and lesson curation (`add` / `set_status` / `audit`). | Warns about file-specific traps before edits, records durable lessons, promotes cleanroom principles, and archives stale notes out of recall. |
+| **`session-handoff`** | Turn-1 resume/fork (`kickstart` / `list_handoffs`) and manual user-requested session wrap-up (`handoff`). | Compiles verified (`homunculus_verify`), deep-linked dated handoffs under `<memory_root>/Handoffs/<Project>/`, tracks interim Git and embedded-memory drift on stale projects, and lets you fork from earlier dates without polluting FTS5 recall. |
 | **`claim-verification`** | Whenever drafting or updating technical READMEs, BOMs, specs, or reports. | Runs `homunculus_verify` against real workspace sources (`27` qualifier groups, `[CALC]` math, `#L` code citations, 24-byte PNG dimensions) and issues a `VRF-<12hex>` receipt—stopping silent guesses and forcing `[TBD: ...]` markers instead. |
 | **`pre-commit-gate`** | At milestone wrap-up, before `git commit` or `git push`. | Batches memory sync, claim receipts, live secret/compartment boundary scanning (`homunculus_audit`), and zero-PII portability checks into one clean release gate. |
 | **`engineering-sandbox`** | Whenever testing risky scripts, parsers, validators, or repo migrations. | Runs commands inside a Copy-on-Write sandbox ([Bubblewrap (`bwrap`)](https://github.com/containers/bubblewrap) hardened namespaces on Linux -> APFS clones on macOS -> isolated copy + host SHA-256 check on Windows) so live host files cannot be accidentally mutated. |

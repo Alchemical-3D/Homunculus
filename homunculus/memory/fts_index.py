@@ -300,6 +300,19 @@ class MemoryIndex:
             ).fetchall()
         return [self._row_to_dict(r) for r in rows]
 
+    def get_project_chunks(self, entity: str, project: str) -> list[dict[str, Any]]:
+        """Return all chunks (including archived) strictly within (entity, project) + shared for anchor drift checks."""
+        rows = self.conn.execute(
+            """
+            SELECT * FROM chunks
+            WHERE (entity = ? AND project = ?)
+               OR entity = 'shared'
+            ORDER BY rel_path, line_start
+            """,
+            (entity, project),
+        ).fetchall()
+        return [self._row_to_dict(r) for r in rows]
+
     def search_fts(
         self,
         query: str,

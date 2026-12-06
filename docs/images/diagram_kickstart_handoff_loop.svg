@@ -52,12 +52,12 @@
     <text x="62.0" y="170.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">1. Turn-1 Kickstart</text>
     <rect x="228.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#FF3985" stroke-width="1"/>
     <text x="280.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">OPEN CHAT</text>
-    <text x="62" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Runs homunculus_memory</text>
-    <text x="72" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">action=&quot;kickstart&quot;</text>
-    <text x="62" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Loads Project Hub &amp; last</text>
-    <text x="72" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">SESSION-HANDOFF baton</text>
-    <text x="62" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Surfaces pinned Invariants</text>
-    <text x="72" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">+ top relevant lessons</text>
+    <text x="62" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Calls session-handoff</text>
+    <text x="72" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">kickstart (newest or fork)</text>
+    <text x="62" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Loads dated Handoffs/ .md</text>
+    <text x="72" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">&amp; flags interim Git/memory</text>
+    <text x="62" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Full pinned_index manifest</text>
+    <text x="72" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">(zero silent invariant drops)</text>
     <text x="62" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Zero re-explaining needed!</text>
   </g>
   <line x1="346.0" y1="281.0" x2="367.0" y2="281.0" stroke="#FF3985" stroke-width="2.6" marker-end="url(#arrow-pink)"/>  <g>
@@ -111,14 +111,14 @@
     <rect x="1336.0" y="174.0" width="296.0" height="8" fill="#C90448"/>
     <text x="1350.0" y="170.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">5. Session Handoff</text>
     <rect x="1516.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#C90448" stroke-width="1"/>
-    <text x="1568.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">PASS BATON</text>
-    <text x="1350" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Runs action=&quot;handoff&quot;</text>
-    <text x="1360" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">+ &quot;sync_tree&quot; at wrap-up</text>
-    <text x="1350" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Updates AUTO-TREE file map</text>
-    <text x="1360" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">&amp; HEAD commit SHA</text>
-    <text x="1350" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Writes concise Summary +</text>
-    <text x="1360" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">Next Steps into Hub .md</text>
-    <text x="1350" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Ready for next session!</text>
+    <text x="1568.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">MANUAL BATON</text>
+    <text x="1350" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• User-triggered handoff</text>
+    <text x="1360" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">via session-handoff skill</text>
+    <text x="1350" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Saves dated Handoffs/ .md</text>
+    <text x="1360" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">with #L links &amp; memory IDs</text>
+    <text x="1350" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Verifies via VRF receipt</text>
+    <text x="1360" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">(excluded from FTS5 recall)</text>
+    <text x="1350" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Forkable anytime later!</text>
   </g>
   <g id="return-loop">
     <path d="M 1484.0 418 L 1484.0 488 L 196.0 488 L 196.0 424" fill="none" stroke="#2ECC71" stroke-width="3" stroke-dasharray="10,6" marker-end="url(#arrow-green)"/>
@@ -151,7 +151,7 @@
     <text x="866.0" y="608.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">With Homunculus Kickstart, Preflight &amp; Handoff</text>
     <rect x="1461.2" y="593.0" width="158.8" height="20" rx="10" fill="#141417" stroke="#2ECC71" stroke-width="1"/>
     <text x="1540.6" y="607.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">COMPOUNDING MEMORY</text>
-    <text x="866" y="644.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Open a fresh, fast chat every day — kickstart loads the exact handoff baton in seconds</text>
+    <text x="866" y="644.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Open a fresh chat anytime — kickstart loads the newest (or forked) dated handoff &amp; drift</text>
     <text x="866" y="671.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Preflight warns about file-specific traps BEFORE a single line of code or CAD doc changes</text>
     <text x="866" y="698.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Every solved bug or hardware lesson becomes a permanent [TRAP] guardrail for future chats</text>
     <text x="866" y="725.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Outdated decisions archive in 1 edit (0.0x weight) so memory stays sharp, never stale</text>

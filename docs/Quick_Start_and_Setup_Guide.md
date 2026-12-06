@@ -119,11 +119,12 @@ Once installed, just chat in plain English. Homunculus works quietly behind your
 
 | What You Ask Your AI | What Homunculus Does Behind the Scenes |
 | :--- | :--- |
-| *"Initialize Homunculus memory for my project `MyApp` under entity `MyOrg`."* | Creates `Projects/MyApp/MyApp.md` (`AUTO-TREE` + `SESSION-HANDOFF`), `_Lessons_Learned.md`, `_Playbooks.md`, and `Quarantine/`. |
-| *"Kickstart `MyApp`—we're working on the power supply controller today."* | Loads the Project Hub, last handoff baton, pinned Subsystem Invariants, and top matching lessons in one Turn-1 call. |
+| *"Initialize Homunculus memory for my project `MyApp` under entity `MyOrg`."* | Creates `Projects/MyApp/MyApp.md` (`AUTO-TREE` + pointer), `_Lessons_Learned.md`, `Quarantine/`, `Handoffs/MyApp/`, and `Tasks/MyOrg_Tasks.md`. |
+| *"Kickstart `MyApp`—we're working on the power supply controller today."* | Runs `session-handoff` (`kickstart`): loads the newest dated handoff from `Handoffs/MyApp/` (or an earlier file to fork), flags interim Git/memory drift, and surfaces the complete pinned-invariants manifest + relevant lessons. |
 | *"Check for traps before I edit `src/power_ctrl.py`."* | Runs `preflight` on that exact path and flags file-bound `[TRAP]` and `[DEAD-END]` guardrails *before* any edit happens. |
 | *"Save a TRAP lesson so we never repeat that SPI pull-up timing bug."* | Appends a structured lesson to `_Lessons_Learned.md` and updates `.cache/memory_fts.db` automatically in `< 5 ms`. |
 | *"Verify my updated `README.md` against the real code and hardware specs."* | Runs `homunculus_verify` across every number, `[CALC]` equation, and `#L` anchor, returning a cryptographic `VRF-<12hex>` receipt. |
+| *"Save a session handoff for `MyApp` and sync the repo tree."* | Runs `session-handoff`: compiles a rich, deep-linked Markdown handoff to `Handoffs/MyApp/YYYY-MM-DD_HHMM_<slug>.md` (with embedded memory anchors), verifies it via `homunculus_verify`, updates the hub pointer, and refreshes `AUTO-TREE`. |
 | *"Run pre-commit safety checks before I push this release."* | Runs `homunculus_audit` for secrets, PII, compartment boundaries, and zero-pip portability, then updates `SESSION-HANDOFF` and `AUTO-TREE`. |
 
 ---

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -9,7 +11,14 @@ from typing import Any
 from homunculus.config import DEFAULT_EMBEDDINGS_CONFIG, load_config
 from homunculus.memory.embeddings import reciprocal_rank_fusion, search_vectors
 from homunculus.memory.fts_index import MemoryIndex
-from homunculus.memory.store import read_project_hub_meta
+from homunculus.memory.store import (
+    extract_memory_anchors,
+    extract_referenced_files,
+    list_handoffs,
+    read_handoff_file,
+    read_project_hub_meta,
+    resolve_handoff_file,
+)
 
 DEFAULT_CHAR_BUDGET = 7200
 
@@ -263,27 +272,240 @@ def preflight(
     }
 
 
+_TITLE_DATE_RE = re.compile(r"\(`?(\d{4}-\d{2}-\d{2})`?\)")
+
+
+def _run_git(repo_path: Path, args: list[str], timeout_s: float = 2.0) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_path), *args],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_s,
+            check=False,
+        )
+        return proc.returncode, proc.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return -1, ""
+
+
+def _compute_interim_changes(
+    root: Path,
+    hub: dict[str, Any],
+    handoff_obj: dict[str, Any],
+    project_chunks: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Cross-check a handoff's embedded SHA, memory anchors, and referenced files against live state."""
+    handoff_sha = str(handoff_obj.get("head_sha") or "").strip()
+    handoff_created = str(handoff_obj.get("created") or "").strip()
+    handoff_date = handoff_created[:10] if len(handoff_created) >= 10 else ""
+    anchors = list(handoff_obj.get("memory_anchors") or [])
+    ref_files = list(handoff_obj.get("referenced_files") or [])
+
+    # 1. Live Git repository drift check.
+    git_info: dict[str, Any] = {
+        "status": "UNAVAILABLE",
+        "handoff_head_sha": handoff_sha,
+        "live_head_sha": "",
+        "commits_since_handoff": None,
+        "recent_commits": [],
+        "dirty_files_count": None,
+    }
+    modified_since_sha: set[str] = set()
+    local_path_raw = str(hub.get("local_path") or "").strip()
+    repo_dir = Path(local_path_raw).expanduser() if local_path_raw else None
+    if repo_dir is not None and repo_dir.is_dir():
+        rc_head, live_sha = _run_git(repo_dir, ["rev-parse", "--short=12", "HEAD"])
+        if rc_head == 0 and live_sha:
+            git_info["live_head_sha"] = live_sha
+            rc_st, st_out = _run_git(repo_dir, ["status", "--short"])
+            if rc_st == 0:
+                git_info["dirty_files_count"] = len([ln for ln in st_out.splitlines() if ln.strip()])
+            if handoff_sha:
+                if live_sha.startswith(handoff_sha) or handoff_sha.startswith(live_sha):
+                    git_info["status"] = "VERIFIED_MATCH"
+                    git_info["commits_since_handoff"] = 0
+                else:
+                    git_info["status"] = "DRIFT_DETECTED"
+                    rc_cnt, cnt_out = _run_git(repo_dir, ["rev-list", "--count", f"{handoff_sha}..HEAD"])
+                    if rc_cnt == 0 and cnt_out.isdigit():
+                        git_info["commits_since_handoff"] = int(cnt_out)
+                    rc_log, log_out = _run_git(repo_dir, ["log", "--oneline", "-n", "10", f"{handoff_sha}..HEAD"])
+                    if rc_log == 0 and log_out:
+                        git_info["recent_commits"] = [ln.strip() for ln in log_out.splitlines() if ln.strip()]
+                    rc_diff, diff_out = _run_git(repo_dir, ["diff", "--name-only", f"{handoff_sha}..HEAD"])
+                    if rc_diff == 0 and diff_out:
+                        modified_since_sha = {ln.strip().replace("\\", "/") for ln in diff_out.splitlines() if ln.strip()}
+
+    # 2. Embedded memory anchor status reconciliation.
+    anchored_status: list[dict[str, Any]] = []
+    changed_or_missing: list[dict[str, Any]] = []
+    proj_name = str(hub.get("project") or "")
+    proj_dir = root / "Projects" / proj_name if proj_name else None
+    for anchor in anchors:
+        matched_chunk = None
+        for ch in project_chunks:
+            cid = ch["chunk_id"]
+            title = ch["title"]
+            rel = ch["rel_path"]
+            if (
+                cid == anchor
+                or cid.startswith(anchor + ":")
+                or title.startswith(anchor + " ")
+                or title.startswith(anchor + " —")
+                or title == anchor
+                or Path(rel).stem == anchor
+            ):
+                matched_chunk = ch
+                break
+        if matched_chunk is not None:
+            entry = {
+                "anchor": anchor,
+                "status": matched_chunk["status"],
+                "chunk_id": matched_chunk["chunk_id"],
+                "title": matched_chunk["title"],
+                "citation": f"{matched_chunk['rel_path']}#L{matched_chunk['line_start']}-L{matched_chunk['line_end']}",
+            }
+            anchored_status.append(entry)
+            if matched_chunk["status"] == "archived":
+                changed_or_missing.append({**entry, "flag": "ARCHIVED_SINCE_HANDOFF"})
+        elif proj_dir is not None and (proj_dir / f"{anchor}.md").is_file():
+            anchored_status.append({"anchor": anchor, "status": "note_exists", "file": f"Projects/{proj_name}/{anchor}.md"})
+        else:
+            miss = {"anchor": anchor, "status": "missing", "flag": "MISSING_OR_RENAMED"}
+            anchored_status.append(miss)
+            changed_or_missing.append(miss)
+
+    # 3. Newly dated lessons/principles added strictly after handoff_date.
+    new_memories: list[dict[str, Any]] = []
+    if handoff_date:
+        for ch in project_chunks:
+            if ch["status"] == "archived":
+                continue
+            dm = _TITLE_DATE_RE.search(ch["title"])
+            if dm and dm.group(1) > handoff_date:
+                new_memories.append(
+                    {
+                        "chunk_id": ch["chunk_id"],
+                        "title": ch["title"],
+                        "status": ch["status"],
+                        "date": dm.group(1),
+                        "citation": f"{ch['rel_path']}#L{ch['line_start']}-L{ch['line_end']}",
+                    }
+                )
+
+    # 4. Referenced file drift / missing file check (against repo_dir when available).
+    modified_refs: list[str] = []
+    missing_refs: list[str] = []
+    if repo_dir is not None and repo_dir.is_dir():
+        for rf in ref_files:
+            rf_norm = rf.replace("\\", "/")
+            if any(m == rf_norm or m.endswith("/" + rf_norm) for m in modified_since_sha):
+                modified_refs.append(rf)
+            if "/" in rf_norm and not (repo_dir / rf_norm).exists():
+                # Only flag missing for repo-relative paths (skip memory/vault filenames).
+                if not (root / rf_norm).exists() and (proj_dir is None or not (proj_dir / rf_norm).exists()):
+                    missing_refs.append(rf)
+
+    return {
+        "git": git_info,
+        "anchored_memories": anchored_status,
+        "changed_or_missing_anchors": changed_or_missing,
+        "new_memories_since_handoff": new_memories[:20],
+        "modified_referenced_files": modified_refs,
+        "missing_referenced_files": missing_refs,
+    }
+
+
 def kickstart(
     memory_root: Path,
     project: str,
     *,
     query: str | None = None,
     preflight_file: str | None = None,
+    handoff_file: str | None = None,
     char_budget: int = DEFAULT_CHAR_BUDGET,
 ) -> dict[str, Any]:
-    """Turn-1 active project kickoff packet: hub meta + handoff + pinned laws + targeted recall."""
+    """Turn-1 active project kickoff packet: dated handoff + interim drift + pinned manifest + targeted recall."""
     t0 = time.perf_counter()
     root = memory_root.expanduser().resolve()
     hub = read_project_hub_meta(root, project)
     entity = hub.get("entity", "default") if hub.get("exists") else "default"
 
+    # Resolve selected dated handoff (latest by default, or specific file for forking/rewinding).
+    available_handoffs = list_handoffs(root, project)
+    selected_path = resolve_handoff_file(root, project, handoff_file=handoff_file)
+    if selected_path is not None:
+        handoff_obj = read_handoff_file(root, selected_path)
+    elif hub.get("handoff"):
+        inline_text = str(hub["handoff"])
+        sha_m = re.search(r"\*\*HEAD SHA:\*\*\s*`([^`]+)`", inline_text)
+        upd_m = re.search(r"\*\*Updated:\*\*\s*`([^`]+)`", inline_text)
+        handoff_obj = {
+            "source": "hub_inline",
+            "file": Path(hub["hub_path"]).name,
+            "rel_path": f"Projects/{project}/{project}.md",
+            "path": hub["hub_path"],
+            "project": project,
+            "entity": entity,
+            "created": upd_m.group(1) if upd_m else hub.get("last_synced", ""),
+            "title": f"{project} Inline Session Handoff",
+            "head_sha": sha_m.group(1) if sha_m else hub.get("repo_head_sha", ""),
+            "tree_hash": hub.get("tree_hash", ""),
+            "vrf_receipt": "",
+            "memory_anchors": extract_memory_anchors(inline_text),
+            "referenced_files": extract_referenced_files(inline_text),
+            "content": inline_text,
+        }
+    else:
+        handoff_obj = {
+            "source": "none",
+            "file": "",
+            "rel_path": "",
+            "path": "",
+            "project": project,
+            "entity": entity,
+            "created": "",
+            "title": "",
+            "head_sha": "",
+            "tree_hash": "",
+            "vrf_receipt": "",
+            "memory_anchors": [],
+            "referenced_files": [],
+            "content": "",
+        }
+
     with MemoryIndex(root) as idx:
         sync_stats = idx.sync()
         pinned_raw = idx.get_pinned(entity=entity, project=project)
+        project_chunks = idx.get_project_chunks(entity=entity, project=project)
 
-    pinned_items = _pack_to_budget(
-        [_format_chunk_entry(ch, None, max_body_chars=650) for ch in pinned_raw],
-        int(char_budget * 0.50),
+    # Give pinned chunks the full char_budget when no query/preflight is requested; 55% otherwise.
+    pinned_budget = char_budget if (not preflight_file and not query) else int(char_budget * 0.55)
+    formatted_pinned = [_format_chunk_entry(ch, None, max_body_chars=650) for ch in pinned_raw]
+    pinned_items = _pack_to_budget(formatted_pinned, pinned_budget)
+    included_ids = {item["chunk_id"] for item in pinned_items}
+
+    # Complete manifest of ALL pinned items so zero invariants are ever silently dropped.
+    pinned_index = [
+        {
+            "chunk_id": ch["chunk_id"],
+            "title": ch["title"],
+            "shelf": ch["shelf"],
+            "citation": f"{ch['rel_path']}#L{ch['line_start']}-L{ch['line_end']}",
+            "included_full": ch["chunk_id"] in included_ids,
+            "truncated": (ch["chunk_id"] in included_ids and len(str(ch.get("body") or "").strip()) > 650),
+        }
+        for ch in pinned_raw
+    ]
+
+    interim_changes = (
+        _compute_interim_changes(root, hub, handoff_obj, project_chunks)
+        if handoff_obj["source"] != "none"
+        else None
     )
 
     preflight_data = None
@@ -295,14 +517,24 @@ def kickstart(
         recall_data = recall(root, query, project=project, entity=entity, char_budget=rem_budget, top_k=6)
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-    return {
+    result: dict[str, Any] = {
         "status": "ok",
         "project": project,
         "entity": entity,
         "hub": hub,
+        "handoff": handoff_obj,
+        "available_handoffs": available_handoffs[:10],
+        "interim_changes": interim_changes,
         "sync": sync_stats,
         "elapsed_ms": elapsed_ms,
         "pinned": pinned_items,
+        "pinned_index": pinned_index,
+        "pinned_total": len(pinned_raw),
+        "pinned_included": len(pinned_items),
+        "pinned_omitted": max(0, len(pinned_raw) - len(pinned_items)),
         "preflight": preflight_data,
         "recall": recall_data,
     }
+    if not hub.get("exists"):
+        result["warning"] = f"Project hub not found for '{project}'"
+    return result

@@ -17,6 +17,7 @@ VALID_PACKS: tuple[str, ...] = ("core", "studio", "hardware", "learning", "voice
 PACK_SKILLS: dict[str, tuple[str, ...]] = {
     "core": (
         "project-memory",
+        "session-handoff",
         "claim-verification",
         "pre-commit-gate",
         "engineering-sandbox",

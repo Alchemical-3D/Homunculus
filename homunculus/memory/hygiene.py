@@ -71,18 +71,22 @@ def audit_vault(memory_root: Path) -> dict[str, Any]:
             }
         )
 
-    # 3. Check cross-entity Markdown links across Projects/.
-    proj_dir = root / "Projects"
-    if proj_dir.is_dir():
+    # 3. Check cross-entity Markdown links across Projects/ and Handoffs/.
+    for base_name in ("Projects", "Handoffs"):
+        scan_dir = root / base_name
+        if not scan_dir.is_dir():
+            continue
         for proj_name, src_entity in project_entities.items():
-            pdir = proj_dir / proj_name
+            pdir = scan_dir / proj_name
+            if not pdir.is_dir():
+                continue
             for md in pdir.rglob("*.md"):
                 rel = md.relative_to(root).as_posix()
                 if "Quarantine" in Path(rel).parts:
                     continue
                 text = md.read_text(encoding="utf-8", errors="replace")
                 for target in _MD_LINK_RE.findall(text):
-                    m = re.search(r"Projects/([^/]+)/", target)
+                    m = re.search(r"(?:Projects|Handoffs)/([^/]+)/", target)
                     if m:
                         dst_proj = m.group(1)
                         dst_entity = project_entities.get(dst_proj)

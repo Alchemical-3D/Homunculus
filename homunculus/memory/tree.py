@@ -9,7 +9,11 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from homunculus.memory.store import parse_frontmatter
+from homunculus.memory.store import (
+    _replace_last_marker_block,
+    _update_frontmatter_fields,
+    parse_frontmatter,
+)
 
 _TREE_START = "<!-- AUTO-TREE:START -->"
 _TREE_END = "<!-- AUTO-TREE:END -->"
@@ -69,22 +73,19 @@ def sync_project_tree(memory_root: Path, project: str, repo_path: Path | None = 
         return {"status": "skipped", "project": project, "reason": "repo_path unavailable"}
 
     rendered, tree_hash = build_repo_tree(target_repo)
+    head_sha = _git_head_sha(target_repo)
     block = f"{_TREE_START}\n```text\n{rendered}\n```\n{_TREE_END}"
-    if _TREE_START in text and _TREE_END in text:
-        new_text = re.sub(
-            rf"{re.escape(_TREE_START)}.*?{re.escape(_TREE_END)}",
-            block,
-            text,
-            flags=re.DOTALL,
-        )
-    else:
+    new_text, replaced = _replace_last_marker_block(text, _TREE_START, _TREE_END, block)
+    if not replaced:
         new_text = text.rstrip() + f"\n\n## Repository Tree\n{block}\n"
 
     today = dt.date.today().isoformat()
-    new_text = re.sub(r'(?m)^tree_hash:\s*"?[^"\n]+"?$', f'tree_hash: "{tree_hash}"', new_text)
-    new_text = re.sub(r'(?m)^last_synced:\s*"?[^"\n]+"?$', f'last_synced: "{today}"', new_text)
+    fm_updates = {"tree_hash": tree_hash, "last_synced": today}
+    if head_sha and head_sha != "untracked":
+        fm_updates["repo_head_sha"] = head_sha
+    new_text = _update_frontmatter_fields(new_text, fm_updates)
     hub.write_text(new_text, encoding="utf-8")
-    return {"status": "ok", "project": project, "tree_hash": tree_hash, "hub_file": str(hub)}
+    return {"status": "ok", "project": project, "head_sha": head_sha, "tree_hash": tree_hash, "hub_file": str(hub)}
 
 
 def sync_directory_indexes(memory_root: Path) -> dict[str, Any]:

@@ -37,7 +37,7 @@ Keep one giant chat open to avoid that, and a different problem shows up. Contex
 **Homunculus** fixes that by separating **immutable engineering tooling** from **100% writable Markdown memory**, all under one priority law (`1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed`):
 
 1. **Dynamic Memory You Actually Own (Headless or [Obsidian](https://obsidian.md))**: Every project hub, handoff baton, invariant table, and lesson lives as plain, Git-backed Markdown with zero read-only locks. A disposable local [SQLite FTS5](https://www.sqlite.org/fts5.html) cache gives `< 10 ms` warm keyword recall out of the box, and you can connect an optional **`0 VRAM` CPU embedding server**—such as [Nomic AI](https://www.nomic.ai)'s open-weights [`nomic-embed-text-v1.5`](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF) from [Hugging Face](https://huggingface.co)—anytime for meaning-based hybrid search.
-2. **Clean Session Continuity (`kickstart` -> `preflight` -> `handoff`)**: Open a fresh, lean chat every day. `kickstart` pulls your latest handoff and pinned invariants on Turn 1, `preflight` warns you about file-specific traps *before* you edit critical modules, and `handoff` leaves a crisp baton for next week or three months from now.
+2. **Clean Session Continuity (`session-handoff`: `kickstart` -> `preflight` -> `handoff`)**: Open a fresh, lean chat every day. A manual `handoff` authors a verified (`homunculus_verify`), deep-linked Markdown snapshot under `<memory_root>/Handoffs/<Project>/YYYY-MM-DD_HHMM_<slug>.md` (excluded from FTS5 so it never clogs recall), and `kickstart` resumes from the newest file (or forks from an earlier date) while tracking interim Git and embedded-memory drift.
 3. **Proof Over Guesswork (`homunculus_verify`)**: Checks numbers, `[CALC]` dimensional math, and `#L` source citations against real workspace files, issuing cryptographic `VRF-<12hex>` receipts and forcing explicit `[TBD: ...]` markers instead of silent guesses.
 4. **Data Safety & Copy-on-Write Sandboxing (`homunculus_audit` + `homunculus_sandbox`)**: Scans staged files and pushes for secrets, PII, and cross-client leaks across `private`, `public`, and `cleanroom` compartments, while testing risky scripts inside isolated Copy-on-Write sandboxes ([Bubblewrap (`bwrap`)](https://github.com/containers/bubblewrap) on Linux, APFS clones on macOS, isolated copies on Windows).
 
@@ -56,7 +56,7 @@ Keep one giant chat open to avoid that, and a different problem shows up. Contex
 
 | Everyday Situation | Stock Cloud AI | With Homunculus (`Release r1.0.1` Public Beta) |
 | :--- | :--- | :--- |
-| **Starting a Fresh Chat on an Old Project** | Total amnesia—you spend the start of every session re-explaining goals, folder layout, and past bugs. | **`kickstart`** loads your Project Hub, last `SESSION-HANDOFF`, `AUTO-TREE`, and pinned invariants in one shot. |
+| **Starting a Fresh Chat on an Old Project** | Total amnesia—you spend the start of every session re-explaining goals, folder layout, and past bugs. | **`session-handoff` (`kickstart`)** loads your latest (or forked) dated Markdown handoff, surfaces interim Git/memory drift, and provides a complete manifest of pinned invariants in one shot. |
 | **Editing a Fragile Subsystem** | Quietly re-introduces a subtle bug or breaks a hard-won invariant you solved last month. | **`preflight`** checks `target_file` before edits and surfaces file-bound `[TRAP]` and `[DEAD-END]` warnings. |
 | **Searching Old Notes With Different Words** | Misses a lesson written three months ago unless you remember the exact phrase you typed. | Pure **FTS5** nails exact IDs/symbols (`< 10 ms`), and optional **`0 VRAM` CPU Nomic** catches meaning-based matches via RRF. |
 | **Outdated Notes Poisoning New Decisions** | Stale docs sit in chat history or flat folders and quietly steer the AI toward obsolete designs. | **3-State Gravity** (`pinned` / `active` / `archived`) lets you archive or edit any Markdown file in Obsidian—FTS5 syncs in `< 5 ms`. |
@@ -96,7 +96,7 @@ Explore the complete walkthrough, FTS5 vs. Nomic setup, 3-state gravity rules, a
 
 ## 🧩 Engineering Workflows, Modular Packs & Standalone Coexistence
 
-Homunculus ships with **6 always-ready Core workflows** (`--packs core`) plus **4 optional drop-in packs** (`studio`, `hardware`, `learning`, `voice`) so you only install the domain tools you actually use.
+Homunculus ships with **7 always-ready Core workflows** (`--packs core`) plus **4 optional drop-in packs** (`studio`, `hardware`, `learning`, `voice`) so you only install the domain tools you actually use.
 
 <p align="center">
   <img src="docs/images/diagram_workflows_and_packs.svg" alt="Day-to-Day Engineering Workflows & Modular Skill Packs" width="100%" />
@@ -131,9 +131,9 @@ Whether you maintain 3D printer CAD assemblies, [Klipper](https://www.klipper3d.
 | :--- | :--- |
 | **[1. Quick-Start & Setup Guide](docs/Quick_Start_and_Setup_Guide.md)** | AI-guided setup via [`HOMUNCULUS_START_HERE.md`](HOMUNCULUS_START_HERE.md) or direct terminal scripts across Windows/macOS/Linux (`--dry-run`, `--packs`, optional CPU Nomic service, first-session examples & clean uninstall). |
 | **[2. Memory, Nomic & Obsidian Guide](docs/Memory_and_Obsidian_Guide.md)** | Plain-English glossary, Pure FTS5 vs. Nomic Embed v1.5 hybrid search, 3-state gravity (`pinned`/`active`/`archived`), the `kickstart` -> `preflight` -> `handoff` loop, and Obsidian neural graph setup. |
-| **[3. Workflows, Skill Packs & Data Safety Guide](docs/Workflows_and_Skill_Packs_Guide.md)** | Day-to-day breakdown of the 6 Core workflows and 4 Optional Packs (`studio`, `hardware`, `learning`, `voice`), multi-compartment firewall, portability audits, and Git hooks. |
+| **[3. Workflows, Skill Packs & Data Safety Guide](docs/Workflows_and_Skill_Packs_Guide.md)** | Day-to-day breakdown of the 7 Core workflows (including `session-handoff`) and 4 Optional Packs (`studio`, `hardware`, `learning`, `voice`), multi-compartment firewall, portability audits, and Git hooks. |
 | **[4. FAQ](docs/FAQ.md)** | Direct answers on Obsidian, GPU/VRAM requirements, FTS5 vs. Nomic, pairing with Apprentice, CoreGuard read-only protection, privacy, and troubleshooting. |
-| **[5. Architecture & Technical Specs *(Tech Spec)*](ARCHITECTURE.md)** | Engine-vs-Data layers, CoreGuard boundary, `4-tool` MCP = 1:1 CLI parity, prompt budget (`2,852 B`), and full Python module map. |
+| **[5. Architecture & Technical Specs *(Tech Spec)*](ARCHITECTURE.md)** | Engine-vs-Data layers, CoreGuard boundary, `4-tool` MCP = 1:1 CLI parity, prompt budget (`2,948 B`), and full Python module map. |
 | **[6. AI-Guided Update Guide (`HOMUNCULUS_UPDATE.md`)](HOMUNCULUS_UPDATE.md)** | 4-wave, compaction-safe AI-guided upgrade workflow (`--inspect`, `--sync-installed`, rollback anchors, legacy `v0.3.x` migration path, and [`CHANGELOG.md`](CHANGELOG.md)). |
 
 ---

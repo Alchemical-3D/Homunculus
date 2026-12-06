@@ -27,6 +27,7 @@ from homunculus.memory import (
     init_memory,
     init_project,
     kickstart,
+    list_handoffs,
     migrate_vault,
     preflight,
     promote_principle,
@@ -49,7 +50,7 @@ def get_tool_definitions() -> list[dict[str, Any]]:
             "name": "homunculus_memory",
             "description": (
                 "Dynamic Markdown-first FTS5 (+ opt-in local embeddings) engineering memory. "
-                "Actions: kickstart, preflight, recall, add, set_status, handoff, sync_tree, "
+                "Actions: kickstart, preflight, recall, add, set_status, handoff, list_handoffs, sync_tree, "
                 "audit, promote_principle, migrate, init, init_project."
             ),
             "inputSchema": {
@@ -64,6 +65,7 @@ def get_tool_definitions() -> list[dict[str, Any]]:
                             "add",
                             "set_status",
                             "handoff",
+                            "list_handoffs",
                             "sync_tree",
                             "audit",
                             "promote_principle",
@@ -79,6 +81,7 @@ def get_tool_definitions() -> list[dict[str, Any]]:
                     "repo_path": {"type": "string"},
                     "query": {"type": "string"},
                     "target_file": {"type": "string"},
+                    "handoff_file": {"type": "string", "description": "Optional dated handoff filename or substring for forking/rewinding on kickstart"},
                     "lesson_id": {"type": "string"},
                     "title": {"type": "string"},
                     "symptom": {"type": "string"},
@@ -87,8 +90,12 @@ def get_tool_definitions() -> list[dict[str, Any]]:
                     "context": {"type": "string"},
                     "rule": {"type": "string"},
                     "summary": {"type": "string"},
+                    "body": {"type": "string", "description": "Full rich Markdown handoff body written verbatim to Handoffs/<Project>/"},
                     "next_steps": {"type": "array", "items": {"type": "string"}},
                     "head_sha": {"type": "string"},
+                    "vrf_receipt": {"type": "string"},
+                    "memory_anchors": {"type": "array", "items": {"type": "string"}},
+                    "referenced_files": {"type": "array", "items": {"type": "string"}},
                     "status": {"type": "string", "enum": ["pinned", "active", "archived"]},
                     "archetype": {"type": "string", "enum": ["TRAP", "DEAD-END", "TRADE-OFF", "WIN", "NOTE"]},
                     "scope": {"type": "string"},
@@ -216,6 +223,7 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
                 _req(args, "project", name),
                 query=args.get("query"),
                 preflight_file=args.get("target_file"),
+                handoff_file=args.get("handoff_file"),
                 char_budget=int(args.get("char_budget") or 7200),
             )
         if action == "preflight":
@@ -258,13 +266,26 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
                 reason=str(args.get("reason") or ""),
             )
         if action == "handoff":
+            summary_raw = str(args.get("summary") or "").strip()
+            body_raw = str(args.get("body") or "").strip()
+            if not summary_raw and not body_raw:
+                raise ValueError(f"{name} missing required argument 'summary' (or 'body')")
             return save_handoff(
                 root,
                 _req(args, "project", name),
-                _req(args, "summary", name),
+                summary=summary_raw,
                 next_steps=args.get("next_steps"),
                 repo_head_sha=args.get("head_sha"),
+                body=body_raw or None,
+                title=args.get("title"),
+                memory_anchors=args.get("memory_anchors"),
+                referenced_files=args.get("referenced_files"),
+                vrf_receipt=args.get("vrf_receipt"),
             )
+        if action == "list_handoffs":
+            proj = _req(args, "project", name)
+            items = list_handoffs(root, proj)
+            return {"status": "ok", "project": proj, "count": len(items), "handoffs": items}
         if action == "sync_tree":
             proj = args.get("project")
             if isinstance(proj, str) and proj.strip():
