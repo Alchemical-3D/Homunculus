@@ -12,8 +12,10 @@ Exposes 4 focused engineering tools:
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -91,6 +93,7 @@ def get_tool_definitions() -> list[dict[str, Any]]:
                     "rule": {"type": "string"},
                     "summary": {"type": "string"},
                     "body": {"type": "string", "description": "Full rich Markdown handoff body written verbatim to Handoffs/<Project>/"},
+                    "body_file": {"type": "string", "description": "Optional path to a UTF-8 Markdown file (<= 512 KB) to ingest as the handoff body without re-emitting inline"},
                     "next_steps": {"type": "array", "items": {"type": "string"}},
                     "head_sha": {"type": "string"},
                     "vrf_receipt": {"type": "string"},
@@ -172,6 +175,41 @@ def get_tool_definitions() -> list[dict[str, Any]]:
             },
         },
     ]
+
+
+_AUDIT_SEV_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "WARN": 3, "LOW": 4, "INFO": 5}
+
+
+def _maybe_spill_audit_bundle(mode: str, result: dict[str, Any]) -> dict[str, Any]:
+    """Keep huge (>4 KB, >20 item) homunculus_audit payloads bounded inline while preserving full JSON on disk."""
+    if not isinstance(result, dict):
+        return result
+    list_key = next((k for k in ("findings", "violations") if isinstance(result.get(k), list) and len(result[k]) > 20), None)
+    if list_key is None:
+        return result
+    raw_json = json.dumps(result, ensure_ascii=False, indent=2)
+    if len(raw_json.encode("utf-8", errors="ignore")) <= 4096:
+        return result
+    base_dir = Path(os.environ.get("HOMUNCULUS_AUDIT_CACHE_DIR") or (Path.home() / ".cache" / "homunculus_audit" / "runs"))
+    bundle_path = ""
+    try:
+        base_dir.mkdir(parents=True, exist_ok=True)
+        bp = base_dir / f"{time.strftime('%Y%m%d_%H%M%S')}_{mode}.json"
+        bp.write_text(raw_json, encoding="utf-8")
+        bundle_path = str(bp)
+    except OSError:
+        bundle_path = ""
+    items = list(result[list_key])
+    if any(isinstance(it, dict) and "severity" in it for it in items):
+        items.sort(key=lambda it: _AUDIT_SEV_RANK.get(str(it.get("severity", "")).upper(), 9) if isinstance(it, dict) else 9)
+    out = dict(result)
+    out[list_key] = items[:20]
+    out["truncated_inline"] = True
+    out["inline_count"] = 20
+    out["total_count"] = len(items)
+    if bundle_path:
+        out["bundle_path"] = bundle_path
+    return out
 
 
 def _req(args: dict[str, Any], key: str, tool: str) -> str:
@@ -268,8 +306,19 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
         if action == "handoff":
             summary_raw = str(args.get("summary") or "").strip()
             body_raw = str(args.get("body") or "").strip()
+            body_file_raw = str(args.get("body_file") or "").strip()
+            if body_file_raw and not body_raw:
+                bf = Path(body_file_raw).expanduser()
+                bname_l = bf.name.lower()
+                if bname_l == ".env" or bname_l.startswith(".env.") or bname_l.endswith((".env", ".pem", ".key", ".p12", ".pfx")) or bname_l in {"id_rsa", "id_ed25519", "credentials.json"}:
+                    raise ValueError(f"{name} body_file blocked credential filename: {bf.name}")
+                if not bf.is_file():
+                    raise ValueError(f"{name} body_file does not exist or is not a file: {bf}")
+                if bf.stat().st_size > 512 * 1024:
+                    raise ValueError(f"{name} body_file exceeds 512 KB limit ({bf.stat().st_size} B)")
+                body_raw = bf.read_text(encoding="utf-8").strip()
             if not summary_raw and not body_raw:
-                raise ValueError(f"{name} missing required argument 'summary' (or 'body')")
+                raise ValueError(f"{name} missing required argument 'summary' (or 'body'/'body_file')")
             return save_handoff(
                 root,
                 _req(args, "project", name),
@@ -322,20 +371,20 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
     if name == "homunculus_audit":
         mode = _req(args, "mode", name)
         if mode == "boundary_worktree":
-            return scan_worktree(_req(args, "repo", name), safety_config=args.get("safety_config"))
+            return _maybe_spill_audit_bundle(mode, scan_worktree(_req(args, "repo", name), safety_config=args.get("safety_config")))
         if mode == "boundary_staged":
-            return scan_staged(_req(args, "repo", name), safety_config=args.get("safety_config"))
+            return _maybe_spill_audit_bundle(mode, scan_staged(_req(args, "repo", name), safety_config=args.get("safety_config")))
         if mode == "boundary_paths":
             paths = args.get("paths")
             if not isinstance(paths, list) or not paths:
                 raise ValueError("boundary_paths requires non-empty 'paths'")
-            return scan_paths(paths, safety_config=args.get("safety_config"))
+            return _maybe_spill_audit_bundle(mode, scan_paths(paths, safety_config=args.get("safety_config")))
         if mode == "portability":
-            return audit_repository(_req(args, "repo", name))
+            return _maybe_spill_audit_bundle(mode, audit_repository(_req(args, "repo", name)))
         if mode == "memory_hygiene":
-            return audit_vault(_resolve_mem(args))
+            return _maybe_spill_audit_bundle(mode, audit_vault(_resolve_mem(args)))
         if mode == "repo_docs":
-            return run_repo_docs_audit(_req(args, "repo", name))
+            return _maybe_spill_audit_bundle(mode, run_repo_docs_audit(_req(args, "repo", name)))
         raise ValueError(f"Unknown homunculus_audit mode: {mode}")
 
     if name == "homunculus_sandbox":

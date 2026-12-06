@@ -18,7 +18,7 @@ Activate **only** when the user explicitly requests a session handoff or session
    - **Verification Receipts:** Exact test counts, `SBX-...`, and `VRF-...` receipts collected during the session.
    - **Next-Session Entry Point:** Concrete ordered next steps (never fake passes).
    - **Open Questions / Unverified Notes:** Mark genuinely unknown values `[TBD: <missing>]` or wrap speculative brainstorms inside `<!-- QUARANTINE-ZONE:START --> ... <!-- QUARANTINE-ZONE:END -->`.
-3. **Save Dated Handoff:** Call `homunculus_memory(action="handoff", project="<Project>", title="<short topic>", summary="<1-line recap>", body="<full Markdown>", head_sha="<short_sha>")`.
+3. **Save Dated Handoff:** Call `homunculus_memory(action="handoff", project="<Project>", title="<short topic>", summary="<1-line recap>", body="<full Markdown>", head_sha="<short_sha>")` — or pass `body_file="<path/to/draft.md>"` (parity with CLI `--body-file`) to ingest a verified Markdown draft straight from disk without re-emitting its full body inline.
    - Writes `<memory_root>/Handoffs/<Project>/YYYY-MM-DD_HHMM_<slug>.md` verbatim, auto-extracts embedded `memory_anchors` & `referenced_files`, and updates the hub's `<!-- SESSION-HANDOFF:START/END -->` pointer + frontmatter `repo_head_sha` & `last_synced`.
 4. **Verify Prior to Closure (`homunculus_verify`):** Run `homunculus_verify(target="<handoff_file>", sources=[...])` against live workspace sources to verify cited numbers, SHAs, and `#L` anchors, then record the resulting `VRF-<12hex>` receipt in the handoff frontmatter (`vrf_receipt:`). Pair with `homunculus_memory(action="sync_tree", project="<Project>")` if repo layout changed.
 

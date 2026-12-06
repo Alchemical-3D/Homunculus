@@ -627,7 +627,7 @@ WARNING_CONTEXT_RE = re.compile(
     re.IGNORECASE,
 )
 WARNING_ACK_RE = re.compile(
-    r"\b(?:warn\w*|caution\w*|danger\w*|hazard\w*|never|avoid\w*|do\s+not|don't|prohibit\w*|deprecat\w*|obsolet\w*|kink\w*|chok\w*|damag\w*|fail\w*|crack\w*|attack\w*|craz\w*|delaminat\w*|contradict\w*|conflict\w*|desynchroniz\w*|mismatch\w*|defect\w*|issue\w*|error\w*|undercount\w*|non-canonical|strip\w*|legacy|critical)\b",
+    r"\b(?:warn\w*|caution\w*|danger\w*|hazard\w*|never|avoid\w*|do\s+not|don't|prohibit\w*|forbid\w*|disallow\w*|deprecat\w*|obsolet\w*|kink\w*|chok\w*|damag\w*|fail\w*|crack\w*|attack\w*|craz\w*|delaminat\w*|contradict\w*|conflict\w*|desynchroniz\w*|mismatch\w*|defect\w*|issue\w*|error\w*|undercount\w*|non-canonical|strip\w*|legacy|critical)\b",
     re.IGNORECASE,
 )
 AUTO_TREE_ZONE_RE = re.compile(
@@ -1959,9 +1959,9 @@ class SourceIndex:
 
         # Standalone numbers: mask dates, URLs, and git commit SHAs to prevent date/URL bleed into numbers_all
         num_clean = DATE_SHA_MASK_RE.sub(" ", q_text_no_urls)
-        for m in re.finditer(r"(?<![A-Za-z0-9_.])([+-]?\d+(?:,\d{3})*(?:\.\d+)?)(?:[x×]\b|(?![A-Za-z0-9_.]))", num_clean, re.IGNORECASE):
+        for m in re.finditer(r"(?<![A-Za-z0-9_.])([+-]?\d+(?:[,_]\d{3})*(?:\.\d+)?)(?:[x×]\b|(?![A-Za-z0-9_.]))", num_clean, re.IGNORECASE):
             try:
-                num_v = round(parse_num(m.group(1)), 6)
+                num_v = round(parse_num(m.group(1).replace("_", "")), 6)
                 self.numbers_all.add(num_v)
                 self.entity_numbers_all[entity].add(num_v)
             except ValueError:
