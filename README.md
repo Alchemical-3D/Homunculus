@@ -217,4 +217,4 @@ Need hands-on help setting up structured AI engineering memory, Obsidian vaults,
 
 </div>
 
-<!-- mcp-name: io.github.alchemical-3d/homunculus -->
+<!-- mcp-name: io.github.Alchemical-3D/homunculus -->
