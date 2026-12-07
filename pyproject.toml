@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "homunculus-mcp"
+dynamic = ["version"]
+description = "Stop AI hallucinations, fresh-chat amnesia & secret leaks — writable Obsidian Markdown memory, cryptographic VRF proof, PII audit & CoW sandboxing (0 deps)"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+dependencies = []
+authors = [
+  { name = "Alchemical-3D", email = "we@alchemical3d.net" },
+]
+keywords = [
+  "mcp",
+  "mcp-server",
+  "ai-agents",
+  "ai-memory",
+  "obsidian",
+  "sqlite-fts5",
+  "anti-hallucination",
+  "verification",
+  "sandbox",
+  "antigravity",
+  "claude-code",
+  "cursor",
+  "local-first",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Homepage = "https://github.com/Alchemical-3D/Homunculus"
+Repository = "https://github.com/Alchemical-3D/Homunculus"
+Issues = "https://github.com/Alchemical-3D/Homunculus/issues"
+Changelog = "https://github.com/Alchemical-3D/Homunculus/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/Alchemical-3D/Homunculus/blob/main/docs/Quick_Start_and_Setup_Guide.md"
+
+[project.scripts]
+homunculus = "homunculus.__main__:main"
+homunculus-mcp = "homunculus.mcp_stdio:serve_stdio"
+
+[tool.setuptools.dynamic]
+version = { attr = "homunculus.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["homunculus*"]

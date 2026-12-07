@@ -1,19 +1,16 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/Alchemical-3D/Brand/main/assets/svg/Alchemical-3D-Badge-Gradient-PRIMARY-Alchemical-3D-Logo-Gradient-PRIMARY-Transparent-Background.svg" alt="Alchemical-3D Banner" width="55%" />
+# 🧬 Homunculus
 
-# 🧬 Homunculus (`Release r1.1.0`)
+**Stop AI Hallucinations, Fresh-Chat Amnesia & Secret Leaks — Writable Obsidian Memory, Deterministic Proof & CoW Sandboxing**
 
-*"Transmuting ideas into reality, layer by layer."*
+Give your AI assistant persistent Markdown memory you actually own (`< 10 ms` SQLite FTS5 + optional `0 VRAM` CPU Nomic RRF), deterministic anti-hallucination verification (`VRF-<12hex>` proofs against live files), secret/PII firewalls, Copy-on-Write sandboxing, and verified session handoffs — pure Python `3.10+` stdlib, zero `pip` dependencies, zero telemetry.
 
-**Give Your AI Assistant Real Engineering Memory, Fact-Checking & Data Safety — Writable Markdown & Obsidian Knowledge With Zero Lock-In**
-
-[![Status](https://img.shields.io/badge/Status-Public%20Beta-C90448.svg?labelColor=1E1E24)](#how-to-get-homunculus--join-the-community)
-[![Release](https://img.shields.io/badge/Release-r1.1.0-FF3985.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
-[![Ecosystem](https://img.shields.io/badge/Ecosystem-Alchemical--3D-C90448.svg?labelColor=1E1E24)](https://github.com/Alchemical-3D)
+[![Release](https://img.shields.io/badge/Release-r1.1.0%20Public%20Beta-FF3985.svg?labelColor=1E1E24)](CHANGELOG.md)
+[![Dependencies](https://img.shields.io/badge/Pure%20Python%203.10%2B-0%20Deps-595959.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
 [![OS Support](https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-595959.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
-[![Dependencies](https://img.shields.io/badge/Dependencies-Pure%20Python%203.10%2B-595959.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-808080.svg?labelColor=1E1E24)](LICENSE.md)
+[![Ecosystem](https://img.shields.io/badge/By-Alchemical--3D-C90448.svg?labelColor=1E1E24)](https://github.com/Alchemical-3D)
 
 [**🚀 Quick-Start & Setup**](docs/Quick_Start_and_Setup_Guide.md) &nbsp;•&nbsp; [**🧠 Memory & Obsidian**](docs/Memory_and_Obsidian_Guide.md) &nbsp;•&nbsp; [**🧩 Workflows & Packs**](docs/Workflows_and_Skill_Packs_Guide.md) &nbsp;•&nbsp; [**❓ FAQ**](docs/FAQ.md) &nbsp;•&nbsp; [**🏗️ Technical Specs**](ARCHITECTURE.md)
 
@@ -21,10 +18,19 @@
 
 ---
 
-> [!NOTE]
-> **Early Project Under Rapid Development**
->
-> Homunculus (`Release r1.1.0`) is an active project under rapid development. We appreciate all feedback, bug reports, workflow ideas, and multi-OS test runs to help steer it in the right direction, and we will keep adapting as AI editors, MCP harnesses, and local tools evolve. Share ideas anytime via the [GitHub Issue Tracker](https://github.com/Alchemical-3D/Homunculus/issues) or the [Alchemical-3D Discord](https://discord.gg/aE49DW2xXe).
+### ⚡ 30-Second Quick Install (`0-GPU`, `0` Dependencies Out of the Box)
+
+```bash
+git clone https://github.com/Alchemical-3D/Homunculus.git && cd Homunculus
+bash install.sh --client antigravity --packs core   # or: claude | cursor | generic  |  --packs all
+# Windows: .\install.ps1 -Client antigravity -Packs core   •   AI-Guided: ask your assistant "Read HOMUNCULUS_START_HERE.md"
+```
+
+*Preview safely first with `--dry-run` (`-DryRun` on Windows) or remove cleanly anytime with `--uninstall`. No Obsidian or embedding server required to start—both snap right in whenever you want them.*
+
+<p align="center">
+  <img src="docs/images/homunculus_hero_card.svg" alt="Homunculus — Writable Obsidian Memory, Anti-Hallucination Proof, Sandboxing &amp; Verified Session Handoffs" width="100%" />
+</p>
 
 ---
 
@@ -38,7 +44,7 @@ Keep one giant chat open to avoid that, and a different problem shows up. Contex
 
 1. **Dynamic Memory You Actually Own (Headless or [Obsidian](https://obsidian.md))**: Every project hub, handoff baton, invariant table, and lesson lives as plain, Git-backed Markdown with zero read-only locks. A disposable local [SQLite FTS5](https://www.sqlite.org/fts5.html) cache gives `< 10 ms` warm keyword recall out of the box, and you can connect an optional **`0 VRAM` CPU embedding server**—such as [Nomic AI](https://www.nomic.ai)'s open-weights [`nomic-embed-text-v1.5`](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF) from [Hugging Face](https://huggingface.co)—anytime for meaning-based hybrid search.
 2. **Clean Session Continuity (`session-handoff`: `kickstart` -> `preflight` -> `handoff`)**: Open a fresh, lean chat every day. A manual `handoff` authors a verified (`homunculus_verify`), deep-linked Markdown snapshot under `<memory_root>/Handoffs/<Project>/YYYY-MM-DD_HHMM_<slug>.md` (excluded from FTS5 so it never clogs recall), and `kickstart` resumes from the newest file (or forks from an earlier date) while tracking interim Git and embedded-memory drift.
-3. **Proof Over Guesswork (`homunculus_verify`)**: Checks numbers, `[CALC]` dimensional math, and `#L` source citations against real workspace files, issuing cryptographic `VRF-<12hex>` receipts and forcing explicit `[TBD: ...]` markers instead of silent guesses.
+3. **Stops AI Hallucinations With Proof (`homunculus_verify`)**: Deterministically checks numbers, `[CALC]` dimensional math, and `#L` source citations against real workspace files—issuing cryptographic `VRF-<12hex>` receipts and forcing explicit `[TBD: ...]` markers instead of silent guesswork or invented specs.
 4. **Data Safety & Copy-on-Write Sandboxing (`homunculus_audit` + `homunculus_sandbox`)**: Scans staged files and pushes for secrets, PII, and cross-client leaks across `private`, `public`, and `cleanroom` compartments, while testing risky scripts inside isolated Copy-on-Write sandboxes ([Bubblewrap (`bwrap`)](https://github.com/containers/bubblewrap) on Linux, APFS clones on macOS, isolated copies on Windows).
 
 > [!TIP]
@@ -195,4 +201,13 @@ Need hands-on help setting up structured AI engineering memory, Obsidian vaults,
 > [![Ko-Fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/alchemical3d)
 
 ***
+
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/Alchemical-3D/Brand/main/assets/svg/Alchemical-3D-Badge-Gradient-PRIMARY-Alchemical-3D-Logo-Gradient-PRIMARY-Transparent-Background.svg" alt="Alchemical-3D Banner" width="38%" />
+
+*"Transmuting ideas into reality, layer by layer."*
+
 *Documentation prepared with AI editorial assistance • Engineered & maintained by [Alchemical-3D](https://github.com/Alchemical-3D).*
+
+</div>
