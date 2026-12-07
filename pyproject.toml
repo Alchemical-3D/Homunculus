@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "homunculus-mcp"
-dynamic = ["version"]
+version = "1.1.0.post1"
 description = "Stop AI hallucinations, fresh-chat amnesia & secret leaks — writable Obsidian Markdown memory, cryptographic VRF proof, PII audit & CoW sandboxing (0 deps)"
 readme = "README.md"
 license = "Apache-2.0"
@@ -51,9 +51,6 @@ Documentation = "https://github.com/Alchemical-3D/Homunculus/blob/main/docs/Quic
 [project.scripts]
 homunculus = "homunculus.__main__:main"
 homunculus-mcp = "homunculus.mcp_stdio:serve_stdio"
-
-[tool.setuptools.dynamic]
-version = { attr = "homunculus.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["."]

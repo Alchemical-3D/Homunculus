@@ -216,3 +216,5 @@ Need hands-on help setting up structured AI engineering memory, Obsidian vaults,
 *Documentation prepared with AI editorial assistance • Engineered & maintained by [Alchemical-3D](https://github.com/Alchemical-3D).*
 
 </div>
+
+<!-- mcp-name: io.github.alchemical-3d/homunculus -->
