@@ -598,6 +598,8 @@ class TestHomunculusV2Phase2Memory(unittest.TestCase):
         self.assertEqual(flags.get("LL-001"), "ARCHIVED_SINCE_HANDOFF")
         self.assertEqual(flags.get("LL-999"), "MISSING_OR_RENAMED")
         self.assertTrue(any("LL-002" in nm["title"] for nm in ic["new_memories_since_handoff"]))
+        # Active project new memories must sort ahead of shared Principles/Host_Runtime memories.
+        self.assertEqual(ic["new_memories_since_handoff"][0]["project"], "Alpha_App")
         self.assertGreater(ks["pinned_omitted"], 0)
         self.assertEqual(len(ks["pinned_index"]), ks["pinned_total"])
         self.assertTrue(any(not item["included_full"] for item in ks["pinned_index"]))
@@ -622,6 +624,46 @@ class TestHomunculusV2Phase2Memory(unittest.TestCase):
         self.assertEqual(listed["count"], 1)
         aud = audit_vault(self.vault)
         self.assertTrue(any(f["code"] == "CROSS_ENTITY_LINK" and "Handoffs/Alpha_App" in f["file"] for f in aud["findings"]))
+
+    def test_archive_lesson_id_allocation_and_status_priority(self) -> None:
+        # Pre-seed an Archive/ ledger with LL-001..LL-005 so live ledger has no LL-001 yet.
+        arch_dir = self.vault / "Projects" / "Alpha_App" / "Archive"
+        arch_dir.mkdir(parents=True, exist_ok=True)
+        arch_file = arch_dir / "Alpha_App_Lessons_Archive.md"
+        arch_file.write_text(
+            "### `LL-001` [TIER5] — Old archived rule\n- **Guardrail:** Historical.\n\n"
+            "### `LL-005` [TIER5] — Fifth archived rule\n- **Guardrail:** Historical 5.\n",
+            encoding="utf-8",
+        )
+        # 1. add_lesson must allocate LL-006 (never collide with archived LL-001..LL-005).
+        added = add_lesson(
+            self.vault,
+            "Alpha_App",
+            "Live lesson after archive",
+            symptom="S",
+            root_cause="R",
+            guardrail="UniqueArchiveCollisionCanary881",
+            status="active",
+        )
+        self.assertEqual(added["lesson_id"], "LL-006")
+
+        # 2. Even if an explicit duplicate ID (LL-001) exists in BOTH live & Archive/,
+        #    set_lesson_status must update the LIVE file first so recall suppression works.
+        add_lesson(
+            self.vault,
+            "Alpha_App",
+            "Live duplicate LL-001 canary",
+            symptom="S2",
+            root_cause="R2",
+            guardrail="LiveDupCanary992",
+            status="active",
+            lesson_id="LL-001",
+        )
+        self.assertGreaterEqual(recall(self.vault, "LiveDupCanary992", project="Alpha_App")["count"], 1)
+        st = set_lesson_status(self.vault, "Alpha_App", "LL-001", "archived", reason="superseded")
+        self.assertTrue(st["file"].endswith("Alpha_App_Lessons_Learned.md"))
+        self.assertEqual(recall(self.vault, "LiveDupCanary992", project="Alpha_App", include_archived=False)["count"], 0)
+        self.assertGreaterEqual(recall(self.vault, "LiveDupCanary992", project="Alpha_App", include_archived=True)["count"], 1)
 
 
 if __name__ == "__main__":

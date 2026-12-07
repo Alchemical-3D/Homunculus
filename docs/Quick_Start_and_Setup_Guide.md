@@ -120,7 +120,7 @@ Once installed, just chat in plain English. Homunculus works quietly behind your
 | What You Ask Your AI | What Homunculus Does Behind the Scenes |
 | :--- | :--- |
 | *"Initialize Homunculus memory for my project `MyApp` under entity `MyOrg`."* | Creates `Projects/MyApp/MyApp.md` (`AUTO-TREE` + pointer), `_Lessons_Learned.md`, `Quarantine/`, `Handoffs/MyApp/`, and `Tasks/MyOrg_Tasks.md`. |
-| *"Kickstart `MyApp`—we're working on the power supply controller today."* | Runs `session-handoff` (`kickstart`): loads the newest dated handoff from `Handoffs/MyApp/` (or an earlier file to fork), flags interim Git/memory drift, and surfaces the complete pinned-invariants manifest + relevant lessons. |
+| *"Kickstart `MyApp`—we're working on the power supply controller today."* | Runs `session-handoff` (`kickstart`): hydrates the newest (or forked) dated handoff + referenced context, reconciles interim Git/memory drift, and opens with a targeted Restart Q&A to clear up conflicts, `[TBD]`s, and direction before editing. |
 | *"Check for traps before I edit `src/power_ctrl.py`."* | Runs `preflight` on that exact path and flags file-bound `[TRAP]` and `[DEAD-END]` guardrails *before* any edit happens. |
 | *"Save a TRAP lesson so we never repeat that SPI pull-up timing bug."* | Appends a structured lesson to `_Lessons_Learned.md` and updates `.cache/memory_fts.db` automatically in `< 5 ms`. |
 | *"Verify my updated `README.md` against the real code and hardware specs."* | Runs `homunculus_verify` across every number, `[CALC]` equation, and `#L` anchor, returning a cryptographic `VRF-<12hex>` receipt. |

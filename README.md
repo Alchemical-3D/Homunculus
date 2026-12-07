@@ -56,7 +56,7 @@ Keep one giant chat open to avoid that, and a different problem shows up. Contex
 
 | Everyday Situation | Stock Cloud AI | With Homunculus (`Release r1.0.1` Public Beta) |
 | :--- | :--- | :--- |
-| **Starting a Fresh Chat on an Old Project** | Total amnesia—you spend the start of every session re-explaining goals, folder layout, and past bugs. | **`session-handoff` (`kickstart`)** loads your latest (or forked) dated Markdown handoff, surfaces interim Git/memory drift, and provides a complete manifest of pinned invariants in one shot. |
+| **Starting a Fresh Chat on an Old Project** | Total amnesia—you spend the start of every session re-explaining goals, folder layout, and past bugs. | **`session-handoff` (`kickstart`)** hydrates your latest (or forked) dated handoff, surfaces interim Git/memory drift, and opens with a targeted Restart Q&A before acting on stale assumptions. |
 | **Editing a Fragile Subsystem** | Quietly re-introduces a subtle bug or breaks a hard-won invariant you solved last month. | **`preflight`** checks `target_file` before edits and surfaces file-bound `[TRAP]` and `[DEAD-END]` warnings. |
 | **Searching Old Notes With Different Words** | Misses a lesson written three months ago unless you remember the exact phrase you typed. | Pure **FTS5** nails exact IDs/symbols (`< 10 ms`), and optional **`0 VRAM` CPU Nomic** catches meaning-based matches via RRF. |
 | **Outdated Notes Poisoning New Decisions** | Stale docs sit in chat history or flat folders and quietly steer the AI toward obsolete designs. | **3-State Gravity** (`pinned` / `active` / `archived`) lets you archive or edit any Markdown file in Obsidian—FTS5 syncs in `< 5 ms`. |

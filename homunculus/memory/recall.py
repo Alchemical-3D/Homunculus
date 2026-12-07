@@ -379,7 +379,7 @@ def _compute_interim_changes(
             anchored_status.append(miss)
             changed_or_missing.append(miss)
 
-    # 3. Newly dated lessons/principles added strictly after handoff_date.
+    # 3. Newly dated lessons/principles added strictly after handoff_date (active project first, newest first).
     new_memories: list[dict[str, Any]] = []
     if handoff_date:
         for ch in project_chunks:
@@ -390,12 +390,15 @@ def _compute_interim_changes(
                 new_memories.append(
                     {
                         "chunk_id": ch["chunk_id"],
+                        "project": ch["project"],
                         "title": ch["title"],
                         "status": ch["status"],
                         "date": dm.group(1),
                         "citation": f"{ch['rel_path']}#L{ch['line_start']}-L{ch['line_end']}",
                     }
                 )
+        # Keep active project first, and within each group sort newest date first.
+        new_memories.sort(key=lambda item: (item["project"] != proj_name, -int(item["date"].replace("-", ""))))
 
     # 4. Referenced file drift / missing file check (against repo_dir when available).
     modified_refs: list[str] = []

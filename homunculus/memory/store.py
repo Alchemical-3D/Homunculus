@@ -827,10 +827,30 @@ def init_project(
 
 
 def _next_lesson_id(lessons_file: Path, prefix: str = "LL") -> str:
-    if not lessons_file.is_file():
-        return f"{prefix}-001"
-    text = lessons_file.read_text(encoding="utf-8", errors="replace")
-    nums = [int(m.group(1)) for m in re.finditer(rf"\b{re.escape(prefix)}-(\d+)\b", text)]
+    """Allocate the next unused <prefix>-NNN across the live ledger and sibling Archive/ files."""
+    pat = re.compile(rf"\b{re.escape(prefix)}-(\d+)\b")
+    nums: list[int] = []
+    scan_files: list[Path] = []
+    if lessons_file.is_file():
+        scan_files.append(lessons_file)
+    parent_dir = lessons_file.parent
+    if parent_dir.is_dir():
+        for md in sorted(parent_dir.rglob("*.md")):
+            if md == lessons_file:
+                continue
+            try:
+                rel_parts = md.relative_to(parent_dir).parts
+            except ValueError:
+                continue
+            if "Quarantine" in rel_parts or any(p.startswith(".") for p in rel_parts):
+                continue
+            scan_files.append(md)
+    for fp in scan_files:
+        try:
+            text = fp.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        nums.extend(int(m.group(1)) for m in pat.finditer(text))
     nxt = (max(nums) + 1) if nums else 1
     return f"{prefix}-{nxt:03d}"
 
@@ -914,11 +934,22 @@ def set_lesson_status(
     else:
         search_dirs.append(root / "Projects" / project)
 
-    heading_pat = re.compile(rf"^(###\s+`?{re.escape(lesson_id)}`?)(.*)$")
+    heading_pat = re.compile(rf"^(###\s+`?{re.escape(lesson_id)}`?(?=\s|$|—|-|:))(.*)$")
     for base in search_dirs:
         if not base.is_dir():
             continue
-        for md in sorted(base.rglob("*.md")):
+        candidates: list[tuple[int, str, Path]] = []
+        for md in base.rglob("*.md"):
+            try:
+                rel = md.relative_to(base)
+            except ValueError:
+                continue
+            if "Quarantine" in rel.parts or any(p.startswith(".") for p in rel.parts):
+                continue
+            is_arch = 1 if ("Archive" in rel.parts or "_Archive" in md.name) else 0
+            candidates.append((is_arch, rel.as_posix(), md))
+        candidates.sort(key=lambda item: (item[0], item[1]))
+        for _is_arch, _rel_s, md in candidates:
             lines = md.read_text(encoding="utf-8", errors="replace").splitlines()
             changed = False
             for idx, line in enumerate(lines):
