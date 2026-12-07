@@ -983,6 +983,7 @@ def _is_lessons_learned_source(fp: str) -> bool:
     if (
         "quarantine" in parts_low
         or "study_briefs" in parts_low
+        or "problem_solve" in parts_low
         or "addon_staging" in parts_low
         or "host_runtime" in parts_low
         or "pages" in parts_low
@@ -1092,6 +1093,11 @@ def collect_source_files(
                 raise ValueError(
                     f"STUDY_BRIEF_SOURCE_REJECTED: Source file '{p}' resides inside an unpromoted study_briefs/ "
                     f"directory and cannot be used as authoritative ground truth until promoted to memory/."
+                )
+            if "problem_solve" in rp_parts_low:
+                raise ValueError(
+                    f"PROBLEM_SOLVE_SOURCE_REJECTED: Source file '{p}' resides inside a quarantined problem_solve/ "
+                    f"workspace and cannot be used as authoritative ground truth until harvested into memory/."
                 )
             if "addon_staging" in rp_parts_low:
                 raise ValueError(

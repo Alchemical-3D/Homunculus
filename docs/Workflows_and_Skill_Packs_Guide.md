@@ -2,7 +2,7 @@
 
 # 🧩 Workflows, Modular Skill Packs & Data Safety Guide
 
-**How Homunculus's 7 Core Workflows, 4 Optional Drop-In Packs & Compartment Firewalls Impact Your Day-to-Day Engineering**
+**How Homunculus's 8 Core Workflows, 4 Optional Drop-In Packs & Compartment Firewalls Impact Your Day-to-Day Engineering**
 
 [**🏠 Main Landing Page**](../README.md) &nbsp;•&nbsp; [**🚀 Quick-Start Guide**](Quick_Start_and_Setup_Guide.md) &nbsp;•&nbsp; [**🧠 Memory & Obsidian**](Memory_and_Obsidian_Guide.md) &nbsp;•&nbsp; [**❓ FAQ**](FAQ.md) &nbsp;•&nbsp; [**🏗️ Technical Specs**](../ARCHITECTURE.md)
 
@@ -12,7 +12,7 @@
 
 ## 1. Visual Map: Core Workflows & Drop-In Packs
 
-Homunculus keeps your AI editor lean by shipping **7 essential Core workflows** by default (`--packs core`) and packaging domain-specific tools into **4 optional drop-in packs** (`studio`, `hardware`, `learning`, `voice`) that you snap in only when you need them.
+Homunculus keeps your AI editor lean by shipping **8 essential Core workflows** by default (`--packs core`) and packaging domain-specific tools into **4 optional drop-in packs** (`studio`, `hardware`, `learning`, `voice`) that you snap in only when you need them.
 
 <p align="center">
   <img src="images/diagram_workflows_and_packs.svg" alt="Day-to-Day Engineering Workflows & Modular Skill Packs" width="100%" />
@@ -20,7 +20,7 @@ Homunculus keeps your AI editor lean by shipping **7 essential Core workflows** 
 
 ---
 
-## 2. The 7 Core Workflows (`--packs core` — Always Included)
+## 2. The 8 Core Workflows (`--packs core` — Always Included)
 
 Here is what each Core workflow actually does in a normal engineering day:
 
@@ -33,6 +33,7 @@ Here is what each Core workflow actually does in a normal engineering day:
 | **`engineering-sandbox`** | Whenever testing risky scripts, parsers, validators, or repo migrations. | Runs commands inside a Copy-on-Write sandbox ([Bubblewrap (`bwrap`)](https://github.com/containers/bubblewrap) hardened namespaces on Linux -> APFS clones on macOS -> isolated copy + host SHA-256 check on Windows) so live host files cannot be accidentally mutated. |
 | **`subagent-orchestrator`** | Multi-file exploration, broad audits, or parallel research angles. | Splits wide read-only research across parallel scoped subagents and anchors every finding on exact file/line citations, keeping your main conversation crisp and uncluttered. |
 | **`skill-architect`** | Creating or auditing your own custom AI skills. | Checks new skills for trigger collisions, bloated rules, and duplicated guardrails so your agent setup stays sharp over time. |
+| **`problem-solve`** | Invoked via `/problem-solve` on complex issues bound between a broken product and foundation risk. | Runs a 6-phase, 3-gate empirical loop: foundation seed, deep root analysis, multi-angle parallel CoW sandboxing (`0` host mutations), empirical cross-cut synthesis, second-round hardening re-test, and opt-in memory harvest. |
 
 ---
 

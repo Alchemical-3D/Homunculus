@@ -23,6 +23,7 @@ PACK_SKILLS: dict[str, tuple[str, ...]] = {
         "engineering-sandbox",
         "subagent-orchestrator",
         "skill-architect",
+        "problem-solve",
     ),
     "studio": (
         "doc-and-card-studio",

@@ -84,8 +84,9 @@ def run_dry_run(
     for line in out.splitlines():
         if "SBX-" in line:
             for tok in line.replace("`", " ").split():
-                if tok.startswith("SBX-"):
-                    receipt = tok.strip(".,:;()[]")
+                cleaned = tok.strip(".,:;()[]")
+                if cleaned.startswith("SBX-"):
+                    receipt = cleaned
                     break
             if receipt:
                 break
