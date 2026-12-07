@@ -34,9 +34,15 @@ SUPERSEDED_TOKENS = [
     "v1.0.0",
     "6 Core workflows",
     "6 always-ready Core",
+    "7 Core workflows",
+    "7 always-ready Core",
+    "7 CORE + 4 PACKS",
+    "7 Core + 4 Packs",
+    "53/53 Tests",
     "`40` unit tests",
     "`47` unit tests",
     "`50` unit tests",
+    "`53` unit tests",
 ]
 
 
@@ -49,6 +55,17 @@ def main() -> int:
     hits: list[str] = []
     if plugin_ver != init_ver:
         hits.append(f"VERSION MISMATCH: plugin/plugin.json={plugin_ver!r} vs homunculus/__init__.py={init_ver!r}")
+
+    server_json = REPO / "server.json"
+    if server_json.exists():
+        s_data = json.loads(server_json.read_text(encoding="utf-8"))
+        if str(s_data.get("version") or "").strip() != plugin_ver:
+            hits.append(f"VERSION DRIFT: server.json version={s_data.get('version')!r} != plugin.json {plugin_ver!r}")
+        for idx, pkg in enumerate(s_data.get("packages") or []):
+            if str(pkg.get("version") or "").strip() != plugin_ver:
+                hits.append(
+                    f"VERSION DRIFT: server.json packages[{idx}].version={pkg.get('version')!r} != plugin.json {plugin_ver!r}"
+                )
 
     release_tag = f"r{plugin_ver}"
     for must_have in (REPO / "README.md", REPO / "docs" / "images" / "homunculus_hero_card.svg"):

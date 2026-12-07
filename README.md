@@ -7,6 +7,7 @@
 Give your AI assistant persistent Markdown memory you actually own (`< 10 ms` SQLite FTS5 + optional `0 VRAM` CPU Nomic RRF), deterministic anti-hallucination verification (`VRF-<12hex>` proofs against live files), secret/PII firewalls, Copy-on-Write sandboxing, and verified session handoffs — pure Python `3.10+` stdlib, zero `pip` dependencies, zero telemetry.
 
 [![Release](https://img.shields.io/badge/Release-r1.1.0%20Public%20Beta-FF3985.svg?labelColor=1E1E24)](CHANGELOG.md)
+[![PyPI](https://img.shields.io/pypi/v/homunculus-mcp?color=FF3985&labelColor=1E1E24)](https://pypi.org/project/homunculus-mcp/)
 [![Dependencies](https://img.shields.io/badge/Pure%20Python%203.10%2B-0%20Deps-595959.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
 [![OS Support](https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-595959.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-808080.svg?labelColor=1E1E24)](LICENSE.md)
@@ -20,10 +21,14 @@ Give your AI assistant persistent Markdown memory you actually own (`< 10 ms` SQ
 
 ### ⚡ 30-Second Quick Install (`0-GPU`, `0` Dependencies Out of the Box)
 
+**Recommended — Let Your AI Install It For You:** Clone the repo, open it in your AI editor, and say *"Read [`HOMUNCULUS_START_HERE.md`](HOMUNCULUS_START_HERE.md) and set up Homunculus for my machine."* Your assistant inspects your OS, Python, editors, and memory folder, previews every change with `--dry-run`, and wires up rules, hooks, and your chosen skill packs safely.
+
 ```bash
+# Or install directly from your terminal (full plugin + rules + hooks + CoreGuard):
 git clone https://github.com/Alchemical-3D/Homunculus.git && cd Homunculus
 bash install.sh --client antigravity --packs core   # or: claude | cursor | generic  |  --packs all
-# Windows: .\install.ps1 -Client antigravity -Packs core   •   AI-Guided: ask your assistant "Read HOMUNCULUS_START_HERE.md"
+# Windows PowerShell: .\install.ps1 -Client antigravity -Packs core
+# Standalone MCP stdio server via PyPI: uvx homunculus-mcp
 ```
 
 *Preview safely first with `--dry-run` (`-DryRun` on Windows) or remove cleanly anytime with `--uninstall`. No Obsidian or embedding server required to start—both snap right in whenever you want them.*
@@ -102,7 +107,7 @@ Explore the complete walkthrough, FTS5 vs. Nomic setup, 3-state gravity rules, a
 
 ## 🧩 Engineering Workflows, Modular Packs & Standalone Coexistence
 
-Homunculus ships with **7 always-ready Core workflows** (`--packs core`) plus **4 optional drop-in packs** (`studio`, `hardware`, `learning`, `voice`) so you only install the domain tools you actually use.
+Homunculus ships with **8 always-ready Core workflows** (`--packs core`, including `session-handoff` and `/problem-solve`) plus **4 optional drop-in packs** (`studio`, `hardware`, `learning`, `voice`) so you only install the domain tools you actually use.
 
 <p align="center">
   <img src="docs/images/diagram_workflows_and_packs.svg" alt="Day-to-Day Engineering Workflows & Modular Skill Packs" width="100%" />
@@ -137,7 +142,7 @@ Whether you maintain 3D printer CAD assemblies, [Klipper](https://www.klipper3d.
 | :--- | :--- |
 | **[1. Quick-Start & Setup Guide](docs/Quick_Start_and_Setup_Guide.md)** | AI-guided setup via [`HOMUNCULUS_START_HERE.md`](HOMUNCULUS_START_HERE.md) or direct terminal scripts across Windows/macOS/Linux (`--dry-run`, `--packs`, optional CPU Nomic service, first-session examples & clean uninstall). |
 | **[2. Memory, Nomic & Obsidian Guide](docs/Memory_and_Obsidian_Guide.md)** | Plain-English glossary, Pure FTS5 vs. Nomic Embed v1.5 hybrid search, 3-state gravity (`pinned`/`active`/`archived`), the `kickstart` -> `preflight` -> `handoff` loop, and Obsidian neural graph setup. |
-| **[3. Workflows, Skill Packs & Data Safety Guide](docs/Workflows_and_Skill_Packs_Guide.md)** | Day-to-day breakdown of the 7 Core workflows (including `session-handoff`) and 4 Optional Packs (`studio`, `hardware`, `learning`, `voice`), multi-compartment firewall, portability audits, and Git hooks. |
+| **[3. Workflows, Skill Packs & Data Safety Guide](docs/Workflows_and_Skill_Packs_Guide.md)** | Day-to-day breakdown of the 8 Core workflows (including `session-handoff` & `/problem-solve`) and 4 Optional Packs (`studio`, `hardware`, `learning`, `voice`), multi-compartment firewall, portability audits, and Git hooks. |
 | **[4. FAQ](docs/FAQ.md)** | Direct answers on Obsidian, GPU/VRAM requirements, FTS5 vs. Nomic, pairing with Apprentice, CoreGuard read-only protection, privacy, and troubleshooting. |
 | **[5. Architecture & Technical Specs *(Tech Spec)*](ARCHITECTURE.md)** | Engine-vs-Data layers, CoreGuard boundary, `4-tool` MCP = 1:1 CLI parity, prompt budget (`2,948 B`), and full Python module map. |
 | **[6. AI-Guided Update Guide (`HOMUNCULUS_UPDATE.md`)](HOMUNCULUS_UPDATE.md)** | 4-wave, compaction-safe AI-guided upgrade workflow (`--inspect`, `--sync-installed`, rollback anchors, legacy `v0.3.x` migration path, and [`CHANGELOG.md`](CHANGELOG.md)). |
@@ -151,7 +156,7 @@ Free and open-source under **Apache License 2.0** ([`LICENSE.md`](LICENSE.md))�
 > [!NOTE]
 > **Public Beta (`Release r1.1.0`)**
 >
-> Core Engine-vs-Data separation (`CoreGuard` `0444`), writable Markdown + SQLite FTS5 memory, optional `0 VRAM` CPU Nomic Embed v1.5 RRF hybrid search, dedicated `session-handoff` Two-Phase Kickstart + dated `Handoffs/` vault, `4-tool` stdio MCP server (`homunculus_memory`, `homunculus_verify`, `homunculus_audit`, `homunculus_sandbox`), cross-client installer (`--inspect`, `--sync-installed`, `--dry-run`, `--uninstall`), and all `4` optional skill packs are verified across our offline test suite (`53` unit tests + portability & boundary gates).
+> Core Engine-vs-Data separation (`CoreGuard` `0444`), writable Markdown + SQLite FTS5 memory, optional `0 VRAM` CPU Nomic Embed v1.5 RRF hybrid search, dedicated `session-handoff` Two-Phase Kickstart + dated `Handoffs/` vault, `/problem-solve` parallel CoW empirical debugging, `4-tool` stdio MCP server (`homunculus_memory`, `homunculus_verify`, `homunculus_audit`, `homunculus_sandbox`), cross-client installer (`--inspect`, `--sync-installed`, `--dry-run`, `--uninstall`), and all `4` optional skill packs are verified across our offline test suite (`63` unit tests + portability & boundary gates).
 
 - **🚀 Install & Setup**: Homunculus supports **AI-guided interactive setup** (recommended—your AI checks your OS, Python, editors, and memory setup before previewing changes with `--dry-run`) as well as **direct terminal installers** across **Windows, macOS, and Linux**. See the **[🚀 Quick-Start & Setup Guide](docs/Quick_Start_and_Setup_Guide.md)** for full instructions.
 - **💬 Community & Setup Help**: Join the [**Alchemical-3D Discord**](https://discord.gg/aE49DW2xXe) to ask setup questions, share Obsidian vault layouts, or suggest new skill packs.

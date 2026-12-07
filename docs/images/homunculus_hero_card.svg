@@ -101,11 +101,11 @@
   <text x="674" y="444" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#EAE2CE">• Verified manual handoffs in dated Handoffs/&lt;Project&gt;/ (forkable by date)</text>
   <text x="674" y="467" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#CFC4A8">• Two-Phase Kickstart tracks Git &amp; memory drift + preflight [TRAP] radar</text>
   <rect x="674" y="488" width="552" height="38" rx="9" fill="#1C1912" stroke="#6B5624" stroke-width="1.1"/>
-  <text x="950" y="512" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="700" fill="#F7D788">kickstart  →  preflight  →  handoff  •  4 MCP tools  •  7 Core + 4 Packs</text>
+  <text x="950" y="512" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="700" fill="#F7D788">kickstart  →  preflight  →  handoff  •  4 MCP tools  •  8 Core + 4 Packs</text>
 
   <!-- Bottom Ecosystem Footer Strip -->
   <rect x="32" y="564" width="1216" height="52" rx="12" fill="#1A1A22" stroke="#30303E" stroke-width="1.2"/>
   <text x="56" y="595" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="13.5" font-weight="700" fill="#FFFFFF">Antigravity  •  Claude Code  •  Cursor  •  MCP</text>
-  <text x="680" y="595" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#B4B4C0">Windows  •  macOS  •  Linux  •  53/53 Tests</text>
+  <text x="680" y="595" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#B4B4C0">Windows  •  macOS  •  Linux  •  63/63 Tests</text>
   <text x="1224" y="595" text-anchor="end" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="13.5" font-weight="700" fill="#FF3985">Apache 2.0  •  Alchemical-3D</text>
 </svg>
