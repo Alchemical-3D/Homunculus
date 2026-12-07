@@ -233,7 +233,7 @@
     <text x="1238" y="909" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#B4B4C0">Archived (0.0x Recall, Still Editable)</text>
   </g>
   <g id="footer">
-    <text x="32" y="966" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r1.0.1 — Obsidian Neural Knowledge Graph &amp; Entity Isolation</text>
+    <text x="32" y="966" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r1.1.0 — Obsidian Neural Knowledge Graph &amp; Entity Isolation</text>
     <text x="1648" y="966" text-anchor="end" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">github.com/Alchemical-3D/Homunculus</text>
   </g>
 </svg>

@@ -90,8 +90,8 @@ Open a fresh chat and ask your AI to follow **[🔄 HOMUNCULUS_UPDATE.md](../HOM
 
 | Status / Message | Meaning | Recommended Action |
 | :--- | :--- | :--- |
-| `HOMUNCULUS=READY (v1.0.1) \| Memory: ... (FTS5)` | Active with Pure SQLite FTS5 (`0` external services). | Normal default state—ready to use immediately. |
-| `HOMUNCULUS=READY (v1.0.1) \| Memory: ... (FTS5+embed)` | Active with SQLite FTS5 + local Nomic hybrid RRF search. | Normal hybrid state; falls back to FTS5 automatically if the CPU service stops. |
+| `HOMUNCULUS=READY (v1.1.0) \| Memory: ... (FTS5)` | Active with Pure SQLite FTS5 (`0` external services). | Normal default state—ready to use immediately. |
+| `HOMUNCULUS=READY (v1.1.0) \| Memory: ... (FTS5+embed)` | Active with SQLite FTS5 + local Nomic hybrid RRF search. | Normal hybrid state; falls back to FTS5 automatically if the CPU service stops. |
 | `[CoreGuard BLOCK] Read-only installed runtime` | An agent tried to edit installed plugin files or chain a shell command onto `install.py`. | Run upgrades strictly as a **single, unchained** `scripts/install.py` command (see [`HOMUNCULUS_UPDATE.md`](../HOMUNCULUS_UPDATE.md)). |
 | `[FAIL] Python 3.10+ required` | System `python3` is older than `3.10` or hit a Windows Store stub. | Install Python `3.10+` or pass `--python /path/to/python3` (`-PythonBin` on Windows). |
 | `homunculus_verify: unbacked claims` | A technical doc has a number, math expression, or `#L` citation not found in its verified sources. | Point `--sources` at the authoritative CAD/config/code file, fix the typo, or mark genuinely unknown values inline as `[TBD: <missing_variable>]`. |

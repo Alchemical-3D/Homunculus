@@ -4,6 +4,36 @@ All notable releases of **Homunculus** are documented here with a structured **U
 
 ---
 
+## `r1.1.0` — `2026-12-06` *(Public Beta — Aligned With Apprentice `r1.1.0`)*
+
+| Upgrade Impact | Value |
+| :--- | :--- |
+| **Plugin Re-Sync Required** | **Yes** (`python3 -B scripts/install.py --sync-installed` adds the `session-handoff` core skill, updates MCP/CLI handoff & verify engines, and refreshes `.homunculus-manifest.json`) |
+| **Memory Migration Required** | **No** for existing v2 Markdown vaults (`Handoffs/<Project>/` is created automatically on first handoff; existing inline `SESSION-HANDOFF` blocks remain backward-compatible) |
+| **Embedding Re-Index Required** | **Automatic** (disposable `.cache/memory_fts.db` refreshes incrementally on next recall—`Handoffs/` and hub `SESSION-HANDOFF` blocks are excluded from FTS5 recall) |
+| **Breaking Changes** | **None** for v2 vaults |
+| **Migration Notes** | Existing `<memory_root>/` Markdown vaults, `.homunculus.json`, `homunculus_safety.json`, and sibling plugins (e.g., Apprentice `r1.1.0`) remain untouched. |
+
+### Added
+- **Dedicated `session-handoff` Core Skill (`7` Core Workflows total, `skills/core/session-handoff/SKILL.md`)**:
+  - **Dated, Git-Tracked Handoffs (`<memory_root>/Handoffs/<Project>/YYYY-MM-DD_HHMM_<slug>.md`)**: Stores rich, verbatim Markdown handoffs excluded from FTS5/Nomic recall (zero search pollution) while traveling automatically with core memory backups.
+  - **Two-Phase Turn-1 Kickstart & Targeted Restart Q&A**: Phase A deep read-only hydration (path-bounded `Deep Context` shortlist, active `Tasks/`, complete `pinned_index` manifest with zero silent invariant drops, and `interim_changes` reconciliation across Git drift, dirty WIP, archived/missing embedded anchors, and new post-handoff lessons) followed by Phase B Kickstart Alignment Brief + Targeted Restart Q&A gate (with clean-directive fast-path and untrusted handoff/quarantine/commit-message guards).
+  - **Dated Forking & `body_file` Ingestion**: Added `list_handoffs` MCP/CLI action, `kickstart(handoff_file=...)` for rewinding/forking from earlier checkpoints, and `body_file` MCP ingestion parity with CLI `--body-file`.
+- **Verification & Audit Hardening (`homunculus/claims/_engine.py`, `homunculus/mcp_stdio.py`)**:
+  - Added `>4 KB` MCP audit spill-bundle protection for large finding payloads.
+  - Hardened `homunculus_verify` with PEP 515 numeric underscore support and warning-synonym verification fixes.
+
+### Hardened & Fixed *(Since `r1.0.1`)*
+- **Cross-OS, Windows & Python 3.10–3.13 Reliability**: Fixed Windows MCP anonymous-pipe deadlocks, workspace-less CoreGuard CWD handling, symlinked-parent resolution, UTF-8 stdio framing, isolated `repo_docs` subprocess execution, stale/unlinked CWD resilience, and thread-safe `verify_target` / `boundary.py` locking.
+- **Core Memory & Handoff Safety (`homunculus/memory/store.py`, `recall.py`, `tree.py`, `hygiene.py`)**:
+  - Replaced `re.sub` marker replacement with literal slicing to eliminate Windows backslash and regex backreference crashes (`\U`, `\1`, `\g<0>`, `\d+`) and code-fence marker collisions.
+  - Fixed `new_memories_since_handoff` to sort active-project lessons ahead of shared `Host_Runtime/` & `Principles/` entries.
+  - Fixed pre-existing `Archive/` lesson-ID collision and status-lookup ordering so `_next_lesson_id()` never reuses archived IDs and `set_lesson_status()` updates live ledgers ahead of `Archive/`.
+  - Extended `audit_vault()` cross-entity link scanning to `<memory_root>/Handoffs/`.
+- **Offline Verification Suite**: Expanded to `53` unit tests across all `8` test suites (`Phase 1–7` + `Wave 22`) plus live-vault `bwrap+cow` sandbox verification (`Live Host Mutations: 0`).
+
+---
+
 ## `r1.0.1` — `2026-12-04` *(Public Beta — Aligned With Apprentice `r1.0.1`)*
 
 | Upgrade Impact | Value |
@@ -38,4 +68,4 @@ All notable releases of **Homunculus** are documented here with a structured **U
 ## `v0.3.8` — `Legacy Ring-0 Line (Superseded)`
 
 - Legacy symlink-based Antigravity/Claude rules with Ring-0 read-only `0444` locks on memory archives and static `governance_seal.json`.
-- Fully migratable non-destructively to `r1.0.1` via **Path B** in [`HOMUNCULUS_UPDATE.md`](HOMUNCULUS_UPDATE.md#path-b--upgrading-from-legacy-homunculus-v03x-ring-0-to-r101).
+- Fully migratable non-destructively to `r1.x` via **Path B** in [`HOMUNCULUS_UPDATE.md`](HOMUNCULUS_UPDATE.md#path-b--upgrading-from-legacy-homunculus-v03x-ring-0-to-r1x).

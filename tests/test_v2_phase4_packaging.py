@@ -139,7 +139,7 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
         # Empty home reports 0 clients cleanly.
         empty_info = inspect_installs(home=fake_home)
         self.assertEqual(empty_info["installed_clients"], [])
-        self.assertEqual(empty_info["repo_version"], "1.0.1")
+        self.assertEqual(empty_info["repo_version"], "1.1.0")
         empty_sync = sync_installed_homunculus(home=fake_home, dry_run=True)
         self.assertEqual(empty_sync["status"], "no_installed_clients")
 

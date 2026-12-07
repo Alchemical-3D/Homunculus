@@ -16,7 +16,7 @@
 >
 > This guide is split into **4 self-contained, compaction-safe waves**. Each wave re-verifies state from disk and includes its own **`SHALL DO`** and **`SHALL NOT`** rules, so you may safely run `/compact` (or pause and resume in a new chat) between any two waves.
 >
-> *Upgrading from legacy Homunculus `v0.3.x` (`Ring 0` / `governance_seal.json`)? Jump straight to **[Path B — Legacy `v0.3.x` Vault Migration](#path-b--upgrading-from-legacy-homunculus-v03x-ring-0-to-r101)** at the bottom of this file.*
+> *Upgrading from legacy Homunculus `v0.3.x` (`Ring 0` / `governance_seal.json`)? Jump straight to **[Path B — Legacy `v0.3.x` Vault Migration](#path-b--upgrading-from-legacy-homunculus-v03x-ring-0-to-r1x)** at the bottom of this file.*
 
 > [!CAUTION]
 > **Global Unbreakable Boundaries (Apply Across Every Wave)**
@@ -192,12 +192,12 @@ Action Required : Open a fresh chat / restart your AI editor to load the new run
 
 ---
 
-## Path B — Upgrading From Legacy Homunculus `v0.3.x` (`Ring 0`) to `r1.0.1`
+## Path B — Upgrading From Legacy Homunculus `v0.3.x` (`Ring 0`) to `r1.x`
 
 > [!NOTE]
-> **Engine vs. Data Shift (`v0.3.x` -> `r1.0.1`)**
+> **Engine vs. Data Shift (`v0.3.x` -> `r1.x`)**
 >
-> In `Release r1.0.1`, **100% of `<memory_root>/` lives outside any read-only seal**. Legacy `0444` locks on memory archives/standards and `Directory/governance_seal.json` are removed cleanly in favor of writable Git-backed Markdown + a disposable `.cache/memory_fts.db` FTS5 cache.
+> In `Release r1.x` (starting with `r1.0.1` and continuing in `r1.1.0`), **100% of `<memory_root>/` lives outside any read-only seal**. Legacy `0444` locks on memory archives/standards and `Directory/governance_seal.json` are removed cleanly in favor of writable Git-backed Markdown + a disposable `.cache/memory_fts.db` FTS5 cache.
 
 1. **Commit or Back Up Your Memory Vault First**:
    ```bash
@@ -212,7 +212,7 @@ Action Required : Open a fresh chat / restart your AI editor to load the new run
    ```bash
    python3 -B -m homunculus memory --memory-root /path/to/memory migrate
    ```
-4. **Install `r1.0.1` Plugin & Clean Legacy `v0.3.x` Symlinks** *(single unchained command)*:
+4. **Install `r1.x` Plugin & Clean Legacy `v0.3.x` Symlinks** *(single unchained command)*:
    ```bash
    bash ./install.sh --client antigravity --packs all --clean-legacy-symlinks
    ```

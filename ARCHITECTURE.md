@@ -1,12 +1,12 @@
-# Homunculus Release `r1.0.1` — Architecture, Engine-vs-Data & Module Map
+# Homunculus Release `r1.1.0` — Architecture, Engine-vs-Data & Module Map
 
 ## 1. Governing Priority Law & Core Pillars
 
-Homunculus `r1.0.1` (`__version__ = "1.0.1"`) is a standalone, pure-Python `3.10+` stdlib AI co-engineering framework governed by one strict hierarchy:
+Homunculus `r1.1.0` (`__version__ = "1.1.0"`) is a standalone, pure-Python `3.10+` stdlib AI co-engineering framework governed by one strict hierarchy:
 
 > **`1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed`**
 
-| Governing Pillar | Architectural Contract in Homunculus `r1.0.1` |
+| Governing Pillar | Architectural Contract in Homunculus `r1.1.0` |
 | :--- | :--- |
 | **Engine vs. Data Separation** | Installed runtime files under `~/.gemini/config/plugins/homunculus` *(or client equivalent)* lock read-only (`0444`) and are guarded by `PreToolUse` CoreGuard (`homunculus hook`). Your Git checkout and `<memory_root>/` stay **100% writable** at all times—zero `0444` locks on memory notes, zero sudo ceremonies. |
 | **Dynamic Markdown + FTS5 (+ Opt-In Nomic RRF)** | Every project hub, invariant table, lesson, playbook, and standard is plain human-editable Markdown (Headless or Obsidian Vault mode). A disposable `.cache/memory_fts.db` SQLite FTS5 cache indexes changed files automatically (`< 5 ms` incremental sync, `< 10 ms` warm recall), with opt-in local `/v1/embeddings` RRF hybrid search (`nomic-embed-text-v1.5` asymmetric prefixes, adaptive cosine floor, query-first offline fail-fast). |
@@ -43,7 +43,7 @@ Homunculus `r1.0.1` (`__version__ = "1.0.1"`) is a standalone, pure-Python `3.10
 | Surface / Module | Responsibility | Dependency Policy |
 | :--- | :--- | :--- |
 | `plugin/rules/homunculus.md` | Always-on co-engineering rigor, accuracy, data safety & memory boundary rule (`2,948 B`) | Lean prompt surface |
-| `homunculus/__init__.py`, `__main__.py` | Package version (`1.0.1` / `r1.0.1`) & unified CLI (`status`, `memory`, `verify`, `audit`, `sandbox`, `hook`, `mcp`) | Pure stdlib |
+| `homunculus/__init__.py`, `__main__.py` | Package version (`1.1.0` / `r1.1.0`) & unified CLI (`status`, `memory`, `verify`, `audit`, `sandbox`, `hook`, `mcp`) | Pure stdlib |
 | `homunculus/config.py` | Workspace `.homunculus.json` discovery, manifest loader, pack registry (`VALID_PACKS`, `PACK_SKILLS`) | Pure stdlib |
 | `homunculus/hook.py` | Portable Antigravity + Claude Code `SessionStart`/`PreInvocation` once-per-conversation banner & `PreToolUse` CoreGuard firewall | Pure stdlib |
 | `homunculus/mcp_stdio.py` | Pure-stdlib JSON-RPC 2.0 stdio MCP server exposing the 4 core tools | Pure stdlib |
@@ -51,7 +51,7 @@ Homunculus `r1.0.1` (`__version__ = "1.0.1"`) is a standalone, pure-Python `3.10
 | `homunculus/memory/fts_index.py` | Disposable SQLite FTS5 indexer (`.cache/memory_fts.db`, Porter+Unicode61, BM25 column weights `2.5, 1.5, 2.0, 1.0`, `chunks_vec` table) | Pure stdlib (`sqlite3`) |
 | `homunculus/memory/recall.py` | Entity-isolated `kickstart` (dated handoffs, forking, interim drift & full `pinned_index`), `preflight`, and gravity-weighted `recall` | Pure stdlib |
 | `homunculus/memory/embeddings.py` | Opt-in local `/v1/embeddings` client, Nomic asymmetric prefixes, adaptive cosine floor, RRF merge, offline fail-fast | Pure stdlib (`urllib`) |
-| `homunculus/memory/hygiene.py`, `tree.py`, `migrate.py` | Non-blocking vault audit, `promote_principle`, `AUTO-TREE` generator, and non-destructive `v0.3.x` -> `r1.0.1` migration | Pure stdlib |
+| `homunculus/memory/hygiene.py`, `tree.py`, `migrate.py` | Non-blocking vault audit, `promote_principle`, `AUTO-TREE` generator, and non-destructive `v0.3.x` -> `r1.x` migration | Pure stdlib |
 | `homunculus/claims/verify.py`, `_engine.py` | Closed-world quantitative/`[CALC]`/`#L` verifier (`27` qualifier groups, `VRF-<12hex>` receipts, pure-JSON `SourceIndex` cache) | Pure stdlib |
 | `homunculus/safety/boundary.py`, `_boundary_engine.py` | Live staged/worktree/push secret & compartment scanner (`UTF-8/16/32`, `.xlsx`/`.docx`/`.3mf` ZIP XML, BiDi/Tag checks) | Pure stdlib |
 | `homunculus/safety/portability.py`, `_portability_engine.py` | AST zero-pip & zero-PII portability auditor | Pure stdlib (`ast`) |

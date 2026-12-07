@@ -2,14 +2,14 @@
 
 <img src="https://raw.githubusercontent.com/Alchemical-3D/Brand/main/assets/svg/Alchemical-3D-Badge-Gradient-PRIMARY-Alchemical-3D-Logo-Gradient-PRIMARY-Transparent-Background.svg" alt="Alchemical-3D Banner" width="55%" />
 
-# 🧬 Homunculus (`Release r1.0.1`)
+# 🧬 Homunculus (`Release r1.1.0`)
 
 *"Transmuting ideas into reality, layer by layer."*
 
 **Give Your AI Assistant Real Engineering Memory, Fact-Checking & Data Safety — Writable Markdown & Obsidian Knowledge With Zero Lock-In**
 
 [![Status](https://img.shields.io/badge/Status-Public%20Beta-C90448.svg?labelColor=1E1E24)](#how-to-get-homunculus--join-the-community)
-[![Release](https://img.shields.io/badge/Release-r1.0.1-FF3985.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
+[![Release](https://img.shields.io/badge/Release-r1.1.0-FF3985.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
 [![Ecosystem](https://img.shields.io/badge/Ecosystem-Alchemical--3D-C90448.svg?labelColor=1E1E24)](https://github.com/Alchemical-3D)
 [![OS Support](https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-595959.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Pure%20Python%203.10%2B-595959.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
@@ -24,7 +24,7 @@
 > [!NOTE]
 > **Early Project Under Rapid Development**
 >
-> Homunculus (`Release r1.0.1`) is an active project under rapid development. We appreciate all feedback, bug reports, workflow ideas, and multi-OS test runs to help steer it in the right direction, and we will keep adapting as AI editors, MCP harnesses, and local tools evolve. Share ideas anytime via the [GitHub Issue Tracker](https://github.com/Alchemical-3D/Homunculus/issues) or the [Alchemical-3D Discord](https://discord.gg/aE49DW2xXe).
+> Homunculus (`Release r1.1.0`) is an active project under rapid development. We appreciate all feedback, bug reports, workflow ideas, and multi-OS test runs to help steer it in the right direction, and we will keep adapting as AI editors, MCP harnesses, and local tools evolve. Share ideas anytime via the [GitHub Issue Tracker](https://github.com/Alchemical-3D/Homunculus/issues) or the [Alchemical-3D Discord](https://discord.gg/aE49DW2xXe).
 
 ---
 
@@ -54,7 +54,7 @@ Keep one giant chat open to avoid that, and a different problem shows up. Contex
 
 ## ⚡ Stock Cloud AI vs. With Homunculus
 
-| Everyday Situation | Stock Cloud AI | With Homunculus (`Release r1.0.1` Public Beta) |
+| Everyday Situation | Stock Cloud AI | With Homunculus (`Release r1.1.0` Public Beta) |
 | :--- | :--- | :--- |
 | **Starting a Fresh Chat on an Old Project** | Total amnesia—you spend the start of every session re-explaining goals, folder layout, and past bugs. | **`session-handoff` (`kickstart`)** hydrates your latest (or forked) dated handoff, surfaces interim Git/memory drift, and opens with a targeted Restart Q&A before acting on stale assumptions. |
 | **Editing a Fragile Subsystem** | Quietly re-introduces a subtle bug or breaks a hard-won invariant you solved last month. | **`preflight`** checks `target_file` before edits and surfaces file-bound `[TRAP]` and `[DEAD-END]` warnings. |
@@ -107,7 +107,7 @@ Homunculus ships with **7 always-ready Core workflows** (`--packs core`) plus **
 >
 > Homunculus requires no other plugins and uses its own isolated namespaces (`homunculus-guard` hook, `homunculus` MCP server, `rules/homunculus.md`). If you also run **[⚙️ Apprentice](https://github.com/Alchemical-3D/Apprentice)** (our open-source local sidecar for shrinking cloud AI quota burn and offloading grunt work to CPU/local GPU), the two run cleanly side-by-side:
 >
-> | Role in Your Stack | 🧬 Homunculus (`r1.0.1`) | ⚙️ Apprentice (`r1.0.1`) |
+> | Role in Your Stack | 🧬 Homunculus (`r1.1.0`) | ⚙️ Apprentice (`r1.1.0`) |
 > | :--- | :--- | :--- |
 > | **Primary Job** | Project memory, session handoffs, fact-checking (`VRF`), data safety & CoW sandboxing. | Shrinking cloud token burn (`0-GPU` + optional local GPU reads, diff reviews & starter drafts). |
 > | **Needs a GPU?** | **No** (`0 VRAM` pure Python + optional CPU Nomic embeddings). | **No** (`0-GPU` on Turn 1; scales up automatically if you have a local GPU). |
@@ -143,9 +143,9 @@ Whether you maintain 3D printer CAD assemblies, [Klipper](https://www.klipper3d.
 Free and open-source under **Apache License 2.0** ([`LICENSE.md`](LICENSE.md))—zero subscriptions, zero telemetry, and full personal and commercial rights.
 
 > [!NOTE]
-> **Public Beta (`Release r1.0.1`)**
+> **Public Beta (`Release r1.1.0`)**
 >
-> Core Engine-vs-Data separation (`CoreGuard` `0444`), writable Markdown + SQLite FTS5 memory, optional `0 VRAM` CPU Nomic Embed v1.5 RRF hybrid search, `4-tool` stdio MCP server (`homunculus_memory`, `homunculus_verify`, `homunculus_audit`, `homunculus_sandbox`), cross-client installer (`--inspect`, `--sync-installed`, `--dry-run`, `--uninstall`), and all `4` optional skill packs are verified across our offline test suite (`25` unit tests + portability & boundary gates).
+> Core Engine-vs-Data separation (`CoreGuard` `0444`), writable Markdown + SQLite FTS5 memory, optional `0 VRAM` CPU Nomic Embed v1.5 RRF hybrid search, dedicated `session-handoff` Two-Phase Kickstart + dated `Handoffs/` vault, `4-tool` stdio MCP server (`homunculus_memory`, `homunculus_verify`, `homunculus_audit`, `homunculus_sandbox`), cross-client installer (`--inspect`, `--sync-installed`, `--dry-run`, `--uninstall`), and all `4` optional skill packs are verified across our offline test suite (`53` unit tests + portability & boundary gates).
 
 - **🚀 Install & Setup**: Homunculus supports **AI-guided interactive setup** (recommended—your AI checks your OS, Python, editors, and memory setup before previewing changes with `--dry-run`) as well as **direct terminal installers** across **Windows, macOS, and Linux**. See the **[🚀 Quick-Start & Setup Guide](docs/Quick_Start_and_Setup_Guide.md)** for full instructions.
 - **💬 Community & Setup Help**: Join the [**Alchemical-3D Discord**](https://discord.gg/aE49DW2xXe) to ask setup questions, share Obsidian vault layouts, or suggest new skill packs.
