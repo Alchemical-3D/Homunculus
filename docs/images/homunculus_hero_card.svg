@@ -28,7 +28,7 @@
   <rect x="32" y="26" width="6" height="66" rx="3" fill="url(#pinkBorder)"/>
   <text x="52" y="61" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="34" font-weight="800" fill="#FFFFFF" letter-spacing="0.5">HOMUNCULUS</text>
   <rect x="312" y="34" width="76" height="28" rx="14" fill="#2A1824" stroke="#FF3985" stroke-width="1.5"/>
-  <text x="350" y="53" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="13.5" font-weight="700" fill="#FF3985">r1.1.0</text>
+  <text x="350" y="53" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="13.5" font-weight="700" fill="#FF3985">r1.1.1</text>
   <text x="52" y="88" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#C4C4D0">Stop AI hallucinations, fresh-chat amnesia &amp; secret leaks — writable Obsidian memory, VRF proof &amp; CoW sandboxing.</text>
 
   <!-- Right Header Pill -->
@@ -106,6 +106,6 @@
   <!-- Bottom Ecosystem Footer Strip -->
   <rect x="32" y="564" width="1216" height="52" rx="12" fill="#1A1A22" stroke="#30303E" stroke-width="1.2"/>
   <text x="56" y="595" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="13.5" font-weight="700" fill="#FFFFFF">Antigravity  •  Claude Code  •  Cursor  •  MCP</text>
-  <text x="680" y="595" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#B4B4C0">Windows  •  macOS  •  Linux  •  63/63 Tests</text>
+  <text x="680" y="595" text-anchor="middle" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#B4B4C0">Windows  •  macOS  •  Linux  •  65/65 Tests</text>
   <text x="1224" y="595" text-anchor="end" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="13.5" font-weight="700" fill="#FF3985">Apache 2.0  •  Alchemical-3D</text>
 </svg>

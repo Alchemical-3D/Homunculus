@@ -108,8 +108,10 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
         hom_mcp = json.loads((hom_dir / "mcp_config.json").read_text(encoding="utf-8"))
         self.assertEqual(list(hom_hooks.keys()), ["homunculus-guard"])
         self.assertEqual(list(hom_mcp["mcpServers"].keys()), ["homunculus"])
-        self.assertTrue((hom_dir / "rules" / "homunculus.md").is_file())
-        self.assertFalse((hom_dir / "rules" / "AGENTS.md").exists())
+        # Antigravity auto-injects plugin/rules/AGENTS.md (distinct resolved path from sibling plugins)
+        # while custom-named rules/homunculus.md without frontmatter would silently drop to manual.
+        self.assertTrue((hom_dir / "rules" / "AGENTS.md").is_file())
+        self.assertFalse((hom_dir / "rules" / "homunculus.md").exists())
         uninstall_homunculus("antigravity", target_dir=hom_dir)
 
     def test_v2_portability_and_boundary_cleanroom_gates(self) -> None:
@@ -125,7 +127,7 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
             REPO_ROOT / "HOMUNCULUS_START_HERE.md",
             REPO_ROOT / "HOMUNCULUS_UPDATE.md",
             REPO_ROOT / "README.md",
-            REPO_ROOT / "plugin" / "rules" / "homunculus.md",
+            REPO_ROOT / "plugin" / "rules" / "AGENTS.md",
         ]
         bnd = scan_paths(key_files, compartment="cleanroom")
         self.assertEqual(bnd["status"], "ok", msg=f"Boundary findings: {bnd['findings']}")
@@ -139,7 +141,7 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
         # Empty home reports 0 clients cleanly.
         empty_info = inspect_installs(home=fake_home)
         self.assertEqual(empty_info["installed_clients"], [])
-        self.assertEqual(empty_info["repo_version"], "1.1.0")
+        self.assertEqual(empty_info["repo_version"], "1.1.1")
         empty_sync = sync_installed_homunculus(home=fake_home, dry_run=True)
         self.assertEqual(empty_sync["status"], "no_installed_clients")
 
@@ -174,6 +176,69 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
 
         uninstall_homunculus("antigravity", target_dir=ag_dest)
         uninstall_homunculus("claude", target_dir=cl_dest)
+
+    def test_claude_global_rules_export_uninstall_and_client_next_steps(self) -> None:
+        fake_home = self.tmp_path / "claude_home"
+        cl_dest = fake_home / ".claude" / "plugins" / "homunculus"
+        cl_global_rule = fake_home / ".claude" / "rules" / "homunculus.md"
+
+        # 1. Standard ~/.claude/plugins/homunculus auto-exports ~/.claude/rules/homunculus.md.
+        res = install_homunculus("claude", ["core"], target_dir=cl_dest)
+        self.assertTrue(cl_global_rule.is_file())
+        self.assertIn("### ▪ Project State Ledger", cl_global_rule.read_text(encoding="utf-8"))
+        self.assertIn(str(cl_global_rule), res["exported_adapters"])
+        self.assertEqual(res["next_steps"], [])
+
+        # 2. If global rule is removed externally, re-install does NOT skip as unchanged and restores it.
+        cl_global_rule.unlink()
+        res_restore = install_homunculus("claude", ["core"], target_dir=cl_dest)
+        self.assertFalse(res_restore["skipped_unchanged"])
+        self.assertTrue(cl_global_rule.is_file())
+
+        # 3. Clean uninstall removes managed ~/.claude/rules/homunculus.md even if --client defaulted to antigravity.
+        unres = uninstall_homunculus("antigravity", target_dir=cl_dest)
+        self.assertTrue(unres["removed"])
+        self.assertIn(str(cl_global_rule), unres["removed_adapters"])
+        self.assertFalse(cl_global_rule.exists())
+
+        # 4. Non-destructive preservation: user-authored ~/.claude/rules/homunculus.md is never clobbered.
+        cl_global_rule.parent.mkdir(parents=True, exist_ok=True)
+        cl_global_rule.write_text("# My Custom Claude Rule\nKeep intact.\n", encoding="utf-8")
+        res_custom = install_homunculus("claude", ["core"], target_dir=cl_dest)
+        self.assertEqual(cl_global_rule.read_text(encoding="utf-8"), "# My Custom Claude Rule\nKeep intact.\n")
+        alt_rule = fake_home / ".claude" / "rules" / "homunculus_v2.md"
+        self.assertTrue(alt_rule.is_file())
+        self.assertIn(str(cl_global_rule), res_custom.get("preserved_existing_files", []))
+
+        # Even if user later replaces the managed alt_rule with custom content, re-install/upgrade & uninstall preserve both.
+        alt_rule.write_text("# User Customized Notes\nDo not delete.\n", encoding="utf-8")
+        res_both_custom = install_homunculus("claude", ["core", "studio"], target_dir=cl_dest)
+        self.assertEqual(cl_global_rule.read_text(encoding="utf-8"), "# My Custom Claude Rule\nKeep intact.\n")
+        self.assertEqual(alt_rule.read_text(encoding="utf-8"), "# User Customized Notes\nDo not delete.\n")
+        self.assertIn(str(alt_rule), res_both_custom.get("preserved_existing_files", []))
+        unres2 = uninstall_homunculus("claude", target_dir=cl_dest)
+        self.assertEqual(unres2["removed_adapters"], [])
+        self.assertTrue(alt_rule.is_file())
+        self.assertTrue(cl_global_rule.is_file())
+
+        # 5. Workspace export for Claude + next_steps reminders when --workspace is omitted for Cursor/Generic.
+        ws = self.tmp_path / "ws_rules"
+        ws.mkdir()
+        cl_custom_dest = self.tmp_path / "custom_claude_hom"
+        res_cl_ws = install_homunculus("claude", ["core"], target_dir=cl_custom_dest, workspace_dir=ws)
+        self.assertTrue((ws / ".claude" / "rules" / "homunculus.md").is_file())
+        self.assertEqual(res_cl_ws["next_steps"], [])
+        uninstall_homunculus("claude", target_dir=cl_custom_dest)
+
+        cur_dest = self.tmp_path / "cur_no_ws"
+        res_cur = install_homunculus("cursor", ["core"], target_dir=cur_dest)
+        self.assertTrue(any("--workspace" in s for s in res_cur["next_steps"]))
+        uninstall_homunculus("cursor", target_dir=cur_dest)
+
+        gen_dest = self.tmp_path / "gen_no_ws"
+        res_gen = install_homunculus("generic", ["core"], target_dir=gen_dest)
+        self.assertTrue(any("--workspace" in s for s in res_gen["next_steps"]))
+        uninstall_homunculus("generic", target_dir=gen_dest)
 
     def test_resolve_all_optional_pack_scripts(self) -> None:
         from homunculus.packs import _PACK_SCRIPTS, resolve_pack_script

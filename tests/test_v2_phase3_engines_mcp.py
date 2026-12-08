@@ -139,6 +139,9 @@ class TestHomunculusV2Phase3(unittest.TestCase):
             # 1. initialize
             init_r = send_recv({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
             self.assertEqual(init_r["result"]["serverInfo"]["name"], "homunculus")
+            instr = str(init_r["result"].get("instructions") or "")
+            self.assertIn("### ▪ Project State Ledger", instr)
+            self.assertIn("ledger_memory_line", instr)
 
             # 2. tools/list
             list_r = send_recv({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
@@ -160,6 +163,7 @@ class TestHomunculusV2Phase3(unittest.TestCase):
             self.assertFalse(mem_r["result"]["isError"])
             mem_payload = json.loads(mem_r["result"]["content"][0]["text"])
             self.assertGreaterEqual(mem_payload["count"], 1)
+            self.assertIn("DemoProj (recall,", mem_payload.get("ledger_memory_line", ""))
 
             # 4. homunculus_verify
             ver_r = send_recv(

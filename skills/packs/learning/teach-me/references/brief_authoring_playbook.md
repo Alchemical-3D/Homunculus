@@ -1,7 +1,7 @@
 # `Brief+` Subagent Authoring, `[CALC]` Dimensional Math & Promotion Playbook
 
 > **Audience**: Delegated `teach-me` throw-away subagents (or dedicated standalone study windows).
-> **Anti-Snooping Law (`plugin/rules/homunculus.md` Two-Mode `.py` Rule)**: During routine `Brief+` authoring, **never** read, `grep`, `sed`, `cat`, `import`, or `python3 -c "open(...)"` `homunculus_verify` or `teach_brief.py` source code unless porting, auditing, or diagnosing a traceback. `teach_brief.py --verify` executes `homunculus_verify` deterministically for you—rely strictly on its CLI `[Hint]` diagnostics and the closed-world rules below.
+> **Anti-Snooping Law (`plugin/rules/AGENTS.md` Two-Mode `.py` Rule)**: During routine `Brief+` authoring, **never** read, `grep`, `sed`, `cat`, `import`, or `python3 -c "open(...)"` `homunculus_verify` or `teach_brief.py` source code unless porting, auditing, or diagnosing a traceback. `teach_brief.py --verify` executes `homunculus_verify` deterministically for you—rely strictly on its CLI `[Hint]` diagnostics and the closed-world rules below.
 
 ---
 

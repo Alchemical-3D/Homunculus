@@ -28,6 +28,8 @@ TARGETS = [
 ]
 
 SUPERSEDED_TOKENS = [
+    "r1.1.0",
+    "v1.1.0",
     "r1.0.1",
     "r1.0.0",
     "v1.0.1",
@@ -39,10 +41,15 @@ SUPERSEDED_TOKENS = [
     "7 CORE + 4 PACKS",
     "7 Core + 4 Packs",
     "53/53 Tests",
+    "63/63 Tests",
     "`40` unit tests",
     "`47` unit tests",
     "`50` unit tests",
     "`53` unit tests",
+    "`63` unit tests",
+    "plugin/rules/homunculus.md",
+    "2,948 B",
+    "3,437 B",
 ]
 
 

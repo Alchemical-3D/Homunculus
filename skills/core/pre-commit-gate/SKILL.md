@@ -8,8 +8,10 @@ description: Batched pre-commit and pre-push release checklist across managed en
 Activate **once** prior to `git commit` / `git push` or at end-of-task wrap-up so derived updates and audits execute cleanly in one batch rather than on every intermediate edit.
 
 ## Ordered Release Sequence (`X -> Y -> Z`)
-1. **Stage X — Memory & Tree Sync (when `<memory_root>/` is active):**
-   - `homunculus_memory(action="sync_tree", project="<Project>")`
+1. **Stage X — Memory, Sandbox & Optional Local Sidecar Second-Eyes:**
+   - **Optional Local Sidecar Second-Eyes:** If an active local sidecar plugin is online, launch its diff review in parallel at the start of Stage X and collect findings before `git commit`.
+   - **Sandbox Clearance:** Verify no modified parser, validator, data-mutating script, rule, or skill remains parked at `[SANDBOX-PENDING]`.
+   - `homunculus_memory(action="sync_tree", project="<Project>")` *(when `<memory_root>/` is active)*
    - If the user also requested a session wrap-up, invoke `session-handoff` (`action="handoff"` -> dated file in `Handoffs/<Project>/` + `homunculus_verify` closure check)
    - `homunculus_memory(action="audit")` (check for cross-entity links or cleanroom bleed across `Projects/` and `Handoffs/`)
 2. **Stage Y — Optional Pack Derived Assets (if `studio` pack is installed & visuals/docs changed):**

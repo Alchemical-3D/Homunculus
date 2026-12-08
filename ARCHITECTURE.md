@@ -1,19 +1,19 @@
-# Homunculus Release `r1.1.0` — Architecture, Engine-vs-Data & Module Map
+# Homunculus Release `r1.1.1` — Architecture, Engine-vs-Data & Module Map
 
 ## 1. Governing Priority Law & Core Pillars
 
-Homunculus `r1.1.0` (`__version__ = "1.1.0"`) is a standalone, pure-Python `3.10+` stdlib AI co-engineering framework governed by one strict hierarchy:
+Homunculus `r1.1.1` (`__version__ = "1.1.1"`) is a standalone, pure-Python `3.10+` stdlib AI co-engineering framework governed by one strict hierarchy:
 
 > **`1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed`**
 
-| Governing Pillar | Architectural Contract in Homunculus `r1.1.0` |
+| Governing Pillar | Architectural Contract in Homunculus `r1.1.1` |
 | :--- | :--- |
 | **Engine vs. Data Separation** | Installed runtime files under `~/.gemini/config/plugins/homunculus` *(or client equivalent)* lock read-only (`0444`) and are guarded by `PreToolUse` CoreGuard (`homunculus hook`). Your Git checkout and `<memory_root>/` stay **100% writable** at all times—zero `0444` locks on memory notes, zero sudo ceremonies. |
 | **Dynamic Markdown + FTS5 (+ Opt-In Nomic RRF)** | Every project hub, invariant table, lesson, playbook, and standard is plain human-editable Markdown (Headless or Obsidian Vault mode). A disposable `.cache/memory_fts.db` SQLite FTS5 cache indexes changed files automatically (`< 5 ms` incremental sync, `< 10 ms` warm recall), with opt-in local `/v1/embeddings` RRF hybrid search (`nomic-embed-text-v1.5` asymmetric prefixes, adaptive cosine floor, query-first offline fail-fast). |
 | **3-State Gravity & SQL Entity Isolation** | Memories live in three states: `pinned` (`1.5x` weight, always surfaced for active project/scope), `active` (`1.0x`, ranked by BM25 + optional RRF + archetype gravity `TRAP 1.25x > DEAD-END 1.15x > TRADE-OFF 1.05x > WIN 1.00x > NOTE 0.95x`), and `archived` (`0.0x` default recall weight, `0.85x` if explicitly queried with `include_archived=True`). SQL queries strictly isolate by `entity:` plus the `shared` cleanroom shelf (`Principles/`, `Host_Runtime/`, `Profile/`). |
 | **4-Tool MCP = 1:1 CLI Parity** | `homunculus/mcp_stdio.py` exposes 4 orthogonal tools (`homunculus_memory`, `homunculus_verify`, `homunculus_audit`, `homunculus_sandbox`) over pure-stdlib JSON-RPC 2.0 stdio, mirroring `python3 -B -m homunculus <memory|verify|audit|sandbox>` 1:1. |
 | **Closed-World Deterministic Verification** | `homunculus_verify` indexes primary workspace sources (Markdown tables, `.cfg`, `.json`, live `git rev-parse` SHAs, 24-byte PNG `IHDR` dimensions) and checks quantitative claims, `[CALC]` math, and `#L` line anchors without relying on LLM judgment—issuing `VRF-<12hex>` receipts and enforcing `[TBD: ...]` for missing data. |
-| **Standalone Namespace Isolation** | Ships a lean `2,948 B` always-on rule (`plugin/rules/homunculus.md`), `8` Core skills (including `session-handoff` and `problem-solve`), isolated `homunculus-guard` hook key, and `homunculus` MCP server key—zero coupling to any sibling plugin (such as Apprentice). |
+| **Standalone Namespace Isolation** | Ships a lean `3,400 B` always-on rule (`plugin/rules/AGENTS.md`, auto-injected by Antigravity + exported to `~/.claude/rules/homunculus.md` on Claude Code and `.cursor/rules/homunculus.mdc` on Cursor), `8` Core skills (including `session-handoff` and `problem-solve`), isolated `homunculus-guard` hook key, and `homunculus` MCP server key—zero coupling to any sibling plugin (such as Apprentice). |
 
 ---
 
@@ -42,8 +42,8 @@ Homunculus `r1.1.0` (`__version__ = "1.1.0"`) is a standalone, pure-Python `3.10
 
 | Surface / Module | Responsibility | Dependency Policy |
 | :--- | :--- | :--- |
-| `plugin/rules/homunculus.md` | Always-on co-engineering rigor, accuracy, data safety & memory boundary rule (`2,948 B`) | Lean prompt surface |
-| `homunculus/__init__.py`, `__main__.py` | Package version (`1.1.0` / `r1.1.0`) & unified CLI (`status`, `memory`, `verify`, `audit`, `sandbox`, `hook`, `mcp`) | Pure stdlib |
+| `plugin/rules/AGENTS.md` | Always-on co-engineering rigor, accuracy, data safety, memory boundary & mandatory compact Project State Ledger rule (`3,400 B`) | Lean prompt surface |
+| `homunculus/__init__.py`, `__main__.py` | Package version (`1.1.1` / `r1.1.1`) & unified CLI (`status`, `memory`, `verify`, `audit`, `sandbox`, `hook`, `mcp`) | Pure stdlib |
 | `homunculus/config.py` | Workspace `.homunculus.json` discovery, manifest loader, pack registry (`VALID_PACKS`, `PACK_SKILLS`) | Pure stdlib |
 | `homunculus/hook.py` | Portable Antigravity + Claude Code `SessionStart`/`PreInvocation` once-per-conversation banner & `PreToolUse` CoreGuard firewall | Pure stdlib |
 | `homunculus/mcp_stdio.py` | Pure-stdlib JSON-RPC 2.0 stdio MCP server exposing the 4 core tools | Pure stdlib |

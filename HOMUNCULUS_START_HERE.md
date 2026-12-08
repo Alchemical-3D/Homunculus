@@ -43,16 +43,16 @@ Summarize what you detected on **this exact machine**, then walk the user throug
 ### Slice A — Target AI Client(s) & Destination Path
 Confirm which editor harness(es) to wire up and show the exact destination directory:
 - `antigravity` -> `~/.gemini/config/plugins/homunculus` *(Windows: `%USERPROFILE%\.gemini\config\plugins\homunculus`)*
-- `claude` -> `~/.claude/plugins/homunculus` *(Windows: `%USERPROFILE%\.claude\plugins\homunculus`)*
+- `claude` -> `~/.claude/plugins/homunculus` *(plus automatic non-destructive `~/.claude/rules/homunculus.md` global rule export; Windows: `%USERPROFILE%\.claude\plugins\homunculus`)*
 - `cursor` -> `~/.cursor/homunculus` *(plus optional `--workspace` `.cursor/rules/homunculus.mdc` export)*
 - `generic` -> `~/.local/share/homunculus` *(plus optional `--workspace` `AGENTS.md` export)*
 
 ### Slice B — Modular Skill Packs (`--packs`)
-`core` is always included (`project-memory`, `claim-verification`, `pre-commit-gate`, `engineering-sandbox`, `subagent-orchestrator`, `skill-architect`). Ask which optional packs fit the user's work:
+`core` is always included (`project-memory`, `session-handoff`, `claim-verification`, `pre-commit-gate`, `engineering-sandbox`, `subagent-orchestrator`, `skill-architect`, `problem-solve`). Ask which optional packs fit the user's work:
 
 | Pack | Skills Included | Plain-English Benefit |
 | :--- | :--- | :--- |
-| **`core`** *(always on)* | `project-memory`, `claim-verification`, `pre-commit-gate`, `engineering-sandbox`, `subagent-orchestrator`, `skill-architect` | Dynamic FTS5 memory, `VRF` claim verification, secret/PII boundary gate, CoW sandbox, parallel research & skill hygiene. |
+| **`core`** *(always on)* | `project-memory`, `session-handoff`, `claim-verification`, `pre-commit-gate`, `engineering-sandbox`, `subagent-orchestrator`, `skill-architect`, `problem-solve` | Dynamic FTS5 memory, dated `kickstart`/`handoff`, `VRF` claim verification, secret/PII boundary gate, CoW sandbox, parallel research, skill hygiene & empirical `/problem-solve`. |
 | **`studio`** | `doc-and-card-studio`, `visual-studio` | Engineering READMEs/BOMs, link & alert audits, `#FFFFFF` showcase cards, and zero-collision SVG diagrams. |
 | **`hardware`** | `hardware-cad-inspector` | Pure-stdlib STEP/STL outer envelopes, closed-mesh volumes (`cm³`), STEP<->STL parity, and [Klipper](https://www.klipper3d.org) `.cfg` pinout tables. |
 | **`learning`** | `teach-me` | Isolated `/teach-me` throw-away subagent explanations saved cleanly outside active memory (`study_briefs/`). |
@@ -82,7 +82,7 @@ Ask where `<memory_root>/` should live (for example `<workspace>/memory`) and wh
    - **Windows PowerShell**: `.\install.ps1 -Client <client> -Packs <packs>`
    - **Direct Python (any OS)**: `python3 -B scripts/install.py --client <client> --packs <packs>`
 
-*(For Cursor or Generic clients, pass `--workspace /path/to/workspace` / `-Workspace` if the user wants `.cursor/rules/homunculus.mdc` or `AGENTS.md` exported too.)*
+*(For Cursor, Claude project-scoped, or Generic clients, pass `--workspace /path/to/workspace` / `-Workspace` to export `.cursor/rules/homunculus.mdc`, `.claude/rules/homunculus.md`, or `AGENTS.md` into the workspace.)*
 
 ---
 
@@ -131,7 +131,7 @@ python3 -B -m unittest discover -s tests -p "test_*.py" -v
 
 ## Phase 6 — Next Steps, Future Updates & Clean Uninstall
 
-- **First Session Kickstart**: Once setup passes, tell the user to **open a fresh chat** (or restart their AI editor) so the `homunculus` MCP server, `homunculus-guard` hook, and `rules/homunculus.md` load cleanly.
+- **First Session Kickstart**: Once setup passes, tell the user to **open a fresh chat** (or restart their AI editor) so the `homunculus` MCP server, `homunculus-guard` hook, and `rules/AGENTS.md` (with the compact Project State Ledger) load cleanly.
 - **Create Your First Project Hub**: Run `homunculus_memory(action="init_project", project="<ProjectName>", entity="<OrgName>")` (or ask your AI to initialize your active project).
 - **Future Updates (`HOMUNCULUS_UPDATE.md`)**: Open a fresh chat and ask your AI to follow [`HOMUNCULUS_UPDATE.md`](HOMUNCULUS_UPDATE.md) (4-wave, compaction-safe upgrade with `--inspect`, `--sync-installed`, rollback anchors, and [`CHANGELOG.md`](CHANGELOG.md)).
 - **Safe Clean Uninstall** *(never touches `<memory_root>/` Markdown files)*:

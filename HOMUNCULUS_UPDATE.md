@@ -148,7 +148,7 @@ Next Step       : Wave 4 (Offline Verification Gate & Fresh-Chat Handoff)
 ```
 
 ### Wave 3 — `SHALL NOT`
-- **SHALL NOT** hand-edit installed read-only plugin files (`mcp_config.json`, `hooks.json`, `rules/homunculus.md`, `plugin.json`, `.homunculus-manifest.json`).
+- **SHALL NOT** hand-edit installed read-only plugin files (`mcp_config.json`, `hooks.json`, `rules/AGENTS.md`, `plugin.json`, `.homunculus-manifest.json`).
 - **SHALL NOT** chain shell operators (`&&`, `;`, `|`) onto `scripts/install.py` (CoreGuard blocks chained installer commands).
 - **SHALL NOT** drop a client's optional packs during sync or update only one client when multiple clients are installed (unless requested).
 - **SHALL NOT** touch `<memory_root>/`, `.homunculus.json`, `homunculus_safety.json`, or sibling plugins.
@@ -197,7 +197,7 @@ Action Required : Open a fresh chat / restart your AI editor to load the new run
 > [!NOTE]
 > **Engine vs. Data Shift (`v0.3.x` -> `r1.x`)**
 >
-> In `Release r1.x` (starting with `r1.0.1` and continuing in `r1.1.0`), **100% of `<memory_root>/` lives outside any read-only seal**. Legacy `0444` locks on memory archives/standards and `Directory/governance_seal.json` are removed cleanly in favor of writable Git-backed Markdown + a disposable `.cache/memory_fts.db` FTS5 cache.
+> In `Release r1.x` (starting with `r1.0.1` and continuing in `r1.1.1`), **100% of `<memory_root>/` lives outside any read-only seal**. Legacy `0444` locks on memory archives/standards and `Directory/governance_seal.json` are removed cleanly in favor of writable Git-backed Markdown + a disposable `.cache/memory_fts.db` FTS5 cache.
 
 1. **Commit or Back Up Your Memory Vault First**:
    ```bash

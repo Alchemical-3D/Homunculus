@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "homunculus-mcp"
-version = "1.1.0.post2"
+version = "1.1.1"
 description = "Stop AI hallucinations, fresh-chat amnesia & secret leaks — writable Obsidian Markdown memory, cryptographic VRF proof, PII audit & CoW sandboxing (0 deps)"
 readme = "README.md"
 license = "Apache-2.0"

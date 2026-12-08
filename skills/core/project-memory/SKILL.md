@@ -18,8 +18,8 @@ description: Dynamic Markdown-first FTS5 (+ opt-in local embeddings) engineering
 - **`archived`**: `0.0x` default recall weight (immediately stops context poisoning); still searchable with `include_archived=True` and freely editable/deletable.
 
 ## 3. Recording, Curation & Hygiene
-- **Record a Lesson:** `homunculus_memory(action="add", project="<Project>", title=..., symptom=..., root_cause=..., guardrail=..., archetype="TRAP|DEAD-END|TRADE-OFF|WIN", files=[...])`
+- **Record a Lesson (4 Archetypes):** `homunculus_memory(action="add", project="<Project>", title=..., symptom=..., root_cause=..., guardrail=..., archetype="TRAP|DEAD-END|TRADE-OFF|WIN", files=[...])` — capture `TRAP` (symptom/root cause/guardrail), `DEAD-END` (hypothesis/why failed/revisit trigger), `TRADE-OFF` (options/why chosen won/invalidation boundary), or `WIN` (bottleneck/mechanism/reusable pattern).
 - **Fix / Demote a Poisoning Memory:** `homunculus_memory(action="set_status", project="<Project>", lesson_id="<ID>", status="archived", reason="...")` — or edit/delete the Markdown directly in Obsidian/editor (FTS5 auto-reindexes in `< 5 ms` on the next call).
-- **Promote Cleanroom Principle:** `homunculus_memory(action="promote_principle", title=..., context=..., rule=...)` (blocks project names and local user paths from entering shared `Principles/`).
+- **Promote Cleanroom Principle (`[PRINCIPLE_ENTITY_BLEED_BLOCKED]`):** `homunculus_memory(action="promote_principle", title=..., context=..., rule=...)` — halt and rewrite in pure domain terms if any client/entity token, project name, or local user path appears in candidate `Principles/` prose.
 - **Vault Hygiene & Tree Sync:** Call `action="sync_tree"` and `action="audit"` at milestone wrap-up or `pre-commit-gate` (use `session-handoff` for dated handoffs).
 - **Entity Isolation & Quarantine:** Never cross-link distinct `entity:` scopes without explicit user approval; keep unverified notes inside `Projects/<Project>/Quarantine/` (`[QUARANTINED — DO NOT CITE AS FACT]`).

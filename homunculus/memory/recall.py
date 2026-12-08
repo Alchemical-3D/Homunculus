@@ -103,6 +103,31 @@ def _format_chunk_entry(chunk: dict[str, Any], score: float | None = None, max_b
     }
 
 
+def _short_chunk_label(item: dict[str, Any]) -> str:
+    """Return a compact, human-readable ID label for Project State Ledger memory lines."""
+    cid = str(item.get("chunk_id") or "").strip()
+    if not cid:
+        return "item"
+    parts = cid.split(":")
+    if parts[0] in ("LESSON", "PRINCIPLE") and len(parts) >= 3:
+        return parts[2]
+    if parts[0] == "INV" and len(parts) >= 3:
+        return f"INV:{parts[2]}"
+    if parts[0] in ("HUB", "STD", "PROFILE") and len(parts) >= 2:
+        return f"{parts[0]}:{parts[1][:24]}"
+    return cid[:24]
+
+
+def _format_id_sample(items: list[dict[str, Any]], *, limit: int = 4) -> str:
+    if not items:
+        return ""
+    labels = [_short_chunk_label(it) for it in items[:limit]]
+    rem = len(items) - len(labels)
+    if rem > 0:
+        labels.append(f"+{rem}")
+    return f" [{', '.join(labels)}]"
+
+
 def _pack_to_budget(items: list[dict[str, Any]], char_budget: int) -> list[dict[str, Any]]:
     packed: list[dict[str, Any]] = []
     used = 0
@@ -144,6 +169,7 @@ def recall(
 
     if not query or not query.strip():
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        scope_label = project or resolved_entity or "global"
         return {
             "status": "ok",
             "query": query,
@@ -154,6 +180,7 @@ def recall(
             "sync": {"updated": 0, "removed": 0, "unchanged": 0},
             "elapsed_ms": elapsed_ms,
             "count": 0,
+            "ledger_memory_line": f"{scope_label} (recall, {retrieval_mode}): 0 hits",
             "results": [],
         }
 
@@ -194,6 +221,8 @@ def recall(
     formatted = [_format_chunk_entry(ch, sc) for ch, sc in reranked[:top_k]]
     packed = _pack_to_budget(formatted, char_budget)
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    scope_label = project or resolved_entity or "global"
+    ledger_line = f"{scope_label} (recall, {retrieval_mode}): {len(packed)} hits{_format_id_sample(packed)}"
 
     return {
         "status": "ok",
@@ -205,6 +234,7 @@ def recall(
         "sync": sync_stats,
         "elapsed_ms": elapsed_ms,
         "count": len(packed),
+        "ledger_memory_line": ledger_line,
         "results": packed,
     }
 
@@ -259,6 +289,11 @@ def preflight(
     )
     active_hits = [r for r in rec["results"] if r["chunk_id"] not in pinned_ids]
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    sample_items = pinned_packed + active_hits
+    ledger_line = (
+        f"{project} (preflight: {target_base}, {rec.get('retrieval_mode', 'fts5')}): "
+        f"{len(pinned_packed)} pinned, {len(active_hits)} related{_format_id_sample(sample_items)}"
+    )
 
     return {
         "status": "ok",
@@ -267,6 +302,7 @@ def preflight(
         "target_file": target_file,
         "sync": sync_stats,
         "elapsed_ms": elapsed_ms,
+        "ledger_memory_line": ledger_line,
         "pinned_invariants": pinned_packed,
         "related_lessons": active_hits,
     }
@@ -520,6 +556,22 @@ def kickstart(
         recall_data = recall(root, query, project=project, entity=entity, char_budget=rem_budget, top_k=6)
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    handoff_file = handoff_obj.get("file")
+    handoff_src = handoff_obj.get("source")
+    handoff_tag = (
+        f"handoff: {handoff_file}"
+        if handoff_file
+        else (f"handoff: {handoff_src}" if handoff_src and handoff_src != "none" else "no handoff")
+    )
+    extra_parts: list[str] = []
+    if preflight_data is not None:
+        extra_parts.append(
+            f"preflight: {len(preflight_data.get('pinned_invariants', []))}p/{len(preflight_data.get('related_lessons', []))}r"
+        )
+    elif recall_data is not None:
+        extra_parts.append(f"recall: {recall_data.get('count', 0)} hits ({recall_data.get('retrieval_mode', 'fts5')})")
+    extra_suffix = f" | {'; '.join(extra_parts)}" if extra_parts else ""
+    ledger_line = f"{project} (kickstart, {handoff_tag}): {len(pinned_items)}/{len(pinned_raw)} pinned{extra_suffix}"
     result: dict[str, Any] = {
         "status": "ok",
         "project": project,
@@ -530,6 +582,7 @@ def kickstart(
         "interim_changes": interim_changes,
         "sync": sync_stats,
         "elapsed_ms": elapsed_ms,
+        "ledger_memory_line": ledger_line,
         "pinned": pinned_items,
         "pinned_index": pinned_index,
         "pinned_total": len(pinned_raw),

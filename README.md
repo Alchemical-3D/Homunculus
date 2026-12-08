@@ -6,7 +6,7 @@
 
 Give your AI assistant persistent Markdown memory you actually own (`< 10 ms` SQLite FTS5 + optional `0 VRAM` CPU Nomic RRF), deterministic anti-hallucination verification (`VRF-<12hex>` proofs against live files), secret/PII firewalls, Copy-on-Write sandboxing, and verified session handoffs — pure Python `3.10+` stdlib, zero `pip` dependencies, zero telemetry.
 
-[![Release](https://img.shields.io/badge/Release-r1.1.0%20Public%20Beta-FF3985.svg?labelColor=1E1E24)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-r1.1.1%20Public%20Beta-FF3985.svg?labelColor=1E1E24)](CHANGELOG.md)
 [![PyPI](https://img.shields.io/pypi/v/homunculus-mcp?color=FF3985&labelColor=1E1E24)](https://pypi.org/project/homunculus-mcp/)
 [![Dependencies](https://img.shields.io/badge/Pure%20Python%203.10%2B-0%20Deps-595959.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
 [![OS Support](https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-595959.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
@@ -65,7 +65,7 @@ Keep one giant chat open to avoid that, and a different problem shows up. Contex
 
 ## ⚡ Stock Cloud AI vs. With Homunculus
 
-| Everyday Situation | Stock Cloud AI | With Homunculus (`Release r1.1.0` Public Beta) |
+| Everyday Situation | Stock Cloud AI | With Homunculus (`Release r1.1.1` Public Beta) |
 | :--- | :--- | :--- |
 | **Starting a Fresh Chat on an Old Project** | Total amnesia—you spend the start of every session re-explaining goals, folder layout, and past bugs. | **`session-handoff` (`kickstart`)** hydrates your latest (or forked) dated handoff, surfaces interim Git/memory drift, and opens with a targeted Restart Q&A before acting on stale assumptions. |
 | **Editing a Fragile Subsystem** | Quietly re-introduces a subtle bug or breaks a hard-won invariant you solved last month. | **`preflight`** checks `target_file` before edits and surfaces file-bound `[TRAP]` and `[DEAD-END]` warnings. |
@@ -116,9 +116,9 @@ Homunculus ships with **8 always-ready Core workflows** (`--packs core`, includi
 > [!NOTE]
 > **100% Standalone — Pairs Cleanly With [Apprentice](https://github.com/Alchemical-3D/Apprentice)**
 >
-> Homunculus requires no other plugins and uses its own isolated namespaces (`homunculus-guard` hook, `homunculus` MCP server, `rules/homunculus.md`). If you also run **[⚙️ Apprentice](https://github.com/Alchemical-3D/Apprentice)** (our open-source local sidecar for shrinking cloud AI quota burn and offloading grunt work to CPU/local GPU), the two run cleanly side-by-side:
+> Homunculus requires no other plugins and uses its own isolated namespaces (`homunculus-guard` hook, `homunculus` MCP server, `plugins/homunculus/rules/AGENTS.md`). If you also run **[⚙️ Apprentice](https://github.com/Alchemical-3D/Apprentice)** (our open-source local sidecar for shrinking cloud AI quota burn and offloading grunt work to CPU/local GPU), the two run cleanly side-by-side:
 >
-> | Role in Your Stack | 🧬 Homunculus (`r1.1.0`) | ⚙️ Apprentice (`r1.1.0`) |
+> | Role in Your Stack | 🧬 Homunculus (`r1.1.1`) | ⚙️ Apprentice (`r1.1.1`) |
 > | :--- | :--- | :--- |
 > | **Primary Job** | Project memory, session handoffs, fact-checking (`VRF`), data safety & CoW sandboxing. | Shrinking cloud token burn (`0-GPU` + optional local GPU reads, diff reviews & starter drafts). |
 > | **Needs a GPU?** | **No** (`0 VRAM` pure Python + optional CPU Nomic embeddings). | **No** (`0-GPU` on Turn 1; scales up automatically if you have a local GPU). |
@@ -144,7 +144,7 @@ Whether you maintain 3D printer CAD assemblies, [Klipper](https://www.klipper3d.
 | **[2. Memory, Nomic & Obsidian Guide](docs/Memory_and_Obsidian_Guide.md)** | Plain-English glossary, Pure FTS5 vs. Nomic Embed v1.5 hybrid search, 3-state gravity (`pinned`/`active`/`archived`), the `kickstart` -> `preflight` -> `handoff` loop, and Obsidian neural graph setup. |
 | **[3. Workflows, Skill Packs & Data Safety Guide](docs/Workflows_and_Skill_Packs_Guide.md)** | Day-to-day breakdown of the 8 Core workflows (including `session-handoff` & `/problem-solve`) and 4 Optional Packs (`studio`, `hardware`, `learning`, `voice`), multi-compartment firewall, portability audits, and Git hooks. |
 | **[4. FAQ](docs/FAQ.md)** | Direct answers on Obsidian, GPU/VRAM requirements, FTS5 vs. Nomic, pairing with Apprentice, CoreGuard read-only protection, privacy, and troubleshooting. |
-| **[5. Architecture & Technical Specs *(Tech Spec)*](ARCHITECTURE.md)** | Engine-vs-Data layers, CoreGuard boundary, `4-tool` MCP = 1:1 CLI parity, prompt budget (`2,948 B`), and full Python module map. |
+| **[5. Architecture & Technical Specs *(Tech Spec)*](ARCHITECTURE.md)** | Engine-vs-Data layers, CoreGuard boundary, `4-tool` MCP = 1:1 CLI parity, prompt budget (`3,400 B`), and full Python module map. |
 | **[6. AI-Guided Update Guide (`HOMUNCULUS_UPDATE.md`)](HOMUNCULUS_UPDATE.md)** | 4-wave, compaction-safe AI-guided upgrade workflow (`--inspect`, `--sync-installed`, rollback anchors, legacy `v0.3.x` migration path, and [`CHANGELOG.md`](CHANGELOG.md)). |
 
 ---
@@ -154,9 +154,9 @@ Whether you maintain 3D printer CAD assemblies, [Klipper](https://www.klipper3d.
 Free and open-source under **Apache License 2.0** ([`LICENSE.md`](LICENSE.md))—zero subscriptions, zero telemetry, and full personal and commercial rights.
 
 > [!NOTE]
-> **Public Beta (`Release r1.1.0`)**
+> **Public Beta (`Release r1.1.1`)**
 >
-> Core Engine-vs-Data separation (`CoreGuard` `0444`), writable Markdown + SQLite FTS5 memory, optional `0 VRAM` CPU Nomic Embed v1.5 RRF hybrid search, dedicated `session-handoff` Two-Phase Kickstart + dated `Handoffs/` vault, `/problem-solve` parallel CoW empirical debugging, `4-tool` stdio MCP server (`homunculus_memory`, `homunculus_verify`, `homunculus_audit`, `homunculus_sandbox`), cross-client installer (`--inspect`, `--sync-installed`, `--dry-run`, `--uninstall`), and all `4` optional skill packs are verified across our offline test suite (`63` unit tests + portability & boundary gates).
+> Core Engine-vs-Data separation (`CoreGuard` `0444`), writable Markdown + SQLite FTS5 memory, optional `0 VRAM` CPU Nomic Embed v1.5 RRF hybrid search, dedicated `session-handoff` Two-Phase Kickstart + dated `Handoffs/` vault, `/problem-solve` parallel CoW empirical debugging, `4-tool` stdio MCP server (`homunculus_memory`, `homunculus_verify`, `homunculus_audit`, `homunculus_sandbox`), cross-client installer (`--inspect`, `--sync-installed`, `--dry-run`, `--uninstall`), and all `4` optional skill packs are verified across our offline test suite (`65` unit tests + portability & boundary gates).
 
 - **🚀 Install & Setup**: Homunculus supports **AI-guided interactive setup** (recommended—your AI checks your OS, Python, editors, and memory setup before previewing changes with `--dry-run`) as well as **direct terminal installers** across **Windows, macOS, and Linux**. See the **[🚀 Quick-Start & Setup Guide](docs/Quick_Start_and_Setup_Guide.md)** for full instructions.
 - **💬 Community & Setup Help**: Join the [**Alchemical-3D Discord**](https://discord.gg/aE49DW2xXe) to ask setup questions, share Obsidian vault layouts, or suggest new skill packs.

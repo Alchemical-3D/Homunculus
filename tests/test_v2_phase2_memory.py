@@ -665,6 +665,32 @@ class TestHomunculusV2Phase2Memory(unittest.TestCase):
         self.assertEqual(recall(self.vault, "LiveDupCanary992", project="Alpha_App", include_archived=False)["count"], 0)
         self.assertGreaterEqual(recall(self.vault, "LiveDupCanary992", project="Alpha_App", include_archived=True)["count"], 1)
 
+    def test_ledger_memory_line_for_recall_preflight_and_kickstart(self) -> None:
+        add_lesson(
+            self.vault,
+            "Alpha_App",
+            "LedgerLineCanary for parser.py",
+            symptom="Parser dropped token",
+            root_cause="Regex missed escape",
+            guardrail="Always validate parser.py escape handling",
+            files=["src/parser.py"],
+            status="pinned",
+        )
+        rec_empty = recall(self.vault, "   ", project="Alpha_App")
+        self.assertEqual(rec_empty["ledger_memory_line"], "Alpha_App (recall, fts5): 0 hits")
+
+        rec = recall(self.vault, "LedgerLineCanary", project="Alpha_App")
+        self.assertIn("Alpha_App (recall, fts5):", rec["ledger_memory_line"])
+        self.assertIn("hits [", rec["ledger_memory_line"])
+
+        pf = preflight(self.vault, "Alpha_App", "src/parser.py")
+        self.assertIn("Alpha_App (preflight: parser.py,", pf["ledger_memory_line"])
+        self.assertIn("pinned,", pf["ledger_memory_line"])
+
+        ks = kickstart(self.vault, "Alpha_App", query="LedgerLineCanary")
+        self.assertIn("Alpha_App (kickstart,", ks["ledger_memory_line"])
+        self.assertIn("pinned | recall:", ks["ledger_memory_line"])
+
 
 if __name__ == "__main__":
     unittest.main()

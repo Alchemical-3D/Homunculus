@@ -49,7 +49,8 @@ class TestHomunculusV2Phase1(unittest.TestCase):
         self.assertTrue((self.install_dir / "plugin.json").is_file())
         self.assertTrue((self.install_dir / "hooks.json").is_file())
         self.assertTrue((self.install_dir / "mcp_config.json").is_file())
-        self.assertTrue((self.install_dir / "rules" / "homunculus.md").is_file())
+        self.assertTrue((self.install_dir / "rules" / "AGENTS.md").is_file())
+        self.assertFalse((self.install_dir / "rules" / "homunculus.md").exists())
         self.assertTrue((self.install_dir / ".homunculus-manifest.json").is_file())
 
         # Verify no unrendered template placeholders.
@@ -61,9 +62,9 @@ class TestHomunculusV2Phase1(unittest.TestCase):
         self.assertNotIn("apprentice", hooks_text.lower())
 
         # Verify installed files are read-only (0444) while source repo stays writable.
-        installed_rule = self.install_dir / "rules" / "homunculus.md"
+        installed_rule = self.install_dir / "rules" / "AGENTS.md"
         self.assertFalse(bool(installed_rule.stat().st_mode & stat.S_IWUSR))
-        src_rule = REPO_ROOT / "plugin" / "rules" / "homunculus.md"
+        src_rule = REPO_ROOT / "plugin" / "rules" / "AGENTS.md"
         self.assertTrue(bool(src_rule.stat().st_mode & stat.S_IWUSR))
 
         # 2. Upgrade over read-only install adding studio pack.
@@ -85,7 +86,7 @@ class TestHomunculusV2Phase1(unittest.TestCase):
         blk = evaluate_pre_tool_use(
             {
                 "tool_name": "edit_file",
-                "tool_input": {"Path": str(self.install_dir / "rules" / "homunculus.md")},
+                "tool_input": {"Path": str(self.install_dir / "rules" / "AGENTS.md")},
             },
             installed_root=self.install_dir,
             guard_active=True,
@@ -97,7 +98,7 @@ class TestHomunculusV2Phase1(unittest.TestCase):
         blk_sh = evaluate_pre_tool_use(
             {
                 "tool_name": "run_command",
-                "tool_input": {"CommandLine": f"rm -rf {self.install_dir}/rules/homunculus.md"},
+                "tool_input": {"CommandLine": f"rm -rf {self.install_dir}/rules/AGENTS.md"},
             },
             installed_root=self.install_dir,
             guard_active=True,
@@ -156,7 +157,7 @@ class TestHomunculusV2Phase1(unittest.TestCase):
         ok_dev = evaluate_pre_tool_use(
             {
                 "tool_name": "edit_file",
-                "tool_input": {"Path": str(self.install_dir / "rules" / "homunculus.md")},
+                "tool_input": {"Path": str(self.install_dir / "rules" / "AGENTS.md")},
             },
             installed_root=self.install_dir,
             guard_active=False,
@@ -382,9 +383,22 @@ class TestHomunculusV2Phase1(unittest.TestCase):
         self.assertEqual(json.loads(proc_bad.stdout), {})
 
     def test_lean_rule_budget_and_independence(self) -> None:
-        rule_path = REPO_ROOT / "plugin" / "rules" / "homunculus.md"
+        rule_path = REPO_ROOT / "plugin" / "rules" / "AGENTS.md"
+        self.assertTrue(rule_path.is_file())
+        self.assertFalse((REPO_ROOT / "plugin" / "rules" / "homunculus.md").exists())
         text = rule_path.read_text(encoding="utf-8")
         self.assertLessEqual(len(text.encode("utf-8")), 3500)
+        self.assertTrue(text.lstrip().startswith("# Homunculus —"))
+        self.assertFalse(text.lstrip().startswith("---"))
+        for required in (
+            "### ▪ Project State Ledger — [Concept:",
+            "- **Memory:**",
+            "- **Protected:**",
+            "- **Active:**",
+            "| **Threat:**",
+            "ledger_memory_line",
+        ):
+            self.assertIn(required, text)
         for forbidden in ("Ring 0", "sudo:", "kernel_seal", "governance_seal", "Apprentice", "apprentice"):
             self.assertNotIn(forbidden, text)
 

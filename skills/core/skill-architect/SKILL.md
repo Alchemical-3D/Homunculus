@@ -9,7 +9,7 @@ Enforces `1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed` and `
 
 ## Mode 1 — Synergistic Skill Builder (`Create / Extend`)
 1. **Overlap Check First:** Inspect existing `plugin/rules/` and `skills/` before creating a new skill. Prefer extending an existing skill over spawning a redundant one.
-2. **Delta-Only Authoring:** Never repeat always-on rules (`plugin/rules/homunculus.md`) inside a skill. Keep `SKILL.md` concise, procedural, and bound to exact MCP tools (`homunculus_memory`, `homunculus_verify`, `homunculus_audit`, `homunculus_sandbox`) or CLI subcommands.
+2. **Delta-Only Authoring:** Never repeat always-on rules (`plugin/rules/AGENTS.md`) inside a skill. Keep `SKILL.md` concise, procedural, and bound to exact MCP tools (`homunculus_memory`, `homunculus_verify`, `homunculus_audit`, `homunculus_sandbox`) or CLI subcommands.
 3. **Engine vs. Data Separation:** Keep skills stateless and read-only when installed; store dynamic user state exclusively inside `<memory_root>/` or workspace config.
 
 ## Mode 2 — Permission-Based Cleanup Protocol (`Audit / Consolidate`)

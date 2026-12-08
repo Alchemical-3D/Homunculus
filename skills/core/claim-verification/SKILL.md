@@ -15,5 +15,7 @@ Use whenever authoring, auditing, or reviewing technical documentation, BOMs, sc
 
 ## 2. Hard Rules
 - Never validate a file against itself or treat `Quarantine/`, `*_Lessons*.md`, dirty uncommitted edits, or unverified prose as authoritative ground truth.
-- Keep verification passes concise (`<= 2` passes: Pass 1 -> consolidated fix -> Pass 2) and attach the returned `VRF-<12hex>` receipt when finalizing deliverables.
-- On blocked reads or conflicting provenance (`[TBD: CONFLICT — <A> vs <B>]`), halt and surface the conflict cleanly rather than guessing.
+- **No Speculative `[TBD]` Guesses or Cross-Material Copying:** Never add `"Recommended"` / `"typically"` pretraining ranges inside or below `[TBD: <specific_missing_variable>]`, and never copy parameters across distinct materials or entities (e.g., `ABS/ASA` settings onto `TPU` elastomers).
+- **Units & Verbatim Anchors:** Preserve physical units in explicit `[CALC: ...]` math; `#Lstart-Lend` citations (`StartLine <= EndLine`, outside frontmatter/`Open [TBD]`/`[CONFLICT]`) must quote authoritative source text verbatim.
+- **Anti-Snoop & `<= 2`-Pass Ceiling:** Run `homunculus_verify` at most twice (`Pass 1` -> consolidated fix -> `Pass 2`) and attach the `VRF-<12hex>` receipt; never read/grep `homunculus/claims/_engine.py` to reverse-engineer validator regexes during routine verification.
+- **Hard Stop:** Halt with `[EXTRACTION BLOCKED — ABORTED]` on unreadable/corrupt sources, and surface conflicting provenance (`[TBD: CONFLICT — <A> vs <B>]`) cleanly rather than guessing.

@@ -555,6 +555,61 @@ def _render_cursor_mdc(rule_text: str) -> str:
     )
 
 
+def _claude_global_rules_dir(dest: Path) -> Path | None:
+    """Return `<home>/.claude/rules` only when installing into a standard `.claude/plugins/<pkg>` layout."""
+    if dest.parent.name == "plugins" and dest.parent.parent.name == ".claude":
+        return dest.parent.parent / "rules"
+    return None
+
+
+def _choose_non_destructive_rule_path(primary: Path, alt: Path) -> tuple[Path, bool]:
+    """Return `(target_path, preserved_existing)` without clobbering user-authored rule files."""
+    if (primary.exists() or primary.is_symlink()) and not _is_homunculus_managed_rule_file(primary):
+        return alt, True
+    return primary, False
+
+
+def _export_rule_non_destructive(
+    primary: Path,
+    alt: Path,
+    content: str,
+    plan: dict[str, Any],
+) -> Path | None:
+    """Write a rule adapter file non-destructively, preserving any non-Homunculus existing file."""
+    primary.parent.mkdir(parents=True, exist_ok=True)
+    target, preserved = _choose_non_destructive_rule_path(primary, alt)
+    if preserved:
+        plan.setdefault("preserved_existing_files", []).append(str(primary))
+        if target.is_symlink():
+            raise ValueError(f"[SAFETY BLOCK] Refusing to write rule adapter through symlink: {target}")
+        if target.exists() and not _is_homunculus_managed_rule_file(target):
+            plan.setdefault("preserved_existing_files", []).append(str(target))
+            return None
+    target.write_text(content, encoding="utf-8")
+    plan["exported_adapters"].append(str(target))
+    return target
+
+
+def _claude_global_rule_in_sync(dest: Path, rule_text: str) -> bool:
+    """Return True if the managed Claude global rule file already exists with identical content."""
+    rules_dir = _claude_global_rules_dir(dest)
+    if rules_dir is None:
+        return True
+    primary = rules_dir / "homunculus.md"
+    alt = rules_dir / "homunculus_v2.md"
+    target, preserved = _choose_non_destructive_rule_path(primary, alt)
+    if target.is_symlink():
+        return False
+    if preserved and target.exists() and not _is_homunculus_managed_rule_file(target):
+        return True
+    if not target.is_file():
+        return False
+    try:
+        return target.read_text(encoding="utf-8") == rule_text
+    except OSError:
+        return False
+
+
 def install_homunculus(
     client: str,
     packs: list[str],
@@ -579,6 +634,23 @@ def install_homunculus(
             else:
                 missing_skills.append(skill_name)
 
+    next_steps: list[str] = []
+    if client == "cursor" and workspace_dir is None:
+        next_steps.append(
+            "Pass --workspace /path/to/repo to export .cursor/rules/homunculus.mdc (alwaysApply: true) "
+            "so Cursor auto-loads Homunculus rules and the Project State Ledger."
+        )
+    elif client == "generic" and workspace_dir is None:
+        next_steps.append(
+            "Pass --workspace /path/to/repo to export AGENTS.md into your workspace "
+            "so your client auto-loads Homunculus rules and the Project State Ledger."
+        )
+    elif client == "claude" and _claude_global_rules_dir(dest) is None and workspace_dir is None:
+        next_steps.append(
+            "Install to ~/.claude/plugins/homunculus or pass --workspace /path/to/repo "
+            "so Claude Code auto-loads .claude/rules/homunculus.md and the Project State Ledger."
+        )
+
     plan: dict[str, Any] = {
         "action": "install",
         "client": client,
@@ -592,6 +664,7 @@ def install_homunculus(
         "dry_run": dry_run,
         "skipped_unchanged": False,
         "exported_adapters": [],
+        "next_steps": next_steps,
     }
     if dry_run:
         return plan
@@ -625,11 +698,11 @@ def install_homunculus(
             encoding="utf-8",
         )
 
-        # 3. Copy lean always-on rule (and client-specific adapter files).
-        rule_text = (plugin_src / "rules" / "homunculus.md").read_text(encoding="utf-8")
+        # 3. Copy lean always-on rule (AGENTS.md for Antigravity native auto-injection + client adapters).
+        rule_text = (plugin_src / "rules" / "AGENTS.md").read_text(encoding="utf-8")
         rules_dst = stage_dir / "rules"
         rules_dst.mkdir(parents=True, exist_ok=True)
-        (rules_dst / "homunculus.md").write_text(rule_text, encoding="utf-8")
+        (rules_dst / "AGENTS.md").write_text(rule_text, encoding="utf-8")
         if client == "cursor":
             (rules_dst / "homunculus.mdc").write_text(_render_cursor_mdc(rule_text), encoding="utf-8")
         elif client == "generic":
@@ -643,8 +716,17 @@ def install_homunculus(
         if "studio" in packs and (REPO_ROOT / "templates" / "diagrams").is_dir():
             _copy_tree_clean(REPO_ROOT / "templates" / "diagrams", stage_dir / "templates" / "diagrams")
 
-        # 5. Diff-aware check (LL-HOST-01): skip destructive dir swap if installed tree is already identical.
-        if not dest.is_symlink() and dest.is_dir() and _dir_content_digest(dest) == _dir_content_digest(stage_dir):
+        claude_rules_dir = _claude_global_rules_dir(dest) if client == "claude" else None
+        claude_rule_synced = True if claude_rules_dir is None else _claude_global_rule_in_sync(dest, rule_text)
+
+        # 5. Diff-aware check (LL-HOST-01): skip destructive dir swap if installed tree & managed exports are identical.
+        if (
+            not dest.is_symlink()
+            and dest.is_dir()
+            and _dir_content_digest(dest) == _dir_content_digest(stage_dir)
+            and claude_rule_synced
+            and workspace_dir is None
+        ):
             prev_manifest = dest / MANIFEST_FILENAME
             prev_dev = False
             if prev_manifest.is_file():
@@ -656,6 +738,20 @@ def install_homunculus(
                 _rmtree_safe(stage_dir)
                 plan["skipped_unchanged"] = True
                 return plan
+
+        managed_rule_exports: list[str] = []
+        if claude_rules_dir is not None:
+            claude_target, preserved_primary = _choose_non_destructive_rule_path(
+                claude_rules_dir / "homunculus.md",
+                claude_rules_dir / "homunculus_v2.md",
+            )
+            if not (
+                preserved_primary
+                and claude_target.exists()
+                and not claude_target.is_symlink()
+                and not _is_homunculus_managed_rule_file(claude_target)
+            ):
+                managed_rule_exports.append(str(claude_target))
 
         # 6. Write install manifest with provenance metadata.
         git_info = _probe_repo_git(REPO_ROOT)
@@ -669,6 +765,7 @@ def install_homunculus(
             "git_sha": git_info["git_sha"],
             "packs": packs,
             "skills": [s[1] for s in selected_skills],
+            "managed_rule_exports": managed_rule_exports,
             "dev_mode": dev_mode,
             "read_only": not dev_mode,
             "installed_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -706,30 +803,38 @@ def install_homunculus(
         if not dev_mode:
             _lock_readonly_recursive(dest)
 
-        # 8. Optional workspace adapter export for Cursor / Generic clients (non-destructive on user files).
+        # 8. Client global & optional workspace rule exports (non-destructive on user files).
+        if claude_rules_dir is not None:
+            _export_rule_non_destructive(
+                claude_rules_dir / "homunculus.md",
+                claude_rules_dir / "homunculus_v2.md",
+                rule_text,
+                plan,
+            )
+
         if workspace_dir:
             ws = workspace_dir.expanduser().resolve()
             if client == "cursor":
-                mdc_path = ws / ".cursor" / "rules" / "homunculus.mdc"
-                mdc_path.parent.mkdir(parents=True, exist_ok=True)
-                if mdc_path.exists() and not _is_homunculus_managed_rule_file(mdc_path):
-                    alt_mdc = ws / ".cursor" / "rules" / "homunculus_v2.mdc"
-                    alt_mdc.write_text(_render_cursor_mdc(rule_text), encoding="utf-8")
-                    plan["exported_adapters"].append(str(alt_mdc))
-                    plan.setdefault("preserved_existing_files", []).append(str(mdc_path))
-                else:
-                    mdc_path.write_text(_render_cursor_mdc(rule_text), encoding="utf-8")
-                    plan["exported_adapters"].append(str(mdc_path))
+                _export_rule_non_destructive(
+                    ws / ".cursor" / "rules" / "homunculus.mdc",
+                    ws / ".cursor" / "rules" / "homunculus_v2.mdc",
+                    _render_cursor_mdc(rule_text),
+                    plan,
+                )
+            elif client == "claude":
+                _export_rule_non_destructive(
+                    ws / ".claude" / "rules" / "homunculus.md",
+                    ws / ".claude" / "rules" / "homunculus_v2.md",
+                    rule_text,
+                    plan,
+                )
             elif client == "generic":
-                agents_path = ws / "AGENTS.md"
-                if agents_path.exists() and not _is_homunculus_managed_rule_file(agents_path):
-                    alt_agents = ws / "HOMUNCULUS_AGENTS.md"
-                    alt_agents.write_text(rule_text, encoding="utf-8")
-                    plan["exported_adapters"].append(str(alt_agents))
-                    plan.setdefault("preserved_existing_files", []).append(str(agents_path))
-                else:
-                    agents_path.write_text(rule_text, encoding="utf-8")
-                    plan["exported_adapters"].append(str(agents_path))
+                _export_rule_non_destructive(
+                    ws / "AGENTS.md",
+                    ws / "HOMUNCULUS_AGENTS.md",
+                    rule_text,
+                    plan,
+                )
     except Exception:
         try:
             _rmtree_safe(stage_dir)
@@ -744,13 +849,47 @@ def uninstall_homunculus(client: str, target_dir: Path | None = None, dry_run: b
     dest = _normalize_target_no_follow(target_dir or _default_plugin_dir(client), action="uninstall")
     _validate_target_dir(dest, action="uninstall")
     existed = dest.exists() or dest.is_symlink()
+
+    # Collect Homunculus-managed global rule exports (e.g. ~/.claude/rules/homunculus.md) before deleting dest.
+    managed_exports: list[Path] = []
+    if existed and dest.is_dir() and not dest.is_symlink():
+        mp = dest / MANIFEST_FILENAME
+        if mp.is_file() and not mp.is_symlink():
+            try:
+                mdata = json.loads(mp.read_text(encoding="utf-8"))
+                manifest_client = mdata.get("client") if isinstance(mdata, dict) else None
+                effective_client = manifest_client if isinstance(manifest_client, str) and manifest_client else client
+                allowed_rules_dir = _claude_global_rules_dir(dest) if effective_client == "claude" else None
+                raw_exports = mdata.get("managed_rule_exports") if isinstance(mdata, dict) else None
+                if allowed_rules_dir is not None and isinstance(raw_exports, list):
+                    rules_res = allowed_rules_dir.resolve()
+                    for item in raw_exports:
+                        if not isinstance(item, str) or not item.strip():
+                            continue
+                        cand = Path(item)
+                        if cand.is_symlink() or not cand.is_file():
+                            continue
+                        if _is_same_or_within(cand.resolve(), rules_res) and _is_homunculus_managed_rule_file(cand):
+                            managed_exports.append(cand)
+            except (OSError, json.JSONDecodeError):
+                pass
+
+    removed_adapters: list[str] = []
     if not dry_run and existed:
         _rmtree_safe(dest)
+        for ep in managed_exports:
+            try:
+                if not ep.is_symlink() and ep.is_file() and _is_homunculus_managed_rule_file(ep):
+                    ep.unlink()
+                    removed_adapters.append(str(ep))
+            except OSError:
+                pass
     return {
         "action": "uninstall",
         "client": client,
         "target_dir": str(dest),
         "removed": existed and not dry_run,
+        "removed_adapters": removed_adapters,
         "dry_run": dry_run,
     }
 
@@ -881,7 +1020,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Comma-separated packs to install: core,studio,hardware,learning,voice or all (default: core)",
     )
     p.add_argument("--target", type=Path, default=None, help="Explicit install directory override")
-    p.add_argument("--workspace", type=Path, default=None, help="Optional workspace for Cursor .mdc / generic AGENTS.md export")
+    p.add_argument("--workspace", type=Path, default=None, help="Optional workspace for Cursor .mdc / Claude .claude/rules / generic AGENTS.md export")
     p.add_argument("--python", dest="python_bin", default=None, help="Python 3.10+ interpreter path")
     p.add_argument("--dev", action="store_true", help="Maintainer dev mode (skip 0444 lock & CoreGuard)")
     p.add_argument("--upgrade", action="store_true", help="Upgrade an existing installation cleanly")
@@ -991,6 +1130,8 @@ def main(argv: list[str] | None = None) -> int:
                 f"[{mode}] Installed Homunculus r{__version__} -> {res['target_dir']} "
                 f"(client={res['client']}, packs={','.join(res['packs'])}, read_only={res['read_only']})"
             )
+            for step in res.get("next_steps") or []:
+                print(f"[NEXT] {step}")
     return 0
 
 

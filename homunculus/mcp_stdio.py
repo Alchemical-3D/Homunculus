@@ -425,9 +425,12 @@ def handle_jsonrpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": {"name": "homunculus", "version": __version__},
                 "instructions": (
-                    "Homunculus v2 engineering rigor server: dynamic Markdown/FTS5 memory "
-                    "(homunculus_memory), deterministic claim verification (homunculus_verify), "
-                    "data/portability/hygiene audits (homunculus_audit), and CoW sandbox (homunculus_sandbox)."
+                    "Homunculus engineering rigor server (Priority: 1. Accuracy & Truth > 2. Efficiency > "
+                    "3. Data Safety > 4. Speed). Tools: homunculus_memory (kickstart/preflight/recall/add/handoff), "
+                    "homunculus_verify (VRF-<12hex> claim proofs), homunculus_audit (secret/entity/portability), "
+                    "homunculus_sandbox (CoW validation). Never invent specs (use [TBD: ...]) or expose secrets. "
+                    "At the end of every substantial engineering response, emit the compact `### ▪ Project State Ledger — [Concept: ...]` "
+                    "(Memory [verbatim `ledger_memory_line` or `None`], Protected, Active | Threat)."
                 ),
             }
         )
