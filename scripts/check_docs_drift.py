@@ -81,6 +81,15 @@ def main() -> int:
                     f"VERSION DRIFT: server.json packages[{idx}].version={pv!r} != plugin.json {plugin_ver!r}"
                 )
 
+    pyproject = REPO / "pyproject.toml"
+    if pyproject.exists():
+        m_py = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(encoding="utf-8"), re.M)
+        if m_py and not (m_py.group(1) == plugin_ver or m_py.group(1).startswith(f"{plugin_ver}.post")):
+            hits.append(f"VERSION DRIFT: pyproject.toml version={m_py.group(1)!r} != plugin.json {plugin_ver!r}")
+
+    if not (REPO / "LICENSE").exists():
+        hits.append("MISSING: canonical plain LICENSE file (required for GitHub Apache-2.0 detection)")
+
     release_tag = f"r{plugin_ver}"
     for must_have in (REPO / "README.md", REPO / "docs" / "images" / "homunculus_hero_card.svg"):
         if release_tag not in must_have.read_text(encoding="utf-8"):

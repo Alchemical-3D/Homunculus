@@ -15,7 +15,7 @@ Compatible with all registered color palettes (`--palette default_dark`, `--pale
 ---
 
 ## 1. When to Use This Archetype
-- **Pneumatic & Fluidic Routing Diagrams**: Air pump/compressor $\rightarrow$ pressure regulator $\rightarrow$ PWM MOSFET / solenoid valve $\rightarrow$ `6mm OD` PTFE trunk $\rightarrow$ Y-splitter $\rightarrow$ dual `5mm OD` PTFE toolhead branches.
+- **Pneumatic & Fluidic Routing Diagrams**: Air pump/compressor → pressure regulator → PWM MOSFET / solenoid valve → `6mm OD` PTFE trunk → Y-splitter → dual `5mm OD` PTFE toolhead branches.
 - **MCU Board & Toolhead Wiring Maps**: Power distribution (`24V DC`, `5V BEC`, `GND`), Klipper MCU pin headers (`PF7` PWM, `PF9` tach/aux), heater cartridges, thermistors, and `CANbus` / `USB` umbilical harnesses.
 - **Thermal / Desiccant Airflow Loops**: Heater core + blower + thermistor feedback loops.
 

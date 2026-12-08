@@ -16,8 +16,8 @@ Compatible with all registered color palettes (`--palette default_dark`, `--pale
 
 ## 1. When to Use This Archetype
 - **Relational Workbook & Database Schemas**: Left-to-right data flow across tables with explicit lookup keys (`XLOOKUP`, `SUMIFS`, foreign keys) and dedicated vertical routing channels.
-- **Multi-Stage Compiler / Corpus Processing Pipelines**: Raw input files (`Column 1`) $\rightarrow$ Parser & Normalizer (`Column 2`) $\rightarrow$ Rule/Profile Synthesis (`Column 3`) $\rightarrow$ Target Artifacts (`Column 4`).
-- **BOM & CAD Parity Audit Flows**: CAD `.step`/`.stl` exports $\rightarrow$ `inspect_hardware_ecosystem.py` $\rightarrow$ `<Project>_Hardware_Manifest.md` $\rightarrow$ `BOM.md` & `Assembly_Guide.md`.
+- **Multi-Stage Compiler / Corpus Processing Pipelines**: Raw input files (`Column 1`) → Parser & Normalizer (`Column 2`) → Rule/Profile Synthesis (`Column 3`) → Target Artifacts (`Column 4`).
+- **BOM & CAD Parity Audit Flows**: CAD `.step`/`.stl` exports → `inspect_hardware_ecosystem.py` → `<Project>_Hardware_Manifest.md` → `BOM.md` & `Assembly_Guide.md`.
 
 ---
 

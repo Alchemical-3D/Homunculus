@@ -15,9 +15,9 @@ Compatible with all registered color palettes (`--palette default_dark`, `--pale
 ---
 
 ## 1. When to Use This Archetype
-- **Top-to-Bottom Multi-Stage Pipelines**: Input ingestion $\rightarrow$ normalization $\rightarrow$ deterministic engine $\rightarrow$ validation gates $\rightarrow$ output deliverables.
-- **Hardware / Firmware / Host Stack Diagrams**: Physical sensors & actuators $\rightarrow$ MCU board (`CAN`/`USB`) $\rightarrow$ Klipper host $\rightarrow$ Web UI (`Mainsail` / `Fluidd`).
-- **Subagent & Memory Orchestration Topologies**: User prompt $\rightarrow$ Lead Co-Engineer $\rightarrow$ Parallel Lab Technicians (`memory-scout`, `hardware-inspector`) $\rightarrow$ Single-Writer Memory Commit.
+- **Top-to-Bottom Multi-Stage Pipelines**: Input ingestion → normalization → deterministic engine → validation gates → output deliverables.
+- **Hardware / Firmware / Host Stack Diagrams**: Physical sensors & actuators → MCU board (`CAN`/`USB`) → Klipper host → Web UI (`Mainsail` / `Fluidd`).
+- **Subagent & Memory Orchestration Topologies**: User prompt → Lead Co-Engineer → Parallel Lab Technicians (`memory-scout`, `hardware-inspector`) → Single-Writer Memory Commit.
 
 ---
 

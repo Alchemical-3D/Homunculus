@@ -100,12 +100,4 @@ Want to extend Homunculus with a custom pack? Follow the cleanroom pattern:
    ```
 
 ***
-
-> ☕ **Support Open-Source Development on Ko-fi**
->
-> Homunculus is free and open-source with zero cost to entry. If these workflows have saved you time or caught a leak before push, consider [leaving a tip on Ko-fi](https://ko-fi.com/alchemical3d)!
->
-> [![Ko-Fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/alchemical3d)
-
-***
 *Documentation prepared with AI editorial assistance • Engineered & maintained by [Alchemical-3D](https://github.com/Alchemical-3D).*

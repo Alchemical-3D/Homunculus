@@ -75,6 +75,12 @@ bash install.sh --client cursor --packs core --workspace /path/to/workspace
 bash install.sh --client generic --packs core --workspace /path/to/workspace
 ```
 
+### Standalone MCP Stdio Server via PyPI *(Any MCP Client, No Clone Required)*
+```bash
+uvx homunculus-mcp
+```
+*(Runs the pure-stdlib 4-tool MCP server directly from PyPI `homunculus-mcp`; for full IDE rules, CoreGuard hooks, and modular skill packs, use Path A or Path B above.)*
+
 ---
 
 ## 4. Initialize Your Writable Memory Folder & `.homunculus.json`
@@ -140,14 +146,6 @@ Once installed, just chat in plain English. Homunculus works quietly behind your
   # Windows PowerShell
   .\install.ps1 -Client antigravity -Uninstall
   ```
-
-***
-
-> ☕ **Support Open-Source Development on Ko-fi**
->
-> Homunculus is free and open-source with zero cost to entry. If it has kept your projects organized and your AI honest, consider [leaving a tip on Ko-fi](https://ko-fi.com/alchemical3d)!
->
-> [![Ko-Fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/alchemical3d)
 
 ***
 *Documentation prepared with AI editorial assistance • Engineered & maintained by [Alchemical-3D](https://github.com/Alchemical-3D).*

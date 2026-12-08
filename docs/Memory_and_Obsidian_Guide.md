@@ -143,12 +143,4 @@ Because Homunculus writes clean Markdown files with standard `[[wikilinks]]` and
 > `.cache/memory_fts.db` is strictly disposable—exclude `.cache/` in `.gitignore` and in any file-sync tool (such as Obsidian Sync). Whenever you sync your Markdown vault onto another workstation or laptop, Homunculus rebuilds `.cache/memory_fts.db` automatically on the first call.
 
 ***
-
-> ☕ **Support Open-Source Development on Ko-fi**
->
-> Homunculus is free and open-source with zero cost to entry. If it has saved your projects from amnesia or context poisoning, consider [leaving a tip on Ko-fi](https://ko-fi.com/alchemical3d)!
->
-> [![Ko-Fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/alchemical3d)
-
-***
 *Documentation prepared with AI editorial assistance • Engineered & maintained by [Alchemical-3D](https://github.com/Alchemical-3D).*
