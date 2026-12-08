@@ -32,7 +32,7 @@ Read [`references/playbook.md`](references/playbook.md) once at Phase 0 for temp
 
 ### Phase 0 — Pre-Flight Foundation Seed (`1` CLI Call)
 Run:
-`python3 <HOMUNCULUS_ROOT>/skills/core/problem-solve/scripts/problem_solve.py --context-seed --project <Project> --problem "<description>" [--repo <repo_dir>] [--serial] --json`
+`python3 <HOMUNCULUS_ROOT>/skills/problem-solve/scripts/problem_solve.py --context-seed --project <Project> --problem "<description>" [--repo <repo_dir>] [--serial] --json`
 Loads `SUBSYSTEM-INVARIANTS` (*Chesterton's Fence* foundation boundaries), pinned `TRAP`/`DEAD-END` memories, and initializes the quarantined `problem_solve/<Project>/YYYY-MM-DD_<slug>/` workspace (`run_state.json`, `ledger.md`). For `/problem-solve resume <phase>`, run `--status --run-dir <dir>` and reload `ledger.md`.
 
 ### Phase 1 — Deep Root Analysis & Area Inspection
@@ -52,7 +52,7 @@ Steelman each option, check against `SUBSYSTEM-INVARIANTS` and masking rules, an
 
 ### Phase 3 — Parallel Isolated CoW Sandboxing (`Live Host Mutations: 0`)
 Run each approved candidate patch in parallel inside isolated CoW sandboxes:
-`python3 <HOMUNCULUS_ROOT>/skills/core/problem-solve/scripts/problem_solve.py --sandbox-eval --repo <repo_dir> --run-dir <run_dir> --candidate A=<a.patch> --candidate B=<b.patch> [--serial] --cmd <test_cmd...>`
+`python3 <HOMUNCULUS_ROOT>/skills/problem-solve/scripts/problem_solve.py --sandbox-eval --repo <repo_dir> --run-dir <run_dir> --candidate A=<a.patch> --candidate B=<b.patch> [--serial] --cmd <test_cmd...>`
 Capture hard telemetry per angle: repro FAIL→PASS, regression & foundation invariant checks, adversarial fault probe, deterministic `--audit-diff` masking result, and `SBX-<id>` receipts. Log failures/surprises to `ledger.md`.
 
 ### Phase 4 — Empirical Cross-Cut & Synthesis
@@ -68,7 +68,7 @@ Sandbox the synthesized candidate(s) (`S1`...) in a **fresh** CoW run (`--sandbo
 ### Phase 6 — Live Apply, Verification & Memory Graduation (`1` Clean Pass)
 1. Apply the approved hardened solution to the live repository and verify tests + `pre-commit-gate` (`0` unapproved regressions).
 2. Write `decision_record.md` and verify + graduate it directly into `<memory_root>/Projects/<Project>/Decisions/YYYY-MM-DD_<slug>.md` in one call:
-   `python3 <HOMUNCULUS_ROOT>/skills/core/problem-solve/scripts/problem_solve.py --verify <decision_record.md> --publish-to-memory --project <Project> --run-dir <run_dir> --sources <sources...>`
+   `python3 <HOMUNCULUS_ROOT>/skills/problem-solve/scripts/problem_solve.py --verify <decision_record.md> --publish-to-memory --project <Project> --run-dir <run_dir> --sources <sources...>`
    *(Stamps `VRF-<12hex>` and makes the Decision Record immediately searchable via `homunculus_memory(action="recall")`, while leaving raw scratch patches quarantined).*
 3. Execute the Gate-3-approved harvest items: `homunculus_memory(action="add")` for durable lessons / `SUBSYSTEM-INVARIANTS` updates, and `Tasks/<Entity>_Tasks.md` entries for `medium+` Independent cracks (flagging **3+ cracks in the same layer/class** as a **Systemic Finding**).
 

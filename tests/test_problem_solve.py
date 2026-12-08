@@ -31,6 +31,11 @@ class TestProblemSolveSkill(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
 
     def tearDown(self) -> None:
+        for p in self.tmp.rglob("*"):
+            try:
+                p.chmod(0o700 if p.is_dir() else 0o600)
+            except OSError:
+                pass
         self._tmp.cleanup()
 
     def test_context_seed_extracts_invariants_and_quarantines(self) -> None:
@@ -545,6 +550,138 @@ class TestProblemSolveSkill(unittest.TestCase):
         nd0 = PS._host_state_digest(nongit)
         (nongit / "a.txt").write_text("v2\n", encoding="utf-8")
         self.assertNotEqual(nd0, PS._host_state_digest(nongit))
+
+    def test_problem_solve_end_to_end_from_readonly_installed_plugin(self) -> None:
+        from scripts.install import install_homunculus
+
+        inst_dir = self.tmp / "installed_homunculus"
+        res_inst = install_homunculus("antigravity", ["core"], target_dir=inst_dir, dev_mode=False)
+        self.assertIn("problem-solve", res_inst["skills"])
+
+        installed_cli = inst_dir / "skills" / "problem-solve" / "scripts" / "problem_solve.py"
+        installed_skill = inst_dir / "skills" / "problem-solve" / "SKILL.md"
+        self.assertTrue(installed_cli.is_file())
+        self.assertTrue(installed_skill.is_file())
+        skill_text = installed_skill.read_text(encoding="utf-8")
+        self.assertIn("skills/problem-solve/scripts/problem_solve.py", skill_text)
+        self.assertNotIn("skills/core/problem-solve/scripts/problem_solve.py", skill_text)
+
+        mem_root = self.tmp / "ro_vault" / "memory"
+        proj_dir = mem_root / "Projects" / "RoDemo"
+        proj_dir.mkdir(parents=True)
+        (proj_dir / "RoDemo.md").write_text(
+            "---\nproject: RoDemo\nentity: RoEnt\ncompartment: cleanroom\n---\n# RoDemo\n",
+            encoding="utf-8",
+        )
+        repo = self._init_mini_repo()
+
+        # 1. --context-seed from read-only installed plugin
+        p_seed = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(installed_cli),
+                "--context-seed",
+                "--project",
+                "RoDemo",
+                "--problem",
+                "wrong sum",
+                "--repo",
+                str(repo),
+                "--memory-root",
+                str(mem_root),
+                "--json",
+            ],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        d_seed = json.loads(p_seed.stdout)
+        self.assertEqual(d_seed["status"], "ok")
+        run_dir = Path(d_seed["run_dir"])
+
+        # 2. --sandbox-eval from read-only installed plugin (BASE fails, A_fix passes)
+        a_patch = self.tmp / "ro_a.patch"
+        a_patch.write_text(
+            "diff --git a/calc.py b/calc.py\n"
+            "--- a/calc.py\n"
+            "+++ b/calc.py\n"
+            "@@ -1,2 +1,2 @@\n"
+            " def add(a: int, b: int) -> int:\n"
+            "-    return a - b\n"
+            "+    return a + b\n",
+            encoding="utf-8",
+        )
+        p_sbx = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(installed_cli),
+                "--sandbox-eval",
+                "--repo",
+                str(repo),
+                "--run-dir",
+                str(run_dir),
+                "--candidate",
+                "BASE=BASE",
+                "--candidate",
+                f"A={a_patch}",
+                "--cmd",
+                sys.executable,
+                "-B",
+                "-m",
+                "unittest",
+                "test_calc.py",
+            ],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        d_sbx = json.loads(p_sbx.stdout)
+        self.assertEqual(d_sbx["status"], "ok")
+        self.assertTrue(d_sbx["repro_verified"])
+        self.assertEqual(d_sbx["winning_candidates"], ["A"])
+        self.assertEqual(d_sbx["live_host_mutations"], 0)
+
+        # 3. --verify --publish-to-memory from read-only installed plugin
+        src = self.tmp / "ro_spec.md"
+        src.write_text("# Spec\n- Latency: `15 ms`\n", encoding="utf-8")
+        dec = run_dir / "decision_record.md"
+        dec.write_text(
+            "---\nproject: RoDemo\nentity: RoEnt\ncompartment: cleanroom\nvrf_receipt: \"UNVERIFIED\"\n---\n"
+            "### `PS-20261208` [active] [TRADE-OFF] — Calc Sum Fix\n"
+            "- Chosen A preserves `15 ms` budget with 0 regressions.\n",
+            encoding="utf-8",
+        )
+        p_vrf = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(installed_cli),
+                "--verify",
+                str(dec),
+                "--publish-to-memory",
+                "--project",
+                "RoDemo",
+                "--memory-root",
+                str(mem_root),
+                "--run-dir",
+                str(run_dir),
+                "--sources",
+                str(src),
+            ],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        d_vrf = json.loads(p_vrf.stdout)
+        self.assertEqual(d_vrf["status"], "ok")
+        self.assertTrue(d_vrf["receipt"].startswith("VRF-"))
+        self.assertGreaterEqual(d_vrf["indexed_chunks"], 1)
+        self.assertTrue(Path(d_vrf["published_path"]).is_file())
 
 
 if __name__ == "__main__":
