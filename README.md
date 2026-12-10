@@ -34,6 +34,11 @@ bash install.sh --client antigravity --packs core   # or: claude | cursor | gene
 
 *Preview safely first with `--dry-run` (`-DryRun` on Windows) or remove cleanly anytime with `--uninstall`. No Obsidian or embedding server required to start—both snap right in whenever you want them.*
 
+> [!TIP]
+> **Not sure which install method, skill pack, memory mode, or search option fits your setup?**
+>
+> Jump to the **[🚀 Quick-Start & Setup Guide](docs/Quick_Start_and_Setup_Guide.md)**—it keeps the short TL;DR install steps at the top and walks through every AI-guided setup question (including packs, `obsidian` vs. `headless`, and what the optional CPU Nomic embedding model actually does) underneath.
+
 <p align="center">
   <img src="docs/images/homunculus_hero_card.svg" alt="Homunculus — Writable Obsidian Memory, Anti-Hallucination Proof, Sandboxing &amp; Verified Session Handoffs" width="100%" />
 </p>
@@ -141,7 +146,7 @@ Whether you maintain 3D printer CAD assemblies, [Klipper](https://www.klipper3d.
 
 | Guide | What's Inside |
 | :--- | :--- |
-| **[1. Quick-Start & Setup Guide](docs/Quick_Start_and_Setup_Guide.md)** | AI-guided setup via [`HOMUNCULUS_START_HERE.md`](HOMUNCULUS_START_HERE.md) or direct terminal scripts across Windows/macOS/Linux (`--dry-run`, `--packs`, optional CPU Nomic service, first-session examples & clean uninstall). |
+| **[1. Quick-Start & Setup Guide](docs/Quick_Start_and_Setup_Guide.md)** | TL;DR install steps across Windows/macOS/Linux (AI-guided via [`HOMUNCULUS_START_HERE.md`](HOMUNCULUS_START_HERE.md), terminal scripts, or `uvx`) plus a full walkthrough of every setup question, skill packs, Obsidian vs. headless memory, CPU Nomic embeddings, and clean uninstall. |
 | **[2. Memory, Nomic & Obsidian Guide](docs/Memory_and_Obsidian_Guide.md)** | Plain-English glossary, Pure FTS5 vs. Nomic Embed v1.5 hybrid search, 3-state gravity (`pinned`/`active`/`archived`), the `kickstart` -> `preflight` -> `handoff` loop, and Obsidian neural graph setup. |
 | **[3. Workflows, Skill Packs & Data Safety Guide](docs/Workflows_and_Skill_Packs_Guide.md)** | Day-to-day breakdown of the 8 Core workflows (including `session-handoff` & `/problem-solve`) and 4 Optional Packs (`studio`, `hardware`, `learning`, `voice`), multi-compartment firewall, portability audits, and Git hooks. |
 | **[4. FAQ](docs/FAQ.md)** | Direct answers on Obsidian, GPU/VRAM requirements, FTS5 vs. Nomic, pairing with Apprentice, CoreGuard read-only protection, privacy, and troubleshooting. |
