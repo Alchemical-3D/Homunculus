@@ -1,12 +1,12 @@
-# Homunculus Release `r1.1.1` — Architecture, Engine-vs-Data & Module Map
+# Homunculus Release `r1.1.2` — Architecture, Engine-vs-Data & Module Map
 
 ## 1. Governing Priority Law & Core Pillars
 
-Homunculus `r1.1.1` (`__version__ = "1.1.1"`) is a standalone, pure-Python `3.10+` stdlib AI co-engineering framework governed by one strict hierarchy:
+Homunculus `r1.1.2` (`__version__ = "1.1.2"`) is a standalone, pure-Python `3.10+` stdlib AI co-engineering framework governed by one strict hierarchy:
 
 > **`1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed`**
 
-| Governing Pillar | Architectural Contract in Homunculus `r1.1.1` |
+| Governing Pillar | Architectural Contract in Homunculus `r1.1.2` |
 | :--- | :--- |
 | **Engine vs. Data Separation** | Installed runtime files under `~/.gemini/config/plugins/homunculus` *(or client equivalent)* lock read-only (`0444`) and are guarded by `PreToolUse` CoreGuard (`homunculus hook`). Your Git checkout and `<memory_root>/` stay **100% writable** at all times—zero `0444` locks on memory notes, zero sudo ceremonies. |
 | **Dynamic Markdown + FTS5 (+ Opt-In Nomic RRF)** | Every project hub, invariant table, lesson, playbook, and standard is plain human-editable Markdown (Headless or Obsidian Vault mode). A disposable `.cache/memory_fts.db` SQLite FTS5 cache indexes changed files automatically (`< 5 ms` incremental sync, `< 10 ms` warm recall), with opt-in local `/v1/embeddings` RRF hybrid search (`nomic-embed-text-v1.5` asymmetric prefixes, adaptive cosine floor, query-first offline fail-fast). |
@@ -43,7 +43,7 @@ Homunculus `r1.1.1` (`__version__ = "1.1.1"`) is a standalone, pure-Python `3.10
 | Surface / Module | Responsibility | Dependency Policy |
 | :--- | :--- | :--- |
 | `plugin/rules/AGENTS.md` | Always-on co-engineering rigor, accuracy, data safety, memory boundary & mandatory compact Project State Ledger rule (`3,364 B`) | Lean prompt surface |
-| `homunculus/__init__.py`, `__main__.py` | Package version (`1.1.1` / `r1.1.1`) & unified CLI (`status`, `memory`, `verify`, `audit`, `sandbox`, `hook`, `mcp`) | Pure stdlib |
+| `homunculus/__init__.py`, `__main__.py` | Package version (`1.1.2` / `r1.1.2`) & unified CLI (`status`, `memory`, `verify`, `audit`, `sandbox`, `hook`, `mcp`) | Pure stdlib |
 | `homunculus/config.py` | Workspace `.homunculus.json` discovery, manifest loader, pack registry (`VALID_PACKS`, `PACK_SKILLS`) | Pure stdlib |
 | `homunculus/hook.py` | Portable Antigravity + Claude Code `SessionStart`/`PreInvocation` once-per-conversation banner & `PreToolUse` CoreGuard firewall | Pure stdlib |
 | `homunculus/mcp_stdio.py` | Pure-stdlib JSON-RPC 2.0 stdio MCP server exposing the 4 core tools | Pure stdlib |

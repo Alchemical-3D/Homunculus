@@ -38,7 +38,7 @@
    ```bash
    python3 -B scripts/install.py --inspect
    ```
-2. Record from the JSON output: `repo_version`, `install_method` (`git` vs. `archive`), `git_sha`, `worktree_dirty`, `dirty_files`, and all `installed_clients` (including each client's `installed_packs` and `installed_read_only` state).
+2. Record from the JSON output: `repo_version`, `install_method` (`git` vs. `archive`), `git_sha`, `git_tag` (exact `rX.Y.Z` tag if on a release checkout), `worktree_dirty`, `dirty_files`, and all `installed_clients` (including each client's `installed_packs` and `installed_read_only` state).
 3. Check upstream for newer releases (**required before printing the receipt**):
    - **Git install (`install_method == "git"`)**: Run this read-only tag check (or check `origin/main` only if the user explicitly asked for bleeding-edge `main`):
      ```bash
@@ -197,7 +197,7 @@ Action Required : Open a fresh chat / restart your AI editor to load the new run
 > [!NOTE]
 > **Engine vs. Data Shift (`v0.3.x` -> `r1.x`)**
 >
-> In `Release r1.x` (starting with `r1.0.1` and continuing in `r1.1.1`), **100% of `<memory_root>/` lives outside any read-only seal**. Legacy `0444` locks on memory archives/standards and `Directory/governance_seal.json` are removed cleanly in favor of writable Git-backed Markdown + a disposable `.cache/memory_fts.db` FTS5 cache.
+> In `Release r1.x` (starting with `r1.0.1` and continuing in `r1.1.2`), **100% of `<memory_root>/` lives outside any read-only seal**. Legacy `0444` locks on memory archives/standards and `Directory/governance_seal.json` are removed cleanly in favor of writable Git-backed Markdown + a disposable `.cache/memory_fts.db` FTS5 cache.
 
 1. **Commit or Back Up Your Memory Vault First**:
    ```bash

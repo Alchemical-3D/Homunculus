@@ -60,6 +60,7 @@ def _probe_repo_git(repo_root: Path) -> dict[str, Any]:
             "install_method": "archive",
             "git_sha": None,
             "git_branch": None,
+            "git_tag": None,
             "worktree_dirty": False,
             "dirty_files": [],
         }
@@ -84,12 +85,14 @@ def _probe_repo_git(repo_root: Path) -> dict[str, Any]:
 
     sha = _run_git("rev-parse", "--short=12", "HEAD")
     branch = _run_git("rev-parse", "--abbrev-ref", "HEAD")
+    tag = _run_git("describe", "--tags", "--exact-match", "HEAD")
     status_raw = _run_git("status", "--porcelain")
     dirty_files = [line.strip() for line in (status_raw or "").splitlines() if line.strip()]
     return {
         "install_method": "git" if sha else "archive",
         "git_sha": sha,
         "git_branch": branch,
+        "git_tag": tag,
         "worktree_dirty": bool(dirty_files),
         "dirty_files": dirty_files,
     }
@@ -951,6 +954,7 @@ def inspect_installs(
         "install_method": git_info["install_method"],
         "git_sha": git_info["git_sha"],
         "git_branch": git_info["git_branch"],
+        "git_tag": git_info["git_tag"],
         "worktree_dirty": git_info["worktree_dirty"],
         "dirty_files": git_info["dirty_files"],
         "installed_clients": installed,

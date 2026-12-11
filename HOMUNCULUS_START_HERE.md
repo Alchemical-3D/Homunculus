@@ -3,7 +3,7 @@
 > [!NOTE]
 > **Built for Your AI Agent to Execute — Not a Manual Setup Checklist**
 >
-> You do not need to work through these 6 phases by hand. This document is a structured setup runbook written specifically for your **AI coding assistant or agent harness** (Antigravity, Claude Code, Cursor, etc.) to execute safely on your behalf—simply open a chat inside your `Homunculus` folder and tell your assistant: *"Please read `HOMUNCULUS_START_HERE.md` and walk me through setting up Homunculus on this machine."*
+> You do not need to work through these phases by hand. This document is a structured setup runbook written specifically for your **AI coding assistant or agent harness** (Antigravity, Claude Code, Cursor, etc.) to execute safely on your behalf—download or clone the **[Latest Release](https://github.com/Alchemical-3D/Homunculus/releases/latest)**, open a chat inside your `Homunculus` folder, and tell your assistant: *"Please read `HOMUNCULUS_START_HERE.md` and walk me through setting up Homunculus on this machine."* *(Even if you point your assistant at this page's GitHub URL directly, Phase 0 below instructs it to acquire the latest official tagged release locally first rather than installing off web pages or bleeding-edge `main`.)*
 >
 > Your assistant will inspect your machine first, explain each choice in plain English, preview changes with `--dry-run`, and ask your confirmation before writing anything. Everything stays plain and human-readable though, so feel free to use this page as reference material—or jump to the **[Quick-Start & Setup Guide](docs/Quick_Start_and_Setup_Guide.md)** if you prefer running the terminal installer manually.
 
@@ -12,11 +12,36 @@
 > [!IMPORTANT]
 > **AI Agent Bootstrap & Safety Directive (Default Preferred Install Method)**
 >
-> When a user points you to `HOMUNCULUS_START_HERE.md`, act as their **interactive safety mediator and workspace-setup guide** across the 6 phases below.
-> - **Inspect first, mutate second**: Complete Phase 1 (read-only) and Phase 2 (explicit user confirmation) before writing any files.
+> When a user points you to `HOMUNCULUS_START_HERE.md` (locally or via a GitHub URL), act as their **interactive safety mediator and workspace-setup guide** across Phases 0–6 below.
+> - **Release-first acquisition (no web-page installs, no `main` by default)**: Always complete Phase 0 first. NEVER install by curling/copying individual scripts from GitHub web pages (`github.com/.../blob/...` or `raw.githubusercontent.com`), and NEVER install from bleeding-edge `main` unless the user explicitly asks for development builds.
+> - **Inspect first, mutate second**: Complete Phase 1 (read-only) and Phase 2 (explicit user confirmation) before writing any plugin or memory files.
 > - **Always preview with `--dry-run`**: Never run raw `rm -rf` or `Remove-Item -Recurse` on plugin or client config folders—always deploy through `scripts/install.py` (or `install.sh` / `install.ps1`), which enforces atomic staging, CoreGuard `0444` engine locking, and manifest-tracked cleanup.
 > - **Engine vs. Data rule**: Installed runtime files lock read-only (`0444`) under the client's plugin directory, while the user's Git checkout and `<memory_root>/` stay **100% writable**.
 > - **Hard boundaries**: Never read or echo secrets/credentials (`.env*`, `~/.ssh/id_*`, `client_secret*.json`), never lock `<memory_root>/` read-only, and never touch sibling plugins (such as Apprentice).
+
+---
+
+## Phase 0 — Official Release Acquisition & Web-Link Guard
+
+Before running Phase 1, verify you are operating inside a local checkout or extracted archive of an **official tagged release (`rX.Y.Z`)** from **[GitHub Releases](https://github.com/Alchemical-3D/Homunculus/releases/latest)**:
+
+1. **If you were given a GitHub URL or are NOT inside a local `Homunculus` folder**:
+   - **STOP**—do **not** download individual scripts from `github.com/.../blob/...` or `raw.githubusercontent.com`, and do **not** run bare `git clone` of `main`.
+   - Ask the user where they want the local `Homunculus` folder stored (e.g., `~/Projects/Homunculus` or `~/Tools/Homunculus`) and confirm they want the **latest official release** (recommended default) rather than bleeding-edge `main`.
+   - Resolve the latest official `rX.Y.Z` release tag (read-only):
+     ```bash
+     git ls-remote --tags --refs https://github.com/Alchemical-3D/Homunculus.git "refs/tags/r*" | sort -t/ -k3 -V | tail -n 1
+     ```
+   - Acquire that exact release locally:
+     - **With `git` *(Recommended — enables 1-command `HOMUNCULUS_UPDATE.md` upgrades)***:
+       ```bash
+       git clone --branch <latest_tag> https://github.com/Alchemical-3D/Homunculus.git <destination_dir>
+       ```
+     - **Without `git` *(Release Archive)***: Download `homunculus-<latest_tag>.tar.gz` (or `.zip`) and `SHA256SUMS.txt` from `https://github.com/Alchemical-3D/Homunculus/releases/tag/<latest_tag>`, verify the SHA-256 checksum, and extract to `<destination_dir>`.
+   - **Two-Stage Handoff**: Open and read `HOMUNCULUS_START_HERE.md` **inside `<destination_dir>`** and execute Phases 1–6 strictly from that local release folder.
+2. **If you ARE already inside a local `Homunculus` folder**:
+   - Check provenance read-only (`python3 -B scripts/install.py --inspect`).
+   - If `install_method == "git"` and `git_tag` is `null` (meaning the repo is on `main` or a dev branch) or behind the latest `r*` tag, inform the user clearly and offer to switch to the latest official release tag (`git fetch --tags --quiet && git checkout <latest_tag>`) before installing—staying on `main` only if they explicitly confirm they want bleeding-edge development builds.
 
 ---
 

@@ -37,26 +37,32 @@ Homunculus supports a few install paths so it fits different workflows, though *
 | **Option 2: Direct Terminal Script** | Users who prefer running commands themselves. | Exact same full plugin via `install.sh`, `install.ps1`, or `scripts/install.py` (`--check`, `--dry-run`, and `--uninstall` built in). |
 | **Option 3: Standalone PyPI (`uvx`)** | Quick no-clone trial in any MCP client. | Standalone `4`-tool MCP stdio server only (no IDE rules, CoreGuard hooks, or modular skill packs). |
 
-#### Option 1 — AI-Guided Setup *(Recommended)*
+#### Option 1 — AI-Guided Setup *(Recommended — Official Release)*
 
-1. Clone or download the Homunculus repository:
+1. Clone the latest official release tag *(or download the verified archive from **[GitHub Releases](https://github.com/Alchemical-3D/Homunculus/releases/latest)**)*:
    ```bash
-   git clone https://github.com/Alchemical-3D/Homunculus.git
+   git clone --branch r1.1.2 https://github.com/Alchemical-3D/Homunculus.git
    cd Homunculus
    ```
 2. Open a chat in your AI editor inside the `Homunculus` folder and paste:
    ```text
    Please read HOMUNCULUS_START_HERE.md and walk me through setting up Homunculus on this machine.
    ```
-3. Your assistant checks Python `3.10+`, inspects existing clients, walks you through four plain choices (all explained in [Part 2](#part-2--every-ai-guided-setup-question-explained) below), previews the install with `--dry-run`, initializes your memory vault, and runs the offline checks.
+3. Your assistant confirms you are on an official tagged release (`Phase 0`), checks Python `3.10+`, inspects existing clients, walks you through four plain choices (all explained in [Part 2](#part-2--every-ai-guided-setup-question-explained) below), previews the install with `--dry-run`, initializes your memory vault, and runs the offline checks.
 
-#### Option 2 — Direct Terminal Install *(Manual)*
+> [!NOTE]
+> **No `git` Installed — Or Pointing Your AI at GitHub Directly?**
+>
+> - **Release Archive (No `git`)**: Download `homunculus-r1.1.2.tar.gz` (or `.zip`) and `SHA256SUMS.txt` from **[GitHub Releases](https://github.com/Alchemical-3D/Homunculus/releases/latest)**, verify the checksum, extract the folder, and run Option 1 or Option 2 from inside it.
+> - **Bleeding-Edge `main` *(Contributors & Testers Only)***: Omit `--branch r1.1.2` only if you intentionally want unreleased development commits from `main`. Even if you hand an AI agent the GitHub URL of `HOMUNCULUS_START_HERE.md`, Phase 0 directs it to acquire the latest official release locally first rather than installing off web pages or `main`.
+
+#### Option 2 — Direct Terminal Install *(Manual — Official Release)*
 
 Every command below supports `--dry-run` (`-DryRun` in PowerShell) to preview exact file destinations before writing a single byte.
 
 ```bash
-# Clone first
-git clone https://github.com/Alchemical-3D/Homunculus.git
+# Clone the latest official release tag (or extract the GitHub Release archive)
+git clone --branch r1.1.2 https://github.com/Alchemical-3D/Homunculus.git
 cd Homunculus
 
 # Linux / macOS (check Python 3.10+, preview, then install)

@@ -6,7 +6,7 @@
 
 Give your AI assistant persistent Markdown memory you actually own (`< 10 ms` SQLite FTS5 + optional `0 VRAM` CPU Nomic RRF), deterministic anti-hallucination verification (`VRF-<12hex>` proofs against live files), secret/PII firewalls, Copy-on-Write sandboxing, and verified session handoffs — pure Python `3.10+` stdlib, zero `pip` dependencies, zero telemetry.
 
-[![Release](https://img.shields.io/badge/Release-r1.1.1%20Public%20Beta-FF3985.svg?labelColor=1E1E24)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-r1.1.2%20Public%20Beta-FF3985.svg?labelColor=1E1E24)](https://github.com/Alchemical-3D/Homunculus/releases/latest)
 [![PyPI](https://img.shields.io/pypi/v/homunculus-mcp?color=FF3985&labelColor=1E1E24)](https://pypi.org/project/homunculus-mcp/)
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/alchemical-3d/homunculus)
 [![Dependencies](https://img.shields.io/badge/Pure%20Python%203.10%2B-0%20Deps-595959.svg?labelColor=1E1E24)](docs/Quick_Start_and_Setup_Guide.md)
@@ -22,17 +22,17 @@ Give your AI assistant persistent Markdown memory you actually own (`< 10 ms` SQ
 
 ### ⚡ 30-Second Quick Install (`0-GPU`, `0` Dependencies Out of the Box)
 
-**Recommended — Let Your AI Install It For You:** Clone the repo, open it in your AI editor, and say *"Read [`HOMUNCULUS_START_HERE.md`](HOMUNCULUS_START_HERE.md) and set up Homunculus for my machine."* Your assistant inspects your OS, Python, editors, and memory folder, previews every change with `--dry-run`, and wires up rules, hooks, and your chosen skill packs safely.
+**Recommended — Let Your AI Install the Latest Official Release For You:** Clone the latest tagged release (or download the archive from **[GitHub Releases](https://github.com/Alchemical-3D/Homunculus/releases/latest)**), open the folder in your AI editor, and say *"Read [`HOMUNCULUS_START_HERE.md`](HOMUNCULUS_START_HERE.md) and set up Homunculus for my machine."* Your assistant verifies you are on a cut release (`Phase 0`), inspects your OS, Python, editors, and memory folder, previews every change with `--dry-run`, and wires up rules, hooks, and your chosen skill packs safely.
 
 ```bash
-# Or install directly from your terminal (full plugin + rules + hooks + CoreGuard):
-git clone https://github.com/Alchemical-3D/Homunculus.git && cd Homunculus
+# Or install the latest official release directly from your terminal (full plugin + rules + hooks + CoreGuard):
+git clone --branch r1.1.2 https://github.com/Alchemical-3D/Homunculus.git && cd Homunculus
 bash install.sh --client antigravity --packs core   # or: claude | cursor | generic  |  --packs all
 # Windows PowerShell: .\install.ps1 -Client antigravity -Packs core
 # Standalone MCP stdio server via PyPI: uvx homunculus-mcp
 ```
 
-*Preview safely first with `--dry-run` (`-DryRun` on Windows) or remove cleanly anytime with `--uninstall`. No Obsidian or embedding server required to start—both snap right in whenever you want them.*
+*Prefer a no-`git` download? Grab the verified `.tar.gz`/`.zip` archive + `SHA256SUMS.txt` from **[GitHub Releases](https://github.com/Alchemical-3D/Homunculus/releases/latest)**. Preview safely first with `--dry-run` (`-DryRun` on Windows) or remove cleanly anytime with `--uninstall`. Contributors/testers wanting bleeding-edge `main` can omit `--branch r1.1.2`.*
 
 > [!TIP]
 > **Not sure which install method, skill pack, memory mode, or search option fits your setup?**
@@ -71,7 +71,7 @@ Keep one giant chat open to avoid that, and a different problem shows up. Contex
 
 ## ⚡ Stock Cloud AI vs. With Homunculus
 
-| Everyday Situation | Stock Cloud AI | With Homunculus (`Release r1.1.1` Public Beta) |
+| Everyday Situation | Stock Cloud AI | With Homunculus (`Release r1.1.2` Public Beta) |
 | :--- | :--- | :--- |
 | **Starting a Fresh Chat on an Old Project** | Total amnesia—you spend the start of every session re-explaining goals, folder layout, and past bugs. | **`session-handoff` (`kickstart`)** hydrates your latest (or forked) dated handoff, surfaces interim Git/memory drift, and opens with a targeted Restart Q&A before acting on stale assumptions. |
 | **Editing a Fragile Subsystem** | Quietly re-introduces a subtle bug or breaks a hard-won invariant you solved last month. | **`preflight`** checks `target_file` before edits and surfaces file-bound `[TRAP]` and `[DEAD-END]` warnings. |
@@ -124,7 +124,7 @@ Homunculus ships with **8 always-ready Core workflows** (`--packs core`, includi
 >
 > Homunculus requires no other plugins and uses its own isolated namespaces (`homunculus-guard` hook, `homunculus` MCP server, `plugins/homunculus/rules/AGENTS.md`). If you also run **[⚙️ Apprentice](https://github.com/Alchemical-3D/Apprentice)** (our open-source local sidecar for shrinking cloud AI quota burn and offloading grunt work to CPU/local GPU), the two run cleanly side-by-side:
 >
-> | Role in Your Stack | 🧬 Homunculus (`r1.1.1`) | ⚙️ Apprentice (`r1.1.1`) |
+> | Role in Your Stack | 🧬 Homunculus (`r1.1.2`) | ⚙️ Apprentice (`r1.2.0`) |
 > | :--- | :--- | :--- |
 > | **Primary Job** | Project memory, session handoffs, fact-checking (`VRF`), data safety & CoW sandboxing. | Shrinking cloud token burn (`0-GPU` + optional local GPU reads, diff reviews & starter drafts). |
 > | **Needs a GPU?** | **No** (`0 VRAM` pure Python + optional CPU Nomic embeddings). | **No** (`0-GPU` on Turn 1; scales up automatically if you have a local GPU). |
@@ -160,9 +160,9 @@ Whether you maintain 3D printer CAD assemblies, [Klipper](https://www.klipper3d.
 Free and open-source under **Apache License 2.0** ([`LICENSE`](LICENSE))—zero subscriptions, zero telemetry, and full personal and commercial rights.
 
 > [!NOTE]
-> **Public Beta (`Release r1.1.1`)**
+> **Public Beta (`Release r1.1.2`)**
 >
-> Core Engine-vs-Data separation (`CoreGuard` `0444`), writable Markdown + SQLite FTS5 memory, optional `0 VRAM` CPU Nomic Embed v1.5 RRF hybrid search, dedicated `session-handoff` Two-Phase Kickstart + dated `Handoffs/` vault, `/problem-solve` parallel CoW empirical debugging, `4-tool` stdio MCP server (`homunculus_memory`, `homunculus_verify`, `homunculus_audit`, `homunculus_sandbox`), cross-client installer (`--inspect`, `--sync-installed`, `--dry-run`, `--uninstall`), and all `4` optional skill packs are verified across our offline test suite (`65` unit tests + portability & boundary gates).
+> Core Engine-vs-Data separation (`CoreGuard` `0444`), writable Markdown + SQLite FTS5 memory, optional `0 VRAM` CPU Nomic Embed v1.5 RRF hybrid search, dedicated `session-handoff` Two-Phase Kickstart + dated `Handoffs/` vault, `/problem-solve` parallel CoW empirical debugging, `4-tool` stdio MCP server (`homunculus_memory`, `homunculus_verify`, `homunculus_audit`, `homunculus_sandbox`), cross-client installer (`--inspect`, `--sync-installed`, `--dry-run`, `--uninstall`), and all `4` optional skill packs are verified across our offline test suite (`67` unit tests + portability & boundary gates).
 
 - **🚀 Install & Setup**: Homunculus supports **AI-guided interactive setup** (recommended—your AI checks your OS, Python, editors, and memory setup before previewing changes with `--dry-run`) as well as **direct terminal installers** across **Windows, macOS, and Linux**. See the **[🚀 Quick-Start & Setup Guide](docs/Quick_Start_and_Setup_Guide.md)** for full instructions.
 - **💬 Community & Setup Help**: Join the [**Alchemical-3D Discord**](https://discord.gg/aE49DW2xXe) to ask setup questions, share Obsidian vault layouts, or suggest new skill packs.

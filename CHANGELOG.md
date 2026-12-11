@@ -4,6 +4,30 @@ All notable releases of **Homunculus** are documented here with a structured **U
 
 ---
 
+## `r1.1.2` — `2026-12-11` *(Public Beta — Release-First Onboarding, Rule Hardening & Automated Release Archives)*
+
+| Upgrade Impact | Value |
+| :--- | :--- |
+| **Plugin Re-Sync Required** | **Yes** (`python3 -B scripts/install.py --sync-installed` updates `plugin/rules/AGENTS.md`, `skills/core/problem-solve/SKILL.md`, and `.homunculus-manifest.json`) |
+| **Memory Migration Required** | **No** |
+| **Embedding Re-Index Required** | **No** |
+| **Breaking Changes** | **None** |
+| **Migration Notes** | None — existing `<memory_root>/` vaults, `.homunculus.json`, `homunculus_safety.json`, and sibling plugins remain untouched. |
+
+### Added & Hardened
+- **Release-First Onboarding & Web-Link Guard (`HOMUNCULUS_START_HERE.md`, `README.md`, `docs/Quick_Start_and_Setup_Guide.md`)**:
+  - Added **Phase 0 — Official Release Acquisition & Web-Link Guard** to `HOMUNCULUS_START_HERE.md` so AI agents pointed at GitHub URLs never install directly off web pages or bleeding-edge `main` by default—instead resolving the latest published `rX.Y.Z` tag, acquiring it locally (tagged `git clone --branch r<ver>` or SHA-256 verified release archive), and performing a Two-Stage Handoff into the release checkout's own `HOMUNCULUS_START_HERE.md`.
+  - Pinned fresh-install commands in `README.md` and `docs/Quick_Start_and_Setup_Guide.md` to `--branch r1.1.2` alongside GitHub Releases archive instructions and an explicit opt-in note for bleeding-edge `main`; reworked `Quick_Start_and_Setup_Guide.md` with a TL;DR top half and full AI-setup explainers underneath.
+- **Installer Tag Provenance, Drift Gate & Reproducible Release Assets (`scripts/install.py`, `scripts/check_docs_drift.py`, `.github/workflows/publish-pypi.yml`)**:
+  - Added `git_tag` (`git describe --tags --exact-match HEAD`) to `_probe_repo_git()` and `scripts/install.py --inspect` so tagged detached-HEAD checkouts explicitly report their exact release tag.
+  - Extended `scripts/check_docs_drift.py` to enforce pinned `--branch r<ver>` tag parity in `README.md` & `Quick_Start_and_Setup_Guide.md` and the `Phase 0` guard in `HOMUNCULUS_START_HERE.md`.
+  - Added a `release-assets` CI job in `.github/workflows/publish-pypi.yml` that builds deterministic `git archive` `.tar.gz`/`.zip` bundles plus `SHA256SUMS.txt` and attaches them to every published GitHub Release.
+- **Core Rule & Skill Fixes (`plugin/rules/AGENTS.md`, `skills/core/problem-solve/SKILL.md`)**:
+  - Restored the authoritative anti-sycophancy co-engineering contract in `plugin/rules/AGENTS.md` (`3,364 B`).
+  - Fixed `skills/core/problem-solve/SKILL.md` to invoke the installed skill script path cleanly, backed by a new read-only E2E test and `git_tag` provenance test (`67` unit tests total).
+
+---
+
 ## `r1.1.1` — `2026-12-07` *(Public Beta — Multi-Client Rule Delivery, Compact Ledger & Installer Hardening)*
 
 | Upgrade Impact | Value |

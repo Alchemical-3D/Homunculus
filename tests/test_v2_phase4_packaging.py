@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,9 +14,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from homunculus import __version__ as HOMUNCULUS_VERSION
 from homunculus.config import PACK_SKILLS, parse_packs
 from homunculus.safety import audit_repository, scan_paths
 from scripts.install import (
+    _probe_repo_git,
     clean_legacy_antigravity_symlinks,
     inspect_installs,
     install_homunculus,
@@ -141,7 +144,8 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
         # Empty home reports 0 clients cleanly.
         empty_info = inspect_installs(home=fake_home)
         self.assertEqual(empty_info["installed_clients"], [])
-        self.assertEqual(empty_info["repo_version"], "1.1.1")
+        self.assertEqual(empty_info["repo_version"], HOMUNCULUS_VERSION)
+        self.assertIn("git_tag", empty_info)
         empty_sync = sync_installed_homunculus(home=fake_home, dry_run=True)
         self.assertEqual(empty_sync["status"], "no_installed_clients")
 
@@ -248,6 +252,40 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
             self.assertIsNotNone(found, msg=f"Pack script not resolved for key={key!r}")
             assert found is not None
             self.assertTrue(found.is_file(), msg=f"Pack script missing on disk: {found}")
+
+
+    def test_probe_repo_git_reports_exact_git_tag(self) -> None:
+        # Archive directory without .git reports install_method=archive and git_tag=None.
+        arch_dir = self.tmp_path / "archive_copy"
+        arch_dir.mkdir()
+        arch_info = _probe_repo_git(arch_dir)
+        self.assertEqual(arch_info["install_method"], "archive")
+        self.assertIsNone(arch_info["git_tag"])
+
+        # Tagged git checkout reports git_tag cleanly even in detached HEAD state.
+        repo = self.tmp_path / "tagged_repo"
+        repo.mkdir()
+        env = {
+            **os.environ,
+            "GIT_AUTHOR_NAME": "Test",
+            "GIT_AUTHOR_EMAIL": "test@example.com",
+            "GIT_COMMITTER_NAME": "Test",
+            "GIT_COMMITTER_EMAIL": "test@example.com",
+        }
+        subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True, env=env)
+        (repo / "README.md").write_text("hello\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "add", "README.md"], check=True, env=env)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True, env=env)
+        untagged = _probe_repo_git(repo)
+        self.assertEqual(untagged["install_method"], "git")
+        self.assertIsNone(untagged["git_tag"])
+
+        subprocess.run(["git", "-C", str(repo), "tag", "r9.9.9"], check=True, env=env)
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "r9.9.9"], check=True, env=env)
+        tagged = _probe_repo_git(repo)
+        self.assertEqual(tagged["install_method"], "git")
+        self.assertEqual(tagged["git_branch"], "HEAD")
+        self.assertEqual(tagged["git_tag"], "r9.9.9")
 
 
 if __name__ == "__main__":

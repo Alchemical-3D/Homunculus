@@ -28,6 +28,8 @@ TARGETS = [
 ]
 
 SUPERSEDED_TOKENS = [
+    "r1.1.1",
+    "v1.1.1",
     "r1.1.0",
     "v1.1.0",
     "r1.0.1",
@@ -42,11 +44,13 @@ SUPERSEDED_TOKENS = [
     "7 Core + 4 Packs",
     "53/53 Tests",
     "63/63 Tests",
+    "65/65 Tests",
     "`40` unit tests",
     "`47` unit tests",
     "`50` unit tests",
     "`53` unit tests",
     "`63` unit tests",
+    "`65` unit tests",
     "plugin/rules/homunculus.md",
     "2,948 B",
     "3,437 B",
@@ -94,6 +98,15 @@ def main() -> int:
     for must_have in (REPO / "README.md", REPO / "docs" / "images" / "homunculus_hero_card.svg"):
         if release_tag not in must_have.read_text(encoding="utf-8"):
             hits.append(f"MISSING {release_tag!r} in {must_have.relative_to(REPO)}")
+
+    pinned_clone_flag = f"--branch {release_tag}"
+    for clone_doc in (REPO / "README.md", REPO / "docs" / "Quick_Start_and_Setup_Guide.md"):
+        if pinned_clone_flag not in clone_doc.read_text(encoding="utf-8"):
+            hits.append(f"MISSING pinned release clone {pinned_clone_flag!r} in {clone_doc.relative_to(REPO)}")
+
+    start_here = REPO / "HOMUNCULUS_START_HERE.md"
+    if start_here.exists() and "Phase 0" not in start_here.read_text(encoding="utf-8"):
+        hits.append("MISSING 'Phase 0' release-acquisition guard in HOMUNCULUS_START_HERE.md")
 
     for path in TARGETS:
         if not path.exists():
