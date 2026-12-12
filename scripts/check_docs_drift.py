@@ -53,7 +53,12 @@ SUPERSEDED_TOKENS = [
     "`65` unit tests",
     "plugin/rules/homunculus.md",
     "2,948 B",
+    "~2.9 KB",
+    "3,400 B",
     "3,437 B",
+    "7 SKILLS",
+    "Seven Core Workflows",
+    "verifiable-accuracy.md",
 ]
 
 

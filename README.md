@@ -150,7 +150,7 @@ Whether you maintain 3D printer CAD assemblies, [Klipper](https://www.klipper3d.
 | **[2. Memory, Nomic & Obsidian Guide](docs/Memory_and_Obsidian_Guide.md)** | Plain-English glossary, Pure FTS5 vs. Nomic Embed v1.5 hybrid search, 3-state gravity (`pinned`/`active`/`archived`), the `kickstart` -> `preflight` -> `handoff` loop, and Obsidian neural graph setup. |
 | **[3. Workflows, Skill Packs & Data Safety Guide](docs/Workflows_and_Skill_Packs_Guide.md)** | Day-to-day breakdown of the 8 Core workflows (including `session-handoff` & `/problem-solve`) and 4 Optional Packs (`studio`, `hardware`, `learning`, `voice`), multi-compartment firewall, portability audits, and Git hooks. |
 | **[4. FAQ](docs/FAQ.md)** | Direct answers on Obsidian, GPU/VRAM requirements, FTS5 vs. Nomic, pairing with Apprentice, CoreGuard read-only protection, privacy, and troubleshooting. |
-| **[5. Architecture & Technical Specs *(Tech Spec)*](ARCHITECTURE.md)** | Engine-vs-Data layers, CoreGuard boundary, `4-tool` MCP = 1:1 CLI parity, prompt budget (`3,400 B`), and full Python module map. |
+| **[5. Architecture & Technical Specs *(Tech Spec)*](ARCHITECTURE.md)** | Engine-vs-Data layers, CoreGuard boundary, `4-tool` MCP = 1:1 CLI parity, prompt budget (`3,364 B`), and full Python module map. |
 | **[6. AI-Guided Update Guide (`HOMUNCULUS_UPDATE.md`)](HOMUNCULUS_UPDATE.md)** | 4-wave, compaction-safe AI-guided upgrade workflow (`--inspect`, `--sync-installed`, rollback anchors, legacy `v0.3.x` migration path, and [`CHANGELOG.md`](CHANGELOG.md)). |
 
 ---

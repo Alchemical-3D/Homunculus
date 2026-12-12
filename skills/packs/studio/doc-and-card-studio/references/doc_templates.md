@@ -3,7 +3,7 @@
 Copy and adapt these canonical Markdown skeletons when creating a new engineering repository or unifying an existing one under `doc-and-card-studio`.
 
 > [!IMPORTANT]
-> **Inert Template Placeholders & Zero-Speculation Guardrail (`verifiable-accuracy.md`)**
+> **Inert Template Placeholders & Zero-Speculation Guardrail (`plugin/rules/AGENTS.md` / `homunculus_verify`)**
 > - All `<angle_bracket>` slots in this reference are **inert structural placeholders**—never copy raw placeholder syntax into published prose, and **never invent default hardware dimensions, fastener quantities, COTS component guesses, slicer parameters, or software benchmark numbers** to fill a table cell.
 > - Every quantitative value, fastener callout, pin/port assignment, or CLI flag written into a live document must trace to verified Tier 1 project sources (`<memory_root>/Projects/<Project>/<Project>_Hardware.md`, `<Project>_Software.md`, `.cfg` / source files, vetted `BOM.md`, `<memory_root>/Standards_and_Specs/Fasteners_and_Inserts.md`, or explicit user input) and pass `homunculus_verify`.
 > - Whenever a required value is unrecorded in verified sources, insert an explicit **`[TBD: <specific_missing_variable>]`** tag inline rather than guessing.

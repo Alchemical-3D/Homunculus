@@ -41,7 +41,7 @@
   <g id="banner">
     <rect x="24" y="18" width="1632" height="86" rx="10" fill="url(#banner-grad)" stroke="#FF3985" stroke-width="1.6" filter="url(#card-shadow)"/>
     <text x="48" y="54" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="22.5" font-weight="bold" fill="#FFFFFF">DAY-TO-DAY ENGINEERING WORKFLOWS &amp; MODULAR SKILL PACKS</text>
-    <text x="48" y="83" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="14" fill="#FF3985">Seven Core Workflows Always Ready on Turn 1 • Snap In Optional Domain Packs Only When You Need Them</text>
+    <text x="48" y="83" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="14" fill="#FF3985">Eight Core Workflows Always Ready on Turn 1 • Snap In Optional Domain Packs Only When You Need Them</text>
     <rect x="1436" y="39" width="200" height="36" rx="18" fill="#141417" stroke="#FF3985" stroke-width="1.5"/>
     <text x="1536.0" y="62" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="bold" fill="#FFFFFF">8 CORE + 4 PACKS</text>
   </g>
@@ -100,40 +100,52 @@
     <text x="1262" y="293.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Impact: Stops private leaks reaching GitHub</text>
   </g>
   <g>
-    <rect x="48.0" y="356.0" width="516.0" height="172.0" rx="8" fill="#2B2414" stroke="#FFB800" stroke-width="1.7" filter="url(#card-shadow)"/>
-    <rect x="48.0" y="356.0" width="516.0" height="34" rx="8" fill="#FFB800"/>
-    <rect x="48.0" y="382.0" width="516.0" height="8" fill="#FFB800"/>
+    <rect x="48.0" y="356.0" width="384.0" height="172.0" rx="8" fill="#2B2414" stroke="#FFB800" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="48.0" y="356.0" width="384.0" height="34" rx="8" fill="#FFB800"/>
+    <rect x="48.0" y="382.0" width="384.0" height="8" fill="#FFB800"/>
     <text x="62.0" y="378.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">5. engineering-sandbox</text>
-    <rect x="416.0" y="363.0" width="136.0" height="20" rx="10" fill="#141417" stroke="#FFB800" stroke-width="1"/>
-    <text x="484.0" y="377.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">SAFE DRY-RUNS</text>
-    <text x="62" y="414.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• When: Testing risky scripts or parsers</text>
-    <text x="62" y="437.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Does: Runs inside Copy-on-Write isolation</text>
-    <text x="72" y="460.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">(Linux bwrap, macOS APFS, Windows copy)</text>
-    <text x="62" y="483.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Impact: Zero accidental host file mutations</text>
+    <rect x="296.0" y="363.0" width="124.0" height="20" rx="10" fill="#141417" stroke="#FFB800" stroke-width="1"/>
+    <text x="358.0" y="377.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.0" font-weight="bold" fill="#FFFFFF">SAFE DRY-RUNS</text>
+    <text x="62" y="414.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• When: Testing risky scripts or parsers</text>
+    <text x="62" y="437.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Does: Copy-on-Write isolation (Linux</text>
+    <text x="72" y="460.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">bwrap, macOS APFS, Windows copy)</text>
+    <text x="62" y="483.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Impact: Zero accidental host mutations</text>
   </g>
   <g>
-    <rect x="582.0" y="356.0" width="516.0" height="172.0" rx="8" fill="#162632" stroke="#38BDF8" stroke-width="1.7" filter="url(#card-shadow)"/>
-    <rect x="582.0" y="356.0" width="516.0" height="34" rx="8" fill="#38BDF8"/>
-    <rect x="582.0" y="382.0" width="516.0" height="8" fill="#38BDF8"/>
-    <text x="596.0" y="378.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">6. subagent-orchestrator</text>
-    <rect x="950.0" y="363.0" width="136.0" height="20" rx="10" fill="#141417" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1018.0" y="377.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">WIDE RESEARCH</text>
-    <text x="596" y="414.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• When: Exploring large multi-module tasks</text>
-    <text x="596" y="437.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Does: Fans out parallel scoped subagents</text>
-    <text x="606" y="460.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">and anchors findings on exact citations</text>
-    <text x="596" y="483.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Impact: Keeps your main chat fast &amp; lean</text>
+    <rect x="448.0" y="356.0" width="384.0" height="172.0" rx="8" fill="#162632" stroke="#38BDF8" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="448.0" y="356.0" width="384.0" height="34" rx="8" fill="#38BDF8"/>
+    <rect x="448.0" y="382.0" width="384.0" height="8" fill="#38BDF8"/>
+    <text x="462.0" y="378.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">6. subagent-orchestrator</text>
+    <rect x="696.0" y="363.0" width="124.0" height="20" rx="10" fill="#141417" stroke="#38BDF8" stroke-width="1"/>
+    <text x="758.0" y="377.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.0" font-weight="bold" fill="#FFFFFF">WIDE RESEARCH</text>
+    <text x="462" y="414.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• When: Exploring multi-module tasks</text>
+    <text x="462" y="437.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Does: Fans out scoped subagents &amp;</text>
+    <text x="472" y="460.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">anchors findings on exact citations</text>
+    <text x="462" y="483.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Impact: Keeps main chat fast &amp; lean</text>
   </g>
   <g>
-    <rect x="1116.0" y="356.0" width="516.0" height="172.0" rx="8" fill="#251E38" stroke="#A78BFA" stroke-width="1.7" filter="url(#card-shadow)"/>
-    <rect x="1116.0" y="356.0" width="516.0" height="34" rx="8" fill="#A78BFA"/>
-    <rect x="1116.0" y="382.0" width="516.0" height="8" fill="#A78BFA"/>
-    <text x="1130.0" y="378.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">7. skill-architect</text>
-    <rect x="1484.0" y="363.0" width="136.0" height="20" rx="10" fill="#141417" stroke="#A78BFA" stroke-width="1"/>
-    <text x="1552.0" y="377.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">TOOLKIT HYGIENE</text>
-    <text x="1130" y="414.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• When: Authoring or auditing custom skills</text>
-    <text x="1130" y="437.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Does: Checks for trigger collisions, bloated</text>
-    <text x="1140" y="460.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">prompts &amp; duplicated safety rules</text>
-    <text x="1130" y="483.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Impact: Keeps your AI crisp as tools grow</text>
+    <rect x="848.0" y="356.0" width="384.0" height="172.0" rx="8" fill="#251E38" stroke="#A78BFA" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="848.0" y="356.0" width="384.0" height="34" rx="8" fill="#A78BFA"/>
+    <rect x="848.0" y="382.0" width="384.0" height="8" fill="#A78BFA"/>
+    <text x="862.0" y="378.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">7. skill-architect</text>
+    <rect x="1096.0" y="363.0" width="124.0" height="20" rx="10" fill="#141417" stroke="#A78BFA" stroke-width="1"/>
+    <text x="1158.0" y="377.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.0" font-weight="bold" fill="#FFFFFF">TOOLKIT HYGIENE</text>
+    <text x="862" y="414.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• When: Authoring or auditing skills</text>
+    <text x="862" y="437.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Does: Checks trigger collisions, bloat</text>
+    <text x="872" y="460.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">&amp; duplicated safety rules non-destructively</text>
+    <text x="862" y="483.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Impact: Keeps AI crisp as tools grow</text>
+  </g>
+  <g>
+    <rect x="1248.0" y="356.0" width="384.0" height="172.0" rx="8" fill="#192B22" stroke="#2ECC71" stroke-width="1.7" filter="url(#card-shadow)"/>
+    <rect x="1248.0" y="356.0" width="384.0" height="34" rx="8" fill="#2ECC71"/>
+    <rect x="1248.0" y="382.0" width="384.0" height="8" fill="#2ECC71"/>
+    <text x="1262.0" y="378.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">8. problem-solve</text>
+    <rect x="1496.0" y="363.0" width="124.0" height="20" rx="10" fill="#141417" stroke="#2ECC71" stroke-width="1"/>
+    <text x="1558.0" y="377.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.0" font-weight="bold" fill="#FFFFFF">ROOT-CAUSE LOOP</text>
+    <text x="1262" y="414.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• When: High-stakes defects (/problem-solve)</text>
+    <text x="1262" y="437.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Does: 6-phase empirical loop w/ parallel</text>
+    <text x="1272" y="460.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">CoW sandboxing &amp; cross-cut verification</text>
+    <text x="1262" y="483.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Impact: Origin-only fixes, 0 regressions</text>
   </g>
   <g>
     <rect x="32" y="572" width="1616" height="286" rx="10" fill="#18181D" stroke="#2ECC71" stroke-width="1.6"/>

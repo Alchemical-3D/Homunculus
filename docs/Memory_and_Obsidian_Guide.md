@@ -130,7 +130,7 @@ Because Homunculus writes clean Markdown files with standard `[[wikilinks]]` and
 </p>
 
 ### How Every Node Plays Its Role
-- **Project Hub (`Projects/<Project>/<Project>.md`)**: The glowing center of each project cluster, linking out to Telemetry, Lessons, Playbooks, Tasks, and Standards while holding your live `AUTO-TREE` and `SESSION-HANDOFF`.
+- **Project Hub (`Projects/<Project>/<Project>.md`)**: The glowing center of each project cluster, linking out to Telemetry, Lessons, Playbooks, Tasks, and Standards while holding your live `AUTO-TREE` and latest `SESSION-HANDOFF` pointer to `Handoffs/<Project>/`.
 - **Telemetry (`_Software.md` / `_Hardware.md`)**: Ground-truth module maps, CAD bounding boxes, pinouts, and verified specs that `homunculus_verify` checks against.
 - **Lessons Learned & Invariants (`_Lessons_Learned.md`)**: `pinned` Traps glow brightest (`1.5x`), `active` Trade-offs and Wins orbit nearby, and `archived` notes dim to `0.0x` recall while staying readable for historical reference.
 - **Shared Cleanroom Shelf (`Profile/` + `Principles/`)**: General engineering laws promoted via `promote_principle` (automatically stripped of project names and local user paths) so lessons learned on one project help *every* project without leaking secrets.

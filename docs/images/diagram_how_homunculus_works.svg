@@ -60,7 +60,7 @@
     <text x="778.4" y="185.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">DROP-IN</text>
     <text x="62" y="222.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Works with Antigravity, Claude Code, Cursor &amp; any generic MCP client</text>
     <text x="62" y="243.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Pure Python 3.10+ stdlib — zero pip installs, zero venvs, zero cloud services</text>
-    <text x="62" y="265.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Ships a lean ~2.9 KB rule; chat naturally while tools verify &amp; remember behind the scenes</text>
+    <text x="62" y="265.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Ships a lean 3.3 KB rule (AGENTS.md); chat naturally while tools verify &amp; remember</text>
   </g>
   <g>
     <rect x="848.0" y="164.0" width="784.0" height="122.0" rx="8" fill="#282830" stroke="#C90448" stroke-width="1.7" filter="url(#card-shadow)"/>
@@ -127,12 +127,12 @@
     <rect x="48.0" y="684.0" width="304.0" height="8" fill="#2ECC71"/>
     <text x="62.0" y="680.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">Core Pack (Default)</text>
     <rect x="257.2" y="665.0" width="82.8" height="20" rx="10" fill="#141417" stroke="#2ECC71" stroke-width="1"/>
-    <text x="298.6" y="679.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">7 SKILLS</text>
-    <text x="62" y="716.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• project-memory</text>
-    <text x="62" y="736.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• session-handoff (dated)</text>
-    <text x="62" y="756.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• claim-verification</text>
-    <text x="62" y="776.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• pre-commit-gate &amp; sandbox</text>
-    <text x="62" y="796.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• orchestrator &amp; architect</text>
+    <text x="298.6" y="679.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">8 SKILLS</text>
+    <text x="62" y="716.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• project-memory &amp; handoff</text>
+    <text x="62" y="736.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• claim-verification (VRF)</text>
+    <text x="62" y="756.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• pre-commit-gate &amp; sandbox</text>
+    <text x="62" y="776.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• orchestrator &amp; architect</text>
+    <text x="62" y="796.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• /problem-solve (CoW debug)</text>
   </g>
   <g>
     <rect x="368.0" y="658.0" width="304.0" height="166.0" rx="8" fill="#282830" stroke="#FF3985" stroke-width="1.7" filter="url(#card-shadow)"/>

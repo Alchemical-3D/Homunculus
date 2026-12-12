@@ -5,7 +5,7 @@ description: Optional Drop-In add-on for one-pass STEP/STL outer envelopes, mesh
 
 # Deterministic Hardware CAD & Firmware Envelope Inspector (`hardware-cad-inspector`)
 
-This optional side-loaded add-on (`skills/packs/hardware/hardware-cad-inspector/`, activatable by copying into `skills/hardware-cad-inspector/`) extracts **base outer dimensional envelopes (`X × Y × Z mm`), mesh volumes (`cm³`), STEP↔STL outer envelope parity, closed `360°` circular surface histograms (`Ø mm`), and firmware (`.cfg`) pinouts** in a single deterministic pass (`~0.18s`) under **`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`**.
+This optional side-loaded add-on (`skills/packs/hardware/hardware-cad-inspector/`, activatable via `scripts/install.py --client <client> --packs core,hardware` or `--packs all`) extracts **base outer dimensional envelopes (`X × Y × Z mm`), mesh volumes (`cm³`), STEP↔STL outer envelope parity, closed `360°` circular surface histograms (`Ø mm`), and firmware (`.cfg`) pinouts** in a single deterministic pass (`~0.18s`) under **`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`**.
 
 > [!IMPORTANT]
 > **CAD Epistemic Boundary (Structure vs. Human Design Intent)**:

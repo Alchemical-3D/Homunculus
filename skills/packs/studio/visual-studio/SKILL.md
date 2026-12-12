@@ -18,7 +18,7 @@ This skill governs deterministic, zero-collision SVG diagram generation and opti
    - `comparison_matrix`: Evaluation criteria table with status indicator dots (`pass`, `warn`, `alert`, `neutral`) and takeaway banner.
    - `spatial_topology`: 2D zone containers (`zones`), positioned module cards (`nodes`), and collision-checked Manhattan edges (`edges`).
 2. **Verify Source Claims First**:
-   - Every port pin, dimension, bus protocol, or quantitative metric inside the diagram JSON spec must trace to an authoritative workspace source (`verifiable-accuracy.md`).
+   - Every port pin, dimension, bus protocol, or quantitative metric inside the diagram JSON spec must trace to an authoritative workspace source (`plugin/rules/AGENTS.md` / `homunculus_verify`).
 3. **Deferred Rendering Rule**:
    - Batch SVG/PNG diagram rendering at milestone completion (`pre-commit-gate` step `Y`) unless the user explicitly requests a diagram render during the current turn.
 

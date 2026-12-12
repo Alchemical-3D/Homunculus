@@ -8,7 +8,7 @@ description: Optional side-loaded Drop-In add-on skill. Use whenever ingesting a
 This module is packaged as a **side-loaded Drop-In Add-On** inside `Homunculus/skills/packs/voice/author-voice-cadence/` because extracting an authentic voice profile requires the installer's own historical writing corpus (blog posts, devlogs, or Discord/forum exports) once they have time to gather it.
 
 > **Priority Invariant (`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`)**:
-> Factual engineering accuracy (`verifiable-accuracy.md`) always outranks stylistic cadence. Never alter a numeric specification, tolerance, part identifier, or `[TBD: <var>]` marker to make a sentence sound smoother.
+> Factual engineering accuracy (`plugin/rules/AGENTS.md` / `homunculus_verify`) always outranks stylistic cadence. Never alter a numeric specification, tolerance, part identifier, or `[TBD: <var>]` marker to make a sentence sound smoother.
 
 ---
 

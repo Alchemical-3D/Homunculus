@@ -260,7 +260,7 @@ Once installed, just chat normally. Homunculus works quietly behind your everyda
 | *"Save a TRAP lesson so we never repeat that SPI pull-up timing bug."* | Appends a structured lesson to `_Lessons_Learned.md` and updates `.cache/memory_fts.db` automatically in `< 5 ms`. |
 | *"Verify my updated `README.md` against the real code and hardware specs."* | Runs `homunculus_verify` across every number, `[CALC]` equation, and `#L` anchor, returning a cryptographic `VRF-<12hex>` receipt. |
 | *"Save a session handoff for `MyApp` and sync the repo tree."* | Runs `session-handoff`: compiles a rich, deep-linked Markdown handoff to `Handoffs/MyApp/YYYY-MM-DD_HHMM_<slug>.md`, verifies it via `homunculus_verify`, updates the hub pointer, and refreshes `AUTO-TREE`. |
-| *"Run pre-commit safety checks before I push this release."* | Runs `homunculus_audit` for secrets, PII, compartment boundaries, and zero-pip portability, then updates `SESSION-HANDOFF` and `AUTO-TREE`. |
+| *"Run pre-commit safety checks before I push this release."* | Runs `homunculus_audit` for secrets, PII, compartment boundaries, and zero-pip portability, syncs `AUTO-TREE`, and runs vault hygiene (`audit`). |
 
 ### Updating & Clean Uninstall
 

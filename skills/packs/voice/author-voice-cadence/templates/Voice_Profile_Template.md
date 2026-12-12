@@ -25,7 +25,7 @@
 
 ---
 
-## 3. Continuous Edit-Diff Learning Log (`/learn`)
+## 3. Continuous Edit-Diff Learning Log (`/voice-learn`)
 
 | Date | Context | AI Draft Phrase | Author Revision | Learned Rule |
 | :--- | :--- | :--- | :--- | :--- |
