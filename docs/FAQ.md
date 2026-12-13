@@ -4,7 +4,7 @@
 
 **Direct Answers on What Homunculus Does, Obsidian, Nomic Embeddings, Pairing With Apprentice, CoreGuard, Privacy & Troubleshooting**
 
-[**🏠 Main Landing Page**](../README.md) &nbsp;•&nbsp; [**🚀 Quick-Start Guide**](Quick_Start_and_Setup_Guide.md) &nbsp;•&nbsp; [**🧠 Memory & Obsidian**](Memory_and_Obsidian_Guide.md) &nbsp;•&nbsp; [**🧩 Workflows & Packs**](Workflows_and_Skill_Packs_Guide.md) &nbsp;•&nbsp; [**🔄 Update Guide**](../HOMUNCULUS_UPDATE.md)
+[**🏠 Main Landing Page**](../README.md) &nbsp;•&nbsp; [**🚀 Quick-Start Guide**](Quick_Start_and_Setup_Guide.md) &nbsp;•&nbsp; [**🧠 Memory & Obsidian**](Memory_and_Obsidian_Guide.md) &nbsp;•&nbsp; [**🧩 Workflows & Packs**](Workflows_and_Skill_Packs_Guide.md) &nbsp;•&nbsp; [**🧭 Commands & Reference**](Commands_and_Reference_Guide.md) &nbsp;•&nbsp; [**🔄 Update Guide**](../HOMUNCULUS_UPDATE.md)
 
 </div>
 

@@ -4,7 +4,7 @@
 
 **Start With Writable Markdown Memory & Deterministic Verification in Minutes — Add Obsidian or CPU Nomic Embeddings Whenever You Are Ready**
 
-[**🏠 Main Landing Page**](../README.md) &nbsp;•&nbsp; [**🧠 Memory & Obsidian**](Memory_and_Obsidian_Guide.md) &nbsp;•&nbsp; [**🧩 Workflows & Packs**](Workflows_and_Skill_Packs_Guide.md) &nbsp;•&nbsp; [**❓ FAQ**](FAQ.md) &nbsp;•&nbsp; [**🔄 Update Guide**](../HOMUNCULUS_UPDATE.md)
+[**🏠 Main Landing Page**](../README.md) &nbsp;•&nbsp; [**🧠 Memory & Obsidian**](Memory_and_Obsidian_Guide.md) &nbsp;•&nbsp; [**🧩 Workflows & Packs**](Workflows_and_Skill_Packs_Guide.md) &nbsp;•&nbsp; [**🧭 Commands & Reference**](Commands_and_Reference_Guide.md) &nbsp;•&nbsp; [**❓ FAQ**](FAQ.md) &nbsp;•&nbsp; [**🔄 Update Guide**](../HOMUNCULUS_UPDATE.md)
 
 </div>
 

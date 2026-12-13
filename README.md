@@ -14,7 +14,7 @@ Give your AI assistant persistent Markdown memory you actually own (`< 10 ms` SQ
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-808080.svg?labelColor=1E1E24)](LICENSE)
 [![Ecosystem](https://img.shields.io/badge/By-Alchemical--3D-C90448.svg?labelColor=1E1E24)](https://github.com/Alchemical-3D)
 
-[**🚀 Quick-Start & Setup**](docs/Quick_Start_and_Setup_Guide.md) &nbsp;•&nbsp; [**🧠 Memory & Obsidian**](docs/Memory_and_Obsidian_Guide.md) &nbsp;•&nbsp; [**🧩 Workflows & Packs**](docs/Workflows_and_Skill_Packs_Guide.md) &nbsp;•&nbsp; [**❓ FAQ**](docs/FAQ.md) &nbsp;•&nbsp; [**🏗️ Technical Specs**](ARCHITECTURE.md)
+[**🚀 Quick-Start & Setup**](docs/Quick_Start_and_Setup_Guide.md) &nbsp;•&nbsp; [**🧠 Memory & Obsidian**](docs/Memory_and_Obsidian_Guide.md) &nbsp;•&nbsp; [**🧩 Workflows & Packs**](docs/Workflows_and_Skill_Packs_Guide.md) &nbsp;•&nbsp; [**🧭 Commands & Reference**](docs/Commands_and_Reference_Guide.md) &nbsp;•&nbsp; [**❓ FAQ**](docs/FAQ.md) &nbsp;•&nbsp; [**🏗️ Technical Specs**](ARCHITECTURE.md)
 
 </div>
 
@@ -149,9 +149,10 @@ Whether you maintain 3D printer CAD assemblies, [Klipper](https://www.klipper3d.
 | **[1. Quick-Start & Setup Guide](docs/Quick_Start_and_Setup_Guide.md)** | TL;DR install steps across Windows/macOS/Linux (AI-guided via [`HOMUNCULUS_START_HERE.md`](HOMUNCULUS_START_HERE.md), terminal scripts, or `uvx`) plus a full walkthrough of every setup question, skill packs, Obsidian vs. headless memory, CPU Nomic embeddings, and clean uninstall. |
 | **[2. Memory, Nomic & Obsidian Guide](docs/Memory_and_Obsidian_Guide.md)** | Plain-English glossary, Pure FTS5 vs. Nomic Embed v1.5 hybrid search, 3-state gravity (`pinned`/`active`/`archived`), the `kickstart` -> `preflight` -> `handoff` loop, and Obsidian neural graph setup. |
 | **[3. Workflows, Skill Packs & Data Safety Guide](docs/Workflows_and_Skill_Packs_Guide.md)** | Day-to-day breakdown of the 8 Core workflows (including `session-handoff` & `/problem-solve`) and 4 Optional Packs (`studio`, `hardware`, `learning`, `voice`), multi-compartment firewall, portability audits, and Git hooks. |
-| **[4. FAQ](docs/FAQ.md)** | Direct answers on Obsidian, GPU/VRAM requirements, FTS5 vs. Nomic, pairing with Apprentice, CoreGuard read-only protection, privacy, and troubleshooting. |
-| **[5. Architecture & Technical Specs *(Tech Spec)*](ARCHITECTURE.md)** | Engine-vs-Data layers, CoreGuard boundary, `4-tool` MCP = 1:1 CLI parity, prompt budget (`3,364 B`), and full Python module map. |
-| **[6. AI-Guided Update Guide (`HOMUNCULUS_UPDATE.md`)](HOMUNCULUS_UPDATE.md)** | 4-wave, compaction-safe AI-guided upgrade workflow (`--inspect`, `--sync-installed`, rollback anchors, legacy `v0.3.x` migration path, and [`CHANGELOG.md`](CHANGELOG.md)). |
+| **[4. Commands, Tools & Interaction Reference](docs/Commands_and_Reference_Guide.md)** | Complete directory of every chat slash command, manual workflow trigger (including wrap-up `working_ledger.md` lesson harvest), all `4` MCP tools & actions, 1:1 CLI subcommands, installer flags, pack scripts, hooks, and exactly what each reads or writes. |
+| **[5. FAQ](docs/FAQ.md)** | Direct answers on Obsidian, GPU/VRAM requirements, FTS5 vs. Nomic, pairing with Apprentice, CoreGuard read-only protection, privacy, and troubleshooting. |
+| **[6. Architecture & Technical Specs *(Tech Spec)*](ARCHITECTURE.md)** | Engine-vs-Data layers, CoreGuard boundary, `4-tool` MCP = 1:1 CLI parity, prompt budget (`3,364 B`), and full Python module map. |
+| **[7. AI-Guided Update Guide (`HOMUNCULUS_UPDATE.md`)](HOMUNCULUS_UPDATE.md)** | 4-wave, compaction-safe AI-guided upgrade workflow (`--inspect`, `--sync-installed`, rollback anchors, legacy `v0.3.x` migration path, and [`CHANGELOG.md`](CHANGELOG.md)). |
 
 ---
 

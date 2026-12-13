@@ -19,6 +19,7 @@ TARGETS = [
     REPO / "docs" / "Quick_Start_and_Setup_Guide.md",
     REPO / "docs" / "Memory_and_Obsidian_Guide.md",
     REPO / "docs" / "Workflows_and_Skill_Packs_Guide.md",
+    REPO / "docs" / "Commands_and_Reference_Guide.md",
     REPO / "docs" / "images" / "homunculus_hero_card.svg",
     REPO / "docs" / "images" / "diagram_how_homunculus_works.svg",
     REPO / "docs" / "images" / "diagram_kickstart_handoff_loop.svg",
@@ -121,6 +122,54 @@ def main() -> int:
         for tok in SUPERSEDED_TOKENS:
             if tok in text:
                 hits.append(f"STALE {tok!r} in {path.relative_to(REPO)}")
+
+    # Live command / MCP action / pack-script parity check for docs/Commands_and_Reference_Guide.md
+    cmd_guide = REPO / "docs" / "Commands_and_Reference_Guide.md"
+    if cmd_guide.exists():
+        guide_txt = cmd_guide.read_text(encoding="utf-8")
+        if str(REPO) not in sys.path:
+            sys.path.insert(0, str(REPO))
+        try:
+            from homunculus.__main__ import build_parser as build_cli_parser
+            from homunculus.mcp_stdio import get_tool_definitions
+            from homunculus.packs import _PACK_SCRIPTS
+            from scripts.install import build_parser as build_install_parser
+        except Exception as exc:  # pragma: no cover - defensive import guard
+            hits.append(f"COMMAND PARITY IMPORT ERROR: {exc}")
+        else:
+            for tool_def in get_tool_definitions():
+                tname = str(tool_def.get("name") or "")
+                if tname and tname not in guide_txt:
+                    hits.append(f"UNDOCUMENTED MCP TOOL {tname!r} in docs/Commands_and_Reference_Guide.md")
+                props = (tool_def.get("inputSchema") or {}).get("properties") or {}
+                for enum_key in ("action", "mode"):
+                    for val in (props.get(enum_key) or {}).get("enum") or []:
+                        if str(val) not in guide_txt:
+                            hits.append(
+                                f"UNDOCUMENTED MCP {tname}.{enum_key}={val!r} in docs/Commands_and_Reference_Guide.md"
+                            )
+            cli_parser = build_cli_parser()
+            for action in cli_parser._actions:
+                if getattr(action, "choices", None) and isinstance(action.choices, dict):
+                    for sub_name, sub_p in action.choices.items():
+                        if str(sub_name) not in guide_txt:
+                            hits.append(f"UNDOCUMENTED CLI SUBCOMMAND {sub_name!r} in docs/Commands_and_Reference_Guide.md")
+                        if sub_name == "memory":
+                            for m_act in sub_p._actions:
+                                if getattr(m_act, "choices", None) and isinstance(m_act.choices, dict):
+                                    for m_name in m_act.choices:
+                                        if str(m_name) not in guide_txt:
+                                            hits.append(
+                                                f"UNDOCUMENTED CLI 'memory {m_name}' in docs/Commands_and_Reference_Guide.md"
+                                            )
+            for opt_act in build_install_parser()._actions:
+                for opt in opt_act.option_strings:
+                    if opt.startswith("--") and opt != "--help" and opt not in guide_txt:
+                        hits.append(f"UNDOCUMENTED INSTALLER FLAG {opt!r} in docs/Commands_and_Reference_Guide.md")
+            for _key, (_pack, _skill, rel_script) in _PACK_SCRIPTS.items():
+                script_name = Path(rel_script).name
+                if script_name not in guide_txt:
+                    hits.append(f"UNDOCUMENTED PACK SCRIPT {script_name!r} in docs/Commands_and_Reference_Guide.md")
 
     if hits:
         print("HOMUNCULUS DOCS DRIFT DETECTED:")

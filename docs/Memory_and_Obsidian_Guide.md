@@ -4,7 +4,7 @@
 
 **How Dynamic Writable Memory Works in Plain English — Pure FTS5 vs. CPU Nomic Hybrid Search, Session Handoffs & the Obsidian Neural Graph**
 
-[**🏠 Main Landing Page**](../README.md) &nbsp;•&nbsp; [**🚀 Quick-Start Guide**](Quick_Start_and_Setup_Guide.md) &nbsp;•&nbsp; [**🧩 Workflows & Packs**](Workflows_and_Skill_Packs_Guide.md) &nbsp;•&nbsp; [**❓ FAQ**](FAQ.md) &nbsp;•&nbsp; [**🏗️ Technical Specs**](../ARCHITECTURE.md)
+[**🏠 Main Landing Page**](../README.md) &nbsp;•&nbsp; [**🚀 Quick-Start Guide**](Quick_Start_and_Setup_Guide.md) &nbsp;•&nbsp; [**🧩 Workflows & Packs**](Workflows_and_Skill_Packs_Guide.md) &nbsp;•&nbsp; [**🧭 Commands & Reference**](Commands_and_Reference_Guide.md) &nbsp;•&nbsp; [**❓ FAQ**](FAQ.md) &nbsp;•&nbsp; [**🏗️ Technical Specs**](../ARCHITECTURE.md)
 
 </div>
 
@@ -117,7 +117,7 @@ Homunculus replaces mega-chats with a crisp **5-stage continuity loop** so you c
 2. **`preflight` (Right Before Editing a Key File)**: Pass `target_file="src/module.py"` before changing a critical module. Homunculus surfaces file-bound `[TRAP]` and `[DEAD-END]` guardrails (`Chesterton's Fence`) so your AI doesn't accidentally delete a load-bearing fix you made six weeks ago.
 3. **Build, Test & Verify**: Work in a clean, fast chat. Run `homunculus_verify` before shipping specs or docs, and `homunculus_sandbox` before running risky scripts.
 4. **Capture & Curate (`add` / `set_status`)**: When you hit a sneaky trap, dead-end, or trade-off, log it once with `action="add"`. When an old rule becomes obsolete, archive it (`0.0x` weight) so memory stays sharp.
-5. **`handoff` + `homunculus_verify` (Manual Session Wrap-Up — `session-handoff` skill)**: When you are ready to wrap up a session or milestone, ask your AI to create a handoff (intentionally **manual / user-triggered**, not automated by background hooks). The `session-handoff` skill authors a context-rich, deep-linked Markdown snapshot (`YYYY-MM-DD_HHMM_<slug>.md`) inside `<memory_root>/Handoffs/<Project>/` (Git-tracked with your vault, excluded from FTS5/Nomic recall so old handoffs never pollute search), embeds active memory anchors (`LL-*`, `INV:*`, `PRIN-*`) for future drift tracking, updates the hub pointer + frontmatter `repo_head_sha`, and verifies the handoff via `homunculus_verify` prior to closure. Close the chat—tomorrow's fresh chat picks up cleanly in seconds (or can fork from any earlier dated handoff via `list_handoffs`).
+5. **`handoff` + `homunculus_verify` + Opt-In Lesson Harvest (Manual Session Wrap-Up — `session-handoff` skill)**: When you are ready to wrap up a session or milestone, ask your AI to create a handoff (intentionally **manual / user-triggered**, not automated by background hooks). The `session-handoff` skill folds any mid-session `scratch/working_ledger.md` checkpoints into a context-rich, deep-linked Markdown snapshot (`YYYY-MM-DD_HHMM_<slug>.md`) inside `<memory_root>/Handoffs/<Project>/` (Git-tracked with your vault, excluded from FTS5/Nomic recall so old handoffs never pollute search), embeds active memory anchors (`LL-*`, `INV:*`, `PRIN-*`) for future drift tracking, updates the hub pointer + frontmatter `repo_head_sha`, verifies the handoff via `homunculus_verify`, and proposes `1–3` candidate durable lessons for your explicit approval before calling `action="add"`. Close the chat—tomorrow's fresh chat picks up cleanly in seconds (or can fork from any earlier dated handoff via `list_handoffs`). See the **[🧭 Commands & Reference Guide](Commands_and_Reference_Guide.md)** for every action, flag, and hook interaction.
 
 ---
 
