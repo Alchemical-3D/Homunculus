@@ -11,6 +11,7 @@ description: Dynamic Markdown-first FTS5 (+ opt-in local embeddings) engineering
 - **Session Resume & Wrap-Up (`session-handoff`):** Delegate Turn-1 `kickstart` (resume/fork/drift-check) and manual end-of-session `handoff` authoring to the dedicated `session-handoff` skill.
 - **Read-Only Portfolio Triage:** Batch-read `.homunculus.json`, `Directory/Directory_Index.md`, and `Tasks/<Entity>_Tasks.md` in one parallel read pass.
 - **Pre-Edit Radar:** Before modifying a critical module, call `homunculus_memory(action="preflight", project="<Project>", target_file="<path>")` to surface `pinned` `SUBSYSTEM-INVARIANTS` and file-bound traps.
+- **Recall Progressive Disclosure:** Default `recall` returns full bodies (`truncated: true` if trimmed) plus up to 6 lean `overflow_index` handles (`id|ARCH|status|score|citation|title`). Use `compact=True` only for `N=0` inventory probes or when follow-up reads piggyback in parallel (never as a standalone mid-session default at high context).
 
 ## 2. 3-State Gravity Model
 - **`pinned`**: Always surfaced for matching project/file/profile (`SUBSYSTEM-INVARIANTS`, critical laws, `Profile/Decision_Profile.md`).

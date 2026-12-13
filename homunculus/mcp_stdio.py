@@ -39,6 +39,7 @@ from homunculus.memory import (
     sync_directory_indexes,
     sync_project_tree,
 )
+from homunculus.memory.recall import DEFAULT_CHAR_BUDGET
 from homunculus.packs import run_repo_docs_audit
 from homunculus.safety import audit_repository, scan_paths, scan_staged, scan_worktree
 from homunculus.sandbox import run_dry_run, sandbox_status
@@ -105,8 +106,10 @@ def get_tool_definitions() -> list[dict[str, Any]]:
                     "files": {"type": "array", "items": {"type": "string"}},
                     "reason": {"type": "string"},
                     "include_archived": {"type": "boolean"},
+                    "compact": {"type": "boolean", "description": "Return lean 1-line handles instead of full bodies (best for N=0 probes or parallel reads)"},
                     "dry_run": {"type": "boolean"},
                     "top_k": {"type": "integer"},
+                    "limit": {"type": "integer", "description": "Max items returned by list_handoffs (default 20; 0 for all)"},
                     "char_budget": {"type": "integer"},
                     "mode": {"type": "string", "enum": ["headless", "obsidian"]},
                 },
@@ -235,6 +238,13 @@ def _resolve_mem(args: dict[str, Any]) -> Path:
                 continue
     found = resolve_memory_root()
     if found is None:
+        # Last-resort fallback for workspace-less MCP servers spawned outside $HOME (e.g. cwd=/):
+        # strictly after explicit memory_root, repo hints, env vars, and CWD discovery.
+        try:
+            found = resolve_memory_root(Path.home())
+        except OSError:
+            found = None
+    if found is None:
         raise ValueError("Could not locate <memory_root>. Provide memory_root or configure .homunculus.json.")
     return found
 
@@ -262,24 +272,26 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
                 query=args.get("query"),
                 preflight_file=args.get("target_file"),
                 handoff_file=args.get("handoff_file"),
-                char_budget=int(args.get("char_budget") or 7200),
+                char_budget=int(args.get("char_budget") or DEFAULT_CHAR_BUDGET),
             )
         if action == "preflight":
             return preflight(
                 root,
                 _req(args, "project", name),
                 _req(args, "target_file", name),
-                char_budget=int(args.get("char_budget") or 7200),
+                char_budget=int(args.get("char_budget") or DEFAULT_CHAR_BUDGET),
             )
         if action == "recall":
+            raw_top_k = args.get("top_k")
             return recall(
                 root,
                 _req(args, "query", name),
                 project=args.get("project"),
                 entity=args.get("entity"),
                 include_archived=bool(args.get("include_archived", False)),
-                top_k=int(args.get("top_k") or 8),
-                char_budget=int(args.get("char_budget") or 7200),
+                top_k=int(raw_top_k) if raw_top_k is not None else None,
+                compact=bool(args.get("compact", False)),
+                char_budget=int(args.get("char_budget") or DEFAULT_CHAR_BUDGET),
             )
         if action == "add":
             return add_lesson(
@@ -333,8 +345,18 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
             )
         if action == "list_handoffs":
             proj = _req(args, "project", name)
-            items = list_handoffs(root, proj)
-            return {"status": "ok", "project": proj, "count": len(items), "handoffs": items}
+            all_items = list_handoffs(root, proj)
+            raw_lim = args.get("limit")
+            lim = int(raw_lim) if raw_lim is not None else 20
+            shown = all_items if lim <= 0 else all_items[:lim]
+            return {
+                "status": "ok",
+                "project": proj,
+                "count": len(shown),
+                "total_handoffs": len(all_items),
+                "truncated": len(shown) < len(all_items),
+                "handoffs": shown,
+            }
         if action == "sync_tree":
             proj = args.get("project")
             if isinstance(proj, str) and proj.strip():

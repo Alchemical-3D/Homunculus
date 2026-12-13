@@ -1,0 +1,433 @@
+"""Tests for Track A (recall progressive disclosure, shelf caps, handoff summary/limit, MCP home fallback)
+and Track B (hook.py incremental transcript ctx pressure warning & post-compact working_ledger recovery).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from homunculus.__main__ import build_parser
+from homunculus.hook import (
+    _context_warn_threshold,
+    _scan_transcript_ctx,
+    handle_hook_payload,
+)
+from homunculus.mcp_stdio import dispatch_tool_call
+from homunculus.memory import (
+    add_lesson,
+    init_memory,
+    init_project,
+    kickstart,
+    list_handoffs,
+    recall,
+    save_handoff,
+)
+from homunculus.memory.recall import DEFAULT_CHAR_BUDGET, _format_chunk_entry
+from homunculus.memory.store import read_handoff_file, resolve_handoff_file
+
+
+class TestContextEfficiencyAndHook(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="homunculus_ctx_eff_")
+        self.tmp_path = Path(self._tmp.name)
+        self.vault = self.tmp_path / "memory"
+        init_memory(self.vault, mode="headless")
+        init_project(self.vault, "Alpha_App", entity="Entity_Alpha", compartment="private")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_shelf_aware_body_cap_truncation_flag_and_fence_guard(self) -> None:
+        long_lesson = "A" * 1050 + "\n- **Guardrail:** Keep exact guardrail intact."
+        ch_proj = {
+            "chunk_id": "LESSON:Alpha_App:LL-01:abc123",
+            "title": "Long lesson",
+            "status": "active",
+            "archetype": "TRAP",
+            "project": "Alpha_App",
+            "entity": "Entity_Alpha",
+            "shelf": "project",
+            "scope": "global",
+            "rel_path": "Projects/Alpha_App/Alpha_App_Lessons_Learned.md",
+            "line_start": 10,
+            "line_end": 20,
+            "body": long_lesson,
+        }
+        entry_proj = _format_chunk_entry(ch_proj, 0.5)
+        self.assertFalse(entry_proj["truncated"])
+        self.assertIn("Keep exact guardrail intact.", entry_proj["body"])
+
+        # Preview shelves stay capped at 900 chars and flag truncated=True.
+        ch_hub = {**ch_proj, "chunk_id": "HUB:Alpha_App", "shelf": "hub"}
+        entry_hub = _format_chunk_entry(ch_hub, 0.5)
+        self.assertTrue(entry_hub["truncated"])
+        self.assertLessEqual(len(entry_hub["body"]), 900)
+
+        # Unclosed fenced code block gets closed cleanly strictly <= cap.
+        fenced_body = "Intro line\n```python\n" + ("x = 1\n" * 260) + "```\n"
+        ch_fence = {**ch_proj, "body": fenced_body}
+        entry_fence = _format_chunk_entry(ch_fence, 0.5)
+        self.assertTrue(entry_fence["truncated"])
+        self.assertLessEqual(len(entry_fence["body"]), 1200)
+        self.assertEqual(entry_fence["body"].count("```") % 2, 0)
+        self.assertTrue(entry_fence["body"].endswith("```..."))
+
+    def test_adversarial_markdown_truncation_boundaries(self) -> None:
+        base = {
+            "chunk_id": "LESSON:Alpha_App:LL-99:abc123",
+            "title": "Adversarial",
+            "status": "active",
+            "archetype": "TRAP",
+            "project": "Alpha_App",
+            "entity": "Entity_Alpha",
+            "shelf": "project",
+            "scope": "global",
+            "rel_path": "Projects/Alpha_App/Alpha_App_Lessons_Learned.md",
+            "line_start": 1,
+            "line_end": 10,
+        }
+        # 1. Tiny caps (0..5) must never exceed cap
+        for c in (0, 1, 2, 3, 4, 5):
+            e = _format_chunk_entry({**base, "body": "Hello world test"}, max_body_chars=c)
+            self.assertTrue(e["truncated"])
+            self.assertLessEqual(len(e["body"]), c, msg=f"cap={c}: {e['body']!r}")
+
+        # 2. Inline prose ``` must NOT trigger a bogus fence close
+        e_inline = _format_chunk_entry(
+            {**base, "body": "Never leave raw ``` in prose " + ("word " * 40)},
+            max_body_chars=60,
+        )
+        self.assertNotIn("\n```", e_inline["body"])
+        self.assertLessEqual(len(e_inline["body"]), 60)
+
+        # 3. 4-backtick carousel & tilde fences close with matching opener strictly <= cap
+        e_quad = _format_chunk_entry(
+            {**base, "body": "Intro\n````markdown\n```py\nx=1\n```\n" + ("Z" * 100) + "\n````"},
+            max_body_chars=60,
+        )
+        self.assertTrue(e_quad["body"].endswith("\n````..."))
+        self.assertLessEqual(len(e_quad["body"]), 60)
+
+        e_tilde = _format_chunk_entry(
+            {**base, "body": "Intro\n~~~python\n" + ("y = 2\n" * 30) + "~~~"},
+            max_body_chars=60,
+        )
+        self.assertTrue(e_tilde["body"].endswith("\n~~~..."))
+        self.assertLessEqual(len(e_tilde["body"]), 60)
+
+        # 4. Partial trailing Markdown link, table row, inline backtick, and ⚠️ ZWJ emoji guard
+        e_link = _format_chunk_entry(
+            {**base, "body": "Keep this sentence clean.\nSee [`Very_Long_Doc_Name.md`](Projects/Alpha/Very_Long_Doc_Name.md) for more details."},
+            max_body_chars=65,
+        )
+        self.assertFalse(e_link["body"].rfind("[") > e_link["body"].rfind("]"))
+        self.assertLessEqual(len(e_link["body"]), 65)
+
+        e_table = _format_chunk_entry(
+            {**base, "body": "| A | B |\n|---|---|\n| row1 | val1 |\n| row2_very_long_cell | value_that_gets_chopped_mid_row |"},
+            max_body_chars=62,
+        )
+        last_ln = e_table["body"][:-3].splitlines()[-1]
+        self.assertTrue(last_ln.rstrip().endswith("|"), msg=e_table["body"])
+
+        e_emoji = _format_chunk_entry(
+            {**base, "body": ("A" * 46) + "\u26a0\ufe0f" + ("B" * 40)},
+            max_body_chars=50,
+        )
+        self.assertNotIn("\u26a0...", e_emoji["body"])
+        self.assertLessEqual(len(e_emoji["body"]), 50)
+
+    def test_hook_progressive_tail_scan_survives_giant_tool_spill(self) -> None:
+        tr = self.tmp_path / "giant_spill.jsonl"
+        with tr.open("wb") as fh:
+            filler = ('{"type":"USER_INPUT","text":"' + ("x" * 2000) + '"}\n').encode("utf-8")
+            fh.write(filler * 1150)  # > 2 MB prefix triggers tail fallback
+            fh.write((json.dumps({"type": "PLANNER_RESPONSE", "input_tokens": 10_000, "cache_read_tokens": 250_000}) + "\n").encode("utf-8"))
+            fh.write((json.dumps({"type": "TOOL_RESULT", "output": "Z" * 350_000}) + "\n").encode("utf-8"))
+        off, ctx, comp = _scan_transcript_ctx(str(tr), 0)
+        self.assertEqual(ctx, 260_000)
+        self.assertFalse(comp)
+        self.assertEqual(off, tr.stat().st_size)
+
+    def test_recall_overflow_index_compact_mode_and_pipe_sanitization(self) -> None:
+        for idx in range(1, 16):
+            add_lesson(
+                self.vault,
+                "Alpha_App",
+                f"PipeCanary {idx:02d} | branch\tcheck \u202e extra",
+                symptom=f"PipeCanary failure mode {idx:02d} " + ("detail " * 80),
+                root_cause=f"Root cause {idx:02d} in module_{idx:02d}.py",
+                guardrail=f"Always guard PipeCanary {idx:02d}",
+                archetype="TRAP" if idx <= 5 else "NOTE",
+            )
+
+        rec = recall(self.vault, "PipeCanary", project="Alpha_App", char_budget=3200, top_k=6)
+        self.assertEqual(rec["status"], "ok")
+        self.assertFalse(rec["compact"])
+        self.assertGreater(rec["count"], 0)
+        self.assertTrue(all("truncated" in item for item in rec["results"]))
+        self.assertGreater(len(rec["overflow_index"]), 0)
+        self.assertLessEqual(len(rec["overflow_index"]), 6)
+
+        packed_short_ids = {r["chunk_id"].split(":")[2] for r in rec["results"] if r["chunk_id"].count(":") >= 3}
+        for row in rec["overflow_index"]:
+            parts = row.split("|", 5)
+            self.assertEqual(len(parts), 6, msg=row)
+            self.assertNotIn(parts[0], packed_short_ids)
+            self.assertNotIn("\n", row)
+            self.assertNotIn("\t", row)
+            self.assertNotIn("\u202e", row)
+            # Title pipes sanitized to slashes so split('|') never breaks.
+            self.assertEqual(row.count("|"), 5)
+
+        cmp_rec = recall(self.vault, "PipeCanary", project="Alpha_App", compact=True)
+        self.assertTrue(cmp_rec["compact"])
+        self.assertEqual(cmp_rec["results"], [])
+        self.assertEqual(cmp_rec["overflow_index"], [])
+        self.assertGreaterEqual(len(cmp_rec["index"]), 15)
+        self.assertIn(", compact):", cmp_rec["ledger_memory_line"])
+
+        cmp_limited = recall(self.vault, "PipeCanary", project="Alpha_App", compact=True, top_k=4)
+        self.assertEqual(len(cmp_limited["index"]), 4)
+
+        cmp_empty = recall(self.vault, "   ", project="Alpha_App", compact=True)
+        self.assertEqual(cmp_empty["index"], [])
+        self.assertEqual(cmp_empty["overflow_index"], [])
+
+    def test_overflow_floor_survives_power_law_bm25_spike_on_top1(self) -> None:
+        # Pinned TRAP with high multi-term density creates a large #1 BM25 spike;
+        # valid overflow hits after packed[-1] must NOT be starved by #1's outlier score.
+        add_lesson(
+            self.vault,
+            "Alpha_App",
+            "SpikeCanary SpikeCanary exact multi-term SpikeCanary invariant",
+            symptom="SpikeCanary SpikeCanary critical trap " + ("SpikeCanary " * 25),
+            root_cause="SpikeCanary power-law BM25 spike",
+            guardrail="Keep overflow floor anchored to packed[-1]",
+            status="pinned",
+            archetype="TRAP",
+        )
+        for idx in range(1, 10):
+            add_lesson(
+                self.vault,
+                "Alpha_App",
+                f"Secondary note {idx:02d} mentioning SpikeCanary",
+                symptom=f"Secondary symptom {idx:02d} with SpikeCanary context " + ("details " * 90),
+                root_cause=f"Cause {idx:02d}",
+                guardrail=f"Guardrail {idx:02d}",
+                status="active",
+                archetype="NOTE",
+            )
+        rec = recall(self.vault, "SpikeCanary", project="Alpha_App", char_budget=3200, top_k=4)
+        self.assertGreater(len(rec["results"]), 0)
+        self.assertGreater(len(rec["overflow_index"]), 0)
+
+    def test_default_budget_dry_parity(self) -> None:
+        self.assertEqual(DEFAULT_CHAR_BUDGET, 8000)
+        parser = build_parser()
+        args_rec = parser.parse_args(["memory", "recall", "foo"])
+        args_ks = parser.parse_args(["memory", "kickstart", "--project", "Alpha_App"])
+        args_pf = parser.parse_args(["memory", "preflight", "--project", "Alpha_App", "--file", "a.py"])
+        self.assertEqual(args_rec.budget, 8000)
+        self.assertEqual(args_ks.budget, 8000)
+        self.assertEqual(args_pf.budget, 8000)
+        self.assertFalse(args_rec.compact)
+        self.assertIsNone(args_rec.top_k)
+
+    def test_mcp_memory_root_home_fallback_without_shadowing_project(self) -> None:
+        fake_home = self.tmp_path / "fake_home"
+        home_vault = fake_home / "home_memory"
+        init_memory(home_vault)
+        (fake_home / ".homunculus.json").write_text(json.dumps({"memory_dir": str(home_vault)}), encoding="utf-8")
+
+        proj_ws = self.tmp_path / "proj_ws"
+        proj_vault = proj_ws / "proj_memory"
+        proj_repo = proj_ws / "repo"
+        proj_repo.mkdir(parents=True)
+        init_memory(proj_vault)
+        (proj_ws / ".homunculus.json").write_text(json.dumps({"memory_dir": "proj_memory"}), encoding="utf-8")
+
+        unrelated_cwd = self.tmp_path / "unrelated"
+        unrelated_cwd.mkdir()
+
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("HOMUNCULUS_CONFIG", None)
+            os.environ.pop("HOMUNCULUS_MEMORY_ROOT", None)
+            with mock.patch.object(Path, "home", return_value=fake_home), mock.patch.object(Path, "cwd", return_value=unrelated_cwd):
+                # 1. Workspace-less call falls back cleanly to ~/.homunculus.json
+                res_home = dispatch_tool_call("homunculus_memory", {"action": "audit"})
+                self.assertEqual(res_home["status"], "ok", msg=res_home)
+                self.assertEqual(Path(res_home["memory_root"]).resolve(), home_vault.resolve())
+
+                # 2. Project repo_path hint strictly takes precedence (zero multi-vault shadowing)
+                res_proj = dispatch_tool_call("homunculus_memory", {"action": "audit", "repo_path": str(proj_repo)})
+                self.assertEqual(res_proj["status"], "ok", msg=res_proj)
+                self.assertEqual(Path(res_proj["memory_root"]).resolve(), proj_vault.resolve())
+
+    def test_handoff_summary_yaml_safety_and_list_limit_with_deep_rewind(self) -> None:
+        hostile_sum = 'Fixed parser: "quoted"\n---\nentity: hacked\nvrf_receipt: VRF-ffffffffffff ' + ("Z" * 200)
+        res = save_handoff(
+            self.vault,
+            "Alpha_App",
+            summary=hostile_sum,
+            title="Handoff 00",
+            body="Body 00",
+        )
+        loaded = read_handoff_file(self.vault, Path(res["handoff_file"]))
+        self.assertEqual(loaded["entity"], "Entity_Alpha")
+        self.assertNotEqual(loaded["vrf_receipt"], "VRF-ffffffffffff")
+        self.assertLessEqual(len(loaded["summary"]), 140)
+        self.assertIn("Fixed parser:", loaded["summary"])
+        self.assertNotIn("\n", loaded["summary"])
+
+        # Add 24 more handoffs (25 total) to verify default limit=20 + unbounded deep rewind.
+        oldest_name = Path(res["handoff_file"]).name
+        for i in range(1, 25):
+            save_handoff(
+                self.vault,
+                "Alpha_App",
+                summary=f"Milestone {i:02d} summary line",
+                title=f"Handoff {i:02d}",
+                body=f"Body for milestone {i:02d}",
+                update_hub_pointer=False,
+            )
+
+        mcp_default = dispatch_tool_call(
+            "homunculus_memory",
+            {"action": "list_handoffs", "memory_root": str(self.vault), "project": "Alpha_App"},
+        )
+        self.assertEqual(mcp_default["count"], 20)
+        self.assertEqual(mcp_default["total_handoffs"], 25)
+        self.assertTrue(mcp_default["truncated"])
+        self.assertTrue(mcp_default["handoffs"][0]["summary"].startswith("Milestone "))
+
+        mcp_all = dispatch_tool_call(
+            "homunculus_memory",
+            {"action": "list_handoffs", "memory_root": str(self.vault), "project": "Alpha_App", "limit": 0},
+        )
+        self.assertEqual(mcp_all["count"], 25)
+        self.assertFalse(mcp_all["truncated"])
+
+        # Deep rewind past limit=20 still resolves the oldest handoff (#25).
+        resolved_old = resolve_handoff_file(self.vault, "Alpha_App", handoff_file=oldest_name)
+        self.assertIsNotNone(resolved_old)
+        self.assertEqual(resolved_old.name, oldest_name)
+
+        ks = kickstart(self.vault, "Alpha_App", handoff_file=oldest_name)
+        self.assertEqual(len(ks["available_handoffs"]), 10)
+        self.assertEqual(ks["total_handoffs"], 25)
+        self.assertEqual(ks["handoff"]["file"], oldest_name)
+
+    def test_hook_ctx_pressure_warning_debounce_and_post_compact_recovery(self) -> None:
+        self.assertEqual(_context_warn_threshold("claude-sonnet-4"), 140_000)
+        self.assertEqual(_context_warn_threshold("claude-sonnet-1m"), 220_000)
+        self.assertEqual(_context_warn_threshold("gemini-4-neon"), 220_000)
+
+        state_dir = self.tmp_path / "hook_state_root"
+        art_dir = self.tmp_path / "brain_conv"
+        (art_dir / "scratch").mkdir(parents=True)
+        tr_file = self.tmp_path / "transcript.jsonl"
+        tr_file.write_text("", encoding="utf-8")
+
+        def _append_tr(obj: dict) -> None:
+            with tr_file.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(obj) + "\n")
+
+        base_payload = {
+            "hookEventName": "PreInvocation",
+            "conversationId": "conv-ctx-test-01",
+            "transcriptPath": str(tr_file),
+            "artifactDirectoryPath": str(art_dir),
+            "modelName": "claude-sonnet-4",
+            "invocationNum": 0,
+            "cwd": str(self.tmp_path),
+        }
+
+        with mock.patch.dict(os.environ, {"HOMUNCULUS_HOOK_STATE_DIR": str(state_dir)}, clear=False):
+            # Turn 1: emits normal status banner, no ctx pressure warning.
+            rc1, out1 = handle_hook_payload(base_payload)
+            self.assertEqual(rc1, 0)
+            msg1 = out1["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn("HOMUNCULUS=READY", msg1)
+            self.assertNotIn("CONTEXT PRESSURE", msg1)
+
+            # Below threshold (90K < 140K): silent (zero overhead).
+            _append_tr({"type": "PLANNER_RESPONSE", "input_tokens": 10_000, "cache_read_tokens": 80_000})
+            rc2, out2 = handle_hook_payload(base_payload)
+            self.assertEqual(rc2, 0)
+            self.assertEqual(out2, {})
+
+            # Cross threshold (148K >= 140K): emits 1-line CONTEXT PRESSURE warning.
+            _append_tr({"type": "PLANNER_RESPONSE", "input_tokens": 8_000, "cache_read_tokens": 140_000})
+            rc3, out3 = handle_hook_payload(base_payload)
+            self.assertEqual(rc3, 0)
+            msg3 = out3["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn("[HOMUNCULUS CONTEXT PRESSURE: ~148K tok]", msg3)
+
+            # Subsequent turn at 162K: debounced (1x per epoch -> silent).
+            _append_tr({"type": "PLANNER_RESPONSE", "input_tokens": 12_000, "cache_read_tokens": 150_000})
+            rc4, out4 = handle_hook_payload(base_payload)
+            self.assertEqual(rc4, 0)
+            self.assertEqual(out4, {})
+
+            # Compaction WITHOUT working_ledger.md -> silent (no false recovery prompt).
+            _append_tr({"type": "CHECKPOINT"})
+            rc5, out5 = handle_hook_payload(base_payload)
+            self.assertEqual(rc5, 0)
+            self.assertEqual(out5, {})
+
+            # Compaction reset ctx_warned, so crossing threshold in Epoch 2 warns again.
+            _append_tr({"type": "PLANNER_RESPONSE", "input_tokens": 5_000, "cache_read_tokens": 145_000})
+            rc6, out6 = handle_hook_payload(base_payload)
+            self.assertEqual(rc6, 0)
+            self.assertIn("[HOMUNCULUS CONTEXT PRESSURE: ~150K tok]", out6["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+            # Agent writes scratch/working_ledger.md, then auto-compaction fires -> emits POST-COMPACT recovery!
+            ledger = art_dir / "scratch" / "working_ledger.md"
+            ledger.write_text("### [W01] TRAP — Keep WAL busy_timeout=5000\n", encoding="utf-8")
+            _append_tr({"type": "CHECKPOINT"})
+            rc7, out7 = handle_hook_payload(base_payload)
+            self.assertEqual(rc7, 0)
+            msg7 = out7["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn("[HOMUNCULUS POST-COMPACT]", msg7)
+            self.assertIn("working_ledger.md", msg7)
+
+            # Claude Code SessionStart source="compact" also surfaces working_ledger.md.
+            rc_cc, out_cc = handle_hook_payload({
+                "hook_event_name": "SessionStart",
+                "source": "compact",
+                "artifact_directory_path": str(art_dir),
+                "cwd": str(self.tmp_path),
+            })
+            self.assertEqual(rc_cc, 0)
+            self.assertIn("[HOMUNCULUS POST-COMPACT]", str(out_cc))
+
+    def test_scan_transcript_ctx_claude_usage_and_partial_line(self) -> None:
+        tr = self.tmp_path / "cc_tr.jsonl"
+        tr.write_text(
+            json.dumps({
+                "type": "assistant",
+                "message": {"usage": {"input_tokens": 1200, "cache_read_input_tokens": 150000, "cache_creation_input_tokens": 3000}},
+            }) + "\n" + '{"type": "PLANNER_RESPONSE", "input_tokens": 999',  # incomplete trailing line
+            encoding="utf-8",
+        )
+        off1, ctx1, comp1 = _scan_transcript_ctx(str(tr), 0)
+        self.assertEqual(ctx1, 154200)
+        self.assertFalse(comp1)
+        # Complete the partial line + append compact_boundary
+        with tr.open("a", encoding="utf-8") as fh:
+            fh.write(', "cache_read_tokens": 1000}\n')
+            fh.write(json.dumps({"type": "system", "subtype": "compact_boundary"}) + "\n")
+        off2, ctx2, comp2 = _scan_transcript_ctx(str(tr), off1)
+        self.assertGreater(off2, off1)
+        self.assertTrue(comp2)
+        self.assertEqual(ctx2, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

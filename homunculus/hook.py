@@ -35,6 +35,11 @@ from homunculus.config import get_runtime_status, load_install_manifest, resolve
 
 _MAX_HOOK_STDIN_BYTES = 4 * 1024 * 1024
 _HOOK_STATE_TTL_S = 7 * 86400.0
+_TRANSCRIPT_TAIL_WINDOWS: tuple[int, ...] = (262_144, 1_048_576, 4_194_304)
+_TRANSCRIPT_INITIAL_SKIP_BYTES = 2 * 1024 * 1024
+_CTX_WARN_200K_THRESHOLD = 140_000
+_CTX_WARN_DEFAULT_THRESHOLD = 220_000
+_COMPACTION_TYPES: frozenset[str] = frozenset({"CHECKPOINT", "compact_boundary"})
 
 FILE_MUTATING_TOOLS: frozenset[str] = frozenset(
     {
@@ -634,6 +639,135 @@ def evaluate_pre_tool_use(
     return {"decision": "allow", "reason": ""}
 
 
+def _safe_pos_int(val: Any) -> int:
+    try:
+        n = int(val)
+        return n if n > 0 else 0
+    except (TypeError, ValueError):
+        return 0
+
+
+def _context_warn_threshold(model_name: str) -> int:
+    """Return model-aware pre-compaction context warning threshold in tokens."""
+    low = (model_name or "").strip().lower()
+    if any(tok in low for tok in ("claude", "sonnet", "opus", "haiku")) and "1m" not in low:
+        return _CTX_WARN_200K_THRESHOLD
+    return _CTX_WARN_DEFAULT_THRESHOLD
+
+
+def _extract_ctx_tokens_from_entry(obj: dict[str, Any]) -> int:
+    tp = str(obj.get("type") or "")
+    if tp == "PLANNER_RESPONSE":
+        return _safe_pos_int(obj.get("input_tokens")) + _safe_pos_int(obj.get("cache_read_tokens"))
+    if tp == "assistant" and isinstance(obj.get("message"), dict):
+        usage = obj["message"].get("usage")
+        if isinstance(usage, dict):
+            return (
+                _safe_pos_int(usage.get("input_tokens"))
+                + _safe_pos_int(usage.get("cache_read_input_tokens"))
+                + _safe_pos_int(usage.get("cache_creation_input_tokens"))
+            )
+    return 0
+
+
+def _scan_transcript_ctx(transcript_path: str, prev_offset: int) -> tuple[int, int, bool]:
+    """Incrementally scan newly appended JSONL lines (<0.3ms) with progressive backward tail fallback."""
+    if not transcript_path:
+        return prev_offset, 0, False
+    try:
+        p = Path(transcript_path).expanduser()
+        if not p.is_file():
+            return prev_offset, 0, False
+        size = p.stat().st_size
+    except OSError:
+        return prev_offset, 0, False
+
+    if size == prev_offset:
+        return prev_offset, 0, False
+
+    def _scan_range(start_pos: int, end_pos: int, skip_first_partial: bool) -> tuple[int, int, bool]:
+        latest = 0
+        comp = False
+        pos = start_pos
+        with p.open("rb") as fh:
+            fh.seek(start_pos)
+            if skip_first_partial and start_pos > 0:
+                skipped = fh.readline()
+                if not skipped.endswith(b"\n"):
+                    return start_pos, 0, False
+                pos = fh.tell()
+            while pos < end_pos:
+                raw = fh.readline()
+                if not raw or not raw.endswith(b"\n"):
+                    break
+                pos = fh.tell()
+                if (
+                    b"PLANNER_RESPONSE" not in raw
+                    and b"usage" not in raw
+                    and b"CHECKPOINT" not in raw
+                    and b"compact_boundary" not in raw
+                ):
+                    continue
+                try:
+                    obj = json.loads(raw.decode("utf-8", errors="replace"))
+                except (json.JSONDecodeError, ValueError):
+                    continue
+                if not isinstance(obj, dict):
+                    continue
+                tp = str(obj.get("type") or "")
+                if tp in _COMPACTION_TYPES or obj.get("subtype") == "compact_boundary":
+                    comp = True
+                    latest = 0
+                    continue
+                ctx_t = _extract_ctx_tokens_from_entry(obj)
+                if ctx_t > 0:
+                    latest = ctx_t
+        return pos, latest, comp
+
+    try:
+        # Incremental forward scan when continuing from a valid prior offset.
+        if 0 < prev_offset < size:
+            return _scan_range(prev_offset, size, False)
+        # Full scan for small/moderate transcripts (<= 2 MB).
+        if size <= _TRANSCRIPT_INITIAL_SKIP_BYTES:
+            return _scan_range(0, size, False)
+        # Progressive backward tail expansion (256 KB -> 1 MB -> 4 MB) so giant tool spills
+        # near EOF never blind the initial scan while common cases stay <0.5 ms.
+        final_offset = size
+        prev_win_start = size
+        for idx, win_bytes in enumerate(_TRANSCRIPT_TAIL_WINDOWS):
+            win_start = max(0, size - win_bytes)
+            end_pos, latest_ctx, compacted = _scan_range(win_start, prev_win_start, win_start > 0)
+            if idx == 0:
+                final_offset = end_pos
+            if latest_ctx > 0 or compacted or win_start == 0:
+                return final_offset, latest_ctx, compacted
+            prev_win_start = win_start
+        return final_offset, 0, False
+    except OSError:
+        return prev_offset, 0, False
+
+
+def _working_ledger_notice(artifact_dir_raw: str) -> str | None:
+    """Return a 1-line post-compaction recovery notice only if scratch/working_ledger.md exists and is non-empty."""
+    if not artifact_dir_raw:
+        return None
+    try:
+        ledger = Path(artifact_dir_raw).expanduser() / "scratch" / "working_ledger.md"
+        if not ledger.is_file():
+            return None
+        size = ledger.stat().st_size
+        if size <= 0:
+            return None
+        kb = max(0.1, round(size / 1024.0, 1))
+        return (
+            f"[HOMUNCULUS POST-COMPACT] {ledger} ({kb} KB) detected — "
+            "read once to restore exact file anchors, dead-ends, and verification receipts."
+        )
+    except OSError:
+        return None
+
+
 def format_session_start_banner(cwd: Path | None = None) -> str:
     """Format the 1-line SessionStart status banner."""
     st = get_runtime_status(cwd)
@@ -664,26 +798,93 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
             # Defer Turn-1/post-compaction banner to PreInvocation per LL-HOST-01.
             if conv_id:
                 prev = _load_hook_state(conv_id)
-                _save_hook_state(conv_id, {**prev, "pending_notice": True, "updated_at": time.time()})
+                _save_hook_state(
+                    conv_id,
+                    {
+                        **prev,
+                        "pending_notice": True,
+                        "pending_compact": bool(prev.get("notified")) or bool(prev.get("pending_compact")),
+                        "updated_at": time.time(),
+                    },
+                )
             return 0, {}
-        return 0, format_session_start_banner(cwd)
+        banner = format_session_start_banner(cwd)
+        if str(payload.get("source") or "").strip().lower() == "compact":
+            art_dir = str(payload.get("artifactDirectoryPath") or payload.get("artifact_directory_path") or "").strip()
+            rec_note = _working_ledger_notice(art_dir)
+            if rec_note:
+                return 0, f"{banner}\n{rec_note}"
+        return 0, banner
 
     if event == "PreInvocation":
         banner = format_session_start_banner(cwd)
+        tr_path = str(payload.get("transcriptPath") or payload.get("transcript_path") or "").strip()
+        art_dir = str(payload.get("artifactDirectoryPath") or payload.get("artifact_directory_path") or "").strip()
+        model_name = str(payload.get("modelName") or payload.get("model") or "").strip()
+
         if is_agy:
             if conv_id:
                 prev = _load_hook_state(conv_id)
-                should_emit = (
+                prev_offset = _safe_pos_int(prev.get("transcript_offset"))
+                new_offset, delta_ctx, tr_compacted = _scan_transcript_ctx(tr_path, prev_offset)
+                compacted = tr_compacted or (not tr_path and bool(prev.get("pending_compact")))
+                eff_ctx = delta_ctx if compacted else (delta_ctx or _safe_pos_int(prev.get("last_ctx_tokens")))
+                ctx_warned = False if compacted else bool(prev.get("ctx_warned"))
+
+                should_emit_banner = (
                     not prev.get("notified")
                     or bool(prev.get("pending_notice"))
                     or prev.get("banner") != banner
                 )
-                if not should_emit:
-                    return 0, {}
-                _save_hook_state(
-                    conv_id,
-                    {"notified": True, "pending_notice": False, "banner": banner, "updated_at": time.time()},
+                messages: list[str] = []
+                if should_emit_banner:
+                    messages.append(banner)
+                if compacted:
+                    rec_note = _working_ledger_notice(art_dir)
+                    if rec_note:
+                        messages.append(rec_note)
+                else:
+                    warn_floor = _context_warn_threshold(model_name)
+                    if not ctx_warned and eff_ctx >= warn_floor:
+                        k_tok = eff_ctx // 1000
+                        messages.append(
+                            f"[HOMUNCULUS CONTEXT PRESSURE: ~{k_tok}K tok] Piggyback a concise checkpoint "
+                            "(file#L anchors, dead-ends, receipts) to scratch/working_ledger.md on your next tool turn before compaction."
+                        )
+                        ctx_warned = True
+
+                state_changed = (
+                    should_emit_banner
+                    or compacted
+                    or new_offset != prev_offset
+                    or eff_ctx != _safe_pos_int(prev.get("last_ctx_tokens"))
+                    or ctx_warned != bool(prev.get("ctx_warned"))
                 )
+                if state_changed:
+                    _save_hook_state(
+                        conv_id,
+                        {
+                            "notified": True,
+                            "pending_notice": False,
+                            "pending_compact": False,
+                            "banner": banner,
+                            "transcript_offset": new_offset,
+                            "last_ctx_tokens": eff_ctx,
+                            "ctx_warned": ctx_warned,
+                            "updated_at": time.time(),
+                        },
+                    )
+                if not messages:
+                    return 0, {}
+                return 0, {
+                    "injectSteps": [
+                        {
+                            "systemMessage": {
+                                "systemMessage": "\n".join(messages),
+                            }
+                        }
+                    ]
+                }
             else:
                 inv_num = payload.get("invocationNum")
                 try:
@@ -692,15 +893,15 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
                     inv_int = 0
                 if inv_int > 1:
                     return 0, {}
-            return 0, {
-                "injectSteps": [
-                    {
-                        "systemMessage": {
-                            "systemMessage": banner,
+                return 0, {
+                    "injectSteps": [
+                        {
+                            "systemMessage": {
+                                "systemMessage": banner,
+                            }
                         }
-                    }
-                ]
-            }
+                    ]
+                }
         return 0, {"systemMessage": banner}
 
     if event == "PreToolUse":

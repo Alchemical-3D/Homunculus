@@ -590,7 +590,23 @@ def _handoff_sort_key(path: Path, created: str = "") -> tuple[str, str, int, str
     return (stamp, created or "", mtime_ns, path.name)
 
 
-def list_handoffs(memory_root: Path, project: str) -> list[dict[str, Any]]:
+def _normalize_summary(raw: Any, max_chars: int = 140) -> str:
+    """Collapse whitespace and word-boundary truncate a 1-line handoff summary strictly <= max_chars."""
+    clean = re.sub(r"\s+", " ", str(raw or "")).strip()
+    if len(clean) <= max_chars:
+        return clean
+    if max_chars <= 3:
+        return clean[: max(0, max_chars)]
+    limit = max_chars - 3
+    cut = clean[:limit]
+    if limit < len(clean) and not clean[limit].isspace():
+        ws = cut.rfind(" ", max(1, limit - 24))
+        if ws > 0:
+            cut = cut[:ws]
+    return cut.rstrip() + "..."
+
+
+def list_handoffs(memory_root: Path, project: str, *, limit: int | None = None) -> list[dict[str, Any]]:
     """List dated Markdown handoffs under <memory_root>/Handoffs/<project>/ sorted newest-first."""
     root = memory_root.expanduser().resolve()
     hdir = root / "Handoffs" / project
@@ -605,6 +621,7 @@ def list_handoffs(memory_root: Path, project: str) -> list[dict[str, Any]]:
             continue
         meta, _, _ = parse_frontmatter(text)
         created = meta.get("created", "")
+        summary_val = _normalize_summary(meta.get("summary"))
         ranked.append(
             (
                 _handoff_sort_key(p, created=created),
@@ -614,6 +631,7 @@ def list_handoffs(memory_root: Path, project: str) -> list[dict[str, Any]]:
                     "path": str(p),
                     "created": created,
                     "title": meta.get("title", p.stem),
+                    "summary": summary_val,
                     "head_sha": meta.get("head_sha", ""),
                     "tree_hash": meta.get("tree_hash", ""),
                     "vrf_receipt": meta.get("vrf_receipt", ""),
@@ -622,7 +640,10 @@ def list_handoffs(memory_root: Path, project: str) -> list[dict[str, Any]]:
             )
         )
     ranked.sort(key=lambda pair: pair[0], reverse=True)
-    return [item for _, item in ranked]
+    items = [item for _, item in ranked]
+    if limit is not None and limit > 0:
+        return items[:limit]
+    return items
 
 
 def resolve_handoff_file(
@@ -693,6 +714,7 @@ def read_handoff_file(memory_root: Path, file_path: Path) -> dict[str, Any]:
         "entity": meta.get("entity", ""),
         "created": meta.get("created", ""),
         "title": meta.get("title", file_path.stem),
+        "summary": _normalize_summary(meta.get("summary")),
         "head_sha": meta.get("head_sha", ""),
         "tree_hash": meta.get("tree_hash", ""),
         "vrf_receipt": meta.get("vrf_receipt", ""),
@@ -1074,6 +1096,7 @@ def save_handoff(
         suffix_idx += 1
 
     vrf_val = (vrf_receipt or "").strip() or "pending"
+    fm_summary = _normalize_summary(summary_clean)
     fm_lines = [
         "---",
         f'project: "{_yaml_quote(project)}"',
@@ -1082,6 +1105,7 @@ def save_handoff(
         'note_type: "session_handoff"',
         f'created: "{_yaml_quote(created_iso)}"',
         f'title: "{_yaml_quote(handoff_title)}"',
+        f'summary: "{_yaml_quote(fm_summary)}"',
         f'head_sha: "{_yaml_quote(resolved_sha)}"',
         f'tree_hash: "{_yaml_quote(tree_hash)}"',
         f'vrf_receipt: "{_yaml_quote(vrf_val)}"',

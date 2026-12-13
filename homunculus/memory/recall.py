@@ -20,7 +20,18 @@ from homunculus.memory.store import (
     resolve_handoff_file,
 )
 
-DEFAULT_CHAR_BUDGET = 7200
+DEFAULT_CHAR_BUDGET = 8000
+_PREVIEW_SHELVES: frozenset[str] = frozenset({"hub", "standards", "profile"})
+_DEFAULT_ACTION_BODY_CHARS = 1200
+_DEFAULT_PREVIEW_BODY_CHARS = 900
+_OVERFLOW_MAX_ITEMS = 6
+_OVERFLOW_MIN_SCORE_RATIO = 0.35
+_COMPACT_MAX_ITEMS = 20
+_PIPE_SANITIZE_RE = re.compile(r"[\r\n\t\u202a-\u202e\u2066-\u2069]+")
+_FENCE_LINE_RE = re.compile(r"(?m)^[ \t]*(```+|~~~+)")
+_FENCE_BLOCK_RE = re.compile(r"(?ms)^[ \t]*(?:```+|~~~+).*?^[ \t]*(?:```+|~~~+)[^\n]*")
+_DANGLING_LINK_RE = re.compile(r"\[[^\]]*(?:\]\([^)]*)?$")
+_TRAILING_INCOMPLETE_UNICODE_RE = re.compile(r"[\u200d\ufe0e\ufe0f]+$")
 
 ARCHETYPE_WEIGHTS: dict[str, float] = {
     "TRAP": 1.25,
@@ -84,10 +95,108 @@ def _score_chunk(
     return base_score * w_status * w_arch * w_file * w_proj
 
 
-def _format_chunk_entry(chunk: dict[str, Any], score: float | None = None, max_body_chars: int = 900) -> dict[str, Any]:
-    body = str(chunk.get("body") or "").strip()
-    if len(body) > max_body_chars:
-        body = body[: max_body_chars - 3].rstrip() + "..."
+def _truncate_inline(text: str, cap: int) -> str:
+    """Word-boundary single-line truncation strictly <= cap."""
+    if len(text) <= cap:
+        return text
+    if cap <= 3:
+        return text[: max(0, cap)]
+    limit = cap - 3
+    cut = text[:limit]
+    if limit < len(text) and not text[limit].isspace():
+        ws = cut.rfind(" ", max(1, limit - 24))
+        if ws > 0:
+            cut = cut[:ws]
+    cut = cut.rstrip()
+    if len(cut) < len(text) and text[len(cut)] in ("\ufe0f", "\ufe0e", "\u200d"):
+        cut = cut[:-1].rstrip()
+    cut = _TRAILING_INCOMPLETE_UNICODE_RE.sub("", cut).rstrip()
+    return cut + "..."
+
+
+def _truncate_markdown_body(raw_body: str, cap: int) -> tuple[str, bool]:
+    """Markdown-aware, strictly <= cap truncation (zero mid-word, link, table, or fence breaks)."""
+    if len(raw_body) <= cap:
+        return raw_body, False
+    if cap <= 3:
+        return raw_body[: max(0, cap)], True
+
+    limit = cap - 3
+    cut = raw_body[:limit]
+
+    # 1. Prefer clean newline/whitespace boundary in the final 18% window (40..160 chars).
+    window = min(160, max(40, int(limit * 0.18)))
+    floor_idx = max(1, limit - window)
+    nl_pos = cut.rfind("\n", floor_idx)
+    if nl_pos > floor_idx:
+        cut = cut[:nl_pos]
+    elif limit < len(raw_body) and not raw_body[limit].isspace():
+        ws_pos = cut.rfind(" ", floor_idx)
+        if ws_pos > floor_idx:
+            cut = cut[:ws_pos]
+
+    cut = cut.rstrip()
+
+    # 2. Drop partial trailing Markdown table row (starts with `|` without closing `|`).
+    last_nl = cut.rfind("\n")
+    last_line = cut[last_nl + 1 :]
+    if last_line.lstrip().startswith("|") and not last_line.rstrip().endswith("|") and last_nl > 0:
+        cut = cut[:last_nl].rstrip()
+
+    # 3. Strip dangling incomplete Markdown link (`[label](url` or `[label`).
+    m_link = _DANGLING_LINK_RE.search(cut)
+    if m_link and (len(cut) - m_link.start()) <= 180 and m_link.start() > 0:
+        cut = cut[: m_link.start()].rstrip()
+
+    # 4. Track line-leading code fences (```+, ~~~+) so prose ``` never false-triggers.
+    open_fence: str | None = None
+    for f in _FENCE_LINE_RE.findall(cut):
+        if open_fence is None:
+            open_fence = f[0] * len(f)
+        elif f[0] == open_fence[0] and len(f) >= len(open_fence):
+            open_fence = None
+
+    if open_fence is not None:
+        closing = f"\n{open_fence}"
+        max_core = max(1, cap - len(closing) - 3)
+        if len(cut) > max_core:
+            sub = cut[:max_core]
+            sub_nl = sub.rfind("\n", max(1, max_core - 120))
+            cut = (sub[:sub_nl] if sub_nl > 0 else sub).rstrip()
+        cut = cut.rstrip("`~").rstrip()
+        return cut + closing + "...", True
+
+    # 5. Balance dangling inline backtick outside fenced code blocks.
+    stripped_fences = _FENCE_BLOCK_RE.sub("", cut)
+    if stripped_fences.count("`") % 2 == 1:
+        bt_pos = cut.rfind("`")
+        if bt_pos > 0 and (len(cut) - bt_pos) <= 180:
+            cut = cut[:bt_pos].rstrip()
+        elif len(cut) + 4 <= cap:
+            cut = cut + "`"
+
+    # 6. Guard multi-codepoint emoji / variation-selector / ZWJ splits.
+    if len(cut) < len(raw_body) and raw_body[len(cut)] in ("\ufe0f", "\ufe0e", "\u200d"):
+        cut = cut[:-1].rstrip()
+    cut = _TRAILING_INCOMPLETE_UNICODE_RE.sub("", cut).rstrip()
+
+    if len(cut) + 3 > cap:
+        cut = cut[: max(0, cap - 3)].rstrip()
+    return cut + "...", True
+
+
+def _format_chunk_entry(
+    chunk: dict[str, Any],
+    score: float | None = None,
+    max_body_chars: int | None = None,
+) -> dict[str, Any]:
+    cap = (
+        max_body_chars
+        if max_body_chars is not None
+        else (_DEFAULT_PREVIEW_BODY_CHARS if chunk.get("shelf") in _PREVIEW_SHELVES else _DEFAULT_ACTION_BODY_CHARS)
+    )
+    raw_body = str(chunk.get("body") or "").strip()
+    body, truncated = _truncate_markdown_body(raw_body, cap)
     return {
         "chunk_id": chunk["chunk_id"],
         "title": chunk["title"],
@@ -99,8 +208,20 @@ def _format_chunk_entry(chunk: dict[str, Any], score: float | None = None, max_b
         "scope": chunk["scope"],
         "citation": f"{chunk['rel_path']}#L{chunk['line_start']}-L{chunk['line_end']}",
         "score": round(score, 4) if score is not None else None,
+        "truncated": truncated,
         "body": body,
     }
+
+
+def _format_compact_handle(chunk: dict[str, Any], score: float) -> str:
+    """Format a sanitized 1-line pipe handle: short_id|ARCH|status|score|citation|title."""
+    short = _short_chunk_label(chunk).replace("|", "/")
+    arch = str(chunk.get("archetype") or "NOTE").replace("|", "/")
+    status = str(chunk.get("status") or "active").replace("|", "/")
+    citation = f"{chunk['rel_path']}#L{chunk['line_start']}-L{chunk['line_end']}".replace("|", "/")
+    title_clean = _PIPE_SANITIZE_RE.sub(" ", str(chunk.get("title") or "")).replace("|", "/").strip()
+    title_clean = _truncate_inline(title_clean, 65)
+    return f"{short}|{arch}|{status}|{round(score, 2)}|{citation}|{title_clean}"
 
 
 def _short_chunk_label(item: dict[str, Any]) -> str:
@@ -150,12 +271,14 @@ def recall(
     include_shared: bool = True,
     include_archived: bool = False,
     char_budget: int = DEFAULT_CHAR_BUDGET,
-    top_k: int = 8,
+    top_k: int | None = None,
+    compact: bool = False,
     embeddings_override: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run entity-isolated FTS5 (+ opt-in RRF embeddings) gravity-ranked recall."""
     t0 = time.perf_counter()
     root = memory_root.expanduser().resolve()
+    effective_k = top_k if (top_k is not None and top_k > 0) else (_COMPACT_MAX_ITEMS if compact else 8)
 
     resolved_entity = entity
     if not resolved_entity and project:
@@ -170,19 +293,24 @@ def recall(
     if not query or not query.strip():
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         scope_label = project or resolved_entity or "global"
-        return {
+        empty_res: dict[str, Any] = {
             "status": "ok",
             "query": query,
             "entity": resolved_entity,
             "project": project,
             "retrieval_mode": retrieval_mode,
             "include_archived": include_archived,
+            "compact": compact,
             "sync": {"updated": 0, "removed": 0, "unchanged": 0},
             "elapsed_ms": elapsed_ms,
             "count": 0,
             "ledger_memory_line": f"{scope_label} (recall, {retrieval_mode}): 0 hits",
             "results": [],
+            "overflow_index": [],
         }
+        if compact:
+            empty_res["index"] = []
+        return empty_res
 
     with MemoryIndex(root) as idx:
         sync_stats = idx.sync()
@@ -218,10 +346,51 @@ def recall(
         reranked.append((chunk, sc))
     reranked.sort(key=lambda x: x[1], reverse=True)
 
-    formatted = [_format_chunk_entry(ch, sc) for ch, sc in reranked[:top_k]]
-    packed = _pack_to_budget(formatted, char_budget)
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     scope_label = project or resolved_entity or "global"
+
+    if compact:
+        top_slice = reranked[:effective_k]
+        handles = [_format_compact_handle(ch, sc) for ch, sc in top_slice]
+        sample_items = [{"chunk_id": ch["chunk_id"]} for ch, _ in top_slice]
+        ledger_line = (
+            f"{scope_label} (recall, {retrieval_mode}, compact): "
+            f"{len(handles)} handles{_format_id_sample(sample_items)}"
+        )
+        return {
+            "status": "ok",
+            "query": query,
+            "entity": resolved_entity,
+            "project": project,
+            "retrieval_mode": retrieval_mode,
+            "include_archived": include_archived,
+            "compact": True,
+            "sync": sync_stats,
+            "elapsed_ms": elapsed_ms,
+            "count": len(handles),
+            "ledger_memory_line": ledger_line,
+            "results": [],
+            "index": handles,
+            "overflow_index": [],
+        }
+
+    formatted = [_format_chunk_entry(ch, sc) for ch, sc in reranked[:effective_k]]
+    packed = _pack_to_budget(formatted, char_budget)
+    packed_ids = {item["chunk_id"] for item in packed}
+    # Anchor overflow floor to the lowest packed hit (not #1) so power-law BM25 spikes
+    # on pinned/TRAP #1 never starve valid #8..#13 overflow handles.
+    anchor_score = (
+        float(packed[-1]["score"])
+        if (packed and packed[-1].get("score") is not None)
+        else (reranked[0][1] if reranked else 0.0)
+    )
+    min_overflow_score = anchor_score * _OVERFLOW_MIN_SCORE_RATIO
+    overflow_index = [
+        _format_compact_handle(ch, sc)
+        for ch, sc in reranked
+        if ch["chunk_id"] not in packed_ids and sc >= min_overflow_score
+    ][:_OVERFLOW_MAX_ITEMS]
+
     ledger_line = f"{scope_label} (recall, {retrieval_mode}): {len(packed)} hits{_format_id_sample(packed)}"
 
     return {
@@ -231,11 +400,13 @@ def recall(
         "project": project,
         "retrieval_mode": retrieval_mode,
         "include_archived": include_archived,
+        "compact": False,
         "sync": sync_stats,
         "elapsed_ms": elapsed_ms,
         "count": len(packed),
         "ledger_memory_line": ledger_line,
         "results": packed,
+        "overflow_index": overflow_index,
     }
 
 
@@ -526,7 +697,7 @@ def kickstart(
     pinned_budget = char_budget if (not preflight_file and not query) else int(char_budget * 0.55)
     formatted_pinned = [_format_chunk_entry(ch, None, max_body_chars=650) for ch in pinned_raw]
     pinned_items = _pack_to_budget(formatted_pinned, pinned_budget)
-    included_ids = {item["chunk_id"] for item in pinned_items}
+    included_map = {item["chunk_id"]: item for item in pinned_items}
 
     # Complete manifest of ALL pinned items so zero invariants are ever silently dropped.
     pinned_index = [
@@ -535,8 +706,8 @@ def kickstart(
             "title": ch["title"],
             "shelf": ch["shelf"],
             "citation": f"{ch['rel_path']}#L{ch['line_start']}-L{ch['line_end']}",
-            "included_full": ch["chunk_id"] in included_ids,
-            "truncated": (ch["chunk_id"] in included_ids and len(str(ch.get("body") or "").strip()) > 650),
+            "included_full": ch["chunk_id"] in included_map,
+            "truncated": bool(included_map[ch["chunk_id"]]["truncated"]) if ch["chunk_id"] in included_map else False,
         }
         for ch in pinned_raw
     ]
@@ -579,6 +750,7 @@ def kickstart(
         "hub": hub,
         "handoff": handoff_obj,
         "available_handoffs": available_handoffs[:10],
+        "total_handoffs": len(available_handoffs),
         "interim_changes": interim_changes,
         "sync": sync_stats,
         "elapsed_ms": elapsed_ms,

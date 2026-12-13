@@ -30,6 +30,7 @@ from homunculus.memory import (
     sync_directory_indexes,
     sync_project_tree,
 )
+from homunculus.memory.recall import DEFAULT_CHAR_BUDGET
 from homunculus.packs import run_repo_docs_audit
 from homunculus.safety import audit_repository, scan_paths, scan_staged, scan_worktree
 from homunculus.sandbox import run_dry_run, sandbox_status
@@ -66,20 +67,21 @@ def _add_memory_subparser(sub: argparse._SubParsersAction[argparse.ArgumentParse
     p_ks.add_argument("--query", default=None)
     p_ks.add_argument("--preflight", dest="preflight_file", default=None)
     p_ks.add_argument("--handoff-file", default=None, help="Optional earlier dated handoff file or substring to fork/rewind from")
-    p_ks.add_argument("--budget", type=int, default=7200)
+    p_ks.add_argument("--budget", type=int, default=DEFAULT_CHAR_BUDGET)
 
     p_pf = msub.add_parser("preflight", help="Pre-edit radar for a target file")
     p_pf.add_argument("--project", required=True)
     p_pf.add_argument("--file", dest="target_file", required=True)
-    p_pf.add_argument("--budget", type=int, default=7200)
+    p_pf.add_argument("--budget", type=int, default=DEFAULT_CHAR_BUDGET)
 
     p_rec = msub.add_parser("recall", help="Entity-isolated FTS5 (+ optional embeddings) recall")
     p_rec.add_argument("query")
     p_rec.add_argument("--project", default=None)
     p_rec.add_argument("--entity", default=None)
     p_rec.add_argument("--include-archived", action="store_true")
-    p_rec.add_argument("--top-k", type=int, default=8)
-    p_rec.add_argument("--budget", type=int, default=7200)
+    p_rec.add_argument("--compact", action="store_true")
+    p_rec.add_argument("--top-k", type=int, default=None)
+    p_rec.add_argument("--budget", type=int, default=DEFAULT_CHAR_BUDGET)
 
     p_add = msub.add_parser("add", help="Append a new lesson entry")
     p_add.add_argument("--project", required=True)
@@ -111,6 +113,7 @@ def _add_memory_subparser(sub: argparse._SubParsersAction[argparse.ArgumentParse
 
     p_lh = msub.add_parser("list-handoffs", help="List dated handoffs under Handoffs/<Project>/ (newest first)")
     p_lh.add_argument("--project", required=True)
+    p_lh.add_argument("--limit", type=int, default=20, help="Max handoffs to return (0 for all)")
 
     p_tr = msub.add_parser("sync-tree", help="Sync AUTO-TREE and Directory indexes")
     p_tr.add_argument("--project", default=None)
@@ -156,6 +159,7 @@ def _dispatch_memory(args: argparse.Namespace) -> int:
             entity=args.entity,
             include_archived=args.include_archived,
             top_k=args.top_k,
+            compact=args.compact,
             char_budget=args.budget,
         )
     elif act == "add":
@@ -188,8 +192,16 @@ def _dispatch_memory(args: argparse.Namespace) -> int:
             vrf_receipt=args.vrf_receipt,
         )
     elif act == "list-handoffs":
-        items = list_handoffs(root, args.project)
-        res = {"status": "ok", "project": args.project, "count": len(items), "handoffs": items}
+        all_items = list_handoffs(root, args.project)
+        shown = all_items if args.limit <= 0 else all_items[: args.limit]
+        res = {
+            "status": "ok",
+            "project": args.project,
+            "count": len(shown),
+            "total_handoffs": len(all_items),
+            "truncated": len(shown) < len(all_items),
+            "handoffs": shown,
+        }
     elif act == "sync-tree":
         res = sync_project_tree(root, args.project, repo_path=args.repo_path) if args.project else sync_directory_indexes(root)
     elif act == "audit":
