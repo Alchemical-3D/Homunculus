@@ -4,6 +4,29 @@ All notable releases of **Homunculus** are documented here with a structured **U
 
 ---
 
+## `Unreleased` *(Post-`r1.1.2` Context Efficiency, Weekly Hygiene & Doc Lint Hardening on `main`)*
+
+| Upgrade Impact | Value |
+| :--- | :--- |
+| **Plugin Re-Sync Required** | **Yes** (`python3 -B scripts/install.py --sync-installed` updates hook/memory modules, `doc-and-card-studio`, `hardware-cad-inspector`, and `.homunculus-manifest.json`) |
+| **Memory Migration Required** | **No** |
+| **Embedding Re-Index Required** | **No** |
+| **Breaking Changes** | **None** |
+| **Migration Notes** | None — existing `<memory_root>/` vaults, `.homunculus.json`, `homunculus_safety.json`, and sibling plugins remain untouched. |
+
+### Added & Hardened
+- **Context-Efficiency & Memory Recall (`homunculus/memory/recall.py`, `homunculus/hook.py`, `skills/core/project-memory/SKILL.md`)**:
+  - Added progressive recall overflow (`overflow_index`), smart Markdown truncation, and a lean post-compact resync + marathon-only scratch ledger hook (`03d7c6e`, `c372b08`).
+- **Commands & Reference Guide + Semantic Hygiene (`docs/Commands_and_Reference_Guide.md`, `scripts/check_docs_drift.py`, `homunculus/memory/hygiene.py`)**:
+  - Added `docs/Commands_and_Reference_Guide.md`, wrap-up harvest + Semantic Memory Hygiene Pass documentation, and live command/action/pack parity guards in `scripts/check_docs_drift.py` (`387e1ac`, `a9ce5e7`).
+  - Fixed hygiene rank-up, vector cache wipes, anchor boomerangs, and relative cross-entity bypasses (`4714892`).
+- **Zero-Daemon Weekly Cleanup Gate & Sync Fixes (`homunculus/memory/hygiene.py`, `homunculus/hook.py`, `scripts/install.py`)**:
+  - Added Sunday-to-Monday `weekly_cleanup` gate with unified cross-runner state path, content-hashed rollover diff, fail-closed `ack`, Turn-1 reminder, stale manifest `git_sha` refresh on `--sync-installed`, and isolated hook test caches (`c73c971`, `1fea60a`, `a13d9aa`).
+- **GFM Alert & Bold-Header Blank-Line Spacing Lint (`skills/packs/studio/doc-and-card-studio/`, `skills/packs/hardware/hardware-cad-inspector/SKILL.md`)**:
+  - Added deterministic `[LOAD-BEARING]` checks in `audit_repo_docs.py` for missing blank `>` lines after bold alert titles and missing blank lines after standalone bold headers, updated `doc_templates.md` and `SKILL.md`, and added pack runtime test coverage (`86` unit tests total).
+
+---
+
 ## `r1.1.2` — `2026-12-11` *(Public Beta — Release-First Onboarding, Rule Hardening & Automated Release Archives)*
 
 | Upgrade Impact | Value |

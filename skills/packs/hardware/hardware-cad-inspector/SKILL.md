@@ -9,6 +9,7 @@ This optional side-loaded add-on (`skills/packs/hardware/hardware-cad-inspector/
 
 > [!IMPORTANT]
 > **CAD Epistemic Boundary (Structure vs. Human Design Intent)**:
+>
 > Raw `.step`/`.stp`, `.stl`, and `.3mf` files record **geometry** (outer bounding boxes, mesh volumes, and surface primitives), **never human engineering intent**. A circular cylinder in CAD may be a fastener clearance hole, heat-set insert pocket, alignment dowel, airflow vent, weight-relief pocket, or cosmetic boss. Never deduce undocumented fastener counts, thread engagement, or part-to-part mating mechanisms from CAD geometry—bind functional assembly claims strictly to `BOM.md` and `Assembly_Guide.md`, or tag **`[TBD: Confirm design intent with engineer]`**.
 
 ---

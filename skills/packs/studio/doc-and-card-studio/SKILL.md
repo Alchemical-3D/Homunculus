@@ -16,6 +16,7 @@ This skill governs repository documentation structure, Markdown alert hygiene, r
    - Keep top-level `README.md` focused on project overview, quick-start navigation, and verified capability highlights while linking cleanly to modular sub-documents (`BOM.md`, `Assembly_Guide.md`, `Print_Settings.md`, `ALPHA_&_DIRECTION.md`, or `docs/*.md`).
    - Read [`references/doc_templates.md`](references/doc_templates.md) **before** drafting `README.md`, `BOM.md`, `Print_Settings.md`, or `Assembly_Guide.md` (never scan unrelated sibling project repositories for style templates). Retain every canonical parameter row in the template (e.g., `Nozzle Diameter`, `Layer Height`, `Extrusion Width`, `Wall Perimeters`, `Top / Bottom Solid Layers`, `Infill`, and `Supports`, split into Rigid vs. Elastomer/`TPU` columns when flexible parts exist) instead of dropping unrecorded rows.
    - Inspect `<memory_root>/Standards_and_Specs/Standards_Index.md` and any workspace `.homunculus_brand.json` to load organization-specific style guides, canonical link tables, and disclosure rules on demand without hardcoding vendor or brand URLs inside the skill.
+   - **GFM Alert & Bold-Header Blank-Line Spacing**: In GitHub Flavored Markdown, a single newline collapses into a space. Whenever a GitHub alert (`> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`) starts with a standalone bold title line (`> **Title**`), **always insert an empty blockquote line (`>`) between the title and the body/list** (`> **Title**\n>\n> Body...`). Outside blockquotes, always insert a blank line after any standalone bold lead-in header (`**Title:**\n\nBody...`) so titles never blend inline into body prose.
 2. **Closed-World Specification & Conflict Lock**:
    - Every BOM row, fastener count, print setting, or dimensional specification must trace to verified repository sources (`homunculus_verify`) or carry an explicit `[TBD: <specific_missing_variable>]` marker (never borrow rigid `ABS`/`ASA` slicer settings onto `TPU` elastomers).
    - Whenever primary sources disagree on a fastener count, insert count, or hardware topology (e.g., `BOM.md` vs. CAD `<Project>_Hardware.md` bore telemetry or `Assembly_Guide.md`), insert an explicit **`[TBD: CONFLICT — <source_A> vs <source_B>]`** marker inline in the document body rather than smoothing over the discrepancy with qualitative prose notes.
@@ -41,7 +42,7 @@ python3 <HOMUNCULUS_ROOT>/skills/doc-and-card-studio/scripts/format_image.py --i
 ```
 
 ### Gate 2 — Audit Repository Markdown & Link Integrity (`audit_repo_docs.py`)
-Run deterministic repository documentation checks (UTF-8 encoding, broken relative Markdown/HTML links, GitHub-native `[!NOTE]`/`[!TIP]`/`[!IMPORTANT]`/`[!WARNING]`/`[!CAUTION]` alert syntax, and image card formatting):
+Run deterministic repository documentation checks (UTF-8 encoding, broken relative Markdown/HTML links, GitHub-native `[!NOTE]`/`[!TIP]`/`[!IMPORTANT]`/`[!WARNING]`/`[!CAUTION]` alert syntax, alert/bold-header blank-line spacing, and image card formatting):
 
 ```bash
 python3 <HOMUNCULUS_ROOT>/skills/doc-and-card-studio/scripts/audit_repo_docs.py /path/to/repo

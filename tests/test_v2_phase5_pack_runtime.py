@@ -348,6 +348,55 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
         finally:
             _rmtree_safe(core_only_dir)
 
+    def test_audit_repo_docs_gfm_alert_and_bold_header_spacing(self) -> None:
+        ard = self.install_dir / "skills" / "doc-and-card-studio" / "scripts" / "audit_repo_docs.py"
+        bad_repo = self.ws_dir / "Bad_GFM_Docs"
+        bad_repo.mkdir(parents=True)
+        (bad_repo / "README.md").write_text(
+            "# Bad GFM Docs\n\n"
+            "> [!NOTE]\n"
+            "> **Alert Title**\n"
+            "> Missing blank blockquote line.\n\n"
+            "**Standalone Header:**\n"
+            "Missing blank line before paragraph.\n",
+            encoding="utf-8",
+        )
+        p_bad = subprocess.run(
+            [sys.executable, "-B", str(ard), str(bad_repo), "--skip-image-check"],
+            cwd=str(self.ws_dir),
+            env=self._clean_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        self.assertNotEqual(p_bad.returncode, 0, msg=f"stdout={p_bad.stdout}\nstderr={p_bad.stderr}")
+        self.assertIn("Bold title inside GitHub alert blends into following line", p_bad.stdout)
+        self.assertIn("Standalone bold header blends into following paragraph", p_bad.stdout)
+
+        (bad_repo / "README.md").write_text(
+            "# Good GFM Docs\n\n"
+            "> [!NOTE]\n"
+            "> **Alert Title**\n"
+            ">\n"
+            "> Properly spaced body line.\n\n"
+            "**Standalone Header:**\n\n"
+            "Properly spaced paragraph.\n",
+            encoding="utf-8",
+        )
+        p_good = subprocess.run(
+            [sys.executable, "-B", str(ard), str(bad_repo), "--skip-image-check"],
+            cwd=str(self.ws_dir),
+            env=self._clean_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        self.assertEqual(p_good.returncode, 0, msg=f"stdout={p_good.stdout}\nstderr={p_good.stderr}")
+
 
 if __name__ == "__main__":
     unittest.main()

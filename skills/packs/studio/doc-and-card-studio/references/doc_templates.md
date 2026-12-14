@@ -4,6 +4,7 @@ Copy and adapt these canonical Markdown skeletons when creating a new engineerin
 
 > [!IMPORTANT]
 > **Inert Template Placeholders & Zero-Speculation Guardrail (`plugin/rules/AGENTS.md` / `homunculus_verify`)**
+>
 > - All `<angle_bracket>` slots in this reference are **inert structural placeholders**—never copy raw placeholder syntax into published prose, and **never invent default hardware dimensions, fastener quantities, COTS component guesses, slicer parameters, or software benchmark numbers** to fill a table cell.
 > - Every quantitative value, fastener callout, pin/port assignment, or CLI flag written into a live document must trace to verified Tier 1 project sources (`<memory_root>/Projects/<Project>/<Project>_Hardware.md`, `<Project>_Software.md`, `.cfg` / source files, vetted `BOM.md`, `<memory_root>/Standards_and_Specs/Fasteners_and_Inserts.md`, or explicit user input) and pass `homunculus_verify`.
 > - Whenever a required value is unrecorded in verified sources, insert an explicit **`[TBD: <specific_missing_variable>]`** tag inline rather than guessing.
@@ -44,6 +45,7 @@ Copy and adapt these canonical Markdown skeletons when creating a new engineerin
 
 > [!NOTE]
 > **<Core Design Principle Title>**
+>
 > *"<1–2 sentence takeaway capturing the verified engineering trade-off in clear, accessible maker language—write fresh phrasing tailored to this hardware; never invent unverified performance ratios.>"*
 
 ## Key Specifications & Features
@@ -54,6 +56,7 @@ Copy and adapt these canonical Markdown skeletons when creating a new engineerin
 
 > [!TIP]
 > **<Companion Project / Ecosystem Synergy Title>**
+>
 > *<Cross-reference verified companion projects in the same engineering ecosystem where applicable, using canonical repository URLs validated by `audit_repo_docs.py`.>*
 
 ---
@@ -111,6 +114,7 @@ Print these components using the parameters specified in [Print Settings](Print_
 
 > [!IMPORTANT]
 > **Part Flexibility & Modifications**
+>
 > Veering from the specified components may require modifying the 3D models to fit your hardware. **STEP files are provided** in the repository when available to make customization straightforward.
 ```
 
@@ -156,12 +160,14 @@ Welcome to the assembly guide for <Project Name>.
 
 > [!CAUTION]
 > **Fastener Torque & Threadlocker Notice**
+>
 > - **3D-Printed Parts:** Do **not** torque screws into printed plastic to metal ratings—stop turning immediately once the plastic begins to compress.
 > - **Anaerobic Threadlocker:** Never allow liquid or vapor threadlocker (`Loctite 243` / `Loctite 222MS`) to contact **ABS, ASA, or PC** printed parts (causes rapid chemical stress-cracking), and never use red high-strength threadlocker.
 > *(Include milled-aluminum torque values from `Fasteners_and_Inserts.md` ONLY if this specific assembly contains milled aluminum components; include metal-to-metal threadlocker grades ONLY if metal-to-metal threaded joints exist in the build.)*
 
 > [!WARNING]
 > **Builder Responsibility**
+>
 > This is an open-source engineering project. You are solely responsible for your own safety and the integrity of your equipment when building and operating this system.
 
 ---
@@ -199,6 +205,7 @@ Press `<verified_qty_or_[TBD]>` `<verified_insert_spec>` brass heat-set inserts 
 
 > [!WARNING]
 > **Active Development Notice**
+>
 > While working prototypes perform well in testing, this system is actively evolving. Builders taking on the Alpha release should expect iterative refinements to geometry, hardware requirements, or the Bill of Materials (BOM) as the design matures.
 
 ---
@@ -260,6 +267,7 @@ Press `<verified_qty_or_[TBD]>` `<verified_insert_spec>` brass heat-set inserts 
 
 > [!NOTE]
 > **Closed-World Documentation Contract**
+>
 > All CLI flags, exit codes, and performance figures in this document are verified against [`<Project>_Software.md`](<relative_or_memory_path>) and `homunculus_verify`.
 
 ---

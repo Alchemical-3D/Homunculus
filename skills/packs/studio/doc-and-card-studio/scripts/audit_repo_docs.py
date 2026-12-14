@@ -158,6 +158,8 @@ LEGACY_ALERT_RE = re.compile(
     r"^\s*>\s*\*\*(NOTE|TIP|IMPORTANT|WARNING|CAUTION):?\*\*", re.IGNORECASE
 )
 NATIVE_ALERT_HEADING_RE = re.compile(r"^\s*>\s*#{1,6}\s+")
+BQ_BOLD_TITLE_RE = re.compile(r"^\s*>\s+\*\*(?!\s)(?:(?!\*\*).)+(?<!\s)\*\*:?\s*$")
+STANDALONE_BOLD_TITLE_RE = re.compile(r"^\*\*(?!\s)(?:(?!\*\*).)+(?<!\s)\*\*:?\s*$")
 IMG_HTML_RE = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
 IMG_SRC_RE = re.compile(r'\bsrc=["\']([^"\']+)["\']', re.IGNORECASE)
 IMG_STYLE_RE = re.compile(r'\bstyle=["\']([^"\']+)["\']', re.IGNORECASE)
@@ -322,6 +324,7 @@ def audit_markdown_file(
 
     full_text = "".join(lines)
     in_alert = False
+    alert_just_opened = False
     in_code_block = False
     in_frontmatter = False
     in_assembly_step = False
@@ -387,12 +390,40 @@ def audit_markdown_file(
 
         if re.match(r"^\s*>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]", line):
             in_alert = True
+            alert_just_opened = True
         elif not line.lstrip().startswith(">"):
             in_alert = False
+            alert_just_opened = False
+            if (
+                STANDALONE_BOLD_TITLE_RE.match(line)
+                and not line.rstrip().rstrip("*").endswith(".")
+                and idx < len(lines)
+            ):
+                nxt = lines[idx]
+                if (
+                    nxt.strip()
+                    and not nxt.lstrip().startswith(
+                        ("#", ">", "|", "```", "~~~", "---", "<!--", "- ", "* ", "+ ")
+                    )
+                    and not re.match(r"^\s*\d+\.\s", nxt)
+                ):
+                    errors.append(
+                        f"[LOAD-BEARING] {loc}: Standalone bold header blends into following paragraph in GFM. Insert a blank line between the header and body."
+                    )
+        elif alert_just_opened:
+            alert_just_opened = False
+            if (
+                BQ_BOLD_TITLE_RE.match(line)
+                and idx < len(lines)
+                and re.match(r"^\s*>\s+\S", lines[idx])
+            ):
+                errors.append(
+                    f"[LOAD-BEARING] {loc}: Bold title inside GitHub alert blends into following line in GFM. Insert an empty `>` line between the title and body."
+                )
 
         if in_alert and NATIVE_ALERT_HEADING_RE.match(line):
             warnings.append(
-                f"[ISOLATED] {loc}: Markdown heading (`#`) inside `> [!ALERT]` block; prefer bold text `> **Heading**`."
+                f"[ISOLATED] {loc}: Markdown heading (`#`) inside `> [!ALERT]` block; prefer bold text `> **Heading**` followed by a blank `>` line."
             )
 
         # Strip inline backtick code spans and HTML comments before matching HTML <img>, ![](), and []()
