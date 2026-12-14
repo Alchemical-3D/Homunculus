@@ -9,10 +9,47 @@ from pathlib import Path
 from typing import Any
 
 from homunculus.memory.fts_index import MemoryIndex
-from homunculus.memory.store import parse_frontmatter
+from homunculus.memory.store import _WIKILINK_RE, parse_frontmatter
 
 _USER_PATH_RE = re.compile(r"(?:/home/[A-Za-z0-9._-]+|/Users/[A-Za-z0-9._-]+|[A-Z]:\\Users\\[A-Za-z0-9._-]+)")
 _MD_LINK_RE = re.compile(r"\]\(([^)]+)\)")
+_FENCE_MARKER_RE = re.compile(r"^[ \t]*(```+|~~~+)")
+
+
+def _strip_fenced_code_blocks(text: str) -> str:
+    """Remove fenced Markdown code blocks line-by-line so code examples never trigger link alerts."""
+    out: list[str] = []
+    open_fence: str | None = None
+    for line in (text or "").splitlines():
+        m = _FENCE_MARKER_RE.match(line)
+        if m:
+            tok = m.group(1)
+            if open_fence is None:
+                open_fence = tok[0] * len(tok)
+                continue
+            if tok[0] == open_fence[0] and len(tok) >= len(open_fence):
+                open_fence = None
+                continue
+        if open_fence is None:
+            out.append(line)
+    return "\n".join(out)
+
+
+def _resolve_target_project(root: Path, src_md: Path, raw_target: str) -> str | None:
+    """Resolve a Markdown link target (including relative `../` and Windows `\\`) to a project name."""
+    tgt = (raw_target or "").strip().strip("<>").split("#", 1)[0].split("?", 1)[0].strip()
+    if not tgt or "://" in tgt or tgt.startswith(("mailto:", "#")):
+        return None
+    norm = tgt.replace("\\", "/")
+    try:
+        resolved = (src_md.parent / norm).resolve()
+        rel_parts = resolved.relative_to(root).parts
+        if len(rel_parts) >= 2 and rel_parts[0] in ("Projects", "Handoffs"):
+            return rel_parts[1]
+    except (ValueError, OSError):
+        pass
+    m = re.search(r"(?:Projects|Handoffs)/([^/]+)/", norm)
+    return m.group(1) if m else None
 
 
 def _collect_project_entities(memory_root: Path) -> dict[str, str]:
@@ -71,7 +108,7 @@ def audit_vault(memory_root: Path) -> dict[str, Any]:
             }
         )
 
-    # 3. Check cross-entity Markdown links across Projects/ and Handoffs/.
+    # 3. Check cross-entity Markdown links & [[wikilinks]] across Projects/ and Handoffs/.
     for base_name in ("Projects", "Handoffs"):
         scan_dir = root / base_name
         if not scan_dir.is_dir():
@@ -84,11 +121,10 @@ def audit_vault(memory_root: Path) -> dict[str, Any]:
                 rel = md.relative_to(root).as_posix()
                 if "Quarantine" in Path(rel).parts:
                     continue
-                text = md.read_text(encoding="utf-8", errors="replace")
-                for target in _MD_LINK_RE.findall(text):
-                    m = re.search(r"(?:Projects|Handoffs)/([^/]+)/", target)
-                    if m:
-                        dst_proj = m.group(1)
+                cleaned = _strip_fenced_code_blocks(md.read_text(encoding="utf-8", errors="replace"))
+                for target in _MD_LINK_RE.findall(cleaned):
+                    dst_proj = _resolve_target_project(root, md, target)
+                    if dst_proj:
                         dst_entity = project_entities.get(dst_proj)
                         if dst_entity and dst_entity != src_entity:
                             findings.append(
@@ -97,6 +133,30 @@ def audit_vault(memory_root: Path) -> dict[str, Any]:
                                     "code": "CROSS_ENTITY_LINK",
                                     "file": rel,
                                     "detail": f"Entity '{src_entity}' links to '{dst_proj}' (entity '{dst_entity}').",
+                                }
+                            )
+                for wl in _WIKILINK_RE.findall(cleaned):
+                    wl_norm = wl.strip().replace("\\", "/")
+                    if not wl_norm:
+                        continue
+                    stem = Path(wl_norm).stem if ("/" in wl_norm or wl_norm.endswith(".md")) else wl_norm
+                    if not stem or (md.parent / f"{stem}.md").is_file():
+                        continue
+                    dst_proj = _resolve_target_project(root, md, wl_norm) if "/" in wl_norm else None
+                    if not dst_proj:
+                        for other_proj in project_entities:
+                            if stem == other_proj or stem.startswith(other_proj + "_"):
+                                dst_proj = other_proj
+                                break
+                    if dst_proj:
+                        dst_entity = project_entities.get(dst_proj)
+                        if dst_entity and dst_entity != src_entity:
+                            findings.append(
+                                {
+                                    "severity": "error",
+                                    "code": "CROSS_ENTITY_LINK",
+                                    "file": rel,
+                                    "detail": f"Entity '{src_entity}' wikilinks to '{dst_proj}' (entity '{dst_entity}').",
                                 }
                             )
 

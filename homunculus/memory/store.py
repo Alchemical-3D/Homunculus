@@ -45,6 +45,18 @@ _FILE_ANCHOR_RE = re.compile(r"`([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8})(?:#L\d+(?:-
 _MEMORY_ID_RE = re.compile(r"\b(?:LL(?:-[A-Z0-9]+)?-\d+|PRIN-\d+|PB-[A-Z0-9]+-\d+|MEM-[A-Z0-9_-]+)\b")
 _INV_ID_RE = re.compile(r"\bINV:[A-Za-z0-9_.-]+:\d+(?::[0-9a-f]{8})?\b")
 _WIKILINK_RE = re.compile(r"\[\[([^\]|#]+)")
+_STATUS_NOTE_LINE_RE = re.compile(
+    r"(?m)^[ \t]*-\s*\*\*Status[- ]Note(?:\s*\([^)]*\))?:\*\*[^\n]*(?:\n[ \t]+(?![ \t]*-\s*\*\*)[^\n]*)*\n?"
+)
+_QUARANTINE_ZONE_RE = re.compile(
+    r"<!--\s*QUARANTINE-ZONE:START\s*-->.*?<!--\s*QUARANTINE-ZONE:END\s*-->",
+    re.DOTALL,
+)
+
+
+def strip_status_notes(text: str) -> str:
+    """Remove non-semantic Status Note lines so hygiene metadata never alters indexing or hashes."""
+    return _STATUS_NOTE_LINE_RE.sub("", text or "").strip()
 
 
 @dataclass
@@ -66,8 +78,12 @@ class MemoryChunk:
     legacy_tier: str = ""
 
     @property
+    def indexable_body(self) -> str:
+        return strip_status_notes(self.body)
+
+    @property
     def body_sha256(self) -> str:
-        payload = f"{self.title}\n{self.scope}\n{','.join(self.files_bound)}\n{self.body}"
+        payload = f"{self.title}\n{self.scope}\n{','.join(self.files_bound)}\n{self.indexable_body}"
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:24]
 
 
@@ -271,7 +287,8 @@ def _extract_lesson_sections(
 
         scope = "global"
         files_bound: list[str] = []
-        for sline in section_lines[1:]:
+        indexable_text = strip_status_notes(body_text)
+        for sline in indexable_text.splitlines():
             sm = re.match(r"^\s*-\s*\*\*Scope:\*\*\s*`?([^`\n]+)`?", sline, re.IGNORECASE)
             if sm:
                 scope = sm.group(1).strip()
@@ -279,7 +296,7 @@ def _extract_lesson_sections(
             if fm:
                 files_bound.extend(_FILE_TOKEN_RE.findall(fm.group(1)))
         if not files_bound:
-            files_bound = _FILE_TOKEN_RE.findall(title + "\n" + body_text)[:12]
+            files_bound = _FILE_TOKEN_RE.findall(title + "\n" + indexable_text)[:12]
         files_bound = sorted(set(files_bound))
 
         kind = "principle" if shelf == "principles" or ident.startswith("PRIN-") else "lesson"
@@ -537,16 +554,17 @@ def _slugify_handoff_topic(text: str, max_len: int = 44) -> str:
 
 
 def extract_memory_anchors(text: str) -> list[str]:
-    """Extract embedded memory IDs (LL-*, PRIN-*, PB-*, MEM-*, INV:*) and [[wikilinks]] from handoff text."""
+    """Extract embedded memory IDs (LL-*, PRIN-*, PB-*, MEM-*, INV:*) and [[wikilinks]] outside QUARANTINE-ZONE."""
+    cleaned = _QUARANTINE_ZONE_RE.sub("", text or "")
     found: list[str] = []
     seen: set[str] = set()
     for pat in (_INV_ID_RE, _MEMORY_ID_RE):
-        for m in pat.findall(text or ""):
+        for m in pat.findall(cleaned):
             tok = m.strip()
             if tok and tok not in seen:
                 seen.add(tok)
                 found.append(tok)
-    for m in _WIKILINK_RE.findall(text or ""):
+    for m in _WIKILINK_RE.findall(cleaned):
         wl = m.strip()
         if not wl:
             continue
@@ -559,15 +577,38 @@ def extract_memory_anchors(text: str) -> list[str]:
 
 
 def extract_referenced_files(text: str) -> list[str]:
-    """Extract backtick-quoted file paths (ignoring #L line suffixes) from handoff text."""
+    """Extract backtick-quoted file paths (ignoring #L suffixes and QUARANTINE-ZONE) from handoff text."""
+    cleaned = _QUARANTINE_ZONE_RE.sub("", text or "")
     found: list[str] = []
     seen: set[str] = set()
-    for m in _FILE_ANCHOR_RE.findall(text or ""):
+    for m in _FILE_ANCHOR_RE.findall(cleaned):
         tok = m.strip()
         if tok and tok not in seen:
             seen.add(tok)
             found.append(tok)
     return found[:40]
+
+
+def _collect_archived_anchor_tokens(memory_root: Path, project: str) -> set[str]:
+    """Return anchor tokens (chunk_ids and short IDs) already archived in project or shared shelves."""
+    archived: set[str] = set()
+    scan_dirs = [
+        memory_root / "Projects" / project,
+        memory_root / "Host_Runtime",
+        memory_root / "Principles",
+    ]
+    for sdir in scan_dirs:
+        if not sdir.is_dir():
+            continue
+        for md in sdir.rglob("*.md"):
+            for ch in parse_markdown_file(memory_root, md):
+                if ch.status != "archived":
+                    continue
+                archived.add(ch.chunk_id)
+                parts = ch.chunk_id.split(":")
+                if parts[0] in ("LESSON", "PRINCIPLE") and len(parts) >= 3:
+                    archived.add(parts[2])
+    return archived
 
 
 def _parse_csv_list(raw: str) -> list[str]:
@@ -697,14 +738,14 @@ def read_handoff_file(memory_root: Path, file_path: Path) -> dict[str, Any]:
     root = memory_root.expanduser().resolve()
     text = file_path.read_text(encoding="utf-8", errors="replace")
     meta, body, _ = parse_frontmatter(text)
-    anchors = _parse_csv_list(meta.get("memory_anchors", ""))
-    for a in extract_memory_anchors(body):
-        if a not in anchors:
-            anchors.append(a)
-    ref_files = _parse_csv_list(meta.get("referenced_files", ""))
-    for rf in extract_referenced_files(body):
-        if rf not in ref_files:
-            ref_files.append(rf)
+    if "memory_anchors" in meta:
+        anchors = _parse_csv_list(meta.get("memory_anchors", ""))
+    else:
+        anchors = extract_memory_anchors(body)
+    if "referenced_files" in meta:
+        ref_files = _parse_csv_list(meta.get("referenced_files", ""))
+    else:
+        ref_files = extract_referenced_files(body)
     return {
         "source": "dated_file",
         "file": file_path.name,
@@ -988,9 +1029,11 @@ def set_lesson_status(
                 )
                 lines[idx] = f"{prefix} [{status_norm.upper()}]{cleaned}"
                 if reason:
-                    today = dt.date.today().isoformat()
-                    note = f"- **Status Note ({status_norm.upper()} — {today}):** {reason}"
-                    lines.insert(idx + 1, note)
+                    clean_reason = re.sub(r"\s+", " ", str(reason)).strip()
+                    if clean_reason:
+                        today = dt.date.today().isoformat()
+                        note = f"- **Status Note ({status_norm.upper()} — {today}):** {clean_reason}"
+                        lines.insert(idx + 1, note)
                 changed = True
                 break
             if changed:
@@ -1075,11 +1118,16 @@ def save_handoff(
         if bullets:
             md_body += f"\n\n## Next Steps\n{bullets}"
 
-    # Merge explicit + auto-extracted memory anchors and referenced files.
+    # Merge explicit + auto-extracted memory anchors (skipping IDs already archived at save time).
+    archived_tokens = _collect_archived_anchor_tokens(root, project)
     anchors: list[str] = []
-    for a in list(memory_anchors or []) + extract_memory_anchors(md_body):
+    for a in list(memory_anchors or []):
         tok = str(a).strip()
         if tok and tok not in anchors:
+            anchors.append(tok)
+    for a in extract_memory_anchors(md_body):
+        tok = str(a).strip()
+        if tok and tok not in anchors and tok not in archived_tokens:
             anchors.append(tok)
     ref_files: list[str] = []
     for rf in list(referenced_files or []) + extract_referenced_files(md_body):

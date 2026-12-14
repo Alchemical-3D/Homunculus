@@ -226,6 +226,18 @@ class MemoryIndex:
         self.conn.execute("DELETE FROM files WHERE rel_path = ?", (rel_path,))
 
     def _reindex_file(self, rel_path: str, path: Path, mtime_ns: int, size: int, sha: str) -> None:
+        old_vecs = {
+            (r["chunk_id"], r["body_sha256"]): (r["model_id"], r["dims"], r["vec_blob"])
+            for r in self.conn.execute(
+                """
+                SELECT v.chunk_id, v.body_sha256, v.model_id, v.dims, v.vec_blob
+                FROM chunks_vec v
+                JOIN chunks c ON c.chunk_id = v.chunk_id
+                WHERE c.rel_path = ?
+                """,
+                (rel_path,),
+            )
+        }
         self._delete_file_rows(rel_path)
         chunks = parse_markdown_file(self.memory_root, path)
         self.conn.execute(
@@ -234,9 +246,19 @@ class MemoryIndex:
         )
         for ch in chunks:
             self._insert_chunk(ch)
+            key = (ch.chunk_id, ch.body_sha256)
+            if key in old_vecs and ch.status != "archived":
+                model_id, dims, vec_blob = old_vecs[key]
+                self.conn.execute(
+                    """
+                    INSERT OR REPLACE INTO chunks_vec (chunk_id, body_sha256, model_id, dims, vec_blob)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (ch.chunk_id, ch.body_sha256, model_id, dims, vec_blob),
+                )
 
     def _insert_chunk(self, ch: MemoryChunk) -> None:
-        body_n1 = strip_numeric_noise(ch.body)
+        body_n1 = strip_numeric_noise(ch.indexable_body)
         files_json = json.dumps(ch.files_bound)
         files_str = " ".join(ch.files_bound)
         self.conn.execute(

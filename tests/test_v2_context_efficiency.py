@@ -20,13 +20,18 @@ from homunculus.hook import (
 from homunculus.mcp_stdio import dispatch_tool_call
 from homunculus.memory import (
     add_lesson,
+    audit_vault,
     init_memory,
     init_project,
     kickstart,
     list_handoffs,
+    preflight,
     recall,
     save_handoff,
+    set_lesson_status,
 )
+from homunculus.memory.embeddings import pack_vector
+from homunculus.memory.fts_index import MemoryIndex
 from homunculus.memory.recall import DEFAULT_CHAR_BUDGET, _format_chunk_entry
 from homunculus.memory.store import read_handoff_file, resolve_handoff_file
 
@@ -427,6 +432,176 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         self.assertGreater(off2, off1)
         self.assertTrue(comp2)
         self.assertEqual(ctx2, 0)
+
+    def test_status_note_zero_rank_drift_and_multiline_reason_sanitized(self) -> None:
+        r_note = add_lesson(
+            self.vault,
+            "Alpha_App",
+            title="Table Padding Reminder",
+            symptom="Markdown columns had uneven spacing.",
+            root_cause="Manual doc formatting.",
+            guardrail="Align table pipes neatly.",
+            archetype="NOTE",
+            scope="docs",
+        )
+        lid = r_note["lesson_id"]
+        add_lesson(
+            self.vault,
+            "Alpha_App",
+            title="Hook Compaction Guard Invariant",
+            symptom="Hook lost offset on large transcripts.",
+            root_cause="Fixed tail window missed usage lines.",
+            guardrail="Use progressive tail windows in hook.py.",
+            archetype="TRAP",
+            files=["src/hook.py"],
+        )
+
+        rec_before = [(r["chunk_id"], r["score"]) for r in recall(self.vault, "hook.py compaction guard", project="Alpha_App")["results"]]
+        pf_before = [(r["chunk_id"], r["score"]) for r in preflight(self.vault, "Alpha_App", "src/hook.py")["related_lessons"]]
+
+        # 10 cleanup cycles with hot keywords, filenames, and embedded newlines must cause zero rank/file drift.
+        for cycle in range(1, 11):
+            set_lesson_status(
+                self.vault,
+                "Alpha_App",
+                lid,
+                "active",
+                reason=f"Cycle {cycle} hygiene check\nVerified against `src/hook.py` compaction guard SecretLineToken.",
+            )
+
+        rec_after = [(r["chunk_id"], r["score"]) for r in recall(self.vault, "hook.py compaction guard", project="Alpha_App")["results"]]
+        pf_after = [(r["chunk_id"], r["score"]) for r in preflight(self.vault, "Alpha_App", "src/hook.py")["related_lessons"]]
+        self.assertEqual(rec_before, rec_after)
+        self.assertEqual(pf_before, pf_after)
+        self.assertFalse(any(lid in cid for cid, _ in rec_after))
+        self.assertFalse(any(lid in cid for cid, _ in pf_after))
+
+        # Archiving preserves human-readable reason in display body while keeping reason text out of FTS5.
+        set_lesson_status(self.vault, "Alpha_App", lid, "archived", reason="Superseded by ArchiveReasonMagicToken.")
+        rec_arch = recall(self.vault, "Table Padding Reminder", project="Alpha_App", include_archived=True)
+        self.assertTrue(any("ArchiveReasonMagicToken" in r["body"] for r in rec_arch["results"] if lid in r["chunk_id"]))
+        rec_token = recall(self.vault, "ArchiveReasonMagicToken SecretLineToken", project="Alpha_App", include_archived=True)
+        self.assertEqual(rec_token["count"], 0)
+
+    def test_per_chunk_vector_preservation_and_selective_eviction(self) -> None:
+        a1 = add_lesson(
+            self.vault, "Alpha_App", title="First Vector Lesson",
+            symptom="Symptom one.", root_cause="Cause one.", guardrail="Guardrail one.", archetype="TRAP",
+        )
+        a2 = add_lesson(
+            self.vault, "Alpha_App", title="Second Vector Lesson",
+            symptom="Symptom two.", root_cause="Cause two.", guardrail="Guardrail two.", archetype="WIN",
+        )
+        ll_path = self.vault / "Projects" / "Alpha_App" / "Alpha_App_Lessons_Learned.md"
+        rel = "Projects/Alpha_App/Alpha_App_Lessons_Learned.md"
+
+        with MemoryIndex(self.vault) as idx:
+            idx.sync()
+            rows = idx.conn.execute("SELECT chunk_id, body_sha256 FROM chunks WHERE rel_path = ?", (rel,)).fetchall()
+            self.assertEqual(len(rows), 2)
+            blob = pack_vector([0.25, 0.5, 0.75, 1.0])
+            for r in rows:
+                idx.conn.execute(
+                    "INSERT INTO chunks_vec (chunk_id, body_sha256, model_id, dims, vec_blob) VALUES (?,?,?,?,?)",
+                    (r["chunk_id"], r["body_sha256"], "test-embed", 4, blob),
+                )
+            idx.conn.commit()
+
+        def _vec_ids() -> set[str]:
+            with MemoryIndex(self.vault) as idx:
+                idx.sync()
+                return {r[0] for r in idx.conn.execute("SELECT v.chunk_id FROM chunks_vec v JOIN chunks c ON c.chunk_id=v.chunk_id WHERE c.rel_path=?", (rel,))}
+
+        init_ids = _vec_ids()
+        self.assertEqual(len(init_ids), 2)
+
+        # 1. Frontmatter touch + blank line shift preserves 2/2 cached vectors.
+        orig = ll_path.read_text(encoding="utf-8")
+        ll_path.write_text(orig.replace("last_synced:", "last_synced:", 1) + "\n\n", encoding="utf-8")
+        self.assertEqual(_vec_ids(), init_ids)
+
+        # 2. Adding a Status Note preserves 2/2 cached vectors (single-source indexable_body hash).
+        set_lesson_status(self.vault, "Alpha_App", a1["lesson_id"], "active", reason="Confirmed active.")
+        self.assertEqual(_vec_ids(), init_ids)
+
+        # 3. Editing lesson 1's actual body evicts ONLY lesson 1 while preserving lesson 2.
+        ll_path.write_text(ll_path.read_text(encoding="utf-8").replace("Guardrail one.", "Guardrail one UPDATED."), encoding="utf-8")
+        after_edit = _vec_ids()
+        self.assertEqual(len(after_edit), 1)
+        self.assertTrue(any(a2["lesson_id"] in cid for cid in after_edit))
+
+        # 4. Archiving lesson 2 evicts lesson 2.
+        set_lesson_status(self.vault, "Alpha_App", a2["lesson_id"], "archived", reason="Retired.")
+        self.assertEqual(len(_vec_ids()), 0)
+
+    def test_handoff_zero_boomerang_already_archived_and_quarantine_zone(self) -> None:
+        r1 = add_lesson(
+            self.vault, "Alpha_App", title="Retired Old Lesson",
+            symptom="Old trap.", root_cause="Old tool.", guardrail="Old rule.", archetype="TRAP",
+        )
+        r2 = add_lesson(
+            self.vault, "Alpha_App", title="Active Current Lesson",
+            symptom="Live trap.", root_cause="Live cause.", guardrail="Keep active.", archetype="TRAP",
+        )
+        set_lesson_status(self.vault, "Alpha_App", r1["lesson_id"], "archived", reason="Retired before handoff.")
+
+        ho = save_handoff(
+            self.vault,
+            "Alpha_App",
+            title="Plain Handoff With Cleanup",
+            summary="Retired old rule cleanly.",
+            body=(
+                "# Alpha_App Handoff\n\n"
+                f"## Active Guardrails\n- `{r2['lesson_id']}` remains live.\n\n"
+                f"## Cleanup\n- Archived `{r1['lesson_id']}` during wrap-up.\n\n"
+                "<!-- QUARANTINE-ZONE:START -->\n"
+                "- Speculative mention of `LL-999` and `future/unbuilt_mod.py`.\n"
+                "<!-- QUARANTINE-ZONE:END -->\n"
+            ),
+            vrf_receipt="VRF-1234567890ab",
+        )
+        self.assertEqual(ho["memory_anchors"], [r2["lesson_id"]])
+        self.assertEqual(ho["referenced_files"], [])
+
+        # read_handoff_file & kickstart must trust saved snapshot (no boomerang on r1 or LL-999).
+        loaded = read_handoff_file(self.vault, Path(ho["handoff_file"]))
+        self.assertEqual(loaded["memory_anchors"], [r2["lesson_id"]])
+        ks1 = kickstart(self.vault, "Alpha_App")
+        self.assertEqual(ks1["interim_changes"]["changed_or_missing_anchors"], [])
+
+        # Archiving r2 AFTER the handoff MUST still trigger ARCHIVED_SINCE_HANDOFF.
+        set_lesson_status(self.vault, "Alpha_App", r2["lesson_id"], "archived", reason="Archived post-handoff.")
+        ks2 = kickstart(self.vault, "Alpha_App")
+        flagged = {c["anchor"]: c["flag"] for c in ks2["interim_changes"]["changed_or_missing_anchors"]}
+        self.assertEqual(flagged.get(r2["lesson_id"]), "ARCHIVED_SINCE_HANDOFF")
+
+    def test_cross_entity_audit_catches_relative_windows_wikilink_and_ignores_fences(self) -> None:
+        init_project(self.vault, "Beta_Client", entity="Entity_Beta", compartment="private")
+        alpha_hub = self.vault / "Projects" / "Alpha_App" / "Alpha_App.md"
+        base_text = alpha_hub.read_text(encoding="utf-8")
+
+        # 1. Fenced code block examples must NOT false-trigger.
+        alpha_hub.write_text(
+            base_text + "\n```markdown\n[example](../Beta_Client/Beta_Client.md)\n[[Beta_Client]]\n```\n",
+            encoding="utf-8",
+        )
+        aud_clean = audit_vault(self.vault)
+        self.assertEqual(aud_clean["error_count"], 0)
+
+        # 2. Sibling relative `../Beta_Client/...` link MUST be caught.
+        alpha_hub.write_text(base_text + "\nSee [bad](../Beta_Client/Beta_Client.md).\n", encoding="utf-8")
+        aud_rel = audit_vault(self.vault)
+        self.assertTrue(any(f["code"] == "CROSS_ENTITY_LINK" for f in aud_rel["findings"]))
+
+        # 3. Windows backslash `..\Beta_Client\...` link MUST be caught on POSIX & Windows.
+        alpha_hub.write_text(base_text + "\nSee [bad](..\\Beta_Client\\Beta_Client.md).\n", encoding="utf-8")
+        aud_win = audit_vault(self.vault)
+        self.assertTrue(any(f["code"] == "CROSS_ENTITY_LINK" for f in aud_win["findings"]))
+
+        # 4. Obsidian `[[Beta_Client]]` wikilink MUST be caught.
+        alpha_hub.write_text(base_text + "\nSee [[Beta_Client_Notes]].\n", encoding="utf-8")
+        aud_wl = audit_vault(self.vault)
+        self.assertTrue(any(f["code"] == "CROSS_ENTITY_LINK" for f in aud_wl["findings"]))
 
 
 if __name__ == "__main__":
