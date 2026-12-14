@@ -723,6 +723,93 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         self.assertEqual(parsed.mem_action, "weekly-cleanup")
         self.assertTrue(parsed.ack)
 
+    def test_weekly_cleanup_plugin_data_cross_runner_parity_and_mtime_crlf_immunity(self) -> None:
+        import datetime as dt
+
+        fake_home = self.tmp_path / "fake_home"
+        fake_home.mkdir(parents=True, exist_ok=True)
+        fake_plugin_data = self.tmp_path / "agy_plugin_data"
+
+        sun_w50 = dt.datetime(2026, 12, 13, 23, 55, 0)
+        mon_w51 = dt.datetime(2026, 12, 14, 8, 30, 0)
+        mon_w52 = dt.datetime(2026, 12, 21, 9, 0, 0)
+
+        alpha_hub = self.vault / "Projects" / "Alpha_App" / "Alpha_App.md"
+        alpha_ll = self.vault / "Projects" / "Alpha_App" / "Alpha_App_Lessons_Learned.md"
+
+        # 1. Pure mtime touch AND CRLF<->LF line-ending conversion must NOT false-trigger Monday rollover.
+        iso_state = self.tmp_path / "mtime_state"
+        r_init = check_weekly_cleanup(self.vault, state_dir=iso_state, now=sun_w50)
+        self.assertFalse(r_init["pending"])
+        os.utime(alpha_hub, None)
+        orig_ll_bytes = alpha_ll.read_bytes()
+        alpha_ll.write_bytes(orig_ll_bytes.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+        r_crlf = check_weekly_cleanup(self.vault, state_dir=iso_state, now=mon_w51)
+        self.assertFalse(r_crlf["pending"])
+        self.assertEqual(r_crlf["changed_total"], 0)
+        self.assertIsNone(r_crlf["notice"])
+
+        # Real prose edit after quiet week MUST trigger next Monday.
+        alpha_hub.write_text(alpha_hub.read_text(encoding="utf-8") + "\n- Real weekly change.\n", encoding="utf-8")
+        r_real = check_weekly_cleanup(self.vault, state_dir=iso_state, now=mon_w52)
+        self.assertTrue(r_real["pending"])
+        self.assertEqual(r_real["changed_total"], 1)
+        self.assertIn("Projects/Alpha_App/Alpha_App.md", r_real["changed_files"])
+
+        # 2. Cross-runner PLUGIN_DATA parity: hook runs with PLUGIN_DATA set while MCP/CLI ack runs without it.
+        base_env = {k: v for k, v in os.environ.items() if k not in ("HOMUNCULUS_HOOK_STATE_DIR", "PLUGIN_DATA")}
+        base_env["HOMUNCULUS_MEMORY_ROOT"] = str(self.vault)
+
+        with mock.patch("homunculus.memory.hygiene.Path.home", return_value=fake_home):
+            with mock.patch("homunculus.memory.hygiene.dt.datetime") as m_dt:
+                # Hook initializes on Sunday with PLUGIN_DATA set.
+                m_dt.now.return_value = sun_w50
+                with mock.patch.dict(os.environ, {**base_env, "PLUGIN_DATA": str(fake_plugin_data)}, clear=True):
+                    rc0, _ = handle_hook_payload({
+                        "hookEventName": "PreInvocation",
+                        "conversationId": "split-sun",
+                        "cwd": str(self.tmp_path),
+                    })
+                    self.assertEqual(rc0, 0)
+
+                # Edit a real file, then Monday arrives in Antigravity hook (PLUGIN_DATA set).
+                alpha_hub.write_text(alpha_hub.read_text(encoding="utf-8") + "\n- Monday trigger.\n", encoding="utf-8")
+                m_dt.now.return_value = mon_w51
+                with mock.patch.dict(os.environ, {**base_env, "PLUGIN_DATA": str(fake_plugin_data)}, clear=True):
+                    rc1, out1 = handle_hook_payload({
+                        "hookEventName": "PreInvocation",
+                        "conversationId": "split-mon-1",
+                        "cwd": str(self.tmp_path),
+                    })
+                    self.assertEqual(rc1, 0)
+                    msg1 = out1["injectSteps"][0]["systemMessage"]["systemMessage"]
+                    self.assertIn("[HOMUNCULUS WEEKLY CLEANUP]", msg1)
+
+                # CLI / MCP ack runs with PLUGIN_DATA UNSET.
+                with mock.patch.dict(os.environ, base_env, clear=True):
+                    ack_res = dispatch_tool_call(
+                        "homunculus_memory",
+                        {"action": "weekly_cleanup", "memory_root": str(self.vault), "ack": True},
+                    )
+                    self.assertEqual(ack_res["status"], "ok")
+                    self.assertFalse(ack_res["pending"])
+
+                # Next Antigravity fresh chat (PLUGIN_DATA set again) MUST see ack and stay silent!
+                with mock.patch.dict(os.environ, {**base_env, "PLUGIN_DATA": str(fake_plugin_data)}, clear=True):
+                    rc2, out2 = handle_hook_payload({
+                        "hookEventName": "PreInvocation",
+                        "conversationId": "split-mon-2",
+                        "cwd": str(self.tmp_path),
+                    })
+                    self.assertEqual(rc2, 0)
+                    msg2 = out2["injectSteps"][0]["systemMessage"]["systemMessage"]
+                    self.assertIn("HOMUNCULUS=READY", msg2)
+                    self.assertNotIn("[HOMUNCULUS WEEKLY CLEANUP]", msg2)
+
+        # Weekly state lives strictly in canonical ~/.cache/homunculus/weekly (never under PLUGIN_DATA).
+        self.assertTrue(any((fake_home / ".cache" / "homunculus" / "weekly").glob("cleanup_*.json")))
+        self.assertFalse((fake_plugin_data / "hook_state" / "weekly").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

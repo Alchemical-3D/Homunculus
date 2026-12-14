@@ -217,14 +217,15 @@ def audit_vault(memory_root: Path) -> dict[str, Any]:
 
 def _weekly_state_dir(state_dir: Path | None = None) -> Path:
     if state_dir is not None:
-        base = state_dir.expanduser()
+        target = state_dir.expanduser() / "weekly"
     else:
-        env_base = os.environ.get("HOMUNCULUS_HOOK_STATE_DIR") or os.environ.get("PLUGIN_DATA")
+        # Intentionally ignore client-specific PLUGIN_DATA so hooks, MCP, and CLI
+        # always share one canonical per-vault state file across all runners.
+        env_base = os.environ.get("HOMUNCULUS_HOOK_STATE_DIR")
         if env_base:
-            base = Path(env_base).expanduser() / "hook_state"
+            target = Path(env_base).expanduser() / "hook_state" / "weekly"
         else:
-            base = Path.home() / ".cache" / "homunculus" / "hook_state"
-    target = base / "weekly"
+            target = Path.home() / ".cache" / "homunculus" / "weekly"
     try:
         target.mkdir(parents=True, exist_ok=True)
         return target
@@ -245,7 +246,7 @@ def _iso_week_label(now: dt.datetime) -> str:
 
 
 def _snapshot_vault_md(memory_root: Path) -> dict[str, str]:
-    """Read-only stat snapshot of active memory Markdown files (excluding dot-dirs & Handoffs/)."""
+    """Read-only CRLF-normalized SHA-256 snapshot of active memory Markdown files (excluding dot-dirs & Handoffs/)."""
     root = memory_root.expanduser().resolve()
     snap: dict[str, str] = {}
     if not root.is_dir():
@@ -258,8 +259,8 @@ def _snapshot_vault_md(memory_root: Path) -> dict[str, str]:
         if parts and parts[0] == "Handoffs":
             continue
         try:
-            st = md.stat()
-            snap[rel] = f"{st.st_size}:{st.st_mtime_ns}"
+            raw = md.read_bytes().replace(b"\r\n", b"\n")
+            snap[rel] = hashlib.sha256(raw).hexdigest()
         except OSError:
             continue
     return snap

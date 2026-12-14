@@ -778,7 +778,9 @@ def _weekly_cleanup_notice(cwd: Path | None = None) -> str | None:
             return None
         from homunculus.memory.hygiene import check_weekly_cleanup
 
-        res = check_weekly_cleanup(mem_root, state_dir=_hook_state_dir())
+        # Use the canonical cross-runner weekly state dir (independent of PLUGIN_DATA)
+        # so CLI/MCP `--ack` clears the exact state file read by hooks.
+        res = check_weekly_cleanup(mem_root)
         notice = res.get("notice")
         return str(notice) if isinstance(notice, str) and notice.strip() else None
     except Exception:
