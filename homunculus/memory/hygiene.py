@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import json
+import os
 import re
 import stat
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -67,8 +71,8 @@ def _collect_project_entities(memory_root: Path) -> dict[str, str]:
     return mapping
 
 
-def audit_vault(memory_root: Path) -> dict[str, Any]:
-    """Run fast, non-blocking hygiene checks over <memory_root>/."""
+def scan_vault_files(memory_root: Path) -> list[dict[str, str]]:
+    """Run read-only, zero-SQLite structural hygiene checks over <memory_root>/."""
     root = memory_root.expanduser().resolve()
     findings: list[dict[str, str]] = []
     project_entities = _collect_project_entities(root)
@@ -186,6 +190,13 @@ def audit_vault(memory_root: Path) -> dict[str, Any]:
                             "detail": f"Project identifier '{pname}' appears inside cleanroom Principles/.",
                         }
                     )
+    return findings
+
+
+def audit_vault(memory_root: Path) -> dict[str, Any]:
+    """Run fast, non-blocking hygiene checks over <memory_root>/."""
+    root = memory_root.expanduser().resolve()
+    findings = scan_vault_files(root)
 
     # 5. Sync & report FTS5 index stats.
     with MemoryIndex(root) as idx:
@@ -201,6 +212,299 @@ def audit_vault(memory_root: Path) -> dict[str, Any]:
         "warning_count": len(warnings),
         "findings": findings,
         "index": idx_stats,
+    }
+
+
+def _weekly_state_dir(state_dir: Path | None = None) -> Path:
+    if state_dir is not None:
+        base = state_dir.expanduser()
+    else:
+        env_base = os.environ.get("HOMUNCULUS_HOOK_STATE_DIR") or os.environ.get("PLUGIN_DATA")
+        if env_base:
+            base = Path(env_base).expanduser() / "hook_state"
+        else:
+            base = Path.home() / ".cache" / "homunculus" / "hook_state"
+    target = base / "weekly"
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+        return target
+    except OSError:
+        fallback = Path(tempfile.gettempdir()) / "homunculus_hook_state" / "weekly"
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
+
+
+def _weekly_state_file(memory_root: Path, state_dir: Path | None = None) -> Path:
+    key = hashlib.sha256(str(memory_root.expanduser().resolve()).encode("utf-8")).hexdigest()[:12]
+    return _weekly_state_dir(state_dir) / f"cleanup_{key}.json"
+
+
+def _iso_week_label(now: dt.datetime) -> str:
+    iso = now.isocalendar()
+    return f"{iso.year}-W{iso.week:02d}"
+
+
+def _snapshot_vault_md(memory_root: Path) -> dict[str, str]:
+    """Read-only stat snapshot of active memory Markdown files (excluding dot-dirs & Handoffs/)."""
+    root = memory_root.expanduser().resolve()
+    snap: dict[str, str] = {}
+    if not root.is_dir():
+        return snap
+    for md in sorted(root.rglob("*.md")):
+        rel = md.relative_to(root).as_posix()
+        parts = Path(rel).parts
+        if any(p.startswith(".") for p in parts):
+            continue
+        if parts and parts[0] == "Handoffs":
+            continue
+        try:
+            st = md.stat()
+            snap[rel] = f"{st.st_size}:{st.st_mtime_ns}"
+        except OSError:
+            continue
+    return snap
+
+
+def _diff_snapshots(baseline: dict[str, str], current: dict[str, str]) -> list[str]:
+    changed: list[str] = []
+    for rel, sig in current.items():
+        if baseline.get(rel) != sig:
+            changed.append(rel)
+    for rel in baseline:
+        if rel not in current:
+            changed.append(f"{rel} (deleted)")
+    changed.sort()
+    return changed
+
+
+def _format_weekly_notice(state: dict[str, Any]) -> str:
+    since = state.get("pending_since") or "this week"
+    changed_n = int(state.get("changed_total") or len(state.get("changed_files") or []))
+    err_n = int(state.get("structural_error_count") or 0)
+    warn_n = int(state.get("structural_warning_count") or 0)
+    parts: list[str] = []
+    if changed_n:
+        parts.append(f"{changed_n} file{'s' if changed_n != 1 else ''} changed")
+    if err_n or warn_n:
+        issue_n = err_n + warn_n
+        parts.append(f"{issue_n} structural issue{'s' if issue_n != 1 else ''}")
+    summary = ", ".join(parts) if parts else "review due"
+    return (
+        f"[HOMUNCULUS WEEKLY CLEANUP] Ready since {since} ({summary}) — "
+        'discuss cleanup when ready, or say "skip weekly cleanup" to clear until next Monday.'
+    )
+
+
+def _save_weekly_state(path: Path, state: dict[str, Any]) -> None:
+    tmp = path.parent / f".{path.name}.{os.getpid()}.tmp"
+    tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _load_weekly_state(path: Path) -> dict[str, Any]:
+    if path.is_file():
+        try:
+            obj = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(obj, dict):
+                return obj
+        except (OSError, json.JSONDecodeError):
+            pass
+    return {}
+
+
+def check_weekly_cleanup(
+    memory_root: Path,
+    *,
+    state_dir: Path | None = None,
+    now: dt.datetime | None = None,
+) -> dict[str, Any]:
+    """Zero-daemon lazy 7-day (Sunday->Monday ISO week) read-only weekly cleanup gate.
+
+    Never writes into <memory_root>/ or opens SQLite. State is keyed per vault outside the vault.
+    """
+    root = memory_root.expanduser().resolve()
+    cur_dt = now or dt.datetime.now()
+    cur_week = _iso_week_label(cur_dt)
+    state_path = _weekly_state_file(root, state_dir=state_dir)
+    state = _load_weekly_state(state_path)
+
+    # First-ever run for this vault: record clean baseline without nagging on Day 1.
+    if not state:
+        snap = _snapshot_vault_md(root)
+        init_state: dict[str, Any] = {
+            "memory_root": str(root),
+            "last_addressed_week": cur_week,
+            "last_addressed_ts": cur_dt.timestamp(),
+            "baseline_files": snap,
+            "pending": False,
+            "pending_since": "",
+            "pending_week": "",
+            "changed_files": [],
+            "changed_total": 0,
+            "structural_error_count": 0,
+            "structural_warning_count": 0,
+            "findings": [],
+            "last_checked_ts": cur_dt.timestamp(),
+        }
+        try:
+            _save_weekly_state(state_path, init_state)
+        except OSError:
+            pass
+        return {
+            "status": "ok",
+            "memory_root": str(root),
+            "current_week": cur_week,
+            "pending": False,
+            "initialized": True,
+            "changed_total": 0,
+            "changed_files": [],
+            "structural_error_count": 0,
+            "structural_warning_count": 0,
+            "findings": [],
+            "notice": None,
+        }
+
+    # Fast path 1: already pending in the current ISO week -> zero re-scan.
+    if state.get("pending") and state.get("pending_week") == cur_week:
+        return {
+            "status": "pending",
+            "memory_root": str(root),
+            "current_week": cur_week,
+            "pending": True,
+            "pending_since": state.get("pending_since", ""),
+            "pending_week": cur_week,
+            "changed_total": int(state.get("changed_total") or 0),
+            "changed_files": list(state.get("changed_files") or []),
+            "structural_error_count": int(state.get("structural_error_count") or 0),
+            "structural_warning_count": int(state.get("structural_warning_count") or 0),
+            "findings": list(state.get("findings") or []),
+            "notice": _format_weekly_notice(state),
+        }
+
+    # Fast path 2: clean and still inside the already-addressed Mon-Sun week -> zero scan.
+    if not state.get("pending") and state.get("last_addressed_week") == cur_week:
+        return {
+            "status": "ok",
+            "memory_root": str(root),
+            "current_week": cur_week,
+            "pending": False,
+            "last_addressed_week": cur_week,
+            "changed_total": 0,
+            "changed_files": [],
+            "structural_error_count": 0,
+            "structural_warning_count": 0,
+            "findings": [],
+            "notice": None,
+        }
+
+    # New Monday ISO week rolled over: run read-only snapshot diff + zero-SQLite structural scan.
+    baseline = state.get("baseline_files") if isinstance(state.get("baseline_files"), dict) else {}
+    current_snap = _snapshot_vault_md(root)
+    changed = _diff_snapshots(baseline, current_snap)
+    findings = scan_vault_files(root)
+    err_cnt = sum(1 for f in findings if f.get("severity") == "error")
+    warn_cnt = sum(1 for f in findings if f.get("severity") == "warn")
+
+    if not changed and not findings:
+        new_state = {
+            **state,
+            "last_addressed_week": cur_week,
+            "last_checked_ts": cur_dt.timestamp(),
+            "pending": False,
+            "pending_since": "",
+            "pending_week": "",
+            "changed_files": [],
+            "changed_total": 0,
+            "structural_error_count": 0,
+            "structural_warning_count": 0,
+            "findings": [],
+        }
+        try:
+            _save_weekly_state(state_path, new_state)
+        except OSError:
+            pass
+        return {
+            "status": "ok",
+            "memory_root": str(root),
+            "current_week": cur_week,
+            "pending": False,
+            "last_addressed_week": cur_week,
+            "changed_total": 0,
+            "changed_files": [],
+            "structural_error_count": 0,
+            "structural_warning_count": 0,
+            "findings": [],
+            "notice": None,
+        }
+
+    pending_since = str(state.get("pending_since") or "").strip() or cur_dt.date().isoformat()
+    new_state = {
+        **state,
+        "memory_root": str(root),
+        "pending": True,
+        "pending_since": pending_since,
+        "pending_week": cur_week,
+        "changed_files": changed[:40],
+        "changed_total": len(changed),
+        "structural_error_count": err_cnt,
+        "structural_warning_count": warn_cnt,
+        "findings": findings[:15],
+        "last_checked_ts": cur_dt.timestamp(),
+    }
+    try:
+        _save_weekly_state(state_path, new_state)
+    except OSError:
+        pass
+    return {
+        "status": "pending",
+        "memory_root": str(root),
+        "current_week": cur_week,
+        "pending": True,
+        "pending_since": pending_since,
+        "pending_week": cur_week,
+        "changed_total": len(changed),
+        "changed_files": changed[:40],
+        "structural_error_count": err_cnt,
+        "structural_warning_count": warn_cnt,
+        "findings": findings[:15],
+        "notice": _format_weekly_notice(new_state),
+    }
+
+
+def ack_weekly_cleanup(
+    memory_root: Path,
+    *,
+    state_dir: Path | None = None,
+    now: dt.datetime | None = None,
+) -> dict[str, Any]:
+    """Mark the current week's cleanup addressed/dismissed and stamp a fresh read-only baseline."""
+    root = memory_root.expanduser().resolve()
+    cur_dt = now or dt.datetime.now()
+    cur_week = _iso_week_label(cur_dt)
+    state_path = _weekly_state_file(root, state_dir=state_dir)
+    snap = _snapshot_vault_md(root)
+    new_state: dict[str, Any] = {
+        "memory_root": str(root),
+        "last_addressed_week": cur_week,
+        "last_addressed_ts": cur_dt.timestamp(),
+        "baseline_files": snap,
+        "pending": False,
+        "pending_since": "",
+        "pending_week": "",
+        "changed_files": [],
+        "changed_total": 0,
+        "structural_error_count": 0,
+        "structural_warning_count": 0,
+        "findings": [],
+        "last_checked_ts": cur_dt.timestamp(),
+    }
+    _save_weekly_state(state_path, new_state)
+    return {
+        "status": "ok",
+        "memory_root": str(root),
+        "pending": False,
+        "last_addressed_week": cur_week,
+        "files_baselined": len(snap),
     }
 
 

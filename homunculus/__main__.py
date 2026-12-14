@@ -15,8 +15,10 @@ from homunculus.config import get_runtime_status, resolve_memory_root
 from homunculus.hook import main as hook_main
 from homunculus.mcp_stdio import serve_stdio
 from homunculus.memory import (
+    ack_weekly_cleanup,
     add_lesson,
     audit_vault,
+    check_weekly_cleanup,
     init_memory,
     init_project,
     kickstart,
@@ -121,6 +123,9 @@ def _add_memory_subparser(sub: argparse._SubParsersAction[argparse.ArgumentParse
 
     msub.add_parser("audit", help="Run non-blocking memory hygiene checks")
 
+    p_wk = msub.add_parser("weekly-cleanup", help="Inspect or acknowledge the zero-daemon weekly cleanup digest")
+    p_wk.add_argument("--ack", action="store_true", help="Mark the current week's cleanup addressed/dismissed and stamp a fresh baseline")
+
     p_pp = msub.add_parser("promote-principle", help="Promote a decontaminated principle into Principles/")
     p_pp.add_argument("--title", required=True)
     p_pp.add_argument("--context", required=True)
@@ -206,6 +211,8 @@ def _dispatch_memory(args: argparse.Namespace) -> int:
         res = sync_project_tree(root, args.project, repo_path=args.repo_path) if args.project else sync_directory_indexes(root)
     elif act == "audit":
         res = audit_vault(root)
+    elif act == "weekly-cleanup":
+        res = ack_weekly_cleanup(root) if args.ack else check_weekly_cleanup(root)
     elif act == "promote-principle":
         res = promote_principle(root, args.title, args.context, args.rule, archetype=args.archetype, scope=args.scope)
     elif act == "migrate":

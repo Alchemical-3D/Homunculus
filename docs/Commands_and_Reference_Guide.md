@@ -87,7 +87,7 @@ These workflows are part of `--packs core` and activate when you ask for them in
 
 Homunculus exposes **4 focused JSON-RPC 2.0 stdio tools** (`homunculus/mcp_stdio.py`) with 1:1 parity to the terminal CLI.
 
-### 3.1 `homunculus_memory` (`13` Actions)
+### 3.1 `homunculus_memory` (`14` Actions)
 
 When `memory_root` is omitted, `homunculus_memory` resolves `<memory_root>/` in order: explicit `memory_root` -> `.homunculus.json` discovered from `repo_path`/`repo`/`target_file` -> `HOMUNCULUS_MEMORY_ROOT` env var -> `.homunculus.json` or `./memory` from CWD -> last-resort `.homunculus.json` in your home directory (`Path.home()`) for workspace-less sessions.
 
@@ -103,7 +103,8 @@ When `memory_root` is omitted, `homunculus_memory` resolves `<memory_root>/` in 
 | **`handoff`** | `project`, `title`, `summary`, `body` or `body_file` (`<= 512 KB`), `next_steps`, `head_sha`, `vrf_receipt`, `memory_anchors`, `referenced_files` | Writes a dated Markdown handoff file verbatim, normalizes `summary` (`<= 140` chars), auto-extracts embedded `memory_anchors` and `referenced_files`, and updates the project hub's `SESSION-HANDOFF` pointer + `repo_head_sha`. | **Writes** `<memory_root>/Handoffs/<Project>/YYYY-MM-DD_HHMM_<slug>.md` (excluded from FTS5) and updates `<memory_root>/Projects/<Project>/<Project>.md`. |
 | **`list_handoffs`** | `project`, `limit` (default `20`, `0` for all) | Lists available dated handoffs newest-first with `summary`, `vrf_receipt`, `total_handoffs`, and `truncated` metadata for forking or rewinding. | **Reads** `<memory_root>/Handoffs/<Project>/` frontmatter. Zero mutations. |
 | **`sync_tree`** | `project` (optional), `repo_path` (optional) | Refreshes a project hub's `AUTO-TREE` block and `head_sha` / `tree_hash`, or rebuilds `Directory/` master indexes when `project` is omitted. | **Reads** repo Git tree, and **writes** `<memory_root>/Projects/<Project>/<Project>.md` or `<memory_root>/Directory/`. |
-| **`audit`** | `memory_root` (optional) | Runs non-blocking vault hygiene checks: cross-entity links, cleanroom bleed in `Principles/`, frontmatter schema health, and `Handoffs/` integrity. | **Reads** `<memory_root>/`. Zero mutations. |
+| **`audit`** | `memory_root` (optional) | Runs non-blocking vault hygiene checks: writable permissions, cross-entity links (including relative `../`, Windows `\`, and Obsidian `[[wikilinks]]`), cleanroom bleed in `Principles/`, and FTS5 index stats. | **Reads** `<memory_root>/` and refreshes `.cache/memory_fts.db`. Zero Markdown mutations. |
+| **`weekly_cleanup`** | `ack` (bool, default `false`), `memory_root` (optional) | Zero-daemon weekly (Sunday→Monday ISO-week) read-only cleanup gate. Default returns pending `changed_files` since last baseline plus read-only structural findings; `ack=True` clears the weekly reminder and stamps a fresh baseline until next Monday. | **Reads** `<memory_root>/` (`0` SQLite opens, `0` vault writes); stores keyed state under `~/.cache/homunculus/hook_state/weekly/`. |
 | **`promote_principle`** | `title`, `context`, `rule`, `archetype` (`TRAP`\|`DEAD-END`\|`TRADE-OFF`\|`WIN`), `scope` (`global`) | Promotes a domain-general engineering law into `Principles/Engineering_Principles.md`. Halts with `[PRINCIPLE_ENTITY_BLEED_BLOCKED]` if client/entity names, project tokens, or local paths appear. | **Reads** entity/project registry; **writes** `<memory_root>/Principles/Engineering_Principles.md` and refreshes `.cache/memory_fts.db`. |
 | **`migrate`** | `dry_run` (bool), `memory_root` | Inspects or migrates a legacy `v0.3.8` memory vault to v2 Markdown-first dynamic memory. | **Reads** vault (`dry_run=True`), or **updates** vault layout and rebuilds `.cache/memory_fts.db`. |
 
@@ -158,6 +159,7 @@ python3 -B -m homunculus memory handoff --project <P> [--summary "<1-line>"] [--
 python3 -B -m homunculus memory list-handoffs --project <P> [--limit 20]
 python3 -B -m homunculus memory sync-tree [--project <P>] [--repo-path <dir>]
 python3 -B -m homunculus memory audit
+python3 -B -m homunculus memory weekly-cleanup [--ack]
 python3 -B -m homunculus memory promote-principle --title <T> --context <C> --rule <R> [--archetype TRAP] [--scope global]
 python3 -B -m homunculus memory migrate [--dry-run] [--no-agents-update]
 
@@ -228,7 +230,7 @@ Wired automatically by `scripts/install.py` via `plugin/hooks.json.template` (An
 | Hook Event | Trigger / Matcher | What It Does | State & Markers Emitted |
 | :--- | :--- | :--- | :--- |
 | **`SessionStart`** | New session or compaction boundary | On Claude Code, prints the 1-line status banner (plus post-compact recovery pointer on `source="compact"`). On Antigravity, sets `pending_notice` in hook state and defers display cleanly to `PreInvocation`. | Updates per-conversation JSON state under `~/.cache/homunculus/hook_state/` (`7`-day TTL prune). |
-| **`PreInvocation`** | Every user turn (Antigravity) | Emits `HOMUNCULUS=READY (v...) \| Memory: ... \| Packs: ... \| CoreGuard: ON` once per conversation (or if config changes). Incrementally scans newly appended JSONL transcript bytes (with progressive backward tail windows `256 KB` -> `1 MB` -> `4 MB` for giant tool spills) to track context pressure and `CHECKPOINT` / `compact_boundary` markers. | Emits **`[HOMUNCULUS CONTEXT PRESSURE: ~NK tok]`** once per epoch at `140,000` tokens (200K-class Claude models unless `1m`) or `220,000` tokens (default). Emits **`[HOMUNCULUS POST-COMPACT]`** once after compaction strictly if `<artifact_dir>/scratch/working_ledger.md` exists and is non-empty. |
+| **`PreInvocation`** | Every user turn (Antigravity) | Emits `HOMUNCULUS=READY (v...) \| Memory: ... \| Packs: ... \| CoreGuard: ON` once per conversation (or if config changes). On Turn 1 of fresh conversations only, checks the zero-SQLite weekly cleanup state (`weekly_cleanup`) without scanning mid-chat. Incrementally scans newly appended JSONL transcript bytes (with progressive backward tail windows `256 KB` -> `1 MB` -> `4 MB` for giant tool spills) to track context pressure and `CHECKPOINT` / `compact_boundary` markers. | Emits **`[HOMUNCULUS WEEKLY CLEANUP]`** once on Turn 1 of fresh chats when Monday rolls over with changed files or structural issues (until cleared via `weekly_cleanup(ack=True)`). Emits **`[HOMUNCULUS CONTEXT PRESSURE: ~NK tok]`** once per epoch at `140,000` tokens (200K-class Claude models unless `1m`) or `220,000` tokens (default). Emits **`[HOMUNCULUS POST-COMPACT]`** once after compaction strictly if `<artifact_dir>/scratch/working_ledger.md` exists and is non-empty. |
 | **`PreToolUse`** (`CoreGuard`) | File-mutating tools (`edit_file`, `write_file`, `Edit`, `Write`, etc.) and shell tools (`run_command`, `Bash`) | Blocks ad-hoc edits or shell mutations targeting the installed `0444` Homunculus plugin directory (`[HOMUNCULUS_CORE_GUARD]`). Explicitly allows single verified `scripts/install.py` runs, installed pack scripts, and all `<memory_root>/` edits. | Read-only check against `.homunculus-manifest.json`. Zero disk mutations. |
 
 ### 6.2 Optional Git Hook Templates (`templates/hooks/`)

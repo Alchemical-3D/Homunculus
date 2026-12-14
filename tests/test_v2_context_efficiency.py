@@ -19,8 +19,10 @@ from homunculus.hook import (
 )
 from homunculus.mcp_stdio import dispatch_tool_call
 from homunculus.memory import (
+    ack_weekly_cleanup,
     add_lesson,
     audit_vault,
+    check_weekly_cleanup,
     init_memory,
     init_project,
     kickstart,
@@ -602,6 +604,124 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         alpha_hub.write_text(base_text + "\nSee [[Beta_Client_Notes]].\n", encoding="utf-8")
         aud_wl = audit_vault(self.vault)
         self.assertTrue(any(f["code"] == "CROSS_ENTITY_LINK" for f in aud_wl["findings"]))
+
+    def test_weekly_cleanup_sunday_to_monday_lifecycle_and_hook_isolation(self) -> None:
+        import datetime as dt
+
+        state_root = self.tmp_path / "hook_state_root"
+        hook_state_dir = state_root / "hook_state"
+        db_file = self.vault / ".cache" / "memory_fts.db"
+        if db_file.exists():
+            db_file.unlink()
+
+        # 1. Sunday night first run initializes clean baseline silently (0 SQLite created, 0 Day-1 nag).
+        sun_w50 = dt.datetime(2026, 12, 13, 23, 55, 0)
+        r0 = check_weekly_cleanup(self.vault, state_dir=hook_state_dir, now=sun_w50)
+        self.assertFalse(r0["pending"])
+        self.assertIsNone(r0["notice"])
+        self.assertFalse(db_file.exists())
+
+        # 2. Quiet week rollover (Monday W51) with only a Handoff file added -> still silent!
+        save_handoff(self.vault, "Alpha_App", summary="Quiet week bookmark", body="# Bookmark\n", update_hub_pointer=False)
+        mon_w51 = dt.datetime(2026, 12, 14, 8, 30, 0)
+        r_quiet = check_weekly_cleanup(self.vault, state_dir=hook_state_dir, now=mon_w51)
+        self.assertFalse(r_quiet["pending"])
+        self.assertIsNone(r_quiet["notice"])
+
+        # 3. Real memory edit mid-week (Wed W51): stays silent until Monday W52!
+        add_lesson(
+            self.vault, "Alpha_App", title="Mid-Week Guardrail",
+            symptom="Found real trap.", root_cause="Race.", guardrail="Lock properly.", archetype="TRAP",
+        )
+        wed_w51 = dt.datetime(2026, 12, 16, 14, 0, 0)
+        r_mid = check_weekly_cleanup(self.vault, state_dir=hook_state_dir, now=wed_w51)
+        self.assertFalse(r_mid["pending"])
+        self.assertIsNone(r_mid["notice"])
+
+        # 4. Next Monday morning (W52) flips pending=True with exact changed file & 0 SQLite created.
+        mon_w52 = dt.datetime(2026, 12, 21, 9, 0, 0)
+        r_due = check_weekly_cleanup(self.vault, state_dir=hook_state_dir, now=mon_w52)
+        self.assertTrue(r_due["pending"])
+        self.assertIn("[HOMUNCULUS WEEKLY CLEANUP]", str(r_due["notice"]))
+        self.assertIn("Projects/Alpha_App/Alpha_App_Lessons_Learned.md", r_due["changed_files"])
+        self.assertFalse(db_file.exists())
+
+        # 5. Routine audit_vault() (e.g. pre-commit-gate) must NEVER silently clear weekly pending state.
+        _ = audit_vault(self.vault)
+        r_still = check_weekly_cleanup(self.vault, state_dir=hook_state_dir, now=mon_w52)
+        self.assertTrue(r_still["pending"])
+
+        # 6. Hook integration: Turn 1 reminds once; Turn 2 silent; fresh Chat #2 reminds again until ack;
+        #    and a separate clean vault in the same state dir stays silent (multi-vault isolation).
+        env = {"HOMUNCULUS_HOOK_STATE_DIR": str(state_root), "HOMUNCULUS_MEMORY_ROOT": str(self.vault)}
+        with mock.patch.dict(os.environ, env, clear=False):
+            with mock.patch("homunculus.memory.hygiene.dt.datetime") as m_dt:
+                m_dt.now.return_value = mon_w52
+                rc1, out1 = handle_hook_payload({
+                    "hookEventName": "PreInvocation",
+                    "conversationId": "wk-chat-1",
+                    "cwd": str(self.tmp_path),
+                })
+                self.assertEqual(rc1, 0)
+                msg1 = out1["injectSteps"][0]["systemMessage"]["systemMessage"]
+                self.assertIn("HOMUNCULUS=READY", msg1)
+                self.assertIn("[HOMUNCULUS WEEKLY CLEANUP]", msg1)
+
+                # Turn 2 of same conversation: completely silent (never nags mid-chat).
+                rc2, out2 = handle_hook_payload({
+                    "hookEventName": "PreInvocation",
+                    "conversationId": "wk-chat-1",
+                    "cwd": str(self.tmp_path),
+                })
+                self.assertEqual(rc2, 0)
+                self.assertEqual(out2, {})
+
+                # Fresh Chat #2 Turn 1 while unaddressed: reminds once again.
+                rc3, out3 = handle_hook_payload({
+                    "hookEventName": "PreInvocation",
+                    "conversationId": "wk-chat-2",
+                    "cwd": str(self.tmp_path),
+                })
+                self.assertEqual(rc3, 0)
+                self.assertIn("[HOMUNCULUS WEEKLY CLEANUP]", out3["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+                # Claude Code SessionStart (non-compact) surfaces reminder; compact does NOT.
+                rc_cc, out_cc = handle_hook_payload({"hook_event_name": "SessionStart", "cwd": str(self.tmp_path)})
+                self.assertEqual(rc_cc, 0)
+                self.assertIn("[HOMUNCULUS WEEKLY CLEANUP]", str(out_cc))
+                rc_ccc, out_ccc = handle_hook_payload({"hook_event_name": "SessionStart", "source": "compact", "cwd": str(self.tmp_path)})
+                self.assertEqual(rc_ccc, 0)
+                self.assertNotIn("[HOMUNCULUS WEEKLY CLEANUP]", str(out_ccc))
+
+                # Explicit ack via MCP clears reminder and stamps fresh baseline.
+                ack_res = dispatch_tool_call(
+                    "homunculus_memory",
+                    {"action": "weekly_cleanup", "memory_root": str(self.vault), "ack": True},
+                )
+                self.assertEqual(ack_res["status"], "ok")
+                self.assertFalse(ack_res["pending"])
+
+                # Fresh Chat #3 Turn 1 after ack: clean (no weekly reminder).
+                rc4, out4 = handle_hook_payload({
+                    "hookEventName": "PreInvocation",
+                    "conversationId": "wk-chat-3",
+                    "cwd": str(self.tmp_path),
+                })
+                self.assertEqual(rc4, 0)
+                msg4 = out4["injectSteps"][0]["systemMessage"]["systemMessage"]
+                self.assertIn("HOMUNCULUS=READY", msg4)
+                self.assertNotIn("[HOMUNCULUS WEEKLY CLEANUP]", msg4)
+
+        # Separate vault in same state dir never collides with first vault's state.
+        vault2 = self.tmp_path / "memory_other"
+        init_memory(vault2, mode="headless")
+        r_other = check_weekly_cleanup(vault2, state_dir=hook_state_dir, now=mon_w52)
+        self.assertFalse(r_other["pending"])
+
+        # CLI parser parity check for `memory weekly-cleanup --ack`.
+        parsed = build_parser().parse_args(["memory", "weekly-cleanup", "--ack"])
+        self.assertEqual(parsed.mem_action, "weekly-cleanup")
+        self.assertTrue(parsed.ack)
 
 
 if __name__ == "__main__":

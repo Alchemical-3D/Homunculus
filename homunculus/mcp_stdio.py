@@ -24,8 +24,10 @@ from homunculus import __version__
 from homunculus.claims import verify_target
 from homunculus.config import resolve_memory_root
 from homunculus.memory import (
+    ack_weekly_cleanup,
     add_lesson,
     audit_vault,
+    check_weekly_cleanup,
     init_memory,
     init_project,
     kickstart,
@@ -54,7 +56,7 @@ def get_tool_definitions() -> list[dict[str, Any]]:
             "description": (
                 "Dynamic Markdown-first FTS5 (+ opt-in local embeddings) engineering memory. "
                 "Actions: kickstart, preflight, recall, add, set_status, handoff, list_handoffs, sync_tree, "
-                "audit, promote_principle, migrate, init, init_project."
+                "audit, weekly_cleanup, promote_principle, migrate, init, init_project."
             ),
             "inputSchema": {
                 "type": "object",
@@ -71,6 +73,7 @@ def get_tool_definitions() -> list[dict[str, Any]]:
                             "list_handoffs",
                             "sync_tree",
                             "audit",
+                            "weekly_cleanup",
                             "promote_principle",
                             "migrate",
                             "init",
@@ -108,6 +111,7 @@ def get_tool_definitions() -> list[dict[str, Any]]:
                     "include_archived": {"type": "boolean"},
                     "compact": {"type": "boolean", "description": "Return lean 1-line handles instead of full bodies (best for N=0 probes or parallel reads)"},
                     "dry_run": {"type": "boolean"},
+                    "ack": {"type": "boolean", "description": "For weekly_cleanup: mark the current week's cleanup addressed/dismissed and stamp a fresh baseline"},
                     "top_k": {"type": "integer"},
                     "limit": {"type": "integer", "description": "Max items returned by list_handoffs (default 20; 0 for all)"},
                     "char_budget": {"type": "integer"},
@@ -365,6 +369,10 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
             return sync_directory_indexes(root)
         if action == "audit":
             return audit_vault(root)
+        if action == "weekly_cleanup":
+            if bool(args.get("ack", False)):
+                return ack_weekly_cleanup(root)
+            return check_weekly_cleanup(root)
         if action == "promote_principle":
             return promote_principle(
                 root,

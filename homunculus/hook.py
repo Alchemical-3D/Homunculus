@@ -768,6 +768,23 @@ def _working_ledger_notice(artifact_dir_raw: str) -> str | None:
         return None
 
 
+def _weekly_cleanup_notice(cwd: Path | None = None) -> str | None:
+    """Return a 1-line Turn-1 weekly cleanup reminder strictly when pending (0 SQLite, fail-open)."""
+    try:
+        from homunculus.config import resolve_memory_root
+
+        mem_root = resolve_memory_root(cwd)
+        if mem_root is None or not mem_root.is_dir():
+            return None
+        from homunculus.memory.hygiene import check_weekly_cleanup
+
+        res = check_weekly_cleanup(mem_root, state_dir=_hook_state_dir())
+        notice = res.get("notice")
+        return str(notice) if isinstance(notice, str) and notice.strip() else None
+    except Exception:
+        return None
+
+
 def format_session_start_banner(cwd: Path | None = None) -> str:
     """Format the 1-line SessionStart status banner."""
     st = get_runtime_status(cwd)
@@ -814,7 +831,9 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
             rec_note = _working_ledger_notice(art_dir)
             if rec_note:
                 return 0, f"{banner}\n{rec_note}"
-        return 0, banner
+            return 0, banner
+        wk_note = _weekly_cleanup_notice(cwd)
+        return 0, (f"{banner}\n{wk_note}" if wk_note else banner)
 
     if event == "PreInvocation":
         banner = format_session_start_banner(cwd)
@@ -831,14 +850,19 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
                 eff_ctx = delta_ctx if compacted else (delta_ctx or _safe_pos_int(prev.get("last_ctx_tokens")))
                 ctx_warned = False if compacted else bool(prev.get("ctx_warned"))
 
+                is_fresh_turn1 = not prev.get("notified")
                 should_emit_banner = (
-                    not prev.get("notified")
+                    is_fresh_turn1
                     or bool(prev.get("pending_notice"))
                     or prev.get("banner") != banner
                 )
                 messages: list[str] = []
                 if should_emit_banner:
                     messages.append(banner)
+                if is_fresh_turn1 and not compacted:
+                    wk_note = _weekly_cleanup_notice(cwd)
+                    if wk_note:
+                        messages.append(wk_note)
                 if compacted:
                     rec_note = _working_ledger_notice(art_dir)
                     if rec_note:
@@ -893,11 +917,13 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
                     inv_int = 0
                 if inv_int > 1:
                     return 0, {}
+                wk_note = _weekly_cleanup_notice(cwd)
+                msg_text = f"{banner}\n{wk_note}" if wk_note else banner
                 return 0, {
                     "injectSteps": [
                         {
                             "systemMessage": {
-                                "systemMessage": banner,
+                                "systemMessage": msg_text,
                             }
                         }
                     ]
