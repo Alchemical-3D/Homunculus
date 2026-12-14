@@ -44,7 +44,7 @@ flowchart LR
 | **Dated Handoffs (`<memory_root>/Handoffs/<Project>/`)** | **Append-only** dated Markdown (excluded from FTS5) | Written by `handoff`, listed by `list_handoffs`, and hydrated with drift checks by `kickstart`. |
 | **Session Scratch Ledger (`<artifact_dir>/scratch/working_ledger.md`)** | **Conversation-scoped** ephemeral scratch | Optional manual multi-compact scratch (`<= 3 KB` flat file), surfaced once post-compact by `PreInvocation` only if modified since the prior compaction, and surveyed during manual session wrap-up. |
 | **Quarantined Auxiliary Roots (`<memory_root.parent>/`)** | **Isolated outside FTS5** | `/problem-solve` scratch (`problem_solve/<Project>/`) and `/teach-me` briefs (`study_briefs/`) stay out of active recall until explicitly graduated or promoted. |
-| **Local Runtime Caches (`~/.cache/homunculus/...`)** | **Disposable** host caches | `hook_state/` (`7`-day TTL per-conversation hook offset/debounce state) and `~/.cache/homunculus_audit/runs/` (spilled audit reports `> 4096` bytes and `> 20` items). |
+| **Local Runtime Caches (`~/.cache/homunculus/...`)** | **Disposable** host caches | `hook_state/` (`7`-day TTL per-conversation hook offset/debounce state), `weekly/` (per-vault Sunday→Monday cleanup baseline state), and `~/.cache/homunculus_audit/runs/` (spilled audit reports `> 4096` bytes and `> 20` items). |
 
 ---
 

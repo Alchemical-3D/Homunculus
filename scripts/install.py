@@ -722,7 +722,10 @@ def install_homunculus(
         claude_rules_dir = _claude_global_rules_dir(dest) if client == "claude" else None
         claude_rule_synced = True if claude_rules_dir is None else _claude_global_rule_in_sync(dest, rule_text)
 
-        # 5. Diff-aware check (LL-HOST-01): skip destructive dir swap if installed tree & managed exports are identical.
+        git_info = _probe_repo_git(REPO_ROOT)
+
+        # 5. Diff-aware check (LL-HOST-01): skip destructive dir swap only if installed tree,
+        # provenance SHA/version, dev_mode & managed exports are all identical.
         if (
             not dest.is_symlink()
             and dest.is_dir()
@@ -732,12 +735,21 @@ def install_homunculus(
         ):
             prev_manifest = dest / MANIFEST_FILENAME
             prev_dev = False
+            prev_sha: str | None = None
+            prev_ver: str | None = None
             if prev_manifest.is_file():
                 try:
-                    prev_dev = bool(json.loads(prev_manifest.read_text(encoding="utf-8")).get("dev_mode", False))
+                    prev_obj = json.loads(prev_manifest.read_text(encoding="utf-8"))
+                    prev_dev = bool(prev_obj.get("dev_mode", False))
+                    prev_sha = prev_obj.get("git_sha")
+                    prev_ver = prev_obj.get("version")
                 except (OSError, json.JSONDecodeError):
                     pass
-            if prev_dev == dev_mode:
+            if (
+                prev_dev == dev_mode
+                and prev_ver == __version__
+                and (git_info["git_sha"] is None or prev_sha == git_info["git_sha"])
+            ):
                 _rmtree_safe(stage_dir)
                 plan["skipped_unchanged"] = True
                 return plan
@@ -757,7 +769,6 @@ def install_homunculus(
                 managed_rule_exports.append(str(claude_target))
 
         # 6. Write install manifest with provenance metadata.
-        git_info = _probe_repo_git(REPO_ROOT)
         manifest = {
             "package": PACKAGE_NAME,
             "version": __version__,

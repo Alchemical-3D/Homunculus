@@ -831,6 +831,19 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         self.assertTrue(any((fake_home / ".cache" / "homunculus" / "weekly").glob("cleanup_*.json")))
         self.assertFalse((fake_plugin_data / "hook_state" / "weekly").exists())
 
+    def test_ack_weekly_cleanup_fails_closed_without_silent_tmp_fallback(self) -> None:
+        # If the canonical state directory cannot be created or written (e.g., read-only sandbox),
+        # ack_weekly_cleanup must raise OSError instead of silently writing a fake ack into /tmp.
+        blocker = self.tmp_path / "not_a_dir_blocker"
+        blocker.write_text("file-blocking-mkdir\n", encoding="utf-8")
+        iso_tmp = self.tmp_path / "isolated_tmp"
+        iso_tmp.mkdir()
+        with mock.patch("homunculus.memory.hygiene.tempfile.gettempdir", return_value=str(iso_tmp)):
+            with self.assertRaises(OSError) as ctx:
+                ack_weekly_cleanup(self.vault, state_dir=blocker)
+        self.assertIn("Cannot persist weekly cleanup acknowledgment", str(ctx.exception))
+        self.assertFalse((iso_tmp / "homunculus_hook_state" / "weekly").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

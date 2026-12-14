@@ -215,7 +215,11 @@ def audit_vault(memory_root: Path) -> dict[str, Any]:
     }
 
 
-def _weekly_state_dir(state_dir: Path | None = None) -> Path:
+def _weekly_state_dir(
+    state_dir: Path | None = None,
+    *,
+    allow_tmp_fallback: bool = True,
+) -> Path:
     if state_dir is not None:
         target = state_dir.expanduser() / "weekly"
     else:
@@ -230,14 +234,21 @@ def _weekly_state_dir(state_dir: Path | None = None) -> Path:
         target.mkdir(parents=True, exist_ok=True)
         return target
     except OSError:
+        if not allow_tmp_fallback:
+            raise
         fallback = Path(tempfile.gettempdir()) / "homunculus_hook_state" / "weekly"
         fallback.mkdir(parents=True, exist_ok=True)
         return fallback
 
 
-def _weekly_state_file(memory_root: Path, state_dir: Path | None = None) -> Path:
+def _weekly_state_file(
+    memory_root: Path,
+    state_dir: Path | None = None,
+    *,
+    allow_tmp_fallback: bool = True,
+) -> Path:
     key = hashlib.sha256(str(memory_root.expanduser().resolve()).encode("utf-8")).hexdigest()[:12]
-    return _weekly_state_dir(state_dir) / f"cleanup_{key}.json"
+    return _weekly_state_dir(state_dir, allow_tmp_fallback=allow_tmp_fallback) / f"cleanup_{key}.json"
 
 
 def _iso_week_label(now: dt.datetime) -> str:
@@ -482,24 +493,30 @@ def ack_weekly_cleanup(
     root = memory_root.expanduser().resolve()
     cur_dt = now or dt.datetime.now()
     cur_week = _iso_week_label(cur_dt)
-    state_path = _weekly_state_file(root, state_dir=state_dir)
-    snap = _snapshot_vault_md(root)
-    new_state: dict[str, Any] = {
-        "memory_root": str(root),
-        "last_addressed_week": cur_week,
-        "last_addressed_ts": cur_dt.timestamp(),
-        "baseline_files": snap,
-        "pending": False,
-        "pending_since": "",
-        "pending_week": "",
-        "changed_files": [],
-        "changed_total": 0,
-        "structural_error_count": 0,
-        "structural_warning_count": 0,
-        "findings": [],
-        "last_checked_ts": cur_dt.timestamp(),
-    }
-    _save_weekly_state(state_path, new_state)
+    try:
+        state_path = _weekly_state_file(root, state_dir=state_dir, allow_tmp_fallback=False)
+        snap = _snapshot_vault_md(root)
+        new_state: dict[str, Any] = {
+            "memory_root": str(root),
+            "last_addressed_week": cur_week,
+            "last_addressed_ts": cur_dt.timestamp(),
+            "baseline_files": snap,
+            "pending": False,
+            "pending_since": "",
+            "pending_week": "",
+            "changed_files": [],
+            "changed_total": 0,
+            "structural_error_count": 0,
+            "structural_warning_count": 0,
+            "findings": [],
+            "last_checked_ts": cur_dt.timestamp(),
+        }
+        _save_weekly_state(state_path, new_state)
+    except OSError as exc:
+        raise OSError(
+            f"Cannot persist weekly cleanup acknowledgment to canonical state dir ({exc}). "
+            "Re-run outside a read-only sandbox or call homunculus_memory(action='weekly_cleanup', ack=True)."
+        ) from exc
     return {
         "status": "ok",
         "memory_root": str(root),

@@ -170,6 +170,7 @@ class TestHomunculusV2Phase1(unittest.TestCase):
         env["PYTHONPATH"] = str(self.install_dir)
         env["HOMUNCULUS_INSTALLED_ROOT"] = str(self.install_dir)
         env["HOMUNCULUS_MEMORY_ROOT"] = str(self.memory_dir)
+        env["HOMUNCULUS_HOOK_STATE_DIR"] = str(self.tmp_path / "hook_state_cli")
 
         proc = subprocess.run(
             [sys.executable, "-B", "-m", "homunculus", "hook"],

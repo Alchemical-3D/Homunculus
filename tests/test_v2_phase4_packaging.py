@@ -287,6 +287,46 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
         self.assertEqual(tagged["git_branch"], "HEAD")
         self.assertEqual(tagged["git_tag"], "r9.9.9")
 
+    def test_sync_installed_refreshes_stale_manifest_git_sha_when_files_match(self) -> None:
+        fake_home = self.tmp_path / "sha_home"
+        fake_home.mkdir()
+        ag_dest = fake_home / ".gemini" / "config" / "plugins" / "homunculus"
+        install_homunculus("antigravity", parse_packs("core"), target_dir=ag_dest)
+
+        manifest_path = ag_dest / ".homunculus-manifest.json"
+        live_sha = json.loads(manifest_path.read_text(encoding="utf-8"))["git_sha"]
+        if not live_sha:
+            uninstall_homunculus("antigravity", target_dir=ag_dest)
+            return
+
+        # Simulate dirty-worktree sync race or docs-only commit: runtime files match byte-for-byte,
+        # but .homunculus-manifest.json still carries an older git_sha.
+        os.chmod(ag_dest, 0o755)
+        os.chmod(manifest_path, 0o644)
+        tampered = json.loads(manifest_path.read_text(encoding="utf-8"))
+        tampered["git_sha"] = "deadbeef0000"
+        manifest_path.write_text(json.dumps(tampered, indent=2) + "\n", encoding="utf-8")
+        os.chmod(manifest_path, 0o444)
+
+        before = inspect_installs(home=fake_home)
+        self.assertFalse(before["installed_clients"][0]["in_sync"])
+        self.assertEqual(before["installed_clients"][0]["installed_git_sha"], "deadbeef0000")
+
+        # --sync-installed must NOT skip as unchanged when git_sha differs; it must refresh provenance.
+        synced = sync_installed_homunculus(home=fake_home, dry_run=False)
+        self.assertEqual(synced["status"], "synced")
+        self.assertFalse(synced["results"][0]["skipped_unchanged"])
+
+        after = inspect_installs(home=fake_home)
+        self.assertTrue(after["installed_clients"][0]["in_sync"])
+        self.assertEqual(after["installed_clients"][0]["installed_git_sha"], live_sha)
+        self.assertTrue(after["installed_clients"][0]["installed_read_only"])
+
+        # Subsequent sync with matching SHA still preserves the no-inode-swap fast-path.
+        synced_again = sync_installed_homunculus(home=fake_home, dry_run=False)
+        self.assertTrue(synced_again["results"][0]["skipped_unchanged"])
+        uninstall_homunculus("antigravity", target_dir=ag_dest)
+
 
 if __name__ == "__main__":
     unittest.main()
