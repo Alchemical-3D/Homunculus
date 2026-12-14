@@ -37,8 +37,6 @@ _MAX_HOOK_STDIN_BYTES = 4 * 1024 * 1024
 _HOOK_STATE_TTL_S = 7 * 86400.0
 _TRANSCRIPT_TAIL_WINDOWS: tuple[int, ...] = (262_144, 1_048_576, 4_194_304)
 _TRANSCRIPT_INITIAL_SKIP_BYTES = 2 * 1024 * 1024
-_CTX_WARN_200K_THRESHOLD = 140_000
-_CTX_WARN_DEFAULT_THRESHOLD = 220_000
 _COMPACTION_TYPES: frozenset[str] = frozenset({"CHECKPOINT", "compact_boundary"})
 
 FILE_MUTATING_TOOLS: frozenset[str] = frozenset(
@@ -647,66 +645,56 @@ def _safe_pos_int(val: Any) -> int:
         return 0
 
 
-def _context_warn_threshold(model_name: str) -> int:
-    """Return model-aware pre-compaction context warning threshold in tokens."""
-    low = (model_name or "").strip().lower()
-    if any(tok in low for tok in ("claude", "sonnet", "opus", "haiku")) and "1m" not in low:
-        return _CTX_WARN_200K_THRESHOLD
-    return _CTX_WARN_DEFAULT_THRESHOLD
+def _safe_pos_float(val: Any) -> float:
+    try:
+        n = float(val)
+        return n if n > 0.0 else 0.0
+    except (TypeError, ValueError):
+        return 0.0
 
 
-def _extract_ctx_tokens_from_entry(obj: dict[str, Any]) -> int:
-    tp = str(obj.get("type") or "")
-    if tp == "PLANNER_RESPONSE":
-        return _safe_pos_int(obj.get("input_tokens")) + _safe_pos_int(obj.get("cache_read_tokens"))
-    if tp == "assistant" and isinstance(obj.get("message"), dict):
-        usage = obj["message"].get("usage")
-        if isinstance(usage, dict):
-            return (
-                _safe_pos_int(usage.get("input_tokens"))
-                + _safe_pos_int(usage.get("cache_read_input_tokens"))
-                + _safe_pos_int(usage.get("cache_creation_input_tokens"))
-            )
-    return 0
-
-
-def _scan_transcript_ctx(transcript_path: str, prev_offset: int) -> tuple[int, int, bool]:
-    """Incrementally scan newly appended JSONL lines (<0.3ms) with progressive backward tail fallback."""
+def _scan_transcript_compaction(transcript_path: str, prev_offset: int) -> tuple[int, bool]:
+    """Incrementally scan newly appended JSONL lines (<0.1ms, zero JSON parses on normal turns) for compaction."""
     if not transcript_path:
-        return prev_offset, 0, False
+        return prev_offset, False
     try:
         p = Path(transcript_path).expanduser()
         if not p.is_file():
-            return prev_offset, 0, False
+            return prev_offset, False
         size = p.stat().st_size
     except OSError:
-        return prev_offset, 0, False
+        return prev_offset, False
 
     if size == prev_offset:
-        return prev_offset, 0, False
+        return prev_offset, False
 
-    def _scan_range(start_pos: int, end_pos: int, skip_first_partial: bool) -> tuple[int, int, bool]:
-        latest = 0
+    def _scan_range(
+        start_pos: int,
+        end_pos: int,
+        skip_first_partial: bool,
+        *,
+        track_planner: bool,
+    ) -> tuple[int, bool, bool]:
         comp = False
+        saw_planner = False
         pos = start_pos
         with p.open("rb") as fh:
             fh.seek(start_pos)
             if skip_first_partial and start_pos > 0:
                 skipped = fh.readline()
                 if not skipped.endswith(b"\n"):
-                    return start_pos, 0, False
+                    return start_pos, False, False
                 pos = fh.tell()
             while pos < end_pos:
                 raw = fh.readline()
                 if not raw or not raw.endswith(b"\n"):
                     break
                 pos = fh.tell()
-                if (
-                    b"PLANNER_RESPONSE" not in raw
-                    and b"usage" not in raw
-                    and b"CHECKPOINT" not in raw
-                    and b"compact_boundary" not in raw
-                ):
+                is_comp_cand = b"CHECKPOINT" in raw or b"compact_boundary" in raw
+                is_turn_cand = (track_planner or comp) and (
+                    b"PLANNER_RESPONSE" in raw or b'"assistant"' in raw
+                )
+                if not is_comp_cand and not is_turn_cand:
                     continue
                 try:
                     obj = json.loads(raw.decode("utf-8", errors="replace"))
@@ -717,55 +705,64 @@ def _scan_transcript_ctx(transcript_path: str, prev_offset: int) -> tuple[int, i
                 tp = str(obj.get("type") or "")
                 if tp in _COMPACTION_TYPES or obj.get("subtype") == "compact_boundary":
                     comp = True
-                    latest = 0
                     continue
-                ctx_t = _extract_ctx_tokens_from_entry(obj)
-                if ctx_t > 0:
-                    latest = ctx_t
-        return pos, latest, comp
+                if tp in ("PLANNER_RESPONSE", "assistant"):
+                    saw_planner = True
+                    comp = False
+        return pos, comp, saw_planner
 
     try:
         # Incremental forward scan when continuing from a valid prior offset.
         if 0 < prev_offset < size:
-            return _scan_range(prev_offset, size, False)
+            end_pos, compacted, _ = _scan_range(prev_offset, size, False, track_planner=False)
+            return end_pos, compacted
         # Full scan for small/moderate transcripts (<= 2 MB).
         if size <= _TRANSCRIPT_INITIAL_SKIP_BYTES:
-            return _scan_range(0, size, False)
+            end_pos, compacted, _ = _scan_range(0, size, False, track_planner=True)
+            return end_pos, compacted
         # Progressive backward tail expansion (256 KB -> 1 MB -> 4 MB) so giant tool spills
-        # near EOF never blind the initial scan while common cases stay <0.5 ms.
+        # near EOF never blind compaction detection while common cases stop in window 0.
         final_offset = size
         prev_win_start = size
         for idx, win_bytes in enumerate(_TRANSCRIPT_TAIL_WINDOWS):
             win_start = max(0, size - win_bytes)
-            end_pos, latest_ctx, compacted = _scan_range(win_start, prev_win_start, win_start > 0)
+            end_pos, compacted, saw_planner = _scan_range(
+                win_start,
+                prev_win_start,
+                win_start > 0,
+                track_planner=True,
+            )
             if idx == 0:
                 final_offset = end_pos
-            if latest_ctx > 0 or compacted or win_start == 0:
-                return final_offset, latest_ctx, compacted
+            if compacted or saw_planner or win_start == 0:
+                return final_offset, compacted
             prev_win_start = win_start
-        return final_offset, 0, False
+        return final_offset, False
     except OSError:
-        return prev_offset, 0, False
+        return prev_offset, False
 
 
-def _working_ledger_notice(artifact_dir_raw: str) -> str | None:
-    """Return a 1-line post-compaction recovery notice only if scratch/working_ledger.md exists and is non-empty."""
+def _working_ledger_notice(artifact_dir_raw: str, *, min_mtime: float = 0.0) -> tuple[str | None, float]:
+    """Return a 1-line post-compaction recovery notice only if scratch/working_ledger.md is fresh and non-empty."""
     if not artifact_dir_raw:
-        return None
+        return None, 0.0
     try:
         ledger = Path(artifact_dir_raw).expanduser() / "scratch" / "working_ledger.md"
         if not ledger.is_file():
-            return None
-        size = ledger.stat().st_size
-        if size <= 0:
-            return None
-        kb = max(0.1, round(size / 1024.0, 1))
+            return None, 0.0
+        st = ledger.stat()
+        if st.st_size <= 0:
+            return None, 0.0
+        if min_mtime > 0.0 and st.st_mtime <= min_mtime:
+            return None, st.st_mtime
+        kb = max(0.1, round(st.st_size / 1024.0, 1))
         return (
             f"[HOMUNCULUS POST-COMPACT] {ledger} ({kb} KB) detected — "
-            "read once to restore exact file anchors, dead-ends, and verification receipts."
+            "read once to restore exact file anchors, dead-ends, and verification receipts.",
+            st.st_mtime,
         )
     except OSError:
-        return None
+        return None, 0.0
 
 
 def _weekly_cleanup_notice(cwd: Path | None = None) -> str | None:
@@ -829,10 +826,6 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
             return 0, {}
         banner = format_session_start_banner(cwd)
         if str(payload.get("source") or "").strip().lower() == "compact":
-            art_dir = str(payload.get("artifactDirectoryPath") or payload.get("artifact_directory_path") or "").strip()
-            rec_note = _working_ledger_notice(art_dir)
-            if rec_note:
-                return 0, f"{banner}\n{rec_note}"
             return 0, banner
         wk_note = _weekly_cleanup_notice(cwd)
         return 0, (f"{banner}\n{wk_note}" if wk_note else banner)
@@ -841,20 +834,20 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
         banner = format_session_start_banner(cwd)
         tr_path = str(payload.get("transcriptPath") or payload.get("transcript_path") or "").strip()
         art_dir = str(payload.get("artifactDirectoryPath") or payload.get("artifact_directory_path") or "").strip()
-        model_name = str(payload.get("modelName") or payload.get("model") or "").strip()
 
         if is_agy:
             if conv_id:
                 prev = _load_hook_state(conv_id)
                 prev_offset = _safe_pos_int(prev.get("transcript_offset"))
-                new_offset, delta_ctx, tr_compacted = _scan_transcript_ctx(tr_path, prev_offset)
+                prev_compact_ts = _safe_pos_float(prev.get("last_compact_ts"))
+                new_offset, tr_compacted = _scan_transcript_compaction(tr_path, prev_offset)
                 compacted = tr_compacted or (not tr_path and bool(prev.get("pending_compact")))
-                eff_ctx = delta_ctx if compacted else (delta_ctx or _safe_pos_int(prev.get("last_ctx_tokens")))
-                ctx_warned = False if compacted else bool(prev.get("ctx_warned"))
+                last_compact_ts = prev_compact_ts
 
                 is_fresh_turn1 = not prev.get("notified")
                 should_emit_banner = (
                     is_fresh_turn1
+                    or compacted
                     or bool(prev.get("pending_notice"))
                     or prev.get("banner") != banner
                 )
@@ -866,25 +859,16 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
                     if wk_note:
                         messages.append(wk_note)
                 if compacted:
-                    rec_note = _working_ledger_notice(art_dir)
+                    rec_note, ledger_mtime = _working_ledger_notice(art_dir, min_mtime=prev_compact_ts)
                     if rec_note:
                         messages.append(rec_note)
-                else:
-                    warn_floor = _context_warn_threshold(model_name)
-                    if not ctx_warned and eff_ctx >= warn_floor:
-                        k_tok = eff_ctx // 1000
-                        messages.append(
-                            f"[HOMUNCULUS CONTEXT PRESSURE: ~{k_tok}K tok] Piggyback a concise checkpoint "
-                            "(file#L anchors, dead-ends, receipts) to scratch/working_ledger.md on your next tool turn before compaction."
-                        )
-                        ctx_warned = True
+                    last_compact_ts = max(time.time(), prev_compact_ts, ledger_mtime)
 
                 state_changed = (
                     should_emit_banner
                     or compacted
                     or new_offset != prev_offset
-                    or eff_ctx != _safe_pos_int(prev.get("last_ctx_tokens"))
-                    or ctx_warned != bool(prev.get("ctx_warned"))
+                    or last_compact_ts != prev_compact_ts
                 )
                 if state_changed:
                     _save_hook_state(
@@ -895,8 +879,7 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
                             "pending_compact": False,
                             "banner": banner,
                             "transcript_offset": new_offset,
-                            "last_ctx_tokens": eff_ctx,
-                            "ctx_warned": ctx_warned,
+                            "last_compact_ts": last_compact_ts,
                             "updated_at": time.time(),
                         },
                     )

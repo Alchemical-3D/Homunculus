@@ -1,5 +1,5 @@
 """Tests for Track A (recall progressive disclosure, shelf caps, handoff summary/limit, MCP home fallback)
-and Track B (hook.py incremental transcript ctx pressure warning & post-compact working_ledger recovery).
+and Track B (hook.py lean compaction re-sync & freshness-gated post-compact working_ledger recovery).
 """
 
 from __future__ import annotations
@@ -7,14 +7,14 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from homunculus.__main__ import build_parser
 from homunculus.hook import (
-    _context_warn_threshold,
-    _scan_transcript_ctx,
+    _scan_transcript_compaction,
     handle_hook_payload,
 )
 from homunculus.mcp_stdio import dispatch_tool_call
@@ -154,12 +154,18 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         with tr.open("wb") as fh:
             filler = ('{"type":"USER_INPUT","text":"' + ("x" * 2000) + '"}\n').encode("utf-8")
             fh.write(filler * 1150)  # > 2 MB prefix triggers tail fallback
-            fh.write((json.dumps({"type": "PLANNER_RESPONSE", "input_tokens": 10_000, "cache_read_tokens": 250_000}) + "\n").encode("utf-8"))
+            fh.write((json.dumps({"type": "CHECKPOINT"}) + "\n").encode("utf-8"))
             fh.write((json.dumps({"type": "TOOL_RESULT", "output": "Z" * 350_000}) + "\n").encode("utf-8"))
-        off, ctx, comp = _scan_transcript_ctx(str(tr), 0)
-        self.assertEqual(ctx, 260_000)
-        self.assertFalse(comp)
+        off, comp = _scan_transcript_compaction(str(tr), 0)
+        self.assertTrue(comp)
         self.assertEqual(off, tr.stat().st_size)
+
+        # Once a PLANNER_RESPONSE runs after CHECKPOINT, a fresh offset=0 scan must not re-fire compaction.
+        with tr.open("ab") as fh:
+            fh.write((json.dumps({"type": "PLANNER_RESPONSE", "input_tokens": 5_000}) + "\n").encode("utf-8"))
+        off2, comp2 = _scan_transcript_compaction(str(tr), 0)
+        self.assertFalse(comp2)
+        self.assertEqual(off2, tr.stat().st_size)
 
     def test_recall_overflow_index_compact_mode_and_pipe_sanitization(self) -> None:
         for idx in range(1, 16):
@@ -330,11 +336,7 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         self.assertEqual(ks["total_handoffs"], 25)
         self.assertEqual(ks["handoff"]["file"], oldest_name)
 
-    def test_hook_ctx_pressure_warning_debounce_and_post_compact_recovery(self) -> None:
-        self.assertEqual(_context_warn_threshold("claude-sonnet-4"), 140_000)
-        self.assertEqual(_context_warn_threshold("claude-sonnet-1m"), 220_000)
-        self.assertEqual(_context_warn_threshold("gemini-4-neon"), 220_000)
-
+    def test_hook_lean_compaction_resync_and_fresh_ledger_gate(self) -> None:
         state_dir = self.tmp_path / "hook_state_root"
         art_dir = self.tmp_path / "brain_conv"
         (art_dir / "scratch").mkdir(parents=True)
@@ -356,55 +358,70 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         }
 
         with mock.patch.dict(os.environ, {"HOMUNCULUS_HOOK_STATE_DIR": str(state_dir)}, clear=False):
-            # Turn 1: emits normal status banner, no ctx pressure warning.
+            # Turn 1: emits normal status banner, never emits CONTEXT PRESSURE.
             rc1, out1 = handle_hook_payload(base_payload)
             self.assertEqual(rc1, 0)
             msg1 = out1["injectSteps"][0]["systemMessage"]["systemMessage"]
             self.assertIn("HOMUNCULUS=READY", msg1)
             self.assertNotIn("CONTEXT PRESSURE", msg1)
 
-            # Below threshold (90K < 140K): silent (zero overhead).
-            _append_tr({"type": "PLANNER_RESPONSE", "input_tokens": 10_000, "cache_read_tokens": 80_000})
-            rc2, out2 = handle_hook_payload(base_payload)
-            self.assertEqual(rc2, 0)
-            self.assertEqual(out2, {})
+            # High-token turns stay completely silent (no automatic 140K/220K nag).
+            for cache_tok in (80_000, 150_000, 350_000, 450_000):
+                _append_tr({"type": "PLANNER_RESPONSE", "input_tokens": 10_000, "cache_read_tokens": cache_tok})
+                rc_hi, out_hi = handle_hook_payload(base_payload)
+                self.assertEqual(rc_hi, 0)
+                self.assertEqual(out_hi, {})
 
-            # Cross threshold (148K >= 140K): emits 1-line CONTEXT PRESSURE warning.
-            _append_tr({"type": "PLANNER_RESPONSE", "input_tokens": 8_000, "cache_read_tokens": 140_000})
-            rc3, out3 = handle_hook_payload(base_payload)
-            self.assertEqual(rc3, 0)
-            msg3 = out3["injectSteps"][0]["systemMessage"]["systemMessage"]
-            self.assertIn("[HOMUNCULUS CONTEXT PRESSURE: ~148K tok]", msg3)
-
-            # Subsequent turn at 162K: debounced (1x per epoch -> silent).
-            _append_tr({"type": "PLANNER_RESPONSE", "input_tokens": 12_000, "cache_read_tokens": 150_000})
-            rc4, out4 = handle_hook_payload(base_payload)
-            self.assertEqual(rc4, 0)
-            self.assertEqual(out4, {})
-
-            # Compaction WITHOUT working_ledger.md -> silent (no false recovery prompt).
+            # Compaction #1 WITHOUT working_ledger.md -> re-emits HOMUNCULUS=READY (no POST-COMPACT, no WEEKLY CLEANUP).
             _append_tr({"type": "CHECKPOINT"})
-            rc5, out5 = handle_hook_payload(base_payload)
-            self.assertEqual(rc5, 0)
-            self.assertEqual(out5, {})
+            rc_c1, out_c1 = handle_hook_payload(base_payload)
+            self.assertEqual(rc_c1, 0)
+            msg_c1 = out_c1["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn("HOMUNCULUS=READY", msg_c1)
+            self.assertNotIn("[HOMUNCULUS POST-COMPACT]", msg_c1)
+            self.assertNotIn("[HOMUNCULUS WEEKLY CLEANUP]", msg_c1)
 
-            # Compaction reset ctx_warned, so crossing threshold in Epoch 2 warns again.
-            _append_tr({"type": "PLANNER_RESPONSE", "input_tokens": 5_000, "cache_read_tokens": 145_000})
-            rc6, out6 = handle_hook_payload(base_payload)
-            self.assertEqual(rc6, 0)
-            self.assertIn("[HOMUNCULUS CONTEXT PRESSURE: ~150K tok]", out6["injectSteps"][0]["systemMessage"]["systemMessage"])
+            # Turn 2 after compaction is completely silent.
+            _append_tr({"type": "PLANNER_RESPONSE", "input_tokens": 18_000, "cache_read_tokens": 0})
+            rc_t2, out_t2 = handle_hook_payload(base_payload)
+            self.assertEqual(rc_t2, 0)
+            self.assertEqual(out_t2, {})
 
-            # Agent writes scratch/working_ledger.md, then auto-compaction fires -> emits POST-COMPACT recovery!
+            # User deliberately writes scratch/working_ledger.md -> Compaction #2 emits READY + POST-COMPACT.
             ledger = art_dir / "scratch" / "working_ledger.md"
             ledger.write_text("### [W01] TRAP — Keep WAL busy_timeout=5000\n", encoding="utf-8")
+            future_t1 = time.time() + 10.0
+            os.utime(ledger, (future_t1, future_t1))
             _append_tr({"type": "CHECKPOINT"})
-            rc7, out7 = handle_hook_payload(base_payload)
-            self.assertEqual(rc7, 0)
-            msg7 = out7["injectSteps"][0]["systemMessage"]["systemMessage"]
-            self.assertIn("[HOMUNCULUS POST-COMPACT]", msg7)
-            self.assertIn("working_ledger.md", msg7)
+            rc_c2, out_c2 = handle_hook_payload(base_payload)
+            self.assertEqual(rc_c2, 0)
+            msg_c2 = out_c2["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn("HOMUNCULUS=READY", msg_c2)
+            self.assertIn("[HOMUNCULUS POST-COMPACT]", msg_c2)
+            self.assertIn("working_ledger.md", msg_c2)
 
-            # Claude Code SessionStart source="compact" also surfaces working_ledger.md.
+            # Compaction #3 WITHOUT updating working_ledger.md -> emits READY ONLY (no stale ledger boomerang).
+            _append_tr({"type": "PLANNER_RESPONSE", "input_tokens": 20_000, "cache_read_tokens": 0})
+            _append_tr({"type": "CHECKPOINT"})
+            rc_c3, out_c3 = handle_hook_payload(base_payload)
+            self.assertEqual(rc_c3, 0)
+            msg_c3 = out_c3["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn("HOMUNCULUS=READY", msg_c3)
+            self.assertNotIn("[HOMUNCULUS POST-COMPACT]", msg_c3)
+
+            # User updates working_ledger.md after Compaction #3 -> Compaction #4 surfaces it again.
+            ledger.write_text("### [W02] WIN — Epoch 3 anchors\n", encoding="utf-8")
+            future_t2 = future_t1 + 20.0
+            os.utime(ledger, (future_t2, future_t2))
+            _append_tr({"type": "PLANNER_RESPONSE", "input_tokens": 22_000, "cache_read_tokens": 0})
+            _append_tr({"type": "CHECKPOINT"})
+            rc_c4, out_c4 = handle_hook_payload(base_payload)
+            self.assertEqual(rc_c4, 0)
+            msg_c4 = out_c4["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn("HOMUNCULUS=READY", msg_c4)
+            self.assertIn("[HOMUNCULUS POST-COMPACT]", msg_c4)
+
+            # Claude Code SessionStart source="compact" emits clean banner only (no dead artifactDirectoryPath lookup).
             rc_cc, out_cc = handle_hook_payload({
                 "hook_event_name": "SessionStart",
                 "source": "compact",
@@ -412,28 +429,32 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
                 "cwd": str(self.tmp_path),
             })
             self.assertEqual(rc_cc, 0)
-            self.assertIn("[HOMUNCULUS POST-COMPACT]", str(out_cc))
+            self.assertIn("HOMUNCULUS=READY", str(out_cc))
+            self.assertNotIn("[HOMUNCULUS POST-COMPACT]", str(out_cc))
 
-    def test_scan_transcript_ctx_claude_usage_and_partial_line(self) -> None:
+    def test_scan_transcript_compaction_partial_line_and_planner_reset(self) -> None:
         tr = self.tmp_path / "cc_tr.jsonl"
         tr.write_text(
             json.dumps({
                 "type": "assistant",
-                "message": {"usage": {"input_tokens": 1200, "cache_read_input_tokens": 150000, "cache_creation_input_tokens": 3000}},
-            }) + "\n" + '{"type": "PLANNER_RESPONSE", "input_tokens": 999',  # incomplete trailing line
+                "message": {"usage": {"input_tokens": 1200, "cache_read_input_tokens": 150000}},
+            }) + "\n" + '{"type": "system", "subtype": "compact_',  # incomplete trailing line
             encoding="utf-8",
         )
-        off1, ctx1, comp1 = _scan_transcript_ctx(str(tr), 0)
-        self.assertEqual(ctx1, 154200)
+        off1, comp1 = _scan_transcript_compaction(str(tr), 0)
         self.assertFalse(comp1)
-        # Complete the partial line + append compact_boundary
+        # Complete the partial compact_boundary line -> detected incrementally.
         with tr.open("a", encoding="utf-8") as fh:
-            fh.write(', "cache_read_tokens": 1000}\n')
-            fh.write(json.dumps({"type": "system", "subtype": "compact_boundary"}) + "\n")
-        off2, ctx2, comp2 = _scan_transcript_ctx(str(tr), off1)
+            fh.write('boundary"}\n')
+        off2, comp2 = _scan_transcript_compaction(str(tr), off1)
         self.assertGreater(off2, off1)
         self.assertTrue(comp2)
-        self.assertEqual(ctx2, 0)
+        # A subsequent PLANNER_RESPONSE in the same scan resets compaction status.
+        with tr.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"type": "PLANNER_RESPONSE", "input_tokens": 1000}) + "\n")
+        off3, comp3 = _scan_transcript_compaction(str(tr), off1)
+        self.assertGreater(off3, off2)
+        self.assertFalse(comp3)
 
     def test_status_note_zero_rank_drift_and_multiline_reason_sanitized(self) -> None:
         r_note = add_lesson(

@@ -51,6 +51,9 @@ Homunculus runs on **Windows, macOS, and Linux** and ships native installers for
 ### Q2.5: Is session handoff automatic, or do I trigger it myself?
 **It is intentionally manual today** via the dedicated **`session-handoff`** core skill—there is no background hook that auto-writes handoffs when a chat closes. When you are ready to wrap up a session or milestone, ask your AI to create a handoff; it authors a context-rich, deep-linked Markdown file under `<memory_root>/Handoffs/<Project>/YYYY-MM-DD_HHMM_<slug>.md` (Git-tracked with your vault, excluded from FTS5/Nomic recall), verifies it with `homunculus_verify`, and updates the hub pointer. On your next chat, `kickstart` hydrates the newest file (or an earlier fork), reconciles interim Git and embedded-memory drift, and prompts a concise **Restart Q&A** to clear up conflicts, open `[TBD]`s, and direction before making assumptions.
 
+### Q2.6: When should I use `scratch/working_ledger.md` before `/compact`?
+**For marathon multi-compaction sessions only.** Normal and single-compaction chats do not need it — native client compaction plus a manual end-of-session `session-handoff` already covers them with zero extra token burn. If a single thread spans `2–3+` compactions and you want exact `file#L` anchors, dead-ends, or receipts preserved across summaries, ask your AI right before `/compact` to write a flat `<= 3 KB` `<artifact_dir>/scratch/working_ledger.md`, and Homunculus will automatically point the AI to read it once after compaction (strictly when modified since the prior compaction).
+
 ---
 
 ## 3. Pairing With Apprentice & Other Plugins
