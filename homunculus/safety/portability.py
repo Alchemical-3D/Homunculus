@@ -29,6 +29,7 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("GOOGLE_ACCESS_TOKEN", re.compile(r"\bya29\.[0-9A-Za-z_-]{20,}\b")),
     ("GITHUB_PAT_TOKEN", re.compile(r"\b(?:gh[pousr]_[0-9A-Za-z]{36,}|github_pat_[0-9A-Za-z_]{40,})\b")),
     ("API_BEARER_KEY", re.compile(r"\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{24,}\b")),
+    ("AWS_ACCESS_KEY", re.compile(r"(?<![A-Z0-9])AKIA[0-9A-Z]{16}(?![A-Z0-9])")),
 )
 
 RE_CANDIDATE_TOKENS = re.compile(r"[A-Za-z0-9._@=-]{6,64}")
@@ -55,14 +56,6 @@ _EPHEMERAL_CACHE_FILENAMES: frozenset[str] = frozenset(
         "preflight_state.json",
         "sudo_lease.json",
         "ring1_lease.json",
-    }
-)
-_SELF_PORT_RELPATHS: frozenset[str] = frozenset(
-    {
-        "homunculus/safety/portability.py",
-        "homunculus/safety/policy.py",
-        "homunculus/safety/git_adapter.py",
-        "homunculus/safety/_boundary_engine.py",
     }
 )
 
@@ -236,7 +229,6 @@ def audit_repository(
         has_regex_hit = _LINE_PATTERNS_PREFILTER.search(text) is not None
 
         if has_builtin_hash_hit or has_extra_hash_hit or has_regex_hit:
-            is_self_port = rel_str in _SELF_PORT_RELPATHS
             for lineno, line in enumerate(text.splitlines(), start=1):
                 if has_builtin_hash_hit:
                     hit_token = _check_cleanroom_hashes(line, clean_tokens=clean_tokens_builtin)
@@ -291,7 +283,7 @@ def audit_repository(
                         )
 
                 m_aff = RE_AFFILIATE_PARAM.search(line)
-                if m_aff and not is_self_port:
+                if m_aff:
                     findings.append(
                         {
                             "rule": "FORBIDDEN_AFFILIATE_PARAMETER",
@@ -301,17 +293,16 @@ def audit_repository(
                         }
                     )
 
-                if not is_self_port:
-                    for rule_id, pat in SECRET_PATTERNS:
-                        if pat.search(line):
-                            findings.append(
-                                {
-                                    "rule": rule_id,
-                                    "file": rel_str,
-                                    "line": lineno,
-                                    "detail": f"Secret/credential pattern '{rule_id}' detected.",
-                                }
-                            )
+                for rule_id, pat in SECRET_PATTERNS:
+                    if pat.search(line):
+                        findings.append(
+                            {
+                                "rule": rule_id,
+                                "file": rel_str,
+                                "line": lineno,
+                                "detail": f"Secret/credential pattern '{rule_id}' detected.",
+                            }
+                        )
 
         if path.suffix == ".py":
             findings.extend(_audit_python_stdlib_only(path, rel_str, text, local_py_modules))

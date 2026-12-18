@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import io
-import zipfile
-import zlib
 from pathlib import Path
 
 from homunculus.safety.policy import (
@@ -14,6 +11,30 @@ from homunculus.safety.policy import (
     ZIP_RATIO_MIN_BYTES,
     ZIP_TEXT_MEMBER_EXTS,
 )
+
+
+def _is_nul_poisoned_text(sample: bytes) -> bool:
+    """Detect UTF-8/ASCII text poisoned with stray or leading NUL bytes to trick git into binary mode."""
+    stripped = sample.replace(b"\x00", b"")
+    if not stripped:
+        return False
+    # Trim up to 3 trailing bytes when sliced at an arbitrary window boundary so a split multi-byte UTF-8 char stays valid.
+    candidate = stripped
+    decoded: str | None = None
+    for trim in range(4):
+        piece = candidate[:-trim] if trim else candidate
+        if not piece:
+            return False
+        try:
+            decoded = piece.decode("utf-8")
+            break
+        except UnicodeDecodeError:
+            if len(sample) < 8192:
+                return False
+    if not decoded:
+        return False
+    printable = sum(1 for ch in decoded if ch in "\t\n\r" or ch.isprintable())
+    return (printable / len(decoded)) >= 0.85
 
 
 def detect_text_encoding(sample: bytes) -> tuple[str | None, int]:
@@ -42,6 +63,15 @@ def detect_text_encoding(sample: bytes) -> tuple[str | None, int]:
             return ("utf-16-le", 0)
         if even_nulls >= max(2, int(len(evens) * 0.4)) and odd_nulls == 0:
             return ("utf-16-be", 0)
+
+    if _is_nul_poisoned_text(head):
+        return ("utf-8", 0)
+
+    # Guard against leading NUL-padding attacks (>8 KiB of leading 0x00 followed by cleartext secrets).
+    if len(sample) > 8192 and not head.strip(b"\x00"):
+        after_pad = sample.lstrip(b"\x00")[:8192]
+        if after_pad and _is_nul_poisoned_text(after_pad):
+            return ("utf-8", 0)
     return (None, 0)
 
 
@@ -66,6 +96,10 @@ def extract_zip_text_members(
 
     Returns (members_list_of_(label, raw_bytes), bomb_or_corrupt_findings).
     """
+    import io
+    import zipfile
+    import zlib
+
     members: list[tuple[str, bytes]] = []
     findings: list[str] = []
     zip_target: Path | io.BytesIO = source if isinstance(source, Path) else io.BytesIO(bytes(source))

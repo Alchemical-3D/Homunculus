@@ -23,7 +23,6 @@ from homunculus.safety.policy import (
     RE_CANDIDATE_TOKENS,
     RE_POSIX_HOME,
     RE_WIN_USERS,
-    SELF_SCANNER_RELPATHS,
     STEP_NUMERIC_ENTITY_RE,
     STREAM_OVERLAP_BYTES,
     STREAM_WINDOW_BYTES,
@@ -31,7 +30,8 @@ from homunculus.safety.policy import (
 )
 
 _TOKEN_SHA256_CACHE: dict[str, str] = {}
-_HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+_HUNK_RE = re.compile(r"^(@{2,})(?: -\d+(?:,\d+)?)+ \+(\d+)(?:,\d+)? \1")
+_INDEX_DST_RE = re.compile(r"^index [0-9a-fA-F,]+\.\.([0-9a-fA-F]{40,64})(?:\s+\d+)?$")
 
 
 def redact_snippet(line: str, match: re.Match[str] | str) -> str:
@@ -47,9 +47,17 @@ def redact_snippet(line: str, match: re.Match[str] | str) -> str:
     return replaced.strip()[:140]
 
 
+def normalize_relpath(rel: str) -> str:
+    """Normalize repo-relative path separators and leading `./` without stripping dotfiles like `.env`."""
+    norm = rel.replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm.lstrip("/")
+
+
 def check_symlink_escape(rel_path: str, target_str: str) -> str | None:
     """Detect POSIX or Windows symlink targets escaping the repository root."""
-    norm_rel = rel_path.replace("\\", "/").lstrip("./")
+    norm_rel = normalize_relpath(rel_path)
     norm_tgt = target_str.replace("\\", "/")
     if os.path.isabs(target_str) or norm_tgt.startswith("/") or (len(norm_tgt) >= 2 and norm_tgt[1] == ":"):
         return f"[SYMLINK:external_escape] '{norm_rel}' -> '{target_str}' points to an absolute host path."
@@ -64,7 +72,7 @@ def scan_filenames(paths: Iterable[str], compartment: str, policy: BoundaryPolic
     findings: list[str] = []
     rules = policy.active_filename_rules(compartment)
     for rel in paths:
-        norm = rel.replace("\\", "/").lstrip("./")
+        norm = normalize_relpath(rel)
         for rule_name, rx in rules:
             if rx.search(norm):
                 findings.append(f"[FILENAME:{rule_name}] Forbidden file path '{norm}' in compartment '{compartment}'.")
@@ -130,19 +138,16 @@ def scan_text_lines(
     forbidden_hashes = policy.active_forbidden_hashes(compartment)
     clean_tokens = policy.clean_tokens_for(compartment) if forbidden_hashes else None
     is_step = source_label.lower().endswith((".step", ".stp"))
-    norm_label = source_label.replace("\\", "/").lstrip("./")
-    is_self_scanner = norm_label in SELF_SCANNER_RELPATHS
 
     for lineno, text in lines:
         if is_step and STEP_NUMERIC_ENTITY_RE.match(text):
             continue
-        if not is_self_scanner:
-            for rule_name, rx in rules:
-                m = rx.search(text)
-                if m:
-                    findings.append(
-                        f"[CONTENT:{rule_name}] {source_label}:{lineno}: {redact_snippet(text, m)}"
-                    )
+        for rule_name, rx in rules:
+            m = rx.search(text)
+            if m:
+                findings.append(
+                    f"[CONTENT:{rule_name}] {source_label}:{lineno}: {redact_snippet(text, m)}"
+                )
         if block_os_paths:
             for m_posix in RE_POSIX_HOME.finditer(text):
                 if m_posix.group(1).lower() not in ALLOWED_PLACEHOLDER_USERS:
@@ -154,7 +159,7 @@ def scan_text_lines(
                     findings.append(
                         f"[CONTENT:local_workstation_path] {source_label}:{lineno}: {redact_snippet(text, m_win)}"
                     )
-        if block_affiliate and not is_self_scanner:
+        if block_affiliate:
             m_aff = RE_AFFILIATE_PARAM.search(text)
             if m_aff:
                 findings.append(
@@ -258,27 +263,64 @@ def scan_raw_bytes_complete(
     return findings
 
 
-def parse_unified_diff_added_lines(diff_text: str) -> list[tuple[str, int, str]]:
-    """Return (filepath, new_lineno, line_content) for every added line in a unified git diff."""
+def parse_unified_diff_with_oids(diff_text: str) -> tuple[list[tuple[str, int, str]], set[str]]:
+    """Parse standard unified (`@@`) and combined merge (`--cc` / `@@@`) git diffs.
+
+    Returns:
+      - added_lines: list of (filepath, new_lineno, line_content)
+      - diff_seen_oids: set of full destination blob OIDs whose text diff was actually emitted
+        (excluding binary-flagged blobs where git emitted `Binary files ... differ` instead of `+++ b/...`).
+    """
     out: list[tuple[str, int, str]] = []
+    diff_seen_oids: set[str] = set()
     cur_file = "<unknown>"
+    cur_dst_oid: str | None = None
+    cur_parents = 1
     cur_line = 0
     for raw in diff_text.splitlines():
-        if raw.startswith("+++ b/"):
-            cur_file = raw[6:]
+        if raw.startswith(("diff --git ", "diff --cc ", "diff --combined ")):
+            cur_file = "<unknown>"
+            cur_dst_oid = None
+            cur_parents = 1
+            cur_line = 0
             continue
-        if raw.startswith("+++ /dev/null"):
+        m_idx = _INDEX_DST_RE.match(raw)
+        if m_idx and cur_line == 0:
+            cur_dst_oid = m_idx.group(1).lower()
+            continue
+        if raw.startswith("+++ b/") and cur_line == 0:
+            cur_file = raw[6:]
+            if cur_dst_oid:
+                diff_seen_oids.add(cur_dst_oid)
+            continue
+        if raw.startswith("+++ /dev/null") and cur_line == 0:
             cur_file = "/dev/null"
             continue
         m = _HUNK_RE.match(raw)
         if m:
-            cur_line = int(m.group(1))
+            cur_parents = len(m.group(1)) - 1
+            cur_line = int(m.group(2))
             continue
-        if raw.startswith("+") and not raw.startswith("+++"):
-            if cur_file != "/dev/null":
-                out.append((cur_file, cur_line, raw[1:]))
-            cur_line += 1
-        elif not raw.startswith("-") and not raw.startswith("\\"):
-            if cur_line > 0:
-                cur_line += 1
-    return out
+        if cur_line <= 0:
+            continue
+        if raw.startswith("\\"):
+            continue
+        if len(raw) < cur_parents:
+            cur_line = 0
+            continue
+        prefix = raw[:cur_parents]
+        if any(ch not in " +-" for ch in prefix):
+            cur_line = 0
+            continue
+        if "-" in prefix:
+            continue
+        if "+" in prefix and cur_file != "/dev/null":
+            out.append((cur_file, cur_line, raw[cur_parents:]))
+        cur_line += 1
+    return out, diff_seen_oids
+
+
+def parse_unified_diff_added_lines(diff_text: str) -> list[tuple[str, int, str]]:
+    """Return (filepath, new_lineno, line_content) for every added line in a unified or combined git diff."""
+    added, _oids = parse_unified_diff_with_oids(diff_text)
+    return added

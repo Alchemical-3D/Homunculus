@@ -80,16 +80,6 @@ CLEANROOM_DEFAULT_BAD_FILENAMES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("voice_corpus_export", re.compile(r"(^|/)corpus_inbox/(?!README\.md$|\.gitkeep$).+", re.IGNORECASE)),
 )
 
-SELF_SCANNER_RELPATHS: frozenset[str] = frozenset(
-    {
-        "homunculus/safety/_boundary_engine.py",
-        "homunculus/safety/policy.py",
-        "homunculus/safety/scanner.py",
-        "homunculus/safety/git_adapter.py",
-        "homunculus/safety/portability.py",
-    }
-)
-
 
 class BoundaryPolicy:
     """Explicit per-call compartment and rule policy (zero mutable module globals)."""
@@ -308,7 +298,6 @@ __all__ = [
     "RE_CANDIDATE_TOKENS",
     "RE_POSIX_HOME",
     "RE_WIN_USERS",
-    "SELF_SCANNER_RELPATHS",
     "STEP_NUMERIC_ENTITY_RE",
     "STREAM_OVERLAP_BYTES",
     "STREAM_WINDOW_BYTES",

@@ -353,9 +353,9 @@ class TestPhase0EnginesAndPackScripts(unittest.TestCase):
         self.assertEqual(sha, "untracked")
 
     def test_b14_boundary_check_symlink_escape_catches_windows_backslashes(self) -> None:
-        from homunculus.safety import _boundary_engine as bnd
+        from homunculus.safety.scanner import check_symlink_escape
 
-        hit = bnd.check_symlink_escape("sub/link", r"..\..\secret.txt")
+        hit = check_symlink_escape("sub/link", r"..\..\secret.txt")
         self.assertIsNotNone(hit)
         self.assertIn("SYMLINK:external_escape", hit)
 

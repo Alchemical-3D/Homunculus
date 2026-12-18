@@ -34,6 +34,7 @@ REMOVED_MONOLITH_TOKENS = (
     "homunculus/claims/_engine.py",
     "homunculus/sandbox/_runner_engine.py",
     "homunculus/safety/_portability_engine.py",
+    "homunculus/safety/_boundary_engine.py",
     "homunculus/_compat_paths.py",
     "homunculus/memory/_compat_gateway.py",
     "docs/images/homunculus_hero_card.png",
@@ -169,12 +170,16 @@ def main() -> int:
             hits.append(f"MISSING release heading '## `{release_tag}`' in CHANGELOG.md")
 
     # Live unittest discovery count parity in README.md (when README states an explicit count)
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
     readme_txt = (REPO / "README.md").read_text(encoding="utf-8")
     m_cnt = re.search(r"\(`(\d+)`\s+unit tests", readme_txt)
     if m_cnt:
         claimed_tests = int(m_cnt.group(1))
         loader = unittest.TestLoader()
         suite = loader.discover(str(REPO / "tests"))
+        if loader.errors:
+            hits.append(f"TEST DISCOVERY IMPORT ERRORS: {loader.errors}")
         actual_tests = suite.countTestCases()
         if claimed_tests != actual_tests:
             hits.append(
@@ -185,8 +190,6 @@ def main() -> int:
     cmd_guide = REPO / "docs" / "Commands_and_Reference_Guide.md"
     if cmd_guide.exists():
         guide_txt = cmd_guide.read_text(encoding="utf-8")
-        if str(REPO) not in sys.path:
-            sys.path.insert(0, str(REPO))
         try:
             from homunculus.__main__ import build_parser as build_cli_parser
             from homunculus.mcp_stdio import get_tool_definitions
