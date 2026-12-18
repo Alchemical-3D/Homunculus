@@ -8,6 +8,7 @@ import stat
 from pathlib import Path
 from typing import Any
 
+from homunculus.fs_io import iter_files_pruned
 from homunculus.memory.handoffs import check_handoff_staleness
 from homunculus.memory.store import parse_frontmatter
 from homunculus.text_utils import WIKILINK_RE as _WIKILINK_RE
@@ -76,12 +77,8 @@ def scan_vault_files(memory_root: Path) -> list[dict[str, str]]:
 
     # 1. Check for lingering 0444 read-only memory files (memory must stay writable in v2!).
     readonly_files: list[str] = []
-    for p in root.rglob("*"):
-        if not p.is_file():
-            continue
+    for p in iter_files_pruned(root, skip_dirs=frozenset(), skip_hidden=True):
         rel = p.relative_to(root).as_posix()
-        if any(part.startswith(".") for part in Path(rel).parts):
-            continue
         try:
             if not (p.stat().st_mode & stat.S_IWUSR):
                 readonly_files.append(rel)

@@ -326,15 +326,21 @@ def _extract_lesson_sections(
     return chunks
 
 
-def parse_markdown_file(memory_root: Path, file_path: Path) -> list[MemoryChunk]:
+def parse_markdown_file(
+    memory_root: Path,
+    file_path: Path,
+    *,
+    text: str | None = None,
+) -> list[MemoryChunk]:
     """Parse a single Markdown file inside memory_root into indexable MemoryChunks."""
     rel_path = file_path.resolve().relative_to(memory_root.resolve()).as_posix()
     if _is_quarantine_or_excluded(rel_path):
         return []
-    try:
-        text = file_path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return []
+    if text is None:
+        try:
+            text = file_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return []
 
     meta, body_no_fm, body_start_line = parse_frontmatter(text)
     if meta.get("quarantined", "").lower() == "true":

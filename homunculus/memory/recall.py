@@ -266,6 +266,7 @@ def recall(
     top_k: int | None = None,
     compact: bool = False,
     embeddings_override: dict[str, Any] | None = None,
+    index: MemoryIndex | None = None,
 ) -> dict[str, Any]:
     """Run entity-isolated FTS5 (+ opt-in RRF embeddings) gravity-ranked recall."""
     t0 = time.perf_counter()
@@ -304,8 +305,8 @@ def recall(
             empty_res["index"] = []
         return empty_res
 
-    with MemoryIndex(root) as idx:
-        sync_stats = idx.sync()
+    def _query_index(idx: MemoryIndex, sync_now: bool) -> tuple[dict[str, int], list[tuple[dict[str, Any], float]], str]:
+        s_stats = idx.sync() if sync_now else {"updated": 0, "removed": 0, "unchanged": 0}
         fts_hits = idx.search_fts(
             query,
             entity=resolved_entity,
@@ -313,7 +314,8 @@ def recall(
             include_archived=include_archived,
             limit=30,
         )
-        merged_hits = fts_hits
+        m_hits = fts_hits
+        r_mode = "fts5"
         if embed_cfg.get("enabled"):
             vec_hits = search_vectors(
                 idx,
@@ -327,10 +329,17 @@ def recall(
                 limit=12,
             )
             if vec_hits is not None:
-                merged_hits = reciprocal_rank_fusion(fts_hits, vec_hits)
-                retrieval_mode = "fts5+embeddings_rrf"
+                m_hits = reciprocal_rank_fusion(fts_hits, vec_hits)
+                r_mode = "fts5+embeddings_rrf"
             else:
-                retrieval_mode = "fts5_fallback"
+                r_mode = "fts5_fallback"
+        return s_stats, m_hits, r_mode
+
+    if index is not None:
+        sync_stats, merged_hits, retrieval_mode = _query_index(index, sync_now=False)
+    else:
+        with MemoryIndex(root) as idx:
+            sync_stats, merged_hits, retrieval_mode = _query_index(idx, sync_now=True)
 
     reranked: list[tuple[dict[str, Any], float]] = []
     for chunk, base_sc in merged_hits:

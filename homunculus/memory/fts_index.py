@@ -15,6 +15,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from homunculus.fs_io import iter_files_pruned
 from homunculus.memory.store import MemoryChunk, parse_markdown_file
 
 CACHE_DB_REL = Path(".cache") / "memory_fts.db"
@@ -167,10 +168,13 @@ class MemoryIndex:
         }
 
         disk_files: dict[str, Path] = {}
-        for md in self.memory_root.rglob("*.md"):
+        for md in iter_files_pruned(
+            self.memory_root,
+            suffix=".md",
+            skip_dirs=frozenset(),
+            skip_hidden=True,
+        ):
             rel = md.relative_to(self.memory_root).as_posix()
-            if any(part.startswith(".") for part in Path(rel).parts):
-                continue
             disk_files[rel] = md
 
         removed = 0
@@ -207,7 +211,14 @@ class MemoryIndex:
                 metadata_updated += 1
                 unchanged += 1
                 continue
-            self._reindex_file(rel, path, st.st_mtime_ns, st.st_size, sha)
+            self._reindex_file(
+                rel,
+                path,
+                st.st_mtime_ns,
+                st.st_size,
+                sha,
+                text=raw.decode("utf-8", errors="replace"),
+            )
             updated += 1
 
         if removed or updated or metadata_updated:
@@ -227,7 +238,16 @@ class MemoryIndex:
         self.conn.execute("DELETE FROM chunks WHERE rel_path = ?", (rel_path,))
         self.conn.execute("DELETE FROM files WHERE rel_path = ?", (rel_path,))
 
-    def _reindex_file(self, rel_path: str, path: Path, mtime_ns: int, size: int, sha: str) -> None:
+    def _reindex_file(
+        self,
+        rel_path: str,
+        path: Path,
+        mtime_ns: int,
+        size: int,
+        sha: str,
+        *,
+        text: str | None = None,
+    ) -> None:
         old_vecs = {
             (r["chunk_id"], r["body_sha256"]): (r["model_id"], r["dims"], r["vec_blob"])
             for r in self.conn.execute(
@@ -241,7 +261,7 @@ class MemoryIndex:
             )
         }
         self._delete_file_rows(rel_path)
-        chunks = parse_markdown_file(self.memory_root, path)
+        chunks = parse_markdown_file(self.memory_root, path, text=text)
         self.conn.execute(
             "INSERT OR REPLACE INTO files (rel_path, mtime_ns, size, sha256) VALUES (?, ?, ?, ?)",
             (rel_path, mtime_ns, size, sha),

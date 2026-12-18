@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import os
 from pathlib import Path
 from typing import Any
 
@@ -23,22 +24,35 @@ def _git_head_sha(repo_path: Path) -> str:
     return git_head_sha(repo_path, short=12, timeout_s=3.0) or "untracked"
 
 
-def build_repo_tree(repo_path: Path, max_entries: int = 350) -> tuple[str, str]:
-    """Build a deterministic sorted relative file listing and 12-hex tree hash."""
+def build_repo_tree(
+    repo_path: Path,
+    max_entries: int = 350,
+    *,
+    head_sha: str | None = None,
+) -> tuple[str, str]:
+    """Build a deterministic sorted relative file listing and 12-hex tree hash (pruned os.walk)."""
     root = repo_path.expanduser().resolve()
     entries: list[str] = []
-    for p in sorted(root.rglob("*")):
-        rel = p.relative_to(root)
-        if any(part in _SKIP_DIRS for part in rel.parts):
-            continue
-        label = rel.as_posix() + ("/" if p.is_dir() else "")
-        entries.append(label)
-        if len(entries) >= max_entries:
-            entries.append("... (truncated)")
+    truncated = False
+    for dirpath, dirnames, filenames in os.walk(str(root), followlinks=False):
+        dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIRS)
+        cur_dir = Path(dirpath)
+        children: list[tuple[str, bool]] = [(d, True) for d in dirnames] + [
+            (fn, False) for fn in sorted(filenames) if fn not in _SKIP_DIRS
+        ]
+        children.sort(key=lambda item: item[0])
+        for name, is_dir in children:
+            rel = (cur_dir / name).relative_to(root).as_posix()
+            entries.append(rel + ("/" if is_dir else ""))
+            if len(entries) >= max_entries:
+                entries.append("... (truncated)")
+                truncated = True
+                break
+        if truncated:
             break
     tree_hash = hashlib.sha256("\n".join(entries).encode("utf-8")).hexdigest()[:12]
-    head_sha = _git_head_sha(root)
-    header = f"Repository: {root.name} | HEAD SHA: {head_sha} | Tree Hash: {tree_hash}"
+    resolved_sha = head_sha if head_sha is not None else _git_head_sha(root)
+    header = f"Repository: {root.name} | HEAD SHA: {resolved_sha} | Tree Hash: {tree_hash}"
     rendered = "\n".join([header] + [f"  {e}" for e in entries])
     return rendered, tree_hash
 
@@ -56,8 +70,8 @@ def sync_project_tree(memory_root: Path, project: str, repo_path: Path | None = 
     if not target_repo or not target_repo.is_dir():
         return {"status": "skipped", "project": project, "reason": "repo_path unavailable"}
 
-    rendered, tree_hash = build_repo_tree(target_repo)
     head_sha = _git_head_sha(target_repo)
+    rendered, tree_hash = build_repo_tree(target_repo, head_sha=head_sha)
     block = f"{_TREE_START}\n```text\n{rendered}\n```\n{_TREE_END}"
     new_text, replaced = _replace_last_marker_block(text, _TREE_START, _TREE_END, block)
     if not replaced:

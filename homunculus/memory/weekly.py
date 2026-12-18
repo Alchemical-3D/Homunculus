@@ -61,18 +61,24 @@ def _snapshot_vault_md(memory_root: Path) -> dict[str, str]:
     snap: dict[str, str] = {}
     if not root.is_dir():
         return snap
-    for md in sorted(root.rglob("*.md")):
-        rel = md.relative_to(root).as_posix()
-        parts = Path(rel).parts
-        if any(p.startswith(".") for p in parts):
-            continue
-        if parts and parts[0] == "Handoffs":
-            continue
-        try:
-            raw = md.read_bytes().replace(b"\r\n", b"\n")
-            snap[rel] = hashlib.sha256(raw).hexdigest()
-        except OSError:
-            continue
+    root_str = str(root)
+    for dirpath, dirnames, filenames in os.walk(root_str, followlinks=False):
+        is_root = dirpath == root_str
+        dirnames[:] = sorted(
+            d
+            for d in dirnames
+            if not d.startswith(".") and not (is_root and d == "Handoffs")
+        )
+        for fn in sorted(filenames):
+            if fn.startswith(".") or not fn.lower().endswith(".md"):
+                continue
+            md = Path(dirpath) / fn
+            rel = md.relative_to(root).as_posix()
+            try:
+                raw = md.read_bytes().replace(b"\r\n", b"\n")
+                snap[rel] = hashlib.sha256(raw).hexdigest()
+            except OSError:
+                continue
     return snap
 
 

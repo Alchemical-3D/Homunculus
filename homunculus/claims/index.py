@@ -51,6 +51,30 @@ from homunculus.claims.provenance import (
 )
 
 
+_COMMA_THOUSANDS_RE = re.compile(r"(?<=\d),(?=\d{3}(?:,\d{3})*(?!\d))")
+
+
+def _is_ascii_lower_alnum(ch: str) -> bool:
+    return ("a" <= ch <= "z") or ("0" <= ch <= "9")
+
+
+def _has_bounded_alnum_token(blob: str, needle: str) -> bool:
+    """Exact C-speed equivalent of `bool(re.search(rf'(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])', blob))`."""
+    if not needle or not blob:
+        return False
+    nlen = len(needle)
+    blen = len(blob)
+    pos = blob.find(needle)
+    while pos != -1:
+        left_ok = pos == 0 or not _is_ascii_lower_alnum(blob[pos - 1])
+        end = pos + nlen
+        right_ok = end == blen or not _is_ascii_lower_alnum(blob[end])
+        if left_ok and right_ok:
+            return True
+        pos = blob.find(needle, pos + 1)
+    return False
+
+
 class SourceFileInfo:
     def __init__(self, fp: str, text: str, h10: str) -> None:
         self.fp = fp
@@ -933,26 +957,44 @@ class SourceIndex:
         return self._exact_token_match(tl, entities=entities)
 
     def _exact_token_match(self, tl: str, entities: Optional[Set[str]] = None) -> Tuple[bool, Optional[str]]:
-        tl_nocomma = re.sub(r"(?<=\d),(?=\d{3}(?:,\d{3})*(?!\d))", "", tl)
-        pat1 = rf"(?<![a-z0-9]){re.escape(tl)}(?![a-z0-9])"
-        pat2 = rf"(?<![a-z0-9]){re.escape(tl_nocomma)}(?![a-z0-9])"
+        tl_nocomma = _COMMA_THOUSANDS_RE.sub("", tl) if "," in tl else tl
+        check_nocomma = tl_nocomma != tl
         active = {e for e in (entities or set()) if e != "*"}
         if active:
-            blobs1 = [self.entity_raw_blobs.get(e, "") for e in active] + [self.entity_raw_blobs.get("*", "")]
-            blobs2 = [self.entity_raw_blobs_nocomma.get(e, "") for e in active] + [self.entity_raw_blobs_nocomma.get("*", "")]
-            b1 = "\n".join(blobs1)
-            b2 = "\n".join(blobs2)
-            if (tl in b1 and bool(re.search(pat1, b1))) or (tl_nocomma in b2 and bool(re.search(pat2, b2))):
-                return True, None
-            for other_ent in self.entity_raw_blobs:
+            has_nl = "\n" in tl or (check_nocomma and "\n" in tl_nocomma)
+            if has_nl:
+                b1 = "\n".join([self.entity_raw_blobs.get(e, "") for e in active] + [self.entity_raw_blobs.get("*", "")])
+                if _has_bounded_alnum_token(b1, tl):
+                    return True, None
+                if check_nocomma:
+                    b2 = "\n".join(
+                        [self.entity_raw_blobs_nocomma.get(e, "") for e in active]
+                        + [self.entity_raw_blobs_nocomma.get("*", "")]
+                    )
+                    if _has_bounded_alnum_token(b2, tl_nocomma):
+                        return True, None
+            else:
+                for ent_k in (*active, "*"):
+                    if _has_bounded_alnum_token(self.entity_raw_blobs.get(ent_k, ""), tl):
+                        return True, None
+                    if check_nocomma and _has_bounded_alnum_token(
+                        self.entity_raw_blobs_nocomma.get(ent_k, ""), tl_nocomma
+                    ):
+                        return True, None
+            for other_ent, ob1 in self.entity_raw_blobs.items():
                 if other_ent not in active and other_ent != "*":
-                    ob1 = self.entity_raw_blobs.get(other_ent, "")
-                    ob2 = self.entity_raw_blobs_nocomma.get(other_ent, "")
-                    if (tl in ob1 and bool(re.search(pat1, ob1))) or (tl_nocomma in ob2 and bool(re.search(pat2, ob2))):
+                    if _has_bounded_alnum_token(ob1, tl) or (
+                        check_nocomma
+                        and _has_bounded_alnum_token(self.entity_raw_blobs_nocomma.get(other_ent, ""), tl_nocomma)
+                    ):
                         return False, f"CROSS_ENTITY_BORROWING({other_ent} -> {', '.join(sorted(active))})"
-            in_global = (tl in self.raw_blob and bool(re.search(pat1, self.raw_blob))) or (tl_nocomma in self.raw_blob_nocomma and bool(re.search(pat2, self.raw_blob_nocomma)))
+            in_global = _has_bounded_alnum_token(self.raw_blob, tl) or (
+                check_nocomma and _has_bounded_alnum_token(self.raw_blob_nocomma, tl_nocomma)
+            )
             return in_global, None
-        in_global = (tl in self.raw_blob and bool(re.search(pat1, self.raw_blob))) or (tl_nocomma in self.raw_blob_nocomma and bool(re.search(pat2, self.raw_blob_nocomma)))
+        in_global = _has_bounded_alnum_token(self.raw_blob, tl) or (
+            check_nocomma and _has_bounded_alnum_token(self.raw_blob_nocomma, tl_nocomma)
+        )
         return in_global, None
 
 _SELF_SCRIPT_SHA256_CACHE: Optional[str] = None

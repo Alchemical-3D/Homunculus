@@ -21,7 +21,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from homunculus.fs_io import atomic_write_json
+from homunculus.fs_io import atomic_write_json, iter_files_pruned
 
 _WRITE_LOCK = threading.Lock()
 MANIFEST_REL = Path(".homunculus") / "receipts.json"
@@ -52,7 +52,15 @@ def _registry_cache_path(repo_root: Path) -> Path:
     return _cache_base_dir() / f"receipts_{key}.json"
 
 
-def _sha256_file(path: Path) -> str:
+def _sha256_file(path: Path, cache: dict[Path, str] | None = None) -> str:
+    if cache is not None:
+        key = path.resolve()
+        hit = cache.get(key)
+        if hit is not None:
+            return hit
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        cache[key] = digest
+        return digest
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
@@ -156,11 +164,17 @@ def record_verification_receipt(
     }
 
 
-def _evaluate_entry(root: Path, t_rel: str, rec: dict[str, Any], origin: str) -> dict[str, Any] | None:
+def _evaluate_entry(
+    root: Path,
+    t_rel: str,
+    rec: dict[str, Any],
+    origin: str,
+    sha_cache: dict[Path, str] | None = None,
+) -> dict[str, Any] | None:
     t_path = Path(t_rel) if Path(t_rel).is_absolute() else (root / t_rel)
     if not t_path.is_file():
         return {"state": "MISSING_TARGET", "target": t_rel, "vrf_token": rec.get("vrf_token", ""), "origin": origin}
-    cur_t_sha = _sha256_file(t_path)
+    cur_t_sha = _sha256_file(t_path, sha_cache)
     tbd_cnt = int(rec.get("tbd_count") or 0)
     stale_srcs = []
     orphan_srcs = []
@@ -171,7 +185,7 @@ def _evaluate_entry(root: Path, t_rel: str, rec: dict[str, Any], origin: str) ->
         if not sp.is_file():
             orphan_srcs.append(sp_raw)
         else:
-            cur_s10 = _sha256_file(sp)[:10]
+            cur_s10 = _sha256_file(sp, sha_cache)[:10]
             if cur_s10 != str(s.get("sha256_10") or ""):
                 stale_srcs.append({"path": sp_raw, "expected": s.get("sha256_10"), "actual": cur_s10})
     if orphan_srcs:
@@ -185,13 +199,28 @@ def _evaluate_entry(root: Path, t_rel: str, rec: dict[str, Any], origin: str) ->
     return None
 
 
-def _scan_inline_receipts(root: Path, already_checked: set[str]) -> tuple[int, int, list[dict[str, Any]]]:
+def _scan_inline_receipts(
+    root: Path,
+    already_checked: set[str],
+    sha_cache: dict[Path, str] | None = None,
+) -> tuple[int, int, list[dict[str, Any]]]:
     checked = 0
     fresh = 0
     findings: list[dict[str, Any]] = []
-    for md in sorted(root.rglob("*.md")):
+    basename_index: dict[str, list[Path]] | None = None
+
+    def _lookup_by_basename(name: str) -> list[Path]:
+        nonlocal basename_index
+        if basename_index is None:
+            idx: dict[str, list[Path]] = {}
+            for p in iter_files_pruned(root, skip_hidden=True):
+                idx.setdefault(p.name, []).append(p)
+            basename_index = idx
+        return basename_index.get(name, [])
+
+    for md in iter_files_pruned(root, suffix=".md", skip_hidden=True):
         rel = md.relative_to(root).as_posix()
-        if rel in already_checked or any(p.startswith(".") for p in Path(rel).parts):
+        if rel in already_checked:
             continue
         txt = md.read_text(encoding="utf-8", errors="replace")
         m_vrf = _VRF_RE.search(txt)
@@ -217,12 +246,12 @@ def _scan_inline_receipts(root: Path, already_checked: set[str]) -> tuple[int, i
         for fn, expected in entries:
             cand = root / fn
             if not cand.is_file():
-                matches = [p for p in root.rglob(Path(fn).name) if not any(x.startswith(".") for x in p.relative_to(root).parts)]
+                matches = _lookup_by_basename(Path(fn).name)
                 cand = matches[0] if len(matches) == 1 else cand
             if not cand.is_file():
                 orphan_srcs.append(fn)
             else:
-                actual = _sha256_file(cand)[:10]
+                actual = _sha256_file(cand, sha_cache)[:10]
                 if actual != expected:
                     stale_srcs.append({"path": fn, "expected": expected, "actual": actual})
         if orphan_srcs:
@@ -239,6 +268,7 @@ def audit_receipt_staleness(repo_root: str | Path) -> dict[str, Any]:
     root = Path(repo_root).expanduser().resolve()
     findings: list[dict[str, Any]] = []
     seen_targets: set[str] = set()
+    sha_cache: dict[Path, str] = {}
     checked = 0
     fresh = 0
 
@@ -261,14 +291,14 @@ def audit_receipt_staleness(repo_root: str | Path) -> dict[str, Any]:
                 continue
             seen_targets.add(t_rel)
             checked += 1
-            f = _evaluate_entry(root, t_rel, rec, origin)
+            f = _evaluate_entry(root, t_rel, rec, origin, sha_cache)
             if f is None:
                 fresh += 1
             else:
                 findings.append(f)
 
     # Priority 3: Stateless inline fallback for un-registered receipted docs (including forged VRF detection)
-    in_checked, in_fresh, in_findings = _scan_inline_receipts(root, seen_targets)
+    in_checked, in_fresh, in_findings = _scan_inline_receipts(root, seen_targets, sha_cache)
     checked += in_checked
     fresh += in_fresh
     findings.extend(in_findings)

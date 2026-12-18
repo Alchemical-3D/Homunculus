@@ -37,6 +37,7 @@ def preflight(
     target_file: str,
     *,
     char_budget: int = DEFAULT_CHAR_BUDGET,
+    index: MemoryIndex | None = None,
 ) -> dict[str, Any]:
     """Pre-edit radar: surface matching pinned SUBSYSTEM-INVARIANTS + file-bound lessons."""
     t0 = time.perf_counter()
@@ -44,41 +45,51 @@ def preflight(
     hub = read_project_hub_meta(root, project)
     entity = hub.get("entity", "default") if hub.get("exists") else "default"
 
-    with MemoryIndex(root) as idx:
-        sync_stats = idx.sync()
-        pinned_raw = idx.get_pinned(entity=entity, project=project)
+    def _run_preflight_with(idx: MemoryIndex, *, sync_now: bool) -> tuple[dict[str, int], list[dict[str, Any]], dict[str, Any]]:
+        s_stats = idx.sync() if sync_now else {"updated": 0, "removed": 0, "unchanged": 0}
+        p_raw = idx.get_pinned(entity=entity, project=project)
 
-    # Prioritize invariants/pinned chunks whose file binding or title matches target_file.
+        # Prioritize invariants/pinned chunks whose file binding or title matches target_file.
+        t_base = Path(target_file.replace("\\", "/")).name.lower()
+        t_stem = Path(target_file.replace("\\", "/")).stem.lower()
+
+        matched_p: list[dict[str, Any]] = []
+        other_p: list[dict[str, Any]] = []
+        for ch in p_raw:
+            if ch["shelf"] == "profile":
+                continue
+            boost = file_overlap_boost(ch.get("files_bound") or [], target_file)
+            title_low = ch["title"].lower()
+            if boost > 1.0 or t_base in title_low or t_stem in title_low:
+                matched_p.append(format_chunk_entry(ch, max(boost, 2.0)))
+            elif ch["project"] == project and ch["shelf"] == "invariants":
+                other_p.append(format_chunk_entry(ch, 1.0))
+
+        p_budget = int(char_budget * 0.55)
+        p_packed = pack_to_budget(matched_p + other_p, p_budget)
+
+        # Pull active lessons matching the filename/stem via recall (reusing already-synced index).
+        rem_b = max(1200, char_budget - sum(len(i["body"]) + len(i["title"]) for i in p_packed))
+        rec_res = recall(
+            root,
+            f"{t_base} {t_stem}",
+            project=project,
+            entity=entity,
+            target_file=target_file,
+            char_budget=rem_b,
+            top_k=6,
+            index=idx,
+        )
+        return s_stats, p_packed, rec_res
+
+    if index is not None:
+        sync_stats, pinned_packed, rec = _run_preflight_with(index, sync_now=False)
+    else:
+        with MemoryIndex(root) as idx:
+            sync_stats, pinned_packed, rec = _run_preflight_with(idx, sync_now=True)
+
     target_base = Path(target_file.replace("\\", "/")).name.lower()
-    target_stem = Path(target_file.replace("\\", "/")).stem.lower()
-
-    matched_pinned: list[dict[str, Any]] = []
-    other_pinned: list[dict[str, Any]] = []
-    for ch in pinned_raw:
-        if ch["shelf"] == "profile":
-            continue
-        boost = file_overlap_boost(ch.get("files_bound") or [], target_file)
-        title_low = ch["title"].lower()
-        if boost > 1.0 or target_base in title_low or target_stem in title_low:
-            matched_pinned.append(format_chunk_entry(ch, max(boost, 2.0)))
-        elif ch["project"] == project and ch["shelf"] == "invariants":
-            other_pinned.append(format_chunk_entry(ch, 1.0))
-
-    pinned_budget = int(char_budget * 0.55)
-    pinned_packed = pack_to_budget(matched_pinned + other_pinned, pinned_budget)
     pinned_ids = {item["chunk_id"] for item in pinned_packed}
-
-    # Pull active lessons matching the filename/stem via recall.
-    rem_budget = max(1200, char_budget - sum(len(i["body"]) + len(i["title"]) for i in pinned_packed))
-    rec = recall(
-        root,
-        f"{target_base} {target_stem}",
-        project=project,
-        entity=entity,
-        target_file=target_file,
-        char_budget=rem_budget,
-        top_k=6,
-    )
     active_hits = [r for r in rec["results"] if r["chunk_id"] not in pinned_ids]
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     sample_items = pinned_packed + active_hits
@@ -246,9 +257,12 @@ def kickstart(
     hub = read_project_hub_meta(root, project)
     entity = hub.get("entity", "default") if hub.get("exists") else "default"
 
-    # Resolve selected dated handoff (latest by default, or specific file for forking/rewinding).
+    # Resolve selected dated handoff without re-reading all handoffs twice when selecting newest.
     available_handoffs = list_handoffs(root, project)
-    selected_path = resolve_handoff_file(root, project, handoff_file=handoff_file)
+    if handoff_file:
+        selected_path = resolve_handoff_file(root, project, handoff_file=handoff_file)
+    else:
+        selected_path = Path(available_handoffs[0]["path"]) if available_handoffs else None
     if selected_path is not None:
         handoff_obj = read_handoff_file(root, selected_path)
     elif hub.get("handoff"):
@@ -294,38 +308,40 @@ def kickstart(
         pinned_raw = idx.get_pinned(entity=entity, project=project)
         project_chunks = idx.get_project_chunks(entity=entity, project=project)
 
-    # Give pinned chunks the full char_budget when no query/preflight is requested; 55% otherwise.
-    pinned_budget = char_budget if (not preflight_file and not query) else int(char_budget * 0.55)
-    formatted_pinned = [format_chunk_entry(ch, None, max_body_chars=650) for ch in pinned_raw]
-    pinned_items = pack_to_budget(formatted_pinned, pinned_budget)
-    included_map = {item["chunk_id"]: item for item in pinned_items}
+        # Give pinned chunks the full char_budget when no query/preflight is requested; 55% otherwise.
+        pinned_budget = char_budget if (not preflight_file and not query) else int(char_budget * 0.55)
+        formatted_pinned = [format_chunk_entry(ch, None, max_body_chars=650) for ch in pinned_raw]
+        pinned_items = pack_to_budget(formatted_pinned, pinned_budget)
+        included_map = {item["chunk_id"]: item for item in pinned_items}
 
-    # Complete manifest of ALL pinned items so zero invariants are ever silently dropped.
-    pinned_index = [
-        {
-            "chunk_id": ch["chunk_id"],
-            "title": ch["title"],
-            "shelf": ch["shelf"],
-            "citation": f"{ch['rel_path']}#L{ch['line_start']}-L{ch['line_end']}",
-            "included_full": ch["chunk_id"] in included_map,
-            "truncated": bool(included_map[ch["chunk_id"]]["truncated"]) if ch["chunk_id"] in included_map else False,
-        }
-        for ch in pinned_raw
-    ]
+        # Complete manifest of ALL pinned items so zero invariants are ever silently dropped.
+        pinned_index = [
+            {
+                "chunk_id": ch["chunk_id"],
+                "title": ch["title"],
+                "shelf": ch["shelf"],
+                "citation": f"{ch['rel_path']}#L{ch['line_start']}-L{ch['line_end']}",
+                "included_full": ch["chunk_id"] in included_map,
+                "truncated": bool(included_map[ch["chunk_id"]]["truncated"]) if ch["chunk_id"] in included_map else False,
+            }
+            for ch in pinned_raw
+        ]
+
+        preflight_data = None
+        recall_data = None
+        rem_budget = max(1500, char_budget - sum(len(i["body"]) + len(i["title"]) for i in pinned_items))
+        if preflight_file:
+            preflight_data = preflight(root, project, preflight_file, char_budget=rem_budget, index=idx)
+        elif query:
+            recall_data = recall(
+                root, query, project=project, entity=entity, char_budget=rem_budget, top_k=6, index=idx
+            )
 
     interim_changes = (
         _compute_interim_changes(root, hub, handoff_obj, project_chunks)
         if handoff_obj["source"] != "none"
         else None
     )
-
-    preflight_data = None
-    recall_data = None
-    rem_budget = max(1500, char_budget - sum(len(i["body"]) + len(i["title"]) for i in pinned_items))
-    if preflight_file:
-        preflight_data = preflight(root, project, preflight_file, char_budget=rem_budget)
-    elif query:
-        recall_data = recall(root, query, project=project, entity=entity, char_budget=rem_budget, top_k=6)
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     handoff_file_name = handoff_obj.get("file")
