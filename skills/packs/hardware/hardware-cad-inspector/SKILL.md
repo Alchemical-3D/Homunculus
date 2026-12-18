@@ -5,7 +5,7 @@ description: Optional Drop-In add-on for one-pass STEP/STL outer envelopes, mesh
 
 # Deterministic Hardware CAD & Firmware Envelope Inspector (`hardware-cad-inspector`)
 
-This optional side-loaded add-on (`skills/packs/hardware/hardware-cad-inspector/`, activatable via `scripts/install.py --client <client> --packs core,hardware` or `--packs all`) extracts **base outer dimensional envelopes (`X × Y × Z mm`), mesh volumes (`cm³`), STEP↔STL outer envelope parity, closed `360°` circular surface histograms (`Ø mm`), and firmware (`.cfg`) pinouts** in a single deterministic pass (`~0.18s`) under **`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`**.
+This optional side-loaded add-on (`skills/packs/hardware/hardware-cad-inspector/`, activatable via `scripts/install.py --client <client> --packs core,hardware` or `--packs all`) extracts **base outer dimensional envelopes (`X × Y × Z mm`), mesh volumes (`cm³`), STEP↔STL outer envelope parity, and firmware (`.cfg`) pinouts** in a single deterministic pass (`~0.18s`) under **`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`**.
 
 > [!IMPORTANT]
 > **CAD Epistemic Boundary (Structure vs. Human Design Intent)**:
@@ -30,7 +30,7 @@ Before running `inspect_hardware_ecosystem.py` on a hardware or hybrid repositor
 ## 2. Step-by-Step Execution Procedures
 
 ### Step 1 — Run Single-Pass Hardware Envelope & Firmware Telemetry
-Execute `inspect_hardware_ecosystem.py` once per repository (do **not** export or read `hw_telemetry.json` via `read_file` when `<Project>_Hardware.md` or the stdout summary table is already in context):
+Execute `inspect_hardware_ecosystem.py` once per repository and consume the stdout summary table or cached `<Project>_Hardware.md` manifest directly:
 
 ```bash
 # Read-only stdout summary (safe for subagents and Primary Thread;
@@ -53,7 +53,7 @@ python3 <HOMUNCULUS_ROOT>/skills/hardware-cad-inspector/scripts/inspect_hardware
 ### Step 2 — Enforce the One-Pass CAD Stop Gate (`0` Follow-Up CAD Loops)
 Once `inspect_hardware_ecosystem.py` prints `[CAD STOP GATE — ONE-PASS TELEMETRY COMPLETE]`:
 1. **Report Base Envelopes & Parity Verbatim**: Cite exact outer bounding envelopes (`X × Y × Z mm`), closed mesh volumes (`cm³`), `STEP Sync` status (`MATCH (<=0.2mm)` vs. `DRIFT`), and firmware `.cfg` pins directly from the table.
-2. **Do Not Guess Missing Assembly Specs from Diameters**: If `Assembly_Guide.md` or `BOM.md` omits a fastener count, screw length, or mating relationship, do **not** count `Ø3.00mm` / `Ø3.20mm` surfaces in STEP files to invent a fastener BOM row—emit **`[TBD: <missing_fastener_or_mating_spec>]`** inline and ask the engineer.
+2. **Do Not Guess Missing Assembly Specs from CAD Geometry**: If `Assembly_Guide.md` or `BOM.md` omits a fastener count, screw length, or mating relationship, do **not** inspect raw STEP/STL files to invent a fastener BOM row—emit **`[TBD: <missing_fastener_or_mating_spec>]`** inline and ask the engineer.
 
 ### Step 3 — End-of-Pass Claim Verification (`claim-verification` & `pre-commit-gate`)
 - Whenever authoring or auditing a hardware README, BOM, Assembly Guide, or audit report, validate the drafted `.md` file via `homunculus_verify` (`VRF-<12hex>`):

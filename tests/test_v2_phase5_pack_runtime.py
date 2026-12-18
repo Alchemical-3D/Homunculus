@@ -326,7 +326,9 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
         )
         self.assertEqual(p_ard.returncode, 0, msg=f"stderr={p_ard.stderr}\nstdout={p_ard.stdout}")
 
-        # 3. hardware-cad-inspector runs cleanly on sample repo.
+        # 3. hardware-cad-inspector runs cleanly on sample repo and synthetic STEP+STL+CFG repo
+        #    (verifying outer envelope arc sampling, STEP<->STL parity, Doc Ref, .cfg pinouts,
+        #     omission of retired 360-deg circular histogram column, and removal of --json-out).
         cad = self.install_dir / "skills" / "hardware-cad-inspector" / "scripts" / "inspect_hardware_ecosystem.py"
         p_cad = subprocess.run(
             [sys.executable, "-B", str(cad), "--repo", str(self.sample_repo), "--memory-root", str(self.vault)],
@@ -339,6 +341,87 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
             check=False,
         )
         self.assertEqual(p_cad.returncode, 0, msg=f"stderr={p_cad.stderr}\nstdout={p_cad.stdout}")
+
+        cad_repo = self.ws_dir / "Sample_CAD_Parity"
+        cad_repo.mkdir(parents=True)
+        (cad_repo / "README.md").write_text("# Sample CAD\nUses `Bracket.stl`.\n", encoding="utf-8")
+        # 10x10x5 mm cylinder via CIRCLE + EDGE_CURVE arc sampling + CYLINDRICAL_SURFACE (radius 5.0 mm)
+        (cad_repo / "Bracket.step").write_text(
+            "ISO-10303-21;\nHEADER;\n"
+            "FILE_NAME('Bracket.step','2026-06-01T00:00:00',(''),(''),'','','');\n"
+            "ENDSEC;\nDATA;\n"
+            "#1 = (LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.));\n"
+            "#10 = CARTESIAN_POINT('',(0.0,0.0,0.0));\n"
+            "#11 = CARTESIAN_POINT('',(0.0,0.0,5.0));\n"
+            "#12 = CARTESIAN_POINT('',(5.0,0.0,0.0));\n"
+            "#13 = CARTESIAN_POINT('',(5.0,0.0,5.0));\n"
+            "#20 = DIRECTION('',(0.0,0.0,1.0));\n"
+            "#21 = DIRECTION('',(1.0,0.0,0.0));\n"
+            "#30 = AXIS2_PLACEMENT_3D('',#10,#20,#21);\n"
+            "#31 = AXIS2_PLACEMENT_3D('',#11,#20,#21);\n"
+            "#40 = VERTEX_POINT('',#12);\n"
+            "#41 = VERTEX_POINT('',#13);\n"
+            "#50 = CIRCLE('',#30,5.0);\n"
+            "#51 = CIRCLE('',#31,5.0);\n"
+            "#60 = EDGE_CURVE('',#40,#40,#50,.T.);\n"
+            "#61 = EDGE_CURVE('',#41,#41,#51,.T.);\n"
+            "#70 = CYLINDRICAL_SURFACE('',#30,5.0);\n"
+            "ENDSEC;\nEND-ISO-10303-21;\n",
+            encoding="utf-8",
+        )
+        # Matching 10x10x5 mm ASCII STL bounding box
+        (cad_repo / "Bracket.stl").write_text(
+            "solid bracket\n"
+            "  facet normal 0 0 1\n"
+            "    outer loop\n"
+            "      vertex -5 -5 0\n"
+            "      vertex 5 -5 0\n"
+            "      vertex 5 5 5\n"
+            "    endloop\n"
+            "  endfacet\n"
+            "  facet normal 0 0 1\n"
+            "    outer loop\n"
+            "      vertex -5 -5 0\n"
+            "      vertex 5 5 5\n"
+            "      vertex -5 5 5\n"
+            "    endloop\n"
+            "  endfacet\n"
+            "endsolid bracket\n",
+            encoding="utf-8",
+        )
+        (cad_repo / "fan.cfg").write_text(
+            "[fan_generic aux_fan]\npin: PA8\nshutdown_speed: 0\n",
+            encoding="utf-8",
+        )
+        p_cad_hw = subprocess.run(
+            [sys.executable, "-B", str(cad), "--repo", str(cad_repo), "--memory-root", str(self.vault)],
+            cwd=str(self.ws_dir),
+            env=self._clean_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        self.assertEqual(p_cad_hw.returncode, 0, msg=f"stderr={p_cad_hw.stderr}\nstdout={p_cad_hw.stdout}")
+        self.assertIn("### STEP Outer Envelope Telemetry", p_cad_hw.stdout)
+        self.assertIn("`5.00 × 10.00 × 10.00`", p_cad_hw.stdout)
+        self.assertIn("`MATCH (<=0.2mm)`", p_cad_hw.stdout)
+        self.assertIn("`PA8`", p_cad_hw.stdout)
+        self.assertNotIn("Closed Circular Surfaces", p_cad_hw.stdout)
+        self.assertNotIn("Ø", p_cad_hw.stdout)
+
+        p_cad_legacy = subprocess.run(
+            [sys.executable, "-B", str(cad), "--repo", str(cad_repo), "--json-out", str(self.ws_dir / "out.json")],
+            cwd=str(self.ws_dir),
+            env=self._clean_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        self.assertEqual(p_cad_legacy.returncode, 2, msg=f"expected rc=2 for removed --json-out: {p_cad_legacy.stderr}")
 
         # 4. Core-only install omits templates/diagrams/ to keep core installs lean.
         core_only_dir = self.tmp_path / "plugins" / "homunculus_core_only"

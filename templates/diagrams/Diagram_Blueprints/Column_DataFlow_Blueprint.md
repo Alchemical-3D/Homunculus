@@ -51,7 +51,7 @@ Compatible with all registered color palettes (`--palette default_dark`, `--pale
           "height": 175,
           "lines": [
             "• Multi-body assembly & individual part B-Reps",
-            "• Exact CYLINDRICAL_SURFACE radii & axes",
+            "• Outer bounding envelopes (VERTEX_POINT + arc sampling)",
             "• PRODUCT entity part stems (IN_ASSEMBLY_STEP)",
             "• Tracked via latest_cad_mtime"
           ]

@@ -1,23 +1,22 @@
 #!/usr/bin/env python3
 """
 Homunculus Deterministic Hardware CAD Envelope (STEP/STL) & Firmware (.cfg) Inspector.
-Part of optional add-on `hardware-cad-inspector` (`addons/hardware-cad-inspector/SKILL.md`).
+Part of optional add-on `hardware-cad-inspector` (`skills/packs/hardware/hardware-cad-inspector/SKILL.md`).
 
 Extracts base outer bounding-box envelopes (`X × Y × Z mm`), closed mesh volumes (`cm³`),
-STEP-to-STL outer envelope parity, closed 360° circular surface diameter histograms (`Ø mm`),
-and Klipper (`.cfg`) firmware pinouts in a single deterministic pass using 100% Python 3.10+
-standard library (`struct`/`math`/`re`).
+STEP-to-STL outer envelope parity, and Klipper (`.cfg`) firmware pinouts in a single
+deterministic pass using 100% Python 3.10+ standard library (`struct`/`math`/`re`).
 
 Enforces the CAD Epistemic Boundary: reports pure geometric measurements without injecting
-speculative mechanical role labels (`.F. bore`, `.T. pin/boss`, or COTS nouns) or 3D
-coordinate matrices that encourage multi-turn CAD reverse-engineering rabbit holes.
+speculative mechanical role labels (`.F. bore`, `.T. pin/boss`, or COTS nouns), circular
+surface histograms, or 3D coordinate matrices that encourage multi-turn CAD reverse-engineering
+rabbit holes.
 
 === DEVELOPER & AI NAVIGATION MAP ===
-  Owning Module : `hardware-cad-inspector` (`addons/hardware-cad-inspector/SKILL.md`)
-  Callers       : `sync_memory.py` (`--sync-hardware`), `subagent-orchestrator`, `teach-me`, `test_core_skills.py`, `test_claim_verification.py`
-  Callees       : `homunculus_paths.py` (`parse_frontmatter_full`), `memory_gateway.py` (`upsert_hardware_manifest`)
-  Contract      : `scripts/script_contracts.json` [`inspect_hardware_ecosystem.py`]
-  CLI Flags     : --vault, --memory-root, --project, --repo, --json-out, --all, --check-cache, --sync-manifest, --force-rescan
+  Owning Module : `hardware-cad-inspector` (`skills/packs/hardware/hardware-cad-inspector/SKILL.md`)
+  Callers       : `subagent-orchestrator`, `teach-me`, `tests/test_v2_phase5_pack_runtime.py`
+  Callees       : `homunculus._compat_paths` (`parse_frontmatter`), `homunculus._compat_gateway` (`upsert_hardware_manifest`)
+  CLI Flags     : --vault, --memory-root, --project, --repo, --all, --check-cache, --sync-manifest, --force-rescan
   Symbol Index  (jump directly via read_file StartLine/EndLine):
     - def normalize_part_stem (#L115-L124)           | def _vec_dot (#L127-L128)
     - def _vec_cross (#L131-L138)                    | def _vec_norm (#L141-L142)
@@ -31,7 +30,6 @@ coordinate matrices that encourage multi-turn CAD reverse-engineering rabbit hol
 """
 
 import argparse
-from collections import Counter
 from datetime import datetime
 import hashlib
 import json
@@ -73,27 +71,8 @@ AXIS2_RE = re.compile(
 CIRCLE_RE = re.compile(
     r"#(\d+)\s*=\s*CIRCLE\s*\(\s*'[^']*'\s*,\s*#(\d+)\s*,\s*([-\d.Ee+]+)\s*\)"
 )
-LINE_RE = re.compile(r"#(\d+)\s*=\s*LINE\s*\(")
 EDGE_CURVE_ID_RE = re.compile(
     r"#(\d+)\s*=\s*EDGE_CURVE\s*\(\s*'[^']*'\s*,\s*#(\d+)\s*,\s*#(\d+)\s*,\s*#(\d+)\s*,\s*\.([TF])\."
-)
-ORIENTED_EDGE_RE = re.compile(
-    r"#(\d+)\s*=\s*ORIENTED_EDGE\s*\(\s*'[^']*'\s*,\s*\*\s*,\s*\*\s*,\s*#(\d+)\s*,\s*\.[TF]\."
-)
-EDGE_LOOP_RE = re.compile(
-    r"#(\d+)\s*=\s*EDGE_LOOP\s*\(\s*'[^']*'\s*,\s*\(([^)]*)\)\s*\)"
-)
-FACE_BOUND_RE = re.compile(
-    r"#(\d+)\s*=\s*FACE_(?:OUTER_)?BOUND\s*\(\s*'[^']*'\s*,\s*#(\d+)\s*,\s*\.[TF]\."
-)
-CYL_SURF_RE = re.compile(
-    r"CYLINDRICAL_SURFACE\s*\(\s*'[^']*'\s*,\s*#\d+\s*,\s*([-\d.Ee+]+)\s*\)"
-)
-CYL_SURF_ID_RE = re.compile(
-    r"#(\d+)\s*=\s*CYLINDRICAL_SURFACE\s*\(\s*'[^']*'\s*,\s*#(\d+)\s*,\s*([-\d.Ee+]+)\s*\)"
-)
-ADV_FACE_RE = re.compile(
-    r"ADVANCED_FACE\s*\(\s*'[^']*'\s*,\s*\(([^)]*)\)\s*,\s*#(\d+)\s*,\s*\.([TF])\.\s*\)"
 )
 PRODUCT_RE = re.compile(r"PRODUCT\s*\(\s*'([^']*)'\s*,\s*'([^']*)'")
 FILE_NAME_RE = re.compile(
@@ -232,18 +211,14 @@ def inspect_step_file(filepath: str, repo_prefix: str = "", repo_root: str = "")
     for crm in CIRCLE_RE.finditer(text):
         circles[crm.group(1)] = (crm.group(2), abs(float(crm.group(3))) * scale)
 
-    lines_set = {lm.group(1) for lm in LINE_RE.finditer(text)}
-    edge_curves: Dict[str, Tuple[str, str, str]] = {}
     coords: List[Tuple[float, float, float]] = list(verts.values())
     for em in EDGE_CURVE_ID_RE.finditer(text):
-        ec_id, v1_id, v2_id, c_id, sense = (
-            em.group(1),
+        v1_id, v2_id, c_id, sense = (
             em.group(2),
             em.group(3),
             em.group(4),
             em.group(5),
         )
-        edge_curves[ec_id] = (v1_id, v2_id, c_id)
         if c_id in circles and v1_id in verts and v2_id in verts:
             ax_id, r_mm = circles[c_id]
             if ax_id in axes:
@@ -295,68 +270,6 @@ def inspect_step_file(filepath: str, repo_prefix: str = "", repo_root: str = "")
     pts_use = coords if coords else all_coords
     bbox_mm = _bbox_from_points(pts_use)
 
-    # Identify closed 360° cylindrical surfaces vs open partial-arc fillets/grooves when B-Rep topology is present
-    oriented_edges = {om.group(1): om.group(2) for om in ORIENTED_EDGE_RE.finditer(text)}
-    edge_loops = {
-        elm.group(1): re.findall(r"#(\d+)", elm.group(2))
-        for elm in EDGE_LOOP_RE.finditer(text)
-    }
-    face_bounds = {fbm.group(1): fbm.group(2) for fbm in FACE_BOUND_RE.finditer(text)}
-    surf_has_face: Dict[str, bool] = {}
-    surf_is_closed_cylinder: Dict[str, bool] = {}
-    for af_m in ADV_FACE_RE.finditer(text):
-        b_ids = re.findall(r"#(\d+)", af_m.group(1))
-        surf_id = af_m.group(2)
-        surf_has_face[surf_id] = True
-        full_circles = 0
-        line_edges = 0
-        for b_id in b_ids:
-            el_id = face_bounds.get(b_id)
-            for oe_id in edge_loops.get(el_id or "", []):
-                ec_id = oriented_edges.get(oe_id)
-                if ec_id in edge_curves:
-                    v1, v2, geom_id = edge_curves[ec_id]
-                    if geom_id in circles and v1 == v2:
-                        full_circles += 1
-                    elif geom_id in lines_set:
-                        line_edges += 1
-        if full_circles > 0 and line_edges == 0:
-            surf_is_closed_cylinder[surf_id] = True
-
-    bore_counter: Counter = Counter()
-    for cyl_m in CYL_SURF_ID_RE.finditer(text):
-        surf_id, _ax_id, r_raw = cyl_m.group(1), cyl_m.group(2), cyl_m.group(3)
-        if surf_has_face.get(surf_id, False) and not surf_is_closed_cylinder.get(surf_id, False):
-            # Skip open partial-arc fillets, blends, and edge grooves
-            continue
-        r_mm = abs(float(r_raw)) * scale
-        d_mm = round(r_mm * 2.0, 2)
-        if 1.5 <= d_mm <= 65.0:
-            bore_counter[d_mm] += 1
-
-    if not bore_counter and not surf_has_face:
-        for cyl_m in CYL_SURF_RE.finditer(text):
-            r_mm = abs(float(cyl_m.group(1))) * scale
-            d_mm = round(r_mm * 2.0, 2)
-            if 1.5 <= d_mm <= 65.0:
-                bore_counter[d_mm] += 1
-    if not bore_counter and circles and not surf_has_face:
-        for _, r_mm in circles.values():
-            d_mm = round(r_mm * 2.0, 2)
-            if 1.5 <= d_mm <= 65.0:
-                bore_counter[d_mm] += 1
-
-    sorted_bores = sorted(bore_counter.items(), key=lambda x: (-x[1], x[0]))[:10]
-    top_bores = [(d, cnt, "") for d, cnt in sorted_bores]
-    cylindrical_features = [
-        {
-            "diameter_mm": d,
-            "diameter": d,
-            "count": cnt,
-        }
-        for d, cnt in sorted_bores
-    ]
-
     rel_p = (
         os.path.relpath(filepath, repo_root).replace(os.sep, "/")
         if repo_root
@@ -378,8 +291,6 @@ def inspect_step_file(filepath: str, repo_prefix: str = "", repo_root: str = "")
             {normalize_part_stem(p, repo_prefix=repo_prefix) for p in products if p}
         ),
         "bbox_mm": bbox_mm,
-        "top_bores": top_bores,
-        "cylindrical_features": cylindrical_features,
     }
 
 
@@ -748,34 +659,25 @@ def render_manifest_markdown(
             cad_lines.append("")
         cad_lines.extend(
             [
-                "### STEP Outer Envelope & Closed Circular Surface Histogram",
+                "### STEP Outer Envelope Telemetry",
                 "",
-                "| STEP File | Export Date | Envelope `X × Y × Z (mm)` | Closed Circular Surfaces `Ø (mm)` × Count |",
-                "| :--- | :---: | :---: | :--- |",
+                "| STEP File | Export Date | Envelope `X × Y × Z (mm)` |",
+                "| :--- | :---: | :---: |",
             ]
         )
         for st in steps:
             bx, by, bz = st["bbox_mm"]  # type: ignore
-            bores = st["top_bores"]  # type: ignore
-            if bores:
-                bore_strs = []
-                for d, cnt, label in bores:
-                    tag = f" ({label})" if label else ""
-                    bore_strs.append(f"`Ø{d:.2f}mm`×{cnt}{tag}")
-                bore_col = ", ".join(bore_strs)
-            else:
-                bore_col = "_No closed cylindrical surfaces in 1.5–65mm range_"
             cad_lines.append(
-                f"| `{st['file']}` | `{st['export_date']}` | `{bx:.2f} × {by:.2f} × {bz:.2f}` | {bore_col} |"
+                f"| `{st['file']}` | `{st['export_date']}` | `{bx:.2f} × {by:.2f} × {bz:.2f}` |"
             )
     if not cad_lines:
-        cad_lines.append("| `_none_` | `0 × 0 × 0` | `0.00` | `_No CAD files detected_` |")
+        cad_lines.append("| `_none_` | `0 × 0 × 0` | `_No CAD files detected_` |")
 
     cad_lines.extend(
         [
             "",
             "> [!IMPORTANT]",
-            "> **`[CAD STOP GATE — ONE-PASS TELEMETRY COMPLETE]`**: Base outer bounding envelopes (`X × Y × Z mm`), mesh volumes (`cm³`), and closed circular diameters (`Ø mm`) are complete. Raw CAD geometry does NOT define fastener counts, hole functions (screw vs. dowel vs. vent vs. fillet), or part-to-part mating intent. Do NOT run follow-up Python/grep/sed loops on `.step` or `.stl` files; bind assembly claims strictly to `BOM.md` / `Assembly_Guide.md` or tag `[TBD: Confirm design intent with engineer]`.",
+            "> **`[CAD STOP GATE — ONE-PASS TELEMETRY COMPLETE]`**: Base outer bounding envelopes (`X × Y × Z mm`) and mesh volumes (`cm³`) are complete. Raw CAD geometry does NOT define fastener counts, hole functions (screw vs. dowel vs. vent vs. fillet), or part-to-part mating intent. Do NOT run follow-up Python/grep/sed loops on `.step` or `.stl` files; bind assembly claims strictly to `BOM.md` / `Assembly_Guide.md` or tag `[TBD: Confirm design intent with engineer]`.",
         ]
     )
 
@@ -825,7 +727,7 @@ def render_manifest_markdown(
 
     preserved_bom_lines = [
         "## 4. Verified Fasteners, Inserts & BOM Schedule",
-        "- Populate verified hardware counts from authoritative assembly sources (`verify_claims.py` whitelist).",
+        "- Populate verified hardware counts from authoritative assembly sources (`homunculus_verify` whitelist).",
         "",
     ]
     if existing_text and "## 4. Verified Fasteners, Inserts & BOM Schedule" in existing_text:
@@ -864,7 +766,7 @@ def render_manifest_markdown(
         nav_line,
         "",
         "> [!NOTE]",
-        "> **Auto-Generated Deterministic Telemetry**: This manifest is maintained by `inspect_hardware_ecosystem.py` and `sync_memory.py --sync-hardware` for zero-token subagent lookups. Compare `latest_disk_mtime` against disk before relying on cached geometry after CAD exports.",
+        "> **Auto-Generated Deterministic Telemetry**: This manifest is maintained by `inspect_hardware_ecosystem.py` for zero-token subagent lookups. Compare `latest_disk_mtime` against disk before relying on cached geometry after CAD exports.",
         "",
         "## 1. Summary & Parity Overview",
         f"- **Repository Path:** `{rel_or_abs_repo}`",
@@ -998,12 +900,6 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Direct path to a hardware repository (can be combined with --project and --memory-root)",
     )
     parser.add_argument(
-        "--json-out",
-        dest="json_out",
-        default=None,
-        help="Optional path to write full JSON telemetry output",
-    )
-    parser.add_argument(
         "--all",
         action="store_true",
         help="Scan all registered projects in the memory root that contain CAD or firmware files",
@@ -1069,7 +965,6 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     any_stale = False
     processed = 0
-    json_records: List[Dict[str, object]] = []
 
     for proj, note_stem, local_path in targets:
         fast_scan = scan_repo_hardware(local_path, mtime_only=True)
@@ -1077,13 +972,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         manifest_name = f"{note_stem}_Hardware.md"
         proj_subdir = os.path.join(args.vault, "Projects", note_stem)
         hub_dossier_path = os.path.join(proj_subdir, f"{note_stem}.md")
-        legacy_manifests_dir = os.path.join(args.vault, "Hardware_Manifests")
-        if os.path.isdir(proj_subdir):
-            manifest_path = os.path.join(proj_subdir, manifest_name)
-        elif os.path.isdir(legacy_manifests_dir):
-            manifest_path = os.path.join(legacy_manifests_dir, manifest_name)
-        else:
-            manifest_path = os.path.join(proj_subdir, manifest_name)
+        manifest_path = os.path.join(proj_subdir, manifest_name)
         cached_mtime_str = "none"
         cached_inv_sha = ""
         m_meta: Dict[str, str] = {}
@@ -1207,29 +1096,6 @@ def main(argv: Optional[List[str]] = None) -> int:
                 f"[COVERAGE_RECEIPT] Complete CAD/CFG/Git inventory printed above (Manifest: {manifest_path}) — "
                 "do not re-run find/ls/git-status on CAD or firmware directories."
             )
-
-        if args.json_out:
-            if full_scan is None:
-                full_scan = scan_repo_hardware(local_path, mtime_only=False)
-            safe_repo_path = m_meta.get("local_path") or os.path.basename(os.path.abspath(local_path))
-            json_records.append(
-                {
-                    "project": proj,
-                    "note_stem": note_stem,
-                    **full_scan,
-                    "repo_path": safe_repo_path,
-                }
-            )
-
-    if args.json_out:
-        out_p = os.path.abspath(os.path.expanduser(args.json_out))
-        os.makedirs(os.path.dirname(out_p) or ".", exist_ok=True)
-        payload = json_records[0] if len(json_records) == 1 else {"projects": json_records}
-        with open(out_p, "w", encoding="utf-8") as f:
-            json.dump(payload, f, indent=2)
-        print(
-            f"[JSON_OUT] {out_p} | Schema: steps[i].{{file,filename,bbox_mm,top_bores,cylindrical_features[{{diameter_mm,count}}]}}, stls[i].{{file,filename,bbox_mm,vol_cm3,volume_cm3,triangles,step_sync,doc_ref}}, cfgs[i].{{file,filename,pins,fans,macros}}"
-        )
 
     if args.check_cache and any_stale:
         return 2
