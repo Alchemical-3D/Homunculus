@@ -21,6 +21,33 @@ def _resolve_under(raw: str | Path, base_dir: Path | None) -> str:
     return str(p.resolve())
 
 
+def verify_target_inprocess(
+    target_path: str | Path,
+    sources: list[str | Path],
+    *,
+    entity: str = "",
+    use_cache: bool = True,
+) -> dict[str, Any]:
+    """Run raw deterministic in-process claim verification without mutating the VRF registry."""
+    eng = _get_engine()
+    tgt = str(Path(target_path).expanduser().resolve())
+    srcs = [str(Path(s).expanduser().resolve()) for s in sources]
+    return dict(eng.verify_target_inprocess(target_path=tgt, sources=srcs, entity=entity, use_cache=use_cache))
+
+
+def verify_multiple_targets(
+    target_paths: list[str | Path],
+    sources: list[str | Path],
+    *,
+    entity: str = "",
+) -> dict[str, dict[str, Any]]:
+    """Shared-SourceIndex batch verification across multiple target files."""
+    eng = _get_engine()
+    tgts = [str(Path(t).expanduser().resolve()) for t in target_paths]
+    srcs = [str(Path(s).expanduser().resolve()) for s in sources]
+    return dict(eng.verify_multiple_targets_inprocess(target_paths=tgts, sources=srcs, entity=entity))
+
+
 def verify_target(
     target: str | Path,
     sources: list[str | Path],

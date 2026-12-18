@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
-import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -34,7 +33,7 @@ def _git_head_sha(repo_path: Path) -> str:
         )
         if proc.returncode == 0:
             return proc.stdout.strip()
-    except OSError:
+    except (OSError, subprocess.SubprocessError):
         pass
     return "untracked"
 

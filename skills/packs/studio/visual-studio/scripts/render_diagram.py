@@ -659,6 +659,7 @@ def render_layered_architecture(spec: Dict[str, Any], palette: Dict[str, Any]) -
         for conn in spec.get("connections", [])
     )
 
+    layer_heights: List[int] = []
     for lyr in layers:
         cards = lyr.get("cards", [])
         min_card_h = 110
@@ -668,7 +669,7 @@ def render_layered_architecture(spec: Dict[str, Any], palette: Dict[str, Any]) -
             min_card_h = max(min_card_h, req_c_h)
         band_hdr_pad = 58 if lyr.get("badge") or lyr.get("right_note") else 54
         calc_lh = max(int(lyr.get("height", 175)), min_card_h + band_hdr_pad)
-        lyr["_calc_h"] = calc_lh
+        layer_heights.append(calc_lh)
         total_h += calc_lh + band_gap
 
     height = max(int(spec.get("height", 0)), total_h + 24)
@@ -686,7 +687,7 @@ def render_layered_architecture(spec: Dict[str, Any], palette: Dict[str, Any]) -
 
     for idx, lyr in enumerate(layers):
         lid = lyr.get("id", f"layer_{idx}")
-        lh = int(lyr["_calc_h"])
+        lh = layer_heights[idx]
         lstyle = lyr.get("style", "primary")
         border_col, hdr_fill, _, hdr_text = resolve_style_colors(palette, lstyle)
         bg_fill = palette["container_bg"] if idx % 2 == 0 else palette["container_bg_alt"]
@@ -736,15 +737,19 @@ def render_layered_architecture(spec: Dict[str, Any], palette: Dict[str, Any]) -
 
         cards = lyr.get("cards", [])
         if cards:
-            total_weight = sum(float(c.get("weight", 1.0)) for c in cards)
+            weights = [max(0.0, float(c.get("weight", 1.0))) for c in cards]
+            total_weight = sum(weights)
+            if total_weight <= 0.0:
+                weights = [1.0] * len(cards)
+                total_weight = float(len(cards))
             inner_pad = 16
             card_gap = 16
             avail_w = band_w - 2 * inner_pad - card_gap * (len(cards) - 1)
             cx = band_x + inner_pad
             cy = cur_y + hdr_bar_h + 12
             ch = lh - (hdr_bar_h + 24)
-            for c in cards:
-                cw = avail_w * (float(c.get("weight", 1.0)) / total_weight)
+            for c, w_val in zip(cards, weights):
+                cw = avail_w * (w_val / total_weight)
                 db.render_card(
                     cx,
                     cy,
@@ -813,14 +818,17 @@ def render_column_dataflow(spec: Dict[str, Any], palette: Dict[str, Any]) -> Dia
     node_gap = 42
 
     max_col_h = 0
+    col_node_heights: List[List[int]] = []
     for col in columns:
         ch = 54
+        n_heights: List[int] = []
         for n in col.get("nodes", []):
             hdr_h = 44 if n.get("subtitle") else 34
             req_nh = hdr_h + 26 + len(n.get("lines", [])) * 21
             nh = max(int(n.get("height", 165)), req_nh)
-            n["_calc_h"] = nh
+            n_heights.append(nh)
             ch += nh + node_gap
+        col_node_heights.append(n_heights)
         max_col_h = max(max_col_h, ch)
 
     # Check if any connector skips a column so we reserve a bottom bypass channel
@@ -847,7 +855,13 @@ def render_column_dataflow(spec: Dict[str, Any], palette: Dict[str, Any]) -> Dia
     n_cols = max(1, len(columns))
     total_col_w = sum(int(c.get("width", 390)) for c in columns)
     margin_x = 28
-    channel_gap = max(110, (width - 2 * margin_x - total_col_w) / max(1, n_cols - 1)) if n_cols > 1 else 0
+    raw_gap = (width - 2 * margin_x - total_col_w) / max(1, n_cols - 1) if n_cols > 1 else 0
+    channel_gap = max(110, raw_gap) if n_cols > 1 else 0
+    req_w = 2 * margin_x + total_col_w + channel_gap * max(0, n_cols - 1)
+    if req_w > width + 1:
+        db.warnings.append(
+            f"[LAYOUT WARNING] Columns total width ({int(req_w)}px) exceeds canvas width ({width}px) — widen spec 'width'."
+        )
 
     node_boxes: Dict[str, Tuple[int, float, float, float, float]] = {}
     col_x = float(margin_x)
@@ -870,9 +884,9 @@ def render_column_dataflow(spec: Dict[str, Any], palette: Dict[str, Any]) -> Dia
         )
 
         ny = float(cur_top + 48)
-        for node in col.get("nodes", []):
+        for n_idx, node in enumerate(col.get("nodes", [])):
             nid = node.get("id")
-            nh = float(node["_calc_h"])
+            nh = float(col_node_heights[c_idx][n_idx])
             nx = col_x + 14
             nw = cw - 28
             db.render_card(
@@ -970,18 +984,21 @@ def render_hardware_pinout_pneumatic(
 
     port_stage_map: Dict[str, int] = {}
     max_stage_h = 0
+    stage_block_heights: List[List[int]] = []
     for s_idx, stg in enumerate(stages):
         sh = 54
+        b_heights: List[int] = []
         for blk in stg.get("blocks", []):
             n_specs = len(blk.get("specs", []))
             n_ports = max(len(blk.get("ports_in", [])), len(blk.get("ports_out", [])))
             req_bh = max(175, 76 + n_specs * 21 + n_ports * 28)
             bh = max(int(blk.get("height", 0)), req_bh)
-            blk["_calc_h"] = bh
+            b_heights.append(bh)
             sh += bh + block_gap
             for p in blk.get("ports_in", []) + blk.get("ports_out", []):
                 if p.get("id"):
                     port_stage_map[p["id"]] = s_idx
+        stage_block_heights.append(b_heights)
         max_stage_h = max(max_stage_h, sh)
 
     has_skip_stage = any(
@@ -1027,8 +1044,8 @@ def render_hardware_pinout_pneumatic(
         )
 
         by = float(cur_top + 48)
-        for blk in stg.get("blocks", []):
-            bh = float(blk["_calc_h"])
+        for b_idx, blk in enumerate(stg.get("blocks", [])):
+            bh = float(stage_block_heights[s_idx][b_idx])
             bx = sx + 18
             bw = stage_w - 36
             bstyle = blk.get("style", "primary")
@@ -1610,31 +1627,50 @@ def render_spatial_topology(spec: Dict[str, Any], palette: Dict[str, Any]) -> Di
     return db
 
 
-def convert_svg_to_png(svg_path: Path, png_path: Path, zoom: float = 2.0) -> bool:
+def convert_svg_to_png(
+    svg_path: Path,
+    png_path: Path,
+    zoom: float = 2.0,
+    *,
+    width: int = 1600,
+    height: int = 1100,
+    timeout_s: int = 60,
+) -> bool:
     rsvg = shutil.which("rsvg-convert")
     if rsvg:
-        subprocess.run(
-            [rsvg, "-z", str(zoom), "-f", "png", "-o", str(png_path), str(svg_path)],
-            stdin=subprocess.DEVNULL,
-            check=True,
-        )
-        return True
-    for edge_bin in ("msedge", "microsoft-edge", "chromium", "google-chrome"):
-        browser = shutil.which(edge_bin)
-        if browser:
+        try:
             subprocess.run(
-                [
-                    browser,
-                    "--headless",
-                    "--disable-gpu",
-                    f"--screenshot={png_path}",
-                    "--window-size=3200,2200",
-                    str(svg_path),
-                ],
+                [rsvg, "-z", str(zoom), "-f", "png", "-o", str(png_path), str(svg_path)],
                 stdin=subprocess.DEVNULL,
+                timeout=timeout_s,
                 check=True,
             )
             return True
+        except (OSError, subprocess.SubprocessError):
+            pass
+    win_w = max(800, int(round(width * zoom)))
+    win_h = max(600, int(round(height * zoom)))
+    svg_uri = svg_path.resolve().as_uri()
+    for edge_bin in ("msedge", "microsoft-edge", "chromium", "google-chrome"):
+        browser = shutil.which(edge_bin)
+        if browser:
+            try:
+                subprocess.run(
+                    [
+                        browser,
+                        "--headless",
+                        "--disable-gpu",
+                        f"--screenshot={png_path}",
+                        f"--window-size={win_w},{win_h}",
+                        svg_uri,
+                    ],
+                    stdin=subprocess.DEVNULL,
+                    timeout=timeout_s,
+                    check=True,
+                )
+                return True
+            except (OSError, subprocess.SubprocessError):
+                continue
     return False
 
 
@@ -1761,12 +1797,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     card_path: Optional[Path] = None
 
     if not gate_failed and want_repo_png:
-        png_ok = convert_svg_to_png(svg_path, png_path, zoom=2.0)
+        png_ok = convert_svg_to_png(svg_path, png_path, zoom=2.0, width=db.width, height=db.height)
         if args.github_card and png_ok and FORMAT_IMAGE_SCRIPT.exists():
             card_path = out_dir / f"{args.basename}_card.png"
             subprocess.run(
                 [
                     sys.executable,
+                    "-B",
                     str(FORMAT_IMAGE_SCRIPT),
                     str(png_path),
                     "-o",
@@ -1774,13 +1811,14 @@ def main(argv: Optional[List[str]] = None) -> int:
                     "--force",
                 ],
                 stdin=subprocess.DEVNULL,
+                timeout=60,
                 check=True,
             )
 
     if not gate_failed and args.preview_png:
         prev_path = Path(args.preview_png)
         prev_path.parent.mkdir(parents=True, exist_ok=True)
-        preview_ok = convert_svg_to_png(svg_path, prev_path, zoom=2.0)
+        preview_ok = convert_svg_to_png(svg_path, prev_path, zoom=2.0, width=db.width, height=db.height)
 
     if gate_failed:
         png_label = "SKIPPED (failed schema/--strict layout gate before rasterization)"

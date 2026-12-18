@@ -54,7 +54,6 @@ _HOM_ROOT = next(
 for _p in (_SCRIPT_DIR, str(_HOM_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from homunculus import _compat_paths as homunculus_paths  # noqa: E402
 
 
 def _load_imaging_libs() -> Tuple[Any, Any, Any, Any, Any]:

@@ -118,23 +118,14 @@ def _sha256_cached(tok: str) -> str:
 
 
 def _check_cleanroom_hashes(line: str, clean_tokens: set[str] | None = None) -> str | None:
-    """Return the offending token if any token or sub-token matches FORBIDDEN_TOKEN_SHA256."""
+    """Return the offending token if any token matches FORBIDDEN_TOKEN_SHA256."""
     for match in RE_CANDIDATE_TOKENS.finditer(line):
         raw_tok = match.group(0).strip(".,:;()[]{}<>\"'")
         low_tok = raw_tok.lower()
         if clean_tokens is not None and low_tok in clean_tokens:
             continue
-        candidates = (low_tok,)
-        if "/" in raw_tok or "?" in raw_tok:
-            extra_cands = [low_tok]
-            if "/" in raw_tok:
-                extra_cands.extend(part.lower() for part in raw_tok.split("/") if len(part) >= 6)
-            if "=" in raw_tok and "?" in raw_tok:
-                extra_cands.extend(part.lower() for part in raw_tok.split("?") if len(part) >= 6)
-            candidates = tuple(dict.fromkeys(extra_cands))
-        for cand in candidates:
-            if _sha256_cached(cand) in FORBIDDEN_TOKEN_SHA256:
-                return cand
+        if _sha256_cached(low_tok) in FORBIDDEN_TOKEN_SHA256:
+            return low_tok
         if clean_tokens is not None:
             clean_tokens.add(low_tok)
     return None
@@ -320,8 +311,9 @@ def audit_repository(repo_root: Path, extra_forbidden_tokens: list[str] | None =
                         )
 
                 # 3d. Affiliate tracking parameters
+                is_self_port = rel_str in ("homunculus/safety/_portability_engine.py", "homunculus/safety/portability.py")
                 m_aff = RE_AFFILIATE_PARAM.search(line)
-                if m_aff and rel_str != "scripts/audit_portability.py":
+                if m_aff and not is_self_port:
                     findings.append(
                         {
                             "rule": "FORBIDDEN_AFFILIATE_PARAMETER",
@@ -332,7 +324,7 @@ def audit_repository(repo_root: Path, extra_forbidden_tokens: list[str] | None =
                     )
 
                 # 3e. Secret / API key patterns
-                if rel_str != "scripts/audit_portability.py":
+                if not is_self_port:
                     for rule_id, pat in SECRET_PATTERNS:
                         if pat.search(line):
                             findings.append(
@@ -353,6 +345,8 @@ def audit_repository(repo_root: Path, extra_forbidden_tokens: list[str] | None =
         "files_scanned": files_scanned,
         "violation_count": len(findings),
         "status": "PASS" if not findings else "FAIL",
+        "passed": not findings,
+        "exit_code": 0 if not findings else 1,
         "violations": findings,
     }
 

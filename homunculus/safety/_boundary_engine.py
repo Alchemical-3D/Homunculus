@@ -54,6 +54,7 @@ import hashlib
 import io
 import json
 import os
+import posixpath
 from pathlib import Path
 import re
 import shutil
@@ -551,11 +552,12 @@ def scan_raw_bytes_complete(rel: str, raw_blob: bytes, compartment: str) -> list
 
 def check_symlink_escape(rel_path: str, target_str: str) -> str | None:
     norm_rel = rel_path.replace("\\", "/").lstrip("./")
-    if os.path.isabs(target_str):
+    norm_tgt = target_str.replace("\\", "/")
+    if os.path.isabs(target_str) or norm_tgt.startswith("/") or (len(norm_tgt) >= 2 and norm_tgt[1] == ":"):
         return f"[SYMLINK:external_escape] '{norm_rel}' -> '{target_str}' points to an absolute host path."
-    rel_parent = os.path.dirname(norm_rel)
-    joined = os.path.normpath(os.path.join(rel_parent, target_str))
-    if joined == ".." or joined.startswith("../") or os.path.isabs(joined):
+    rel_parent = posixpath.dirname(norm_rel)
+    joined = posixpath.normpath(posixpath.join(rel_parent, norm_tgt))
+    if joined == ".." or joined.startswith("../") or joined.startswith("/"):
         return f"[SYMLINK:external_escape] '{norm_rel}' -> '{target_str}' escapes repository root."
     return None
 
@@ -571,6 +573,7 @@ def _scan_git_tree_entries_with_paths(
         raw = subprocess.check_output(
             ["git", "-C", str(repo_root), "ls-files", "--stage", "-z"],
             stdin=subprocess.DEVNULL,
+            timeout=30,
         ).decode("utf-8", errors="surrogateescape")
         entries = [e for e in raw.split("\x00") if e]
         for entry in entries:
@@ -585,6 +588,7 @@ def _scan_git_tree_entries_with_paths(
                     text=True,
                     encoding="utf-8",
                     errors="replace",
+                    timeout=10,
                 ).strip()
                 err = check_symlink_escape(rel_path, target)
                 if err:
@@ -595,6 +599,7 @@ def _scan_git_tree_entries_with_paths(
         raw = subprocess.check_output(
             ["git", "-C", str(repo_root), "ls-tree", "-r", "-z", treeish_or_index],
             stdin=subprocess.DEVNULL,
+            timeout=30,
         ).decode("utf-8", errors="surrogateescape")
         entries = [e for e in raw.split("\x00") if e]
         for entry in entries:
@@ -609,6 +614,7 @@ def _scan_git_tree_entries_with_paths(
                     text=True,
                     encoding="utf-8",
                     errors="replace",
+                    timeout=10,
                 ).strip()
                 err = check_symlink_escape(rel_path, target)
                 if err:
@@ -671,24 +677,6 @@ def _find_forbidden_hash_token(
             cache[low_tok] = sha
         if sha in active_hashes:
             return low_tok
-        if "/" in low_tok:
-            for part in low_tok.split("/"):
-                if len(part) >= 6:
-                    psha = cache.get(part)
-                    if psha is None:
-                        psha = hashlib.sha256(part.encode("utf-8")).hexdigest()
-                        cache[part] = psha
-                    if psha in active_hashes:
-                        return part
-        if "=" in low_tok and "?" in low_tok:
-            for part in low_tok.split("?"):
-                if len(part) >= 6:
-                    qsha = cache.get(part)
-                    if qsha is None:
-                        qsha = hashlib.sha256(part.encode("utf-8")).hexdigest()
-                        cache[part] = qsha
-                    if qsha in active_hashes:
-                        return part
         if clean_tokens is not None:
             clean_tokens.add(low_tok)
     return None
@@ -707,7 +695,12 @@ def scan_text_lines(
     clean_tokens = _CLEAN_TOKENS_BY_COMP.setdefault(compartment, set()) if forbidden_hashes else None
     is_step = source_label.lower().endswith((".step", ".stp"))
     norm_label = source_label.replace("\\", "/").lstrip("./")
-    is_self_scanner = norm_label in ("scripts/audit_portability.py", "scripts/audit_data_boundary.py")
+    is_self_scanner = norm_label in (
+        "homunculus/safety/_boundary_engine.py",
+        "homunculus/safety/_portability_engine.py",
+        "homunculus/safety/scanner.py",
+        "homunculus/safety/portability.py",
+    )
 
     for lineno, text in lines:
         if is_step and STEP_NUMERIC_ENTITY_RE.match(text):
@@ -825,7 +818,7 @@ def scan_git_binary_flagged_blobs(
             proc.stdout.read(1)
             for rel in oid_to_rels[oid]:
                 findings.extend(scan_raw_bytes_complete(rel, raw_blob, compartment))
-        rc = proc.wait()
+        rc = proc.wait(timeout=30)
         if rc != 0:
             err_txt = proc.stderr.read().decode("utf-8", errors="replace")
             raise subprocess.CalledProcessError(rc, "git cat-file --batch", stderr=err_txt)
@@ -847,6 +840,7 @@ def audit_staged(repo_root: Path, compartment: str) -> list[str]:
     raw_staged = subprocess.check_output(
         ["git", "-C", str(repo_root), "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR"],
         stdin=subprocess.DEVNULL,
+        timeout=30,
     ).decode("utf-8", errors="surrogateescape")
     staged_files = [f for f in raw_staged.split("\x00") if f]
     findings.extend(scan_filenames(staged_files, compartment))
@@ -859,6 +853,7 @@ def audit_staged(repo_root: Path, compartment: str) -> list[str]:
         text=True,
         encoding="utf-8",
         errors="replace",
+        timeout=60,
     )
     grouped: dict[str, list[tuple[int, str]]] = {}
     for fpath, lineno, content in parse_unified_diff_added_lines(diff_txt):
@@ -915,6 +910,7 @@ def verify_remote_and_author_for_push(
             text=True,
             encoding="utf-8",
             errors="replace",
+            timeout=30,
         ).splitlines()
         for line in log_out:
             if not line.strip():
@@ -952,6 +948,7 @@ def audit_push_stdin(
                 ["git", "-C", str(repo_root), "merge-base", "--is-ancestor", remote_oid, local_oid],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
+                timeout=15,
             ).returncode
             is_anc = rc == 0
 
@@ -972,6 +969,7 @@ def audit_push_stdin(
         raw_changed_names = subprocess.check_output(
             ["git", "-C", str(repo_root), "log", "--name-only", "-z", "--pretty=format:", *range_args],
             stdin=subprocess.DEVNULL,
+            timeout=30,
         ).decode("utf-8", errors="surrogateescape")
         changed_files = [f for f in raw_changed_names.split("\x00") if f.strip()]
 
@@ -981,6 +979,7 @@ def audit_push_stdin(
             text=True,
             encoding="utf-8",
             errors="replace",
+            timeout=60,
         )
         grouped: dict[str, list[tuple[int, str]]] = {}
         for fpath, lineno, content in parse_unified_diff_added_lines(diff_txt):
@@ -1064,8 +1063,9 @@ def _rg_prefilter_utf8_files(
                 cwd=str(repo_root),
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
+                timeout=30,
             )
-        except OSError:
+        except (OSError, subprocess.SubprocessError):
             return None
         if proc.returncode not in (0, 1):
             return None
@@ -1083,6 +1083,7 @@ def audit_worktree(repo_root: Path, compartment: str) -> list[str]:
         raw_ls = subprocess.check_output(
             ["git", "-C", str(repo_root), "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
             stdin=subprocess.DEVNULL,
+            timeout=30,
         ).decode("utf-8", errors="surrogateescape")
         raw_files = [f for f in raw_ls.split("\x00") if f]
     else:

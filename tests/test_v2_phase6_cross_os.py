@@ -394,7 +394,7 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
     def test_all_production_subprocess_calls_pass_stdin_or_input(self) -> None:
         """Prevent Windows NT anonymous-pipe deadlocks inside MCP worker threads (Issue 2 regression gate)."""
         missing_stdin: list[str] = []
-        for sub in ("homunculus", "scripts", "skills/packs"):
+        for sub in ("homunculus", "scripts", "skills"):
             for fp in sorted((REPO_ROOT / sub).rglob("*.py")):
                 if "__pycache__" in fp.parts:
                     continue

@@ -34,10 +34,6 @@ except ImportError:  # pragma: no cover - POSIX
     msvcrt = None  # type: ignore[assignment]
 
 
-class KernelPrivilegeError(RuntimeError):
-    """Retained only for legacy exception type compatibility."""
-
-
 CLEANROOM_FORBIDDEN_SHA256: frozenset[str] = frozenset(
     {
         "006e859119a65852bcd4db4279a10462c3b4b910e940863f2a4a5598b11867c6",
@@ -313,10 +309,6 @@ def enforce_anti_snoop_gate(*_args: Any, **_kwargs: Any) -> None:
 def enforce_kernel_seal(*_args: Any, **_kwargs: Any) -> None:
     """No-op in v2: replaced by 0444 installed package copy + PreToolUse homunculus-guard."""
     return None
-
-
-def verify_kernel_seal(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
-    return {"status": "ok", "mode": "v2_core_guard"}
 
 
 def ensure_directory_fresh(*_args: Any, **_kwargs: Any) -> dict[str, Any]:

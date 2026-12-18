@@ -381,13 +381,6 @@ def _dir_content_digest(path: Path) -> str:
     return h.hexdigest()
 
 
-def _render_template(src: Path, replacements: dict[str, str]) -> str:
-    text = src.read_text(encoding="utf-8")
-    for key, val in replacements.items():
-        text = text.replace(key, val)
-    return text
-
-
 def _format_hook_command(
     py_bin: str,
     installed_root: Path | str,

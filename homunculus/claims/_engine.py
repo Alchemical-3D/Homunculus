@@ -72,59 +72,14 @@ import sys
 import tempfile
 from typing import Dict, List, Optional, Set, Tuple, Union
 
-_RAW_FILE = globals().get("__file__", "")
-if not _RAW_FILE or any(a in ("-c", "-") for a in getattr(sys, "orig_argv", [])[1:4]):
-    raise SystemExit(
-        "[ANTI-SNOOP GATE — BLOCKED] Executing or importing verify_claims.py via `python3 -c`, stdin, or exec() "
-        "is prohibited. Run `verify_claims.py` directly via CLI."
-    )
-_raw_s = _RAW_FILE.replace("\\", "/")
-if not _raw_s.startswith("/") and not (len(_raw_s) > 2 and _raw_s[1:3] == ":/"):
-    try:
-        _raw_s = os.getcwd().replace("\\", "/").rstrip("/") + "/" + _raw_s
-    except OSError:
-        pass
-_boot_prefix = "/" if _raw_s.startswith("/") else ""
-_boot_parts: List[str] = []
-for _seg in _raw_s.split("/"):
-    if _seg in ("", "."):
-        continue
-    if _seg == "..":
-        if _boot_parts:
-            _boot_parts.pop()
-        continue
-    _boot_parts.append(_seg)
-    for _ in range(16):
-        try:
-            _lnk = os.readlink(_boot_prefix + "/".join(_boot_parts)).replace("\\", "/")
-        except OSError:
-            break
-        if _lnk.startswith("//?/"):
-            _lnk = _lnk[4:]
-        _lnk_is_abs = _lnk.startswith("/") or (len(_lnk) > 2 and _lnk[1:3] == ":/")
-        _raw_t = _lnk if _lnk_is_abs else (_boot_prefix + "/".join(_boot_parts[:-1]) + "/" + _lnk)
-        _boot_prefix = "/" if _raw_t.startswith("/") else ""
-        _boot_parts = []
-        for _ts in _raw_t.split("/"):
-            if _ts == "..":
-                if _boot_parts:
-                    _boot_parts.pop()
-            elif _ts not in ("", "."):
-                _boot_parts.append(_ts)
-_SCRIPT_DIR = _boot_prefix + "/".join(_boot_parts[:-1])
-_HOM_ROOT = _boot_prefix + "/".join(_boot_parts[:-3])
-for _up in range(1, min(len(_boot_parts), 6)):
-    _cand_root = _boot_prefix + "/".join(_boot_parts[:-_up])
-    if os.path.isfile(os.path.join(_cand_root, "homunculus", "__init__.py")):
-        _HOM_ROOT = _cand_root
-        break
-for _p in (_SCRIPT_DIR, _HOM_ROOT + "/scripts"):
-    if _p and _p not in sys.path:
-        sys.path.insert(0, _p)
+_SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
+_HOM_ROOT = os.path.abspath(os.path.join(_SCRIPT_DIR, "..", ".."))
+for _cand_dir in (_SCRIPT_DIR, os.path.join(_HOM_ROOT, "scripts")):
+    if _cand_dir and _cand_dir not in sys.path:
+        sys.path.insert(0, _cand_dir)
 from homunculus import _compat_paths as homunculus_paths  # noqa: E402
 
 _norm_slash_path = homunculus_paths.norm_slash_path
-homunculus_paths.enforce_anti_snoop_gate("verify_claims.py", _RAW_FILE, __name__, _HOM_ROOT)
 
 _HOMUNCULUS_SCRIPT_BASENAMES_CACHE: Optional[frozenset[str]] = None
 
@@ -639,7 +594,12 @@ AUTO_TREE_ROLLUP_COUNT_RE = re.compile(
 )
 
 
-_SCRIPT_ENG_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
+_SCRIPT_ENG_ROOT = _HOM_ROOT
+_MARKDOWN_EXTENSIONS = frozenset({".md", ".markdown"})
+
+
+def _is_markdown_path(fp: str) -> bool:
+    return os.path.splitext(fp)[1].lower() in _MARKDOWN_EXTENSIONS
 
 
 def _safe_getcwd() -> str:
@@ -688,17 +648,21 @@ def _blank_preserving_newlines(match: re.Match) -> str:
     return "".join("\n" if ch == "\n" else " " for ch in match.group(0))
 
 
-def quarantine_unverified_source_zones(text: str) -> str:
-    text = QUARANTINE_HTML_BLOCK_RE.sub(_blank_preserving_newlines, text)
-    text = SESSION_HANDOFF_BLOCK_RE.sub(_blank_preserving_newlines, text)
-    text = FIRST_PRINCIPLES_THEORY_BLOCK_RE.sub(_blank_preserving_newlines, text)
+def quarantine_unverified_source_zones(text: str, *, is_markdown: bool = True) -> str:
     """
     Strip inline `[TBD: ...]` / `[UNVERIFIED ...]` spans, strip synthetic asset-count
     rollup badges inside `<!-- BEGIN AUTO-TREE -->` blocks (while preserving real file
     and folder names), and quarantine Markdown sections explicitly dedicated to
     Open [TBD] / [CONFLICT] / Unverified ledgers so unverified figures or directory
     file counts never whitelist engineering spec numbers during `--sources` indexing.
+
+    Markdown `#` heading quarantine is restricted to Markdown files (`is_markdown=True`)
+    so `# ... legacy` / `# ... deprecated` comments in Python, shell, YAML, or config
+    sources never quarantine the remainder of a code file.
     """
+    text = QUARANTINE_HTML_BLOCK_RE.sub(_blank_preserving_newlines, text)
+    text = SESSION_HANDOFF_BLOCK_RE.sub(_blank_preserving_newlines, text)
+    text = FIRST_PRINCIPLES_THEORY_BLOCK_RE.sub(_blank_preserving_newlines, text)
     norm_text = text.replace("\r\n", "\n")
     norm_text = AUTO_TREE_ZONE_RE.sub(
         lambda m: m.group(1) + AUTO_TREE_ROLLUP_COUNT_RE.sub(" ", m.group(2)) + m.group(3),
@@ -707,16 +671,17 @@ def quarantine_unverified_source_zones(text: str) -> str:
     kept_lines: List[str] = []
     quarantine_level: Optional[int] = None
     for raw_ln in norm_text.split("\n"):
-        hm = HEADING_LEVEL_RE.match(raw_ln.strip())
-        if hm:
-            lvl = len(hm.group(1))
-            if quarantine_level is not None and lvl <= quarantine_level:
-                quarantine_level = None
-            if QUARANTINE_HEADING_RE.match(raw_ln.strip()):
-                quarantine_level = lvl
+        if is_markdown:
+            hm = HEADING_LEVEL_RE.match(raw_ln.strip())
+            if hm:
+                lvl = len(hm.group(1))
+                if quarantine_level is not None and lvl <= quarantine_level:
+                    quarantine_level = None
+                if QUARANTINE_HEADING_RE.match(raw_ln.strip()):
+                    quarantine_level = lvl
+                    continue
+            if quarantine_level is not None:
                 continue
-        if quarantine_level is not None:
-            continue
         if re.match(r"^\s*[-*]\s*\*\*Historical Context \(Inert Origin\):\*\*", raw_ln, re.IGNORECASE):
             kept_lines.append("")
             continue
@@ -884,10 +849,12 @@ def inspect_source_provenance(fp: str, text: str, git_cache: Optional[GitWorktre
                                     "HOMUNCULUS_MEMORY_ROOT",
                                     os.path.join(_SCRIPT_ENG_ROOT, "memory"),
                                 )
+                                cwd_dir = _safe_getcwd()
                                 cand_paths = [
                                     os.path.join(parent_dir, fn),
                                     os.path.join(mem_root, fn),
                                     os.path.join(_SCRIPT_ENG_ROOT, fn),
+                                    os.path.join(cwd_dir, fn) if cwd_dir else "",
                                     fn if os.path.isabs(fn) else "",
                                 ]
                                 resolved = next((cp for cp in cand_paths if cp and os.path.isfile(cp)), None)
@@ -1186,6 +1153,7 @@ class SourceFileInfo:
     def __init__(self, fp: str, text: str, h10: str) -> None:
         self.fp = fp
         self.abs_fp = os.path.abspath(fp)
+        self.is_markdown = _is_markdown_path(fp)
         self.h10 = h10
         self.lines = text.splitlines()
         self.line_count = max(1, len(self.lines))
@@ -1217,18 +1185,19 @@ class SourceFileInfo:
                 self.quarantined_ranges.append((marker_start, line_no, marker_title))
                 marker_start = None
                 marker_title = ""
-            hm = HEADING_LEVEL_RE.match(s_ln)
-            if hm:
-                lvl = len(hm.group(1))
-                if q_lvl is not None and lvl <= q_lvl:
-                    self.quarantined_ranges.append((q_start, line_no - 1, q_title))
-                    q_start = None
-                    q_lvl = None
-                    q_title = ""
-                if QUARANTINE_HEADING_RE.match(s_ln):
-                    q_start = line_no
-                    q_lvl = lvl
-                    q_title = s_ln
+            if self.is_markdown:
+                hm = HEADING_LEVEL_RE.match(s_ln)
+                if hm:
+                    lvl = len(hm.group(1))
+                    if q_lvl is not None and lvl <= q_lvl:
+                        self.quarantined_ranges.append((q_start, line_no - 1, q_title))
+                        q_start = None
+                        q_lvl = None
+                        q_title = ""
+                    if QUARANTINE_HEADING_RE.match(s_ln):
+                        q_start = line_no
+                        q_lvl = lvl
+                        q_title = s_ln
         if q_start is not None:
             self.quarantined_ranges.append((q_start, len(self.lines), q_title))
 
@@ -1596,7 +1565,7 @@ class SourceIndex:
                     p_first = info.entity.split("_")[0]
                     if p_first not in GENERIC_ENTITY_PREFIXES and p_first not in GENERIC_NON_ENTITY_SEGMENTS:
                         prefix_to_projects.setdefault(p_first, set()).add(info.entity)
-            self._index_text(text, info.entity)
+            self._index_text(text, info.entity, is_markdown=info.is_markdown)
 
         # Index LL-* / ADR-* / PB-* IDs ONLY + Non-Authoritative Hint Index across excluded lesson/playbook files (plus sibling project lessons/quarantine)
         cand_lesson_files: Set[str] = set(self.excluded_lessons)
@@ -1810,8 +1779,8 @@ class SourceIndex:
                 return False, f"CROSS_ENTITY_BORROWING(from={other_ents[0]}, active={sorted(entities)[0]})"
         return True, None
 
-    def _index_text(self, text: str, entity: str) -> None:
-        q_text = quarantine_unverified_source_zones(text)
+    def _index_text(self, text: str, entity: str, *, is_markdown: bool = True) -> None:
+        q_text = quarantine_unverified_source_zones(text, is_markdown=is_markdown)
         q_text_no_urls = re.sub(r"https?://[^\s)\]>\"'`]+", " ", q_text, flags=re.IGNORECASE)
         low = q_text.lower()
         self.raw_lower_chunks.append(low)

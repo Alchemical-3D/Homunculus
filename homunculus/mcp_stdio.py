@@ -48,6 +48,47 @@ from homunculus.safety import audit_repository, scan_paths, scan_staged, scan_wo
 from homunculus.sandbox import run_dry_run, sandbox_status
 
 _MAX_FRAME_BYTES = 16 * 1024 * 1024
+_MAX_HEADER_LINE_BYTES = 16 * 1024
+_MAX_HEADER_COUNT = 64
+_MAX_HANDOFF_BODY_BYTES = 512 * 1024
+_ALLOWED_ENV_TEMPLATES = frozenset({".env.example", ".env.template", ".env.sample"})
+_BLOCKED_BODY_FILENAMES = frozenset(
+    {"id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", "credentials.json", "token.json", ".netrc"}
+)
+_BLOCKED_BODY_EXTS = (".env", ".pem", ".key", ".p12", ".pfx", ".keystore")
+
+
+def _is_blocked_credential_name(name: str) -> bool:
+    low = name.lower()
+    if low in _ALLOWED_ENV_TEMPLATES:
+        return False
+    if low == ".env" or low.startswith(".env.") or low.endswith(_BLOCKED_BODY_EXTS):
+        return True
+    if low in _BLOCKED_BODY_FILENAMES:
+        return True
+    if low.startswith(("client_secret", "token_")) and low.endswith(".json"):
+        return True
+    if low.startswith(("id_rsa.", "id_ed25519.", "id_ecdsa.", "id_dsa.")):
+        return True
+    return False
+
+
+def read_handoff_body_file(raw_path: str | Path, *, context: str = "homunculus_memory") -> str:
+    """Safely read a UTF-8 handoff body file (<= 512 KB), blocking credential paths including symlink targets."""
+    bf_raw = Path(raw_path).expanduser()
+    try:
+        bf_resolved = bf_raw.resolve()
+    except OSError as exc:
+        raise ValueError(f"{context} body_file cannot be resolved: {bf_raw} ({exc})") from exc
+    for candidate_name in (bf_raw.name, bf_resolved.name):
+        if _is_blocked_credential_name(candidate_name):
+            raise ValueError(f"{context} body_file blocked credential filename: {candidate_name}")
+    if not bf_resolved.is_file():
+        raise ValueError(f"{context} body_file does not exist or is not a file: {bf_raw}")
+    size = bf_resolved.stat().st_size
+    if size > _MAX_HANDOFF_BODY_BYTES:
+        raise ValueError(f"{context} body_file exceeds 512 KB limit ({size} B)")
+    return bf_resolved.read_text(encoding="utf-8").strip()
 
 
 def get_tool_definitions() -> list[dict[str, Any]]:
@@ -329,15 +370,7 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
             body_raw = str(args.get("body") or "").strip()
             body_file_raw = str(args.get("body_file") or "").strip()
             if body_file_raw and not body_raw:
-                bf = Path(body_file_raw).expanduser()
-                bname_l = bf.name.lower()
-                if bname_l == ".env" or bname_l.startswith(".env.") or bname_l.endswith((".env", ".pem", ".key", ".p12", ".pfx")) or bname_l in {"id_rsa", "id_ed25519", "credentials.json"}:
-                    raise ValueError(f"{name} body_file blocked credential filename: {bf.name}")
-                if not bf.is_file():
-                    raise ValueError(f"{name} body_file does not exist or is not a file: {bf}")
-                if bf.stat().st_size > 512 * 1024:
-                    raise ValueError(f"{name} body_file exceeds 512 KB limit ({bf.stat().st_size} B)")
-                body_raw = bf.read_text(encoding="utf-8").strip()
+                body_raw = read_handoff_body_file(body_file_raw, context=name)
             if not summary_raw and not body_raw:
                 raise ValueError(f"{name} missing required argument 'summary' (or 'body'/'body_file')")
             return save_handoff(
@@ -447,9 +480,11 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
 
 def handle_jsonrpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
     method = str(msg.get("method") or "")
+    has_id = "id" in msg
     req_id = msg.get("id")
     params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
-    if req_id is None and method.startswith("notifications/"):
+    # JSON-RPC 2.0: any message omitting "id" is a notification and MUST NOT produce a reply.
+    if not has_id:
         return None
 
     def _ok(result: dict[str, Any]) -> dict[str, Any]:
@@ -496,57 +531,126 @@ def handle_jsonrpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
                     "isError": True,
                 }
             )
-    return None if req_id is None else _err(-32601, f"Method not found: {method}")
+    return _err(-32601, f"Method not found: {method}")
 
 
-def _write_reply(stdout: Any, reply: dict[str, Any], use_content_length: bool, lock: threading.Lock) -> None:
-    encoded = json.dumps(reply, separators=(",", ":")).encode("utf-8")
+def _write_reply(stdout: Any, reply: dict[str, Any], use_content_length: bool, lock: threading.Lock) -> bool:
+    encoded = json.dumps(reply, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     frame = f"Content-Length: {len(encoded)}\r\n\r\n".encode("ascii") + encoded if use_content_length else encoded + b"\n"
-    with lock:
-        stdout.write(frame)
-        stdout.flush()
+    try:
+        with lock:
+            stdout.write(frame)
+            stdout.flush()
+        return True
+    except (BrokenPipeError, OSError):
+        return False
 
 
-def serve_stdio() -> int:
-    stdin = sys.stdin.buffer
-    stdout = sys.stdout.buffer
+def _read_exact(stream: Any, length: int) -> bytes | None:
+    chunks: list[bytes] = []
+    remaining = length
+    while remaining > 0:
+        chunk = stream.read(remaining)
+        if not chunk:
+            return None
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
+def _read_frame(stdin: Any, default_content_length: bool) -> tuple[bytes | None, bool, bool]:
+    """Read one JSON-RPC frame (NDJSON or Content-Length framed) bounded by _MAX_FRAME_BYTES.
+
+    Returns (raw_body_or_None, used_content_length, eof_or_fatal).
+    """
+    first_line = stdin.readline(_MAX_FRAME_BYTES + 1)
+    if not first_line:
+        return None, default_content_length, True
+    if len(first_line) > _MAX_FRAME_BYTES:
+        return None, default_content_length, True
+    stripped = first_line.strip()
+    if not stripped:
+        return None, default_content_length, False
+
+    # NDJSON frame (starts with JSON object/array delimiter)
+    if stripped[:1] in (b"{", b"["):
+        return stripped, False, False
+
+    # Header-framed stream (e.g. Content-Type + Content-Length in any order)
+    if b":" in stripped:
+        if len(first_line) > _MAX_HEADER_LINE_BYTES:
+            return None, True, True
+        headers: dict[str, bytes] = {}
+        k, _, v = stripped.partition(b":")
+        headers[k.strip().lower()] = v.strip()
+        hdr_count = 1
+        while True:
+            hdr = stdin.readline(_MAX_HEADER_LINE_BYTES + 1)
+            if not hdr:
+                return None, True, True
+            if len(hdr) > _MAX_HEADER_LINE_BYTES:
+                return None, True, True
+            if hdr in (b"\r\n", b"\n"):
+                break
+            hdr_count += 1
+            if hdr_count > _MAX_HEADER_COUNT:
+                return None, True, True
+            if b":" in hdr:
+                hk, _, hv = hdr.strip().partition(b":")
+                headers[hk.strip().lower()] = hv.strip()
+        raw_len = headers.get(b"content-length")
+        if raw_len is None:
+            return None, True, False
+        try:
+            length = int(raw_len)
+        except ValueError:
+            return None, True, False
+        if length <= 0 or length > _MAX_FRAME_BYTES:
+            return None, True, True
+        raw_body = _read_exact(stdin, length)
+        if raw_body is None or len(raw_body) != length:
+            return None, True, True
+        return raw_body, True, False
+
+    return stripped, default_content_length, False
+
+
+def serve_stdio(stdin: Any = None, stdout: Any = None) -> int:
+    stdin = sys.stdin.buffer if stdin is None else stdin
+    stdout = sys.stdout.buffer if stdout is None else stdout
     use_content_length = False
     write_lock = threading.Lock()
+    pipe_closed = threading.Event()
 
     def _run_tool(request: dict[str, Any], framed: bool) -> None:
+        if pipe_closed.is_set():
+            return
         res = handle_jsonrpc_message(request)
-        if res is not None:
-            _write_reply(stdout, res, framed, write_lock)
+        if res is not None and not _write_reply(stdout, res, framed, write_lock):
+            pipe_closed.set()
 
-    with ThreadPoolExecutor(max_workers=4, thread_name_prefix="homunculus-mcp") as pool:
-        while first_line := stdin.readline():
-            stripped = first_line.strip()
-            if not stripped:
+    pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="homunculus-mcp")
+    try:
+        while not pipe_closed.is_set():
+            raw_body, framed_req, fatal_eof = _read_frame(stdin, use_content_length)
+            if fatal_eof:
+                break
+            if raw_body is None:
                 continue
-            if stripped.lower().startswith(b"content-length:"):
-                use_content_length = True
-                try:
-                    length = int(stripped.split(b":", 1)[1].strip())
-                except ValueError:
-                    continue
-                while (hdr := stdin.readline()) and hdr not in (b"\r\n", b"\n"):
-                    pass
-                if length <= 0 or length > _MAX_FRAME_BYTES:
-                    break
-                raw_body = stdin.read(length)
-            else:
-                raw_body = stripped
+            use_content_length = framed_req
             try:
                 msg = json.loads(raw_body.decode("utf-8"))
             except Exception:
                 continue
             if not isinstance(msg, dict):
                 continue
-            framed_req = use_content_length
             if str(msg.get("method") or "") == "tools/call":
                 pool.submit(_run_tool, msg, framed_req)
                 continue
             reply = handle_jsonrpc_message(msg)
-            if reply is not None:
-                _write_reply(stdout, reply, framed_req, write_lock)
+            if reply is not None and not _write_reply(stdout, reply, framed_req, write_lock):
+                pipe_closed.set()
+                break
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
     return 0

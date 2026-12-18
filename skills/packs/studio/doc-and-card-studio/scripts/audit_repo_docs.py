@@ -65,7 +65,6 @@ sys.dont_write_bytecode = True
 for _p in (SCRIPT_DIR, str(_HOM_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from homunculus import _compat_paths as homunculus_paths  # noqa: E402
 from format_image import _inspect_png_stdlib, is_already_formatted  # noqa: E402
 
 

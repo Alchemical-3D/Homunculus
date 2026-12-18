@@ -525,19 +525,29 @@ def _command_targets_installed_root(command: str, installed_root: Path, cwd: Pat
     return False
 
 
-def _hook_state_dir() -> Path:
+def _hook_state_dir() -> Path | None:
     base_env = os.environ.get("HOMUNCULUS_HOOK_STATE_DIR") or os.environ.get("PLUGIN_DATA")
     if base_env:
         d = Path(base_env).expanduser() / "hook_state"
-    else:
-        d = Path.home() / ".cache" / "homunculus" / "hook_state"
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            return d
+        except OSError:
+            # Explicit state dir is read-only / EROFS: fail open statelessly instead of
+            # leaking into a shared global /tmp directory across isolated runs.
+            return None
+    d = Path.home() / ".cache" / "homunculus" / "hook_state"
     try:
         d.mkdir(parents=True, exist_ok=True)
         return d
     except OSError:
-        fallback = Path(tempfile.gettempdir()) / "homunculus_hook_state"
-        fallback.mkdir(parents=True, exist_ok=True)
-        return fallback
+        uid_suffix = str(os.getuid()) if hasattr(os, "getuid") else "user"
+        fallback = Path(tempfile.gettempdir()) / f"homunculus_hook_state_{uid_suffix}"
+        try:
+            fallback.mkdir(parents=True, exist_ok=True)
+            return fallback
+        except OSError:
+            return None
 
 
 def _safe_conv_id(conv_id: str) -> str:
@@ -546,7 +556,10 @@ def _safe_conv_id(conv_id: str) -> str:
 
 def _load_hook_state(conv_id: str) -> dict[str, Any]:
     try:
-        p = _hook_state_dir() / f"{_safe_conv_id(conv_id)}.json"
+        d = _hook_state_dir()
+        if d is None:
+            return {}
+        p = d / f"{_safe_conv_id(conv_id)}.json"
         if p.is_file():
             obj = json.loads(p.read_text(encoding="utf-8"))
             if isinstance(obj, dict):
@@ -559,6 +572,8 @@ def _load_hook_state(conv_id: str) -> dict[str, Any]:
 def _save_hook_state(conv_id: str, state: dict[str, Any]) -> None:
     try:
         d = _hook_state_dir()
+        if d is None:
+            return
         p = d / f"{_safe_conv_id(conv_id)}.json"
         tmp = d / f".{_safe_conv_id(conv_id)}.{os.getpid()}.tmp"
         tmp.write_text(json.dumps(state), encoding="utf-8")

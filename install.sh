@@ -13,4 +13,17 @@ if [[ -z "${PYTHON_BIN}" ]]; then
   exit 1
 fi
 
+HAS_PYTHON_FLAG=0
+PRESERVE_RECORDED_PYTHON=0
+for arg in "$@"; do
+  case "${arg}" in
+    --python|--python=*) HAS_PYTHON_FLAG=1 ;;
+    --sync-installed|--inspect) PRESERVE_RECORDED_PYTHON=1 ;;
+  esac
+done
+
+if [[ "${HAS_PYTHON_FLAG}" -eq 1 || ( "${PRESERVE_RECORDED_PYTHON}" -eq 1 && -z "${HOMUNCULUS_PYTHON:-}" ) ]]; then
+  exec "${PYTHON_BIN}" -B "${REPO_ROOT}/scripts/install.py" "$@"
+fi
+
 exec "${PYTHON_BIN}" -B "${REPO_ROOT}/scripts/install.py" --python "${PYTHON_BIN}" "$@"

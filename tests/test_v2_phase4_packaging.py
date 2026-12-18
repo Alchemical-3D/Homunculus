@@ -119,7 +119,7 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
 
     def test_v2_portability_and_boundary_cleanroom_gates(self) -> None:
         # Audit all shipped v2 package, plugin, core/pack skill, docs, and template surfaces.
-        for sub in ("homunculus", "plugin", "skills/core", "skills/packs", "docs", "templates"):
+        for sub in ("homunculus", "scripts", "plugin", "skills/core", "skills/packs", "docs", "templates"):
             res = audit_repository(REPO_ROOT / sub)
             self.assertEqual(res["violations"], [], msg=f"Portability violations in {sub}: {res['violations']}")
 

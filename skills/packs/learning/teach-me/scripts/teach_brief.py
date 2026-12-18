@@ -66,18 +66,12 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import subprocess
 import sys
 import tempfile
 from typing import Any
 
 _RAW_FILE = globals().get("__file__", "")
-if not _RAW_FILE or any(a in ("-c", "-") for a in getattr(sys, "orig_argv", [])[1:4]):
-    raise SystemExit(
-        "[ANTI-SNOOP GATE — BLOCKED] Executing or importing teach_brief.py via `python3 -c`, stdin, or exec() "
-        "is prohibited. Run `teach_brief.py` directly via CLI."
-    )
 _raw_s = _RAW_FILE.replace("\\", "/")
 if not _raw_s.startswith("/") and not (len(_raw_s) > 2 and _raw_s[1:3] == ":/"):
     _raw_s = os.getcwd().replace("\\", "/").rstrip("/") + "/" + _raw_s
@@ -1929,7 +1923,6 @@ def verify_and_stamp_brief(
         thread_context=thread_context,
     )
 
-    verify_script = HOMUNCULUS_ROOT / "skills" / "claim-verification" / "scripts" / "verify_claims.py"
     claim_report: dict[str, Any] = {}
     vc_exit_code = 0
     general_sentinel_mode = len(sources) == 0 and proj_in_fm.lower() == "general"
@@ -1946,18 +1939,14 @@ def verify_and_stamp_brief(
         else:
             resolved_sources = [str(Path(s.replace("\\", "/")).expanduser().resolve()) for s in sources]
 
-        # Pairing B: Native Homunculus v2 in-process claim verification (falls back cleanly if legacy script present).
-        inproc_ok = False
+        # Native Homunculus v2 in-process claim verification via public facade.
         try:
-            from homunculus.claims.verify import _get_engine as _get_verify_engine  # noqa: E402
+            from homunculus.claims.verify import verify_target_inprocess  # noqa: E402
 
-            _vc_mod = _get_verify_engine()
-            claim_report = dict(
-                _vc_mod.verify_target_inprocess(
-                    target_path=str(brief_path),
-                    sources=resolved_sources,
-                    entity=entity,
-                )
+            claim_report = verify_target_inprocess(
+                target_path=str(brief_path),
+                sources=resolved_sources,
+                entity=entity,
             )
             has_forged = any(
                 any("forged" in str(r) or "hash mismatch" in str(r) for r in pw.get("reasons", []))
@@ -1971,74 +1960,9 @@ def verify_and_stamp_brief(
                 vc_exit_code = 3
             elif fail_on_tbd and int(claim_report.get("tbd_count", 0)) > 0:
                 vc_exit_code = 2
-            inproc_ok = True
-        except Exception:
-            inproc_ok = False
-
-        if not inproc_ok and verify_script.is_file():
-            try:
-                vc_dir = str(verify_script.parent)
-                if vc_dir not in sys.path:
-                    sys.path.insert(0, vc_dir)
-                import verify_claims as _vc_mod  # noqa: E402
-
-                claim_report = dict(
-                    _vc_mod.verify_target_inprocess(
-                        target_path=str(brief_path),
-                        sources=resolved_sources,
-                        entity=entity,
-                    )
-                )
-                has_forged = any(
-                    any("forged" in str(r) or "hash mismatch" in str(r) for r in pw.get("reasons", []))
-                    for pw in claim_report.get("provenance_warnings", [])
-                )
-                if has_forged:
-                    vc_exit_code = 3
-                elif int(claim_report.get("unbacked_count", 0)) > 0:
-                    vc_exit_code = 1
-                elif strict_provenance and int(claim_report.get("provenance_warning_count", 0)) > 0:
-                    vc_exit_code = 3
-                elif fail_on_tbd and int(claim_report.get("tbd_count", 0)) > 0:
-                    vc_exit_code = 2
-                inproc_ok = True
-            except Exception:
-                inproc_ok = False
-
-        if not inproc_ok:
-            cmd = [
-                sys.executable,
-                str(verify_script),
-                "--target",
-                str(brief_path),
-                "--sources",
-                *resolved_sources,
-                "--json",
-            ]
-            if entity:
-                cmd.extend(["--entity", entity])
-            if fail_on_tbd:
-                cmd.append("--fail-on-tbd")
-            if strict_provenance:
-                cmd.append("--strict-provenance")
-
-            proc = subprocess.run(
-                cmd,
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                check=False,
-            )
-            vc_exit_code = proc.returncode
-            if proc.stdout.strip():
-                try:
-                    claim_report = json.loads(proc.stdout)
-                except json.JSONDecodeError:
-                    struct_errors.append(f"VERIFY_CLAIMS_JSON_ERROR: {proc.stdout.strip()[:200]}")
-            if proc.returncode != 0 and not claim_report:
-                struct_errors.append(f"VERIFY_CLAIMS_ERROR: {proc.stderr.strip() or proc.stdout.strip()}")
+        except Exception as exc:
+            vc_exit_code = 1
+            struct_errors.append(f"VERIFY_CLAIMS_ERROR: {exc}")
 
     unbacked_cnt = int(claim_report.get("unbacked_count", 0)) if claim_report else 1
     tbd_cnt = int(claim_report.get("tbd_count", 0)) if claim_report else 0
@@ -3077,7 +3001,7 @@ def main(argv: list[str] | None = None) -> int:
             memory_root_arg=args.memory_root,
             briefs_root_arg=args.briefs_root,
         )
-    except (memory_gateway.MemoryGatewayError, homunculus_paths.KernelPrivilegeError) as exc:
+    except memory_gateway.MemoryGatewayError as exc:
         if args.json:
             print(json.dumps({"status": "BLOCKED", "code": getattr(exc, "code", "ROOT_ERROR"), "reason": str(exc)}, indent=2))
         else:

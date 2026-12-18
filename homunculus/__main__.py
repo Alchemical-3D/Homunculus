@@ -14,7 +14,7 @@ from homunculus.claims import verify_target
 from homunculus.claims.registry import audit_receipt_staleness
 from homunculus.config import get_runtime_status, resolve_memory_root
 from homunculus.hook import main as hook_main
-from homunculus.mcp_stdio import serve_stdio
+from homunculus.mcp_stdio import read_handoff_body_file, serve_stdio
 from homunculus.memory import (
     ack_weekly_cleanup,
     add_lesson,
@@ -131,7 +131,7 @@ def _add_memory_subparser(sub: argparse._SubParsersAction[argparse.ArgumentParse
     p_pp.add_argument("--title", required=True)
     p_pp.add_argument("--context", required=True)
     p_pp.add_argument("--rule", required=True)
-    p_pp.add_argument("--archetype", choices=("TRAP", "DEAD-END", "TRADE-OFF", "WIN"), default="TRAP")
+    p_pp.add_argument("--archetype", choices=("TRAP", "DEAD-END", "TRADE-OFF", "WIN", "NOTE"), default="TRAP")
     p_pp.add_argument("--scope", default="global")
 
     p_mig = msub.add_parser("migrate", help="Migrate a v0.3.8 vault to v2 dynamic memory")
@@ -184,7 +184,7 @@ def _dispatch_memory(args: argparse.Namespace) -> int:
     elif act == "set-status":
         res = set_lesson_status(root, args.project, args.lesson_id, args.status, reason=args.reason)
     elif act == "handoff":
-        body_text = args.body_file.read_text(encoding="utf-8") if args.body_file else None
+        body_text = read_handoff_body_file(args.body_file, context="homunculus memory handoff") if args.body_file else None
         res = save_handoff(
             root,
             args.project,
@@ -328,7 +328,9 @@ def main(argv: list[str] | None = None) -> int:
         _print_result(res)
         if "exit_code" in res:
             return int(res["exit_code"])
-        return 0 if res.get("status") == "ok" or res.get("passed", True) else 1
+        if "passed" in res:
+            return 0 if bool(res["passed"]) else 1
+        return 0 if res.get("status") in ("ok", "PASS") else 1
 
     if args.command == "sandbox":
         if args.mode == "status":

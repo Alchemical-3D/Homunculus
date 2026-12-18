@@ -176,6 +176,7 @@ class MemoryIndex:
         removed = 0
         updated = 0
         unchanged = 0
+        metadata_updated = 0
 
         # 1. Remove deleted files.
         stale_paths = set(existing.keys()) - set(disk_files.keys())
@@ -203,12 +204,13 @@ class MemoryIndex:
                     "UPDATE files SET mtime_ns = ?, size = ? WHERE rel_path = ?",
                     (st.st_mtime_ns, st.st_size, rel),
                 )
+                metadata_updated += 1
                 unchanged += 1
                 continue
             self._reindex_file(rel, path, st.st_mtime_ns, st.st_size, sha)
             updated += 1
 
-        if removed or updated:
+        if removed or updated or metadata_updated:
             self.conn.commit()
         return {"updated": updated, "removed": removed, "unchanged": unchanged}
 

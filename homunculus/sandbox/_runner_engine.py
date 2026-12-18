@@ -62,11 +62,6 @@ def _shell_join(argv: List[str], *, is_windows: Optional[bool] = None) -> str:
     use_win = (os.name == "nt") if is_windows is None else is_windows
     return subprocess.list2cmdline(argv) if use_win else shlex.join(argv)
 
-
-def _shell_quote(arg: str, *, is_windows: Optional[bool] = None) -> str:
-    use_win = (os.name == "nt") if is_windows is None else is_windows
-    return subprocess.list2cmdline([arg]) if use_win else shlex.quote(arg)
-
 try:
     import pwd
 except ImportError:  # pragma: no cover - Windows compatibility
@@ -197,15 +192,21 @@ ADHOC_CAD_SNOOP_RE = re.compile(
 )
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
-SKILLS_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-HOMUNCULUS_ROOT = os.path.abspath(os.path.join(SKILLS_ROOT, ".."))
-for _p in (SCRIPT_DIR, os.path.join(HOMUNCULUS_ROOT, "scripts")):
+HOMUNCULUS_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+SKILLS_ROOT = os.path.join(HOMUNCULUS_ROOT, "skills")
+for _p in (SCRIPT_DIR, HOMUNCULUS_ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 from homunculus import _compat_paths as homunculus_paths  # noqa: E402
+from homunculus.packs import resolve_pack_script  # noqa: E402
 
-DEFAULT_AUDIT_DOCS_SCRIPT = os.path.join(SKILLS_ROOT, "doc-and-card-studio", "scripts", "audit_repo_docs.py")
-DEFAULT_VERIFY_CLAIMS_SCRIPT = os.path.join(SKILLS_ROOT, "claim-verification", "scripts", "verify_claims.py")
+_RESOLVED_AUDIT_DOCS = resolve_pack_script("repo_docs")
+DEFAULT_AUDIT_DOCS_SCRIPT = (
+    str(_RESOLVED_AUDIT_DOCS)
+    if _RESOLVED_AUDIT_DOCS is not None
+    else os.path.join(SKILLS_ROOT, "packs", "studio", "doc-and-card-studio", "scripts", "audit_repo_docs.py")
+)
+DEFAULT_VERIFY_CLAIMS_SCRIPT = os.path.join(HOMUNCULUS_ROOT, "homunculus", "claims", "_engine.py")
 DEFAULT_CLAUDE_PROJECTS_ROOT = os.path.expanduser("~/.claude/projects")
 
 SKIP_WALK_DIRS = {".git", "__pycache__", ".mypy_cache", ".pytest_cache", "node_modules", ".venv"}
@@ -376,30 +377,38 @@ def clone_cow_directory(src: str, dst: str, *, allowed_parent: Optional[str] = N
     """
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     if sys.platform.startswith("linux") and shutil.which("cp"):
-        proc = subprocess.run(
-            ["cp", "-a", "--reflink=auto", src, dst],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
-        )
-        if proc.returncode == 0:
-            return
+        try:
+            proc = subprocess.run(
+                ["cp", "-a", "--reflink=auto", src, dst],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=120,
+                check=False,
+            )
+            if proc.returncode == 0:
+                return
+        except subprocess.TimeoutExpired:
+            pass
         _safe_rmtree_within(dst, allowed_parent=allowed_parent, src_guard=src)
     elif sys.platform == "darwin" and shutil.which("cp"):
-        proc = subprocess.run(
-            ["cp", "-R", "-p", "-c", src, dst],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
-        )
-        if proc.returncode == 0:
-            return
+        try:
+            proc = subprocess.run(
+                ["cp", "-R", "-p", "-c", src, dst],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=120,
+                check=False,
+            )
+            if proc.returncode == 0:
+                return
+        except subprocess.TimeoutExpired:
+            pass
         _safe_rmtree_within(dst, allowed_parent=allowed_parent, src_guard=src)
     shutil.copytree(
         src,
@@ -566,10 +575,11 @@ def _is_bwrap_usable() -> bool:
             text=True,
             encoding="utf-8",
             errors="replace",
+            timeout=5,
             check=False,
         )
         _BWRAP_USABLE_CACHE = proc.returncode == 0
-    except OSError:
+    except (OSError, subprocess.SubprocessError):
         _BWRAP_USABLE_CACHE = False
     return _BWRAP_USABLE_CACHE
 
@@ -952,19 +962,14 @@ def _audit_arm_deliverables(
     timeout_sec: int,
     vrf_receipts_out: List[str],
 ) -> Dict[str, Dict[str, object]]:
-    import shlex
-
     results: Dict[str, Dict[str, object]] = {}
     batch_vrf_map: Dict[str, Dict[str, object]] = {}
-    if not target_binds and compare_sources and len(rel_files) > 1 and os.path.isfile(DEFAULT_VERIFY_CLAIMS_SCRIPT):
+    if not target_binds and compare_sources and len(rel_files) > 1:
         try:
-            vc_dir = os.path.dirname(DEFAULT_VERIFY_CLAIMS_SCRIPT)
-            if vc_dir not in sys.path:
-                sys.path.insert(0, vc_dir)
-            import verify_claims as _vc_batch  # noqa: E402
+            from homunculus.claims.verify import verify_multiple_targets as _verify_batch
 
             abs_targets = [os.path.join(arm_dir, r) for r in rel_files]
-            batch_vrf_map = _vc_batch.verify_multiple_targets_inprocess(
+            batch_vrf_map = _verify_batch(
                 target_paths=abs_targets,
                 sources=list(compare_sources),
             )
@@ -1806,10 +1811,12 @@ def main() -> int:
                 if t not in failure_tags:
                     failure_tags.append(t)
         elif blind_tx_path or visible_tx_path:
+            parsed_single_tx: Dict[str, Dict[str, object]] = {}
             for arm_lbl, tx_p in (("Blind", blind_tx_path), ("Visible", visible_tx_path)):
                 if not tx_p:
                     continue
                 tx_tel = parse_transcript_telemetry(tx_p)
+                parsed_single_tx[tx_p] = tx_tel
                 if tx_tel.get("truncated_fields_detected"):
                     if "TRUNCATED_TRANSCRIPT_FIELD" not in failure_tags:
                         failure_tags.append("TRUNCATED_TRANSCRIPT_FIELD")
@@ -1860,7 +1867,7 @@ def main() -> int:
                 setup_cmd, validator_cmd = "", fc_body.strip()
 
             setup_rc = 0
-            w_pre_fault: Dict[str, Dict[str, Tuple[str, str]]] = {}
+            w_pre_fault: Dict[str, Dict[str, Tuple[int, int, str]]] = {}
             if setup_cmd:
                 for wd in writable_dirs:
                     if os.path.isdir(wd):
@@ -2056,9 +2063,10 @@ def main() -> int:
 
     single_tx_model = ""
     single_tx_effort = ""
+    _cached_tx = locals().get("parsed_single_tx") or {}
     for _tx_cand in (blind_tx_path, visible_tx_path):
         if _tx_cand and not has_ab_dirs:
-            _tx_m = parse_transcript_telemetry(_tx_cand)
+            _tx_m = _cached_tx.get(_tx_cand) or parse_transcript_telemetry(_tx_cand)
             if _tx_m.get("model_id"):
                 single_tx_model = str(_tx_m["model_id"])
             if _tx_m.get("effort"):

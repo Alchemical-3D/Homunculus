@@ -85,31 +85,45 @@ def run_dry_run(
         "sys.argv = [sys.argv[1], *sys.argv[2:]]; "
         "runpy.run_path(sys.argv[0], run_name='__main__')"
     )
-    proc = subprocess.run(
-        [
-            sys.executable,
-            "-B",
-            "-c",
-            bootstrap,
-            str(_ENGINE_PATH),
-            "--mode",
-            "dry-run",
-            "--target-dir",
-            str(tgt),
-            "--timeout",
-            str(timeout_s),
-            "--cmd",
-            cmd_str,
-        ],
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        env=env,
-        timeout=max(10, timeout_s + 15),
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-c",
+                bootstrap,
+                str(_ENGINE_PATH),
+                "--mode",
+                "dry-run",
+                "--target-dir",
+                str(tgt),
+                "--timeout",
+                str(timeout_s),
+                "--cmd",
+                cmd_str,
+            ],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            timeout=max(10, timeout_s + 15),
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        out_t = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        err_t = exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+        return {
+            "status": "failed",
+            "exit_code": 124,
+            "target_dir": str(tgt),
+            "receipt": "",
+            "isolation_tier": sandbox_status()["backend"],
+            "cage": "",
+            "output": out_t.strip(),
+            "stderr": (err_t.strip() or f"Sandbox runner timed out after {max(10, timeout_s + 15)}s"),
+        }
     out = proc.stdout.strip()
     receipt = ""
     for line in out.splitlines():
