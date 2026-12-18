@@ -207,6 +207,7 @@ def audit_vault(memory_root: Path) -> dict[str, Any]:
     warnings = [f for f in findings if f["severity"] == "warn"]
     staleness_list: list[dict[str, Any]] = []
     proj_dir = root / "Projects"
+    repo_targets: list[tuple[str, Path]] = []
     if proj_dir.is_dir():
         for pdir in sorted(proj_dir.iterdir()):
             if not pdir.is_dir():
@@ -216,8 +217,19 @@ def audit_vault(memory_root: Path) -> dict[str, Any]:
                 continue
             meta, _, _ = parse_frontmatter(hub.read_text(encoding="utf-8", errors="replace")[:2048])
             lp = str(meta.get("local_path") or "").strip()
-            if lp and Path(lp).expanduser().is_dir():
-                st = check_handoff_staleness(root, Path(lp))
+            if lp:
+                rp = Path(lp).expanduser()
+                if rp.is_dir() and (rp / ".git").exists():
+                    repo_targets.append((pdir.name, rp))
+    if repo_targets:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _probe(item: tuple[str, Path]) -> dict[str, Any]:
+            pname, rpath = item
+            return check_handoff_staleness(root, rpath, project_hint=(pname, rpath))
+
+        with ThreadPoolExecutor(max_workers=min(8, len(repo_targets))) as pool:
+            for st in pool.map(_probe, repo_targets):
                 if st.get("status") not in ("fresh", "skip"):
                     staleness_list.append(st)
     return {
@@ -709,11 +721,15 @@ def check_handoff_staleness(
     now: dt.datetime | None = None,
     min_commits: int = 1,
     dirty_age_days: int = 3,
+    project_hint: tuple[str, Path] | None = None,
 ) -> dict[str, Any]:
     """Stateless, zero-SQLite, read-only handoff staleness check (cross-cut S1 synthesis)."""
     root = memory_root.expanduser().resolve()
     cur_dt = now or dt.datetime.now()
-    project, repo_dir = _resolve_project_for_cwd(root, cwd)
+    if project_hint is not None:
+        project, repo_dir = project_hint
+    else:
+        project, repo_dir = _resolve_project_for_cwd(root, cwd)
     if not project or repo_dir is None or not (repo_dir / ".git").exists():
         return {"status": "skip", "project": project, "notice": None}
 

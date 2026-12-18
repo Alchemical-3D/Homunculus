@@ -67,15 +67,19 @@ def _atomic_update_json(reg_path: Path, key: str, entry: dict[str, Any]) -> tupl
             reg_path.parent.mkdir(parents=True, exist_ok=True)
             data: dict[str, Any] = {"schema_version": 1, "receipts": {}}
             if reg_path.is_file():
-                loaded = json.loads(reg_path.read_text(encoding="utf-8"))
-                if isinstance(loaded, dict) and isinstance(loaded.get("receipts"), dict):
-                    data = loaded
+                try:
+                    loaded = json.loads(reg_path.read_text(encoding="utf-8"))
+                    if isinstance(loaded, dict) and isinstance(loaded.get("receipts"), dict):
+                        data = loaded
+                except json.JSONDecodeError:
+                    # Self-heal truncated/corrupt JSON cache by rewriting fresh atomically.
+                    data = {"schema_version": 1, "receipts": {}}
             data["receipts"][key] = entry
             tmp = reg_path.parent / f".{reg_path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
             tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             tmp.replace(reg_path)
             return True, str(reg_path)
-        except (OSError, json.JSONDecodeError) as exc:
+        except OSError as exc:
             return False, f"unwritable:{type(exc).__name__}"
 
 

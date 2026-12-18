@@ -297,7 +297,17 @@ class TestHandoffWatchdogAndReceiptRegistry(unittest.TestCase):
                 af = audit_receipt_staleness(repo)
                 self.assertTrue(any(f["state"] == "FORGED_RECEIPT" and "Forged.md" in f["target"] for f in af["findings"]))
 
-                # 9. 8-thread concurrency + EROFS survival
+                # 9. Corrupt cache JSON self-heals on next verify_target
+                cpath = Path(v1["registry"]["cache_info"])
+                cpath.write_text("{corrupt truncated json...", encoding="utf-8")
+                a_corrupt = audit_receipt_staleness(repo)
+                self.assertTrue(any(f["state"] == "CORRUPT_REGISTRY" for f in a_corrupt["findings"]))
+                v_healed = verify_target(doc, [s1, s2], repo_root=repo)
+                self.assertTrue(v_healed["registry"]["cache_recorded"])
+                self.assertEqual(audit_receipt_staleness(repo)["status"], "issues_found")  # Forged.md still present
+                self.assertFalse(any(f["state"] == "CORRUPT_REGISTRY" for f in audit_receipt_staleness(repo)["findings"]))
+
+                # 10. 8-thread concurrency + EROFS survival
                 conc_docs = []
                 for i in range(8):
                     cd = repo / "docs" / f"Conc_{i}.md"
