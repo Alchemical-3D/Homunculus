@@ -4,57 +4,6 @@ Homunculus Universal Engineering & Technical Learning Engine (teach_brief.py).
 
 Governed by: 1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed
 Requires ONLY Python 3.10+ standard library (zero third-party pip packages).
-
-Manages the lifecycle of multi-domain `Brief+` engineering study briefs
-(mechanical/CAD, electrical/PCBs/motors/drivers, firmware/MCUs/Klipper,
-structured cabling/RF, and software systems) inside the non-consumed
-`<study_briefs_root>/` directory adjacent to `<memory_root>/`:
-  1. --init-brief   : Scaffold a context-tailored `Brief+` Markdown file in
-                      `<study_briefs_root>/<project_or_general>/`.
-  2. --context-seed : Pull a multi-lens radar seed (`MEMORY_SDK_V1` `memory_gateway.py`)
-                      plus deterministic complexity routing for `/teach-me` dispatch.
-  3. --verify       : Enforce `Brief+` structural invariants (ensuring Section 3–4
-                      Active Context Overlaps remain outside `FIRST-PRINCIPLES-THEORY`),
-                      run `verify_claims.py` against authoritative `--sources`,
-                      persist `model_tier` / `brief_depth`, and stamp `VRF-<12hex>`.
-  4. --list         : Read-only listing of study briefs in `<study_briefs_root>/`
-                      (`0` `<memory_root>/Directory/` side effects).
-  5. --promote      : Promote a depth-verified (`0` unbacked claims, `0` open `[TBD]`s)
-                      brief transactionally into `<memory_root>/` via `memory_gateway.py`
-                      (`project-extension`, `project-doc`, `lessons-learned`, `playbook`,
-                      or `standards`).
-
-=== DEVELOPER & AI NAVIGATION MAP ===
-  Owning Module : `teach-me` (`skills/teach-me/SKILL.md`)
-  Callers       : Throw-away `teach-me` subagents, `test_teach_me.py`, `test_core_skills.py`
-  Callees       : `homunculus_paths.py` (`resolve_workspace_config`, `enforce_kernel_seal`), `memory_gateway.py` (`get_context_pack`, `promote_document`), `verify_claims.py` (`verify_target_inprocess` / `--json` subprocess)
-  Contract      : `scripts/script_contracts.json` [`teach_brief.py`]
-  CLI Flags     : --workspace, --memory-root, --briefs-root, --init-brief, --subject, --impact-on, --query, --slug, --domain, --project, --entity, --compartment, --out, --rename-clean, --verify, --auto-slug, --require-depth, --model-tier, --force-model-tier, --classify-complexity, --context-seed, --routing-only, --thread-context, --redact-query, --attest-subagent, --brief, --sources, --fail-on-tbd, --strict-provenance, --list, --promote, --ack-external-refs, --target, --name, --json
-  Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _strip_parentheticals (#L219-L223)         | def _normalize_engineering_symbols (#L226-L235)
-    - def _tokenize_for_slug (#L238-L258)            | def _dedupe_project_tokens (#L261-L278)
-    - def _pack_tokens (#L281-L334)                  | def build_brief_slug (#L337-L373)
-    - def build_concise_phrase (#L376-L396)          | def format_brief_display_name (#L399-L409)
-    - def _canonicalize_model_tier (#L470-L485)      | def format_model_tier_badge (#L488-L503)
-    - def classify_query_complexity (#L506-L601)     | def _parse_yaml_string_list (#L666-L691)
-    - def _scan_memory_project_catalog (#L694-L733)  | def _word_phrase_pattern (#L736-L740)
-    - def resolve_cold_start_project (#L743-L986)    | def _load_thread_context_text (#L989-L1000)
-    - def _write_private_seed_pack (#L1003-L1021)    | def build_context_seed (#L1024-L1227)
-    - def build_chat_rails (#L1230-L1261)            | def build_chat_card_template (#L1264-L1292)
-    - def resolve_roots (#L1295-L1324)               | def ensure_briefs_root_readme (#L1327-L1331)
-    - def _extract_frontmatter_meta (#L1334-L1337)   | def _upsert_frontmatter_key (#L1340-L1355)
-    - def init_brief (#L1358-L1474)                  | def _normalize_unit_token (#L1524-L1530)
-    - def _extract_external_references (#L1533-L1546) | def _iter_non_quarantined_source_lines (#L1549-L1585)
-    - def _check_anti_negative_hallucination (#L1588-L1699) | def verify_brief_structure (#L1702-L1845)
-    - def verify_and_stamp_brief (#L1848-L2076)      | def rename_brief_clean (#L2079-L2109)
-    - def list_briefs (#L2112-L2141)                 | def _rewrite_promoted_callout_banner (#L2144-L2158)
-    - def _sanitize_external_science_from_field (#L2161-L2177) | def _extract_brief_lesson_and_playbook_fields (#L2180-L2226)
-    - def promote_brief (#L2229-L2384)               | def _collect_sensitive_vocab (#L2387-L2408)
-    - def redact_external_query (#L2411-L2450)       | def _resolve_subagent_transcript (#L2453-L2481)
-    - def _strip_unquoted_stderr_redirects_and_find_hazard (#L2484-L2546) | def _is_sanctioned_subagent_shell_cmd (#L2549-L2588)
-    - def attest_subagent_execution (#L2591-L2829)   | def _dedupe_cli_unbacked_claims (#L2832-L2845)
-    - def main (#L2848-L3267)
-=== END NAVIGATION MAP ===
 """
 
 from __future__ import annotations
@@ -111,20 +60,90 @@ for _p in (str(SCRIPT_DIR), str(HOMUNCULUS_ROOT)):
         sys.path.insert(0, _p)
 
 from homunculus.config import resolve_workspace_config  # noqa: E402
-from homunculus.fs_io import norm_slash_path as _norm_slash_path  # noqa: E402
 from homunculus.memory import gateway as memory_gateway  # noqa: E402
-from homunculus.shell import ensure_utf8_stdio, path_basename, split_shell_tokens  # noqa: E402
-from homunculus.text_utils import parse_frontmatter_full  # noqa: E402
+from homunculus.shell import ensure_utf8_stdio  # noqa: E402
 
-VALID_DOMAINS = ("mechanical", "electrical", "firmware", "cabling", "software", "hybrid")
-VALID_COMPARTMENTS = ("", "private", "engineering", "public", "org", "cleanroom", "client")
-VALID_PROMOTE_TARGETS = (
-    "project_extension",
-    "project_doc",
-    "lessons_learned",
-    "playbook",
-    "standards",
+from teach_attestation import (  # noqa: E402
+    STANDARD_ENGINEERING_SEARCH_NOUNS,
+    attest_subagent_execution,
+    collect_sensitive_vocab,
+    extract_external_references,
+    extract_frontmatter_meta,
+    is_sanctioned_subagent_shell_cmd,
+    parse_yaml_string_list,
+    redact_external_query,
+    resolve_subagent_transcript,
+    scan_memory_project_catalog,
+    strip_unquoted_stderr_redirects_and_find_hazard,
+    word_phrase_pattern,
 )
+from teach_slugs import (  # noqa: E402
+    BANNED_LITE_TIERS,
+    PROMOTED_CALLOUT_BANNER,
+    REQUIRED_SECTIONS,
+    STUDY_BRIEFS_README,
+    UNPROMOTED_CALLOUT_BANNER,
+    VALID_COMPARTMENTS,
+    VALID_DOMAINS,
+    VALID_PROMOTE_TARGETS,
+    build_brief_slug,
+    build_chat_card_template,
+    build_chat_rails,
+    build_concise_phrase,
+    canonicalize_model_tier,
+    classify_query_complexity,
+    format_brief_display_name,
+    format_model_tier_badge,
+)
+
+# Compatibility alias for existing subagent-containment tests importing teach_brief directly.
+_is_sanctioned_subagent_shell_cmd = is_sanctioned_subagent_shell_cmd
+
+__all__ = [
+    "BANNED_LITE_TIERS",
+    "HOMUNCULUS_ROOT",
+    "PROMOTED_CALLOUT_BANNER",
+    "REQUIRED_SECTIONS",
+    "SCRIPT_DIR",
+    "STANDARD_ENGINEERING_SEARCH_NOUNS",
+    "STUDY_BRIEFS_README",
+    "UNPROMOTED_CALLOUT_BANNER",
+    "VALID_COMPARTMENTS",
+    "VALID_DOMAINS",
+    "VALID_PROMOTE_TARGETS",
+    "attest_subagent_execution",
+    "build_brief_slug",
+    "build_chat_card_template",
+    "build_chat_rails",
+    "build_concise_phrase",
+    "build_context_seed",
+    "canonicalize_model_tier",
+    "classify_query_complexity",
+    "collect_sensitive_vocab",
+    "ensure_briefs_root_readme",
+    "extract_external_references",
+    "extract_frontmatter_meta",
+    "format_brief_display_name",
+    "format_model_tier_badge",
+    "init_brief",
+    "is_sanctioned_subagent_shell_cmd",
+    "list_briefs",
+    "main",
+    "parse_yaml_string_list",
+    "promote_brief",
+    "redact_external_query",
+    "rename_brief_clean",
+    "resolve_cold_start_project",
+    "resolve_roots",
+    "resolve_subagent_transcript",
+    "scan_memory_project_catalog",
+    "strip_unquoted_stderr_redirects_and_find_hazard",
+    "verify_and_stamp_brief",
+    "verify_brief_structure",
+    "word_phrase_pattern",
+]
+
+
 _GATEWAY_TARGET_MAP: dict[str, str] = {
     "project_extension": "project-extension",
     "project_doc": "project-doc",
@@ -132,475 +151,6 @@ _GATEWAY_TARGET_MAP: dict[str, str] = {
     "playbook": "playbook",
     "standards": "standards",
 }
-
-REQUIRED_SECTIONS = (
-    "## 1. Core Mental Model",
-    "## 2. Relational Impact Vector",
-    "## 3. Active Engineering Context Overlaps",
-    "## 4. Actionable Engineering Guardrails",
-)
-
-UNPROMOTED_CALLOUT_BANNER = (
-    "> [!NOTE]\n"
-    "> **Non-Consumed Study Brief (status: UNPROMOTED_STUDY_BRIEF)**\n"
-    "> Stored in study_briefs/ adjacent to memory/. This brief is quarantined from automatic memory indexing and truth-oracle source whitelists until explicitly promoted."
-)
-
-PROMOTED_CALLOUT_BANNER = (
-    "> [!NOTE]\n"
-    "> **Promoted Engineering Brief (status: PROMOTED_ENGINEERING_BRIEF)**\n"
-    "> Verified and promoted into memory/ with zero unbacked claims and zero open abstention markers."
-)
-
-STUDY_BRIEFS_README = """# 🧭 Homunculus Study Briefs (`Non-Consumed Learning Quarantine`)
-
-> [!IMPORTANT]
-> **Three-Layer Anti-Consumption Firewall (`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`)**
-> Files inside `study_briefs/` are **unpromoted on-the-fly engineering learning briefs (`Brief+`)** generated by `skills/teach-me/`:
-> 1. **Excluded from Automatic Memory Sync**: `sync_memory.py` never scans or indexes `study_briefs/`.
-> 2. **Excluded from Background IDE Context**: Listed in `.cursorignore`, `.claudeignore`, and `.geminiignore` so active coding/engineering windows stay clean.
-> 3. **Excluded from Truth-Oracle Source Whitelists**: `verify_claims.py` rejects `study_briefs/` files as `--sources` (`STUDY_BRIEF_SOURCE_REJECTED`) until explicitly promoted into `memory/` via `teach_brief.py --promote`.
-"""
-
-
-SLUG_STOPWORDS = frozenset(
-    {
-        "a",
-        "an",
-        "the",
-        "about",
-        "how",
-        "what",
-        "why",
-        "when",
-        "where",
-        "this",
-        "that",
-        "these",
-        "those",
-        "is",
-        "are",
-        "was",
-        "were",
-        "be",
-        "being",
-        "been",
-        "do",
-        "does",
-        "did",
-        "of",
-        "for",
-        "in",
-        "into",
-        "on",
-        "onto",
-        "to",
-        "with",
-        "by",
-        "from",
-        "at",
-        "as",
-        "and",
-        "or",
-        "vs",
-        "versus",
-        "via",
-        "its",
-        "their",
-        "our",
-        "your",
-        "my",
-        "impact",
-        "impacts",
-        "impacting",
-    }
-)
-
-
-def _strip_parentheticals(text: str) -> str:
-    """Remove (...) and [...] asides unless stripping leaves the phrase empty."""
-    stripped = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", text)
-    stripped = re.sub(r"\s+", " ", stripped).strip(" -—–:;,/")
-    return stripped if stripped else text.strip()
-
-
-def _normalize_engineering_symbols(text: str) -> str:
-    out = (
-        text.replace("Ω", "Ohm")
-        .replace("Ω", "Ohm")
-        .replace("μ", "u")
-        .replace("µ", "u")
-        .replace("Ø", "Dia")
-        .replace("ø", "Dia")
-    )
-    return re.sub(r"(?<=[A-Za-z0-9])\+", "Plus", out)
-
-
-def _tokenize_for_slug(text: str, keep_stopwords: bool = False) -> list[str]:
-    """Extract clean engineering tokens while preserving internal hyphens (e.g., teach-me, DC-DC)."""
-    base = _normalize_engineering_symbols(_strip_parentheticals(text))
-    raw_tokens = re.findall(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", base)
-    if not raw_tokens:
-        raw_tokens = re.findall(
-            r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*",
-            _normalize_engineering_symbols(text),
-        )
-    if keep_stopwords:
-        return raw_tokens
-
-    filtered = [
-        tok
-        for tok in raw_tokens
-        if (len(tok) >= 2 and tok.isupper())
-        or any(ch.isdigit() for ch in tok)
-        or "-" in tok
-        or tok.lower() not in SLUG_STOPWORDS
-    ]
-    return filtered if filtered else raw_tokens
-
-
-def _dedupe_project_tokens(tokens: list[str], project: str) -> list[str]:
-    """Drop redundant contiguous project-name tokens when file already sits under <project>/."""
-    if not project or project.strip().lower() == "general" or not tokens:
-        return tokens
-    proj_toks = [t.lower() for t in re.findall(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", project)]
-    if not proj_toks:
-        return tokens
-    plen = len(proj_toks)
-    out: list[str] = []
-    idx = 0
-    while idx < len(tokens):
-        window = [t.lower() for t in tokens[idx : idx + plen]]
-        if window == proj_toks:
-            idx += plen
-        else:
-            out.append(tokens[idx])
-            idx += 1
-    return out if out else tokens
-
-
-def _pack_tokens(tokens: list[str], max_chars: int) -> str:
-    """Pack tokens joined by '_' strictly on whole-word/hyphen boundaries (`TM-COND-10` compound-token snapping)."""
-    if not tokens:
-        return ""
-    packed: list[str] = []
-    cur_len = 0
-    skipped_oversize = False
-    for idx, tok in enumerate(tokens):
-        sep = 1 if packed else 0
-        if cur_len + sep + len(tok) <= max_chars:
-            if (
-                "-" in tok
-                and len(tok) >= 14
-                and idx + 1 < len(tokens)
-                and cur_len + sep + len(tok) + 1 + len(tokens[idx + 1]) > max_chars
-            ):
-                first_seg = tok.split("-")[0]
-                if (
-                    len(first_seg) >= 4
-                    and cur_len + sep + len(first_seg) + 1 + len(tokens[idx + 1]) <= max_chars
-                ):
-                    packed.append(first_seg)
-                    cur_len += sep + len(first_seg)
-                    continue
-            packed.append(tok)
-            cur_len += sep + len(tok)
-            continue
-
-        rem = max_chars - cur_len - sep
-        if "-" in tok and rem >= 2:
-            sub_parts: list[str] = []
-            sub_len = 0
-            for sp in tok.split("-"):
-                s_sep = 1 if sub_parts else 0
-                if sp and sub_len + s_sep + len(sp) <= rem:
-                    sub_parts.append(sp)
-                    sub_len += s_sep + len(sp)
-                else:
-                    break
-            if sub_parts:
-                snapped = "-".join(sub_parts)
-                packed.append(snapped)
-                cur_len += sep + len(snapped)
-                skipped_oversize = True
-                continue
-
-        if not packed:
-            packed.append(tok)
-            break
-        if not skipped_oversize and len(tok) >= 10 and rem >= 3:
-            skipped_oversize = True
-            continue
-        break
-    return "_".join(packed)
-
-
-def build_brief_slug(
-    subject: str,
-    impact_on: str = "",
-    project: str = "General",
-    slug_override: str = "",
-    max_total_chars: int = 54,
-) -> str:
-    """Build a concise, whole-word-snapped engineering filename slug (`<Subject>_on_<Impact>`)."""
-    if slug_override.strip():
-        override_toks = _tokenize_for_slug(slug_override, keep_stopwords=True)
-        packed_override = _pack_tokens(override_toks, max_total_chars)
-        return packed_override if packed_override else "Engineering_Brief"
-
-    sub_toks = _tokenize_for_slug(subject)
-    if not impact_on.strip():
-        packed_only = _pack_tokens(sub_toks, max_total_chars)
-        return packed_only if packed_only else "Engineering_Brief"
-
-    imp_toks = _dedupe_project_tokens(_tokenize_for_slug(impact_on), project)
-    sub_toks_dedup = _dedupe_project_tokens(sub_toks, project)
-
-    connector = "_on_"
-    avail = max(24, max_total_chars - len(connector))
-    base_sub = 28
-    base_imp = max(16, avail - base_sub)
-
-    full_imp_len = len("_".join(imp_toks))
-    sub_budget = max(base_sub, avail - min(base_imp, full_imp_len))
-    packed_sub = _pack_tokens(sub_toks_dedup, sub_budget)
-    if not packed_sub:
-        packed_sub = "Subject"
-
-    imp_budget = max(12, avail - len(packed_sub))
-    packed_imp = _pack_tokens(imp_toks, imp_budget)
-    if not packed_imp:
-        return packed_sub
-    return f"{packed_sub}{connector}{packed_imp}"
-
-
-def build_concise_phrase(text: str, max_chars: int = 44) -> str:
-    """Shorten verbose subjects/impacts on whole-word boundaries for readable headings/table columns."""
-    clean = _strip_parentheticals(text)
-    if len(clean) <= max_chars:
-        return clean
-    words = clean.split()
-    acc: list[str] = []
-    cur = 0
-    for w in words:
-        w_clean = w.rstrip(",;:")
-        if not w_clean:
-            continue
-        if acc and w_clean.lower() in {"and", "or", "with", "for", "across", "including"} and cur >= 18:
-            break
-        sep = 1 if acc else 0
-        if cur + sep + len(w_clean) <= max_chars:
-            acc.append(w_clean)
-            cur += sep + len(w_clean)
-        else:
-            break
-    return " ".join(acc) if acc else words[0]
-
-
-def format_brief_display_name(brief_path: Path, briefs_root: Path | None = None) -> str:
-    """Return a clean `<Project>/<filename.md>` label for clickable chat links."""
-    resolved = brief_path.expanduser().resolve()
-    if briefs_root is not None:
-        try:
-            return resolved.relative_to(briefs_root.expanduser().resolve()).as_posix()
-        except ValueError:
-            pass
-    if resolved.parent.name and resolved.parent.name != "study_briefs":
-        return f"{resolved.parent.name}/{resolved.name}"
-    return resolved.name
-
-
-DEEP_COMPLEXITY_KEYWORD_RE = re.compile(
-    r"\b(?:torque|inductance|resonance|shaper|buckling|pressure|flow|current|voltage|power|"
-    r"thermal|dissipation|impedance|pid|kinematics|deflection|stress|strain|preload|backlash|"
-    r"frequency|attenuation|derivation|derive|calculate|equation|formula|euler|capstan|"
-    r"reynolds|bernoulli|ohm|kirchhoff|acceleration|deceleration|jerk|stiffness|compliance|"
-    r"viscosity|shear|bending|moment|toleranc(?:e|es)|clearance|interference|"
-    r"pneumatic|vacuum|hardness|durometer|damping|solenoid|elastomer|modulus)\b|\[calc:",
-    re.IGNORECASE,
-)
-
-DEEP_TRADE_OFF_RE = re.compile(
-    r"\b(?:vs\.?|versus|trade-?offs?|conflicts?|failure\s+modes?|root\s+causes?|"
-    r"why\s+does|compare|comparison|interaction|coupling|coupled|bottlenecks?)\b",
-    re.IGNORECASE,
-)
-
-DEEP_TELEMETRY_SOURCE_RE = re.compile(
-    r"(?:_(?:hardware|software)\.md$|(?:^|/)bom\.md$|\.(?:step|stp|stl|cfg|py|rs|c|cpp|h|hpp)$)",
-    re.IGNORECASE,
-)
-
-
-_BANNED_LITE_TIERS: frozenset[str] = frozenset(
-    {"flash_lite", "flash-lite", "haiku", "lite", "tier1", "tier_1", "gemini-4-hydrogen-low", "hydrogen-low", "low"}
-)
-_FAST_HYDROGEN_TIERS: frozenset[str] = frozenset(
-    {
-        "flash",
-        "sonnet",
-        "fast",
-        "standard",
-        "tier2",
-        "tier_2",
-        "gemini-4-hydrogen-medium",
-        "gemini-4-hydrogen-high",
-        "hydrogen-medium",
-        "hydrogen-high",
-        "hydrogen",
-    }
-)
-_NEON_TIERS: frozenset[str] = frozenset({"gemini-4-neon-high", "neon-high", "neon"})
-_CARBON_TIERS: frozenset[str] = frozenset({"gemini-4-carbon-high", "carbon-high", "carbon", "frontier"})
-_DEEP_HYDROGEN_CARBON_TIERS: frozenset[str] = frozenset(
-    {
-        "pro",
-        "opus",
-        "deep",
-        "tier3",
-        "tier_3",
-        "gemini-4-hydrogen-xhigh",
-        "hydrogen-xhigh",
-        "xhigh",
-        *_NEON_TIERS,
-        *_CARBON_TIERS,
-    }
-)
-
-
-def _canonicalize_model_tier(model_tier: str = "") -> str:
-    """Normalize model tier tags onto canonical Hydrogen/Neon/Carbon IDs while preserving banned-lite detection."""
-    raw = (model_tier or "").strip().lower().strip("[]'\" ")
-    if not raw:
-        return ""
-    if raw in _NEON_TIERS:
-        return "gemini-4-neon-high"
-    if raw in _CARBON_TIERS:
-        return "gemini-4-carbon-high"
-    if raw in _DEEP_HYDROGEN_CARBON_TIERS:
-        return "gemini-4-hydrogen-xhigh"
-    if raw in _FAST_HYDROGEN_TIERS:
-        return "gemini-4-hydrogen-high"
-    if raw in _BANNED_LITE_TIERS:
-        return raw
-    return raw
-
-
-def format_model_tier_badge(model_tier: str = "", default_mode: str = "ISOLATED SUBAGENT") -> str:
-    """Map an explicit model tier (Hydrogen/Neon/Carbon) to a <=19-char header badge."""
-    raw = (model_tier or "").strip().lower().strip("[]'\" ")
-    if not raw:
-        return (default_mode or "ISOLATED SUBAGENT").strip().upper()
-    if raw in _NEON_TIERS:
-        return "TIER: NEON // DEEP"
-    if raw in _CARBON_TIERS:
-        return "TIER: CARB // DEEP"
-    if raw in _DEEP_HYDROGEN_CARBON_TIERS:
-        return "TIER: HYD // DEEP"
-    if raw in _FAST_HYDROGEN_TIERS:
-        return "TIER: HYD // FAST"
-    if raw in _BANNED_LITE_TIERS:
-        return "TIER: LITE (BANNED)"
-    return raw.upper()
-
-
-def classify_query_complexity(
-    subject: str,
-    impact_on: str = "",
-    domain: str = "hybrid",
-    sources: list[str] | None = None,
-    query_text: str = "",
-    model_override: str = "",
-    force_model_tier: bool = False,
-) -> dict[str, Any]:
-    """Deterministically route `/teach-me` queries across Tier 2 (`gemini-4-hydrogen-high`) and Tier 3 (`gemini-4-hydrogen-xhigh` or explicit `gemini-4-neon-high` / `gemini-4-carbon-high`).
-
-    Enforces `1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed`:
-      - `'gemini-4-hydrogen-low'` / `'flash_lite'` / `'haiku'` is strictly banned for `Brief+` synthesis.
-      - `Routing = max(Trigger_Floor, User_Inline_Tag)` (`TM-COND-03`): any coupled physics/math (`[CALC]`),
-        CAD/firmware/AST telemetry source, or cross-repo/trade-off analysis (`score >= 2`) stays at Deep tier
-        (`gemini-4-hydrogen-xhigh`) even if `[fast]` is passed (unless `force_model_tier=True`).
-    """
-    combined_text = " ".join(p for p in (subject, impact_on, query_text) if p).strip()
-    triggers: list[str] = []
-    score = 0
-
-    # Trigger 1: Coupled physics, kinematics, or [CALC] dimensional math
-    if DEEP_COMPLEXITY_KEYWORD_RE.search(combined_text):
-        score += 2
-        triggers.append("TRIGGER_1_COUPLED_PHYSICS_OR_CALC_MATH")
-    elif (domain or "").strip().lower() in ("mechanical", "electrical", "firmware", "cabling"):
-        score += 1
-        triggers.append(f"DOMAIN_HARDWARE_FLOOR({domain.strip().lower()})")
-
-    # Trigger 2: CAD geometry, Klipper/firmware .cfg, or _Hardware.md / _Software.md AST telemetry sources
-    src_list = [str(s).strip() for s in (sources or []) if str(s).strip()]
-    if any(DEEP_TELEMETRY_SOURCE_RE.search(s.replace("\\", "/")) for s in src_list):
-        score += 2
-        triggers.append("TRIGGER_2_CAD_FIRMWARE_OR_AST_TELEMETRY")
-
-    # Trigger 3: Cross-repository sources (>= 2 distinct parent dirs) or multi-system trade-off/conflict query
-    src_dirs = {str(Path(s.replace("\\", "/")).expanduser().resolve().parent) for s in src_list}
-    if len(src_dirs) >= 2:
-        score += 2
-        triggers.append("TRIGGER_3_CROSS_REPO_SOURCES")
-    elif DEEP_TRADE_OFF_RE.search(combined_text) or len(src_list) >= 3:
-        score += 1
-        triggers.append("TRIGGER_3_TRADE_OFF_OR_MULTI_SOURCE")
-
-    # Trigger 4: Explicit inline tag or --model-tier (`Routing = max(Trigger_Floor, User_Inline_Tag)`)
-    ov_raw = (model_override or "").strip().lower().strip("[]'\" ")
-    has_inline_fast = bool(re.search(r"\[(?:fast|standard)\]", combined_text, re.IGNORECASE))
-    has_inline_neon = bool(re.search(r"\[neon\]", combined_text, re.IGNORECASE))
-    has_inline_carbon = bool(re.search(r"\[(?:carbon|frontier)\]", combined_text, re.IGNORECASE))
-    is_neon_req = has_inline_neon or ov_raw in _NEON_TIERS
-    is_carbon_req = has_inline_carbon or ov_raw in _CARBON_TIERS
-    is_fast_tag = ov_raw in _FAST_HYDROGEN_TIERS or has_inline_fast
-    if re.search(r"\[deep\]", combined_text, re.IGNORECASE) or is_neon_req or is_carbon_req or ov_raw in _DEEP_HYDROGEN_CARBON_TIERS:
-        score = max(score, 2)
-        if is_neon_req:
-            triggers.append("TRIGGER_4_EXPLICIT_NEON_OVERRIDE")
-        elif is_carbon_req:
-            triggers.append("TRIGGER_4_EXPLICIT_CARBON_OVERRIDE")
-        else:
-            triggers.append("TRIGGER_4_EXPLICIT_DEEP_OVERRIDE")
-    elif ov_raw in _BANNED_LITE_TIERS or re.search(r"\[lite\]", combined_text, re.IGNORECASE):
-        triggers.append("CLAMPED_BANNED_LITE_TO_HYDROGEN_FLOOR")
-
-    if score >= 2 and is_fast_tag:
-        if force_model_tier:
-            is_deep = False
-            triggers.append("FORCED_MODEL_TIER_OVERRIDE")
-        else:
-            is_deep = True
-            triggers.append("RETAINED_DEEP_FLOOR_OVER_FAST_TAG")
-    else:
-        is_deep = score >= 2
-
-    complexity_tier = "deep" if is_deep else "standard"
-    hyd_model = (
-        "gemini-4-neon-high"
-        if (is_deep and is_neon_req)
-        else (
-            "gemini-4-carbon-high"
-            if (is_deep and is_carbon_req)
-            else ("gemini-4-hydrogen-xhigh" if is_deep else "gemini-4-hydrogen-high")
-        )
-    )
-    ag_model = hyd_model
-    cl_model = "opus" if is_deep else "sonnet"
-    badge = format_model_tier_badge(hyd_model)
-
-    return {
-        "complexity_tier": complexity_tier,
-        "antigravity_model": ag_model,
-        "claude_model": cl_model,
-        "hydrogen_model": hyd_model,
-        "rail_badge": badge,
-        "score": score,
-        "triggers": triggers or ["BASELINE_STANDARD_CONCEPTUAL_FLOOR"],
-    }
-
 
 GENERIC_PROJECT_STEM_STOPWORDS = frozenset(
     {
@@ -629,118 +179,6 @@ GENERIC_PROJECT_STEM_STOPWORDS = frozenset(
     }
 )
 
-STANDARD_ENGINEERING_SEARCH_NOUNS = frozenset(
-    {
-        "toolhead",
-        "gantry",
-        "manifold",
-        "actuator",
-        "extruder",
-        "stepper",
-        "sensor",
-        "firmware",
-        "hardware",
-        "software",
-        "cabling",
-        "cable",
-        "printer",
-        "motor",
-        "driver",
-        "router",
-        "switch",
-        "bowden",
-        "pneumatic",
-        "vacuum",
-        "valve",
-        "filament",
-        "assembly",
-        "guide",
-        "remote",
-        "tools",
-        "docs",
-        "web",
-        "air",
-    }
-)
-
-
-def _parse_yaml_string_list(raw_val: str, fm_block: str = "", key: str = "") -> list[str]:
-    """Parse inline YAML `["a", "b"]` / comma strings or multiline `- item` frontmatter lists."""
-    items: list[str] = []
-    val = (raw_val or "").strip()
-    if val and val.lower() not in ("[]", "none", "null", "false"):
-        if val.startswith("[") and val.endswith("]"):
-            inner = val[1:-1].strip()
-            if inner:
-                for part in inner.split(","):
-                    cleaned = part.strip().strip("'\" ")
-                    if cleaned:
-                        items.append(cleaned)
-        else:
-            cleaned = val.strip("'\" ")
-            if cleaned:
-                items.append(cleaned)
-
-    if fm_block and key:
-        pat = re.compile(rf"^{re.escape(key)}:\s*(?:\n((?:[ \t]+-\s+[^\n]+\n?)+))", re.MULTILINE)
-        m = pat.search(fm_block)
-        if m:
-            for ln in m.group(1).splitlines():
-                s = re.sub(r"^[ \t]*-\s*", "", ln).strip().strip("'\" ")
-                if s and s not in items:
-                    items.append(s)
-    return items
-
-
-def _scan_memory_project_catalog(mem_root: Path | None) -> list[dict[str, Any]]:
-    """Read-only `< 1 ms` scan of `<memory_root>/Projects/*/<Project>.md` frontmatter headers (`REV-04`, `0` writes)."""
-    catalog: list[dict[str, Any]] = []
-    if mem_root is None or not mem_root.is_dir():
-        return catalog
-    projects_dir = mem_root / "Projects"
-    if not projects_dir.is_dir():
-        return catalog
-
-    for p_dir in sorted(projects_dir.iterdir()):
-        if not p_dir.is_dir() or p_dir.name.startswith("."):
-            continue
-        p_hub = p_dir / f"{p_dir.name}.md"
-        if not p_hub.is_file():
-            continue
-        try:
-            with p_hub.open("r", encoding="utf-8", errors="replace") as fh:
-                head_txt = fh.read(4096)
-        except OSError:
-            continue
-        fields, _body, _start = parse_frontmatter_full(head_txt)
-        fm_end = head_txt.find("\n---", 4) if head_txt.startswith("---\n") else -1
-        fm_block = head_txt[4:fm_end] if fm_end != -1 else ""
-        fm_low = {k.strip().lower(): str(v).strip() for k, v in fields.items()}
-        canon_proj = fm_low.get("project") or p_dir.name
-        aliases = _parse_yaml_string_list(fm_low.get("aliases", ""), fm_block, "aliases")
-        catalog.append(
-            {
-                "project": canon_proj,
-                "folder": p_dir.name,
-                "hub_path": str(p_hub.resolve()),
-                "entity": fm_low.get("entity", ""),
-                "compartment": fm_low.get("compartment", ""),
-                "project_type": fm_low.get("project_type", ""),
-                "local_path": fm_low.get("local_path", ""),
-                "checkpoint_worktree": fm_low.get("checkpoint_worktree", "clean"),
-                "aliases": aliases,
-            }
-        )
-    return catalog
-
-
-def _word_phrase_pattern(phrase: str) -> re.Pattern[str]:
-    """Build a word-boundary regex matching `_`, `-`, or whitespace separators case-insensitively."""
-    parts = [re.escape(p) for p in re.split(r"[\s_-]+", phrase.strip()) if p]
-    joined = r"[\s_-]+".join(parts)
-    return re.compile(rf"(?<![A-Za-z0-9]){joined}(?![A-Za-z0-9])", re.IGNORECASE)
-
-
 def resolve_cold_start_project(
     *,
     proj_arg: str,
@@ -752,7 +190,7 @@ def resolve_cold_start_project(
     """Data-driven Cold-Start Project & Alias Resolver (`Option D7-A: Ask Before Heuristics`, `0` hardcoded names)."""
     proj_clean = (proj_arg or "General").strip()
     ent_clean = "" if ent_arg == "Default_Entity" else (ent_arg or "").strip()
-    catalog = _scan_memory_project_catalog(mem_root)
+    catalog = scan_memory_project_catalog(mem_root)
     if not catalog:
         return {
             "status": "PASS",
@@ -854,14 +292,14 @@ def resolve_cold_start_project(
 
     for it in scoped_catalog:
         p_name = it["project"]
-        m_full = _word_phrase_pattern(p_name).search(combined_intent)
+        m_full = word_phrase_pattern(p_name).search(combined_intent)
         if m_full:
             strong_matches.append((it, f"stem:{p_name}", m_full.start()))
             continue
         matched_alias = False
         for al in it["aliases"]:
             if len(al.strip()) >= 2:
-                m_al = _word_phrase_pattern(al).search(combined_intent)
+                m_al = word_phrase_pattern(al).search(combined_intent)
                 if m_al:
                     tok_key = f"alias:{al.strip().lower()}"
                     ambiguous_token_groups.setdefault(tok_key, []).append(it)
@@ -874,7 +312,7 @@ def resolve_cold_start_project(
         if segs:
             lead = segs[0]
             if len(lead) >= 5 and lead.lower() not in GENERIC_PROJECT_STEM_STOPWORDS:
-                m_lead = _word_phrase_pattern(lead).search(combined_intent)
+                m_lead = word_phrase_pattern(lead).search(combined_intent)
                 if m_lead:
                     tok_key = f"lead:{lead.lower()}"
                     ambiguous_token_groups.setdefault(tok_key, []).append(it)
@@ -932,7 +370,7 @@ def resolve_cold_start_project(
         for tr in segs[1:]:
             if len(tr) < 3:
                 continue
-            m_tr = _word_phrase_pattern(tr).search(combined_intent)
+            m_tr = word_phrase_pattern(tr).search(combined_intent)
             if not m_tr:
                 continue
             matched_surface = m_tr.group(0)
@@ -986,7 +424,6 @@ def resolve_cold_start_project(
         "companion_matches": [],
     }
 
-
 def _load_thread_context_text(thread_context_arg: str) -> str:
     """Load verbatim user thread quotes from either a `0600` scratch file path or inline string."""
     raw = (thread_context_arg or "").strip()
@@ -999,7 +436,6 @@ def _load_thread_context_text(thread_context_arg: str) -> str:
     except OSError:
         pass
     return raw
-
 
 def _write_private_seed_pack(payload: dict[str, Any]) -> str:
     """Persist subagent context seed (`0600`) inside a user-private `0700` temp directory (`0` `<memory_root>` writes)."""
@@ -1020,7 +456,6 @@ def _write_private_seed_pack(payload: dict[str, Any]) -> str:
     except OSError:
         pass
     return str(out_p)
-
 
 def build_context_seed(
     *,
@@ -1227,72 +662,6 @@ def build_context_seed(
         }
     return full_seed
 
-
-def build_chat_rails(
-    domain: str = "hybrid",
-    vrf_token: str = "UNVERIFIED",
-    status: str = "UNPROMOTED_STUDY_BRIEF",
-    execution_mode: str = "ISOLATED SUBAGENT",
-    model_tier: str = "",
-    min_width: int = 78,
-) -> tuple[str, str]:
-    """Build pixel-aligned solid-line top and bottom inline-backtick rails (Option 1 + Option 4)."""
-    dom_label = (domain or "hybrid").strip().upper()
-    mode_label = format_model_tier_badge(model_tier, default_mode=execution_mode)
-    vrf_label = (vrf_token or "UNVERIFIED").strip()
-    promoted = status.strip().upper() == "PROMOTED_ENGINEERING_BRIEF"
-
-    top_left = "┏━━ 🎓 TEACH-ME // BRIEF+ "
-    top_right = f" [DOMAIN: {dom_label}] ━━ [{mode_label}] ━━┓"
-
-    if promoted:
-        bot_left = "┗━━ ✅ PROMOTED: memory/ (CONSUMED BEDROCK) "
-    else:
-        bot_left = "┗━━ 🔒 QUARANTINED: study_briefs/ (NON-CONSUMED) "
-    bot_right = f" [{vrf_label}] ━━┛"
-
-    target_len = max(
-        min_width,
-        len(top_left) + 3 + len(top_right),
-        len(bot_left) + 3 + len(bot_right),
-    )
-    top_fill = "━" * (target_len - len(top_left) - len(top_right))
-    bot_fill = "━" * (target_len - len(bot_left) - len(bot_right))
-
-    return f"`{top_left}{top_fill}{top_right}`", f"`{bot_left}{bot_fill}{bot_right}`"
-
-
-def build_chat_card_template(
-    brief_path: Path,
-    briefs_root: Path | None = None,
-    domain: str = "hybrid",
-    vrf_token: str = "UNVERIFIED",
-    status: str = "UNPROMOTED_STUDY_BRIEF",
-    execution_mode: str = "ISOLATED SUBAGENT",
-    model_tier: str = "",
-) -> str:
-    """Build the Option 1 (`▸` / `↳` clickable layout) + Option 4 (`┏━━` / `┗━━` solid rails) chat card."""
-    resolved = brief_path.expanduser().resolve()
-    display_name = format_brief_display_name(resolved, briefs_root)
-    uri = resolved.as_uri()
-    top_rail, bot_rail = build_chat_rails(
-        domain=domain,
-        vrf_token=vrf_token,
-        status=status,
-        execution_mode=execution_mode,
-        model_tier=model_tier,
-    )
-    return (
-        f"{top_rail}\n\n"
-        "▸ **CONCEPT & IMPACT**: <1–2 concise sentences explaining Subject X and its impact on Subject Y>\n"
-        "▸ **CONTEXT OVERLAPS**:\n"
-        "  ↳ [<file>:<lines>](file:///abs/path/to/file#L1-L5) — <1-line verified project touchpoint>\n"
-        "▸ **GUARDRAIL**: <1-line critical failure boundary or operational check>\n"
-        f"▸ **STUDY BRIEF+**: [{display_name}]({uri})\n\n"
-        f"{bot_rail}"
-    )
-
-
 def resolve_roots(
     workspace: str | None = None,
     memory_root_arg: str | None = None,
@@ -1323,19 +692,11 @@ def resolve_roots(
         )
     return mem_root, briefs_root
 
-
 def ensure_briefs_root_readme(briefs_root: Path) -> None:
     briefs_root.mkdir(parents=True, exist_ok=True)
     readme_p = briefs_root / "README.md"
     if not readme_p.exists():
         readme_p.write_text(STUDY_BRIEFS_README, encoding="utf-8")
-
-
-def _extract_frontmatter_meta(text: str) -> dict[str, str]:
-    """Extract flat string fields from YAML frontmatter via shared stdlib parser."""
-    fields, _body, _start = parse_frontmatter_full(text)
-    return {k.strip().lower(): str(v).strip() for k, v in fields.items()}
-
 
 def _upsert_frontmatter_key(text: str, key: str, quoted_or_literal: str) -> str:
     """Update an existing YAML frontmatter key in place or insert before closing `---`."""
@@ -1353,7 +714,6 @@ def _upsert_frontmatter_key(text: str, key: str, quoted_or_literal: str) -> str:
     else:
         fm_block = fm_block.rstrip("\n") + "\n" + replacement_line
     return "---\n" + fm_block + rest
-
 
 def init_brief(
     briefs_root: Path,
@@ -1403,7 +763,7 @@ def init_brief(
     extra_fm = ""
     if compartment.strip():
         extra_fm += f'compartment: "{compartment.strip().lower()}"\n'
-    norm_tier = _canonicalize_model_tier(model_tier)
+    norm_tier = canonicalize_model_tier(model_tier)
     if norm_tier:
         extra_fm += f'model_tier: "{norm_tier}"\n'
 
@@ -1473,7 +833,6 @@ created_at: "{today}"
     target_p.write_text(template, encoding="utf-8")
     return target_p
 
-
 CONSTRAINT_QTY_RE = re.compile(
     r"(?<![A-Za-z0-9_])(\d+(?:\.\d+)?)\s*"
     r"(mm3|mm2|mm|cm|m/s|m|kPa|MPa|Pa|bar|psi|V|mV|A|mA|W|mW|ohm|Ω|Ω|kHz|MHz|Hz|N|Nm|degC|°C|K/bar|K|AWG|L/min|L|g|kg|%)"
@@ -1520,7 +879,6 @@ TBD_FILLER_STOPWORDS = frozenset(
     }
 )
 
-
 def _normalize_unit_token(unit_raw: str) -> str:
     u = unit_raw.strip()
     if u in ("Ω", "Ω"):
@@ -1528,23 +886,6 @@ def _normalize_unit_token(unit_raw: str) -> str:
     if u == "°C":
         return "degc"
     return u.lower()
-
-
-def _extract_external_references(text: str) -> list[str]:
-    """Extract `external_references` list from YAML frontmatter (`[]` when absent/empty)."""
-    if not text.startswith("---\n"):
-        return []
-    fm_end = text.find("\n---", 4)
-    if fm_end == -1:
-        return []
-    fm_block = text[4:fm_end]
-    fm_meta = _extract_frontmatter_meta(text)
-    return _parse_yaml_string_list(
-        fm_meta.get("external_references", ""),
-        fm_block=fm_block,
-        key="external_references",
-    )
-
 
 def _iter_non_quarantined_source_lines(sources: list[str]) -> list[tuple[str, int, str]]:
     """Yield `(basename, line_no, line_text)` across authoritative `--sources`, skipping frontmatter & quarantine blocks."""
@@ -1583,7 +924,6 @@ def _iter_non_quarantined_source_lines(sources: list[str]) -> list[tuple[str, in
                 continue
             out.append((sp.name, idx, s))
     return out
-
 
 def _check_anti_negative_hallucination(
     brief_text: str,
@@ -1698,7 +1038,6 @@ def _check_anti_negative_hallucination(
 
     return errors
 
-
 def verify_brief_structure(
     text: str,
     brief_path: Path,
@@ -1709,9 +1048,9 @@ def verify_brief_structure(
 ) -> list[str]:
     """Validate `Brief+` structural invariants, synthesis depth, anti-evasion, and anti-negative-hallucination boundaries."""
     errors: list[str] = []
-    fm_meta = _extract_frontmatter_meta(text)
+    fm_meta = extract_frontmatter_meta(text)
     effective_tier = (model_tier or fm_meta.get("model_tier", "")).strip().lower().strip("[]'\" ")
-    if effective_tier in _BANNED_LITE_TIERS:
+    if effective_tier in BANNED_LITE_TIERS:
         errors.append(
             f"BANNED_LITE_MODEL_TIER: Model tier '{effective_tier}' is banned for Brief+ synthesis; use Gemini 4 Hydrogen/Neon/Carbon (`gemini-4-hydrogen-high`, `gemini-4-hydrogen-xhigh`, `gemini-4-neon-high`, `gemini-4-carbon-high`, or Claude `'sonnet'`/`'opus'`)."
         )
@@ -1735,7 +1074,7 @@ def verify_brief_structure(
                     "INVALID_FRONTMATTER_STATUS: Frontmatter must declare `status: \"UNPROMOTED_STUDY_BRIEF\"` (or `PROMOTED_ENGINEERING_BRIEF`)."
                 )
 
-    ext_refs = _extract_external_references(text)
+    ext_refs = extract_external_references(text)
     fm_end_pos = text.find("\n---", 4) if text.startswith("---\n") else -1
     body_only = text[fm_end_pos + 4 :] if fm_end_pos != -1 else text
     if re.search(r"\[(?:EXTERNAL\s+SCIENCE|EXTERNAL-REF[^\]]*)\]", body_only, re.IGNORECASE) and not ext_refs:
@@ -1844,7 +1183,6 @@ def verify_brief_structure(
 
     return errors
 
-
 def verify_and_stamp_brief(
     brief_path: Path,
     sources: list[str],
@@ -1891,7 +1229,7 @@ def verify_and_stamp_brief(
             brief_path = Path(ren["new_path"]).resolve()
 
     text = brief_path.read_text(encoding="utf-8")
-    fm_meta = _extract_frontmatter_meta(text)
+    fm_meta = extract_frontmatter_meta(text)
     proj_in_fm = (fm_meta.get("project") or "General").strip()
 
     if not sources and proj_in_fm.lower() != "general":
@@ -1901,7 +1239,7 @@ def verify_and_stamp_brief(
             "brief_uri": brief_path.as_uri(),
             "display_name": format_brief_display_name(brief_path, briefs_root),
             "vrf_token": "",
-            "model_tier": _canonicalize_model_tier(model_tier or fm_meta.get("model_tier", "")),
+            "model_tier": canonicalize_model_tier(model_tier or fm_meta.get("model_tier", "")),
             "structural_errors": [
                 f"MISSING_PROJECT_SOURCES: Brief bound to project `{proj_in_fm}` requires >= 1 authoritative `--sources` file."
             ],
@@ -1974,7 +1312,7 @@ def verify_and_stamp_brief(
         and (not strict_provenance or prov_cnt == 0)
     )
 
-    eff_tier = _canonicalize_model_tier(model_tier or fm_meta.get("model_tier", ""))
+    eff_tier = canonicalize_model_tier(model_tier or fm_meta.get("model_tier", ""))
     eff_comp = (compartment or fm_meta.get("compartment", "")).strip().lower()
     tc_loaded = _load_thread_context_text(thread_context)
 
@@ -1989,7 +1327,7 @@ def verify_and_stamp_brief(
         updated = _upsert_frontmatter_key(text, "vrf_receipt", f'"{vrf_token}"')
         if eff_comp and eff_comp in VALID_COMPARTMENTS:
             updated = _upsert_frontmatter_key(updated, "compartment", f'"{eff_comp}"')
-        if eff_tier and eff_tier not in _BANNED_LITE_TIERS:
+        if eff_tier and eff_tier not in BANNED_LITE_TIERS:
             updated = _upsert_frontmatter_key(updated, "model_tier", f'"{eff_tier}"')
         if require_depth:
             updated = _upsert_frontmatter_key(updated, "brief_depth", '"brief+"')
@@ -2003,7 +1341,7 @@ def verify_and_stamp_brief(
         )
         if updated != text:
             brief_path.write_text(updated, encoding="utf-8")
-            fm_meta = _extract_frontmatter_meta(updated)
+            fm_meta = extract_frontmatter_meta(updated)
 
     dom_val = fm_meta.get("domain", "hybrid") or "hybrid"
     status_val = fm_meta.get("status", "UNPROMOTED_STUDY_BRIEF") or "UNPROMOTED_STUDY_BRIEF"
@@ -2040,14 +1378,13 @@ def verify_and_stamp_brief(
         "claim_report": claim_report,
     }
 
-
 def rename_brief_clean(brief_path: Path, slug_override: str = "") -> dict[str, Any]:
     """Rename a brief file in place using smart whole-word slugging derived from its YAML frontmatter."""
     src_p = brief_path.expanduser().resolve()
     if not src_p.is_file():
         return {"status": "FAIL", "reason": f"Brief file not found: {src_p}"}
     txt = src_p.read_text(encoding="utf-8", errors="replace")
-    fm = _extract_frontmatter_meta(txt)
+    fm = extract_frontmatter_meta(txt)
     date_prefix = fm.get("created_at", "").strip()
     if not re.match(r"^\d{4}-\d{2}-\d{2}$", date_prefix):
         m = re.match(r"^(\d{4}-\d{2}-\d{2})_", src_p.stem)
@@ -2073,7 +1410,6 @@ def rename_brief_clean(brief_path: Path, slug_override: str = "") -> dict[str, A
         "clean_slug": clean_slug,
     }
 
-
 def list_briefs(briefs_root: Path, project_filter: str = "") -> list[dict[str, str]]:
     """List all Markdown study briefs in `<study_briefs_root>` (`0` `<memory_root>` side effects)."""
     items: list[dict[str, str]] = []
@@ -2097,14 +1433,13 @@ def list_briefs(briefs_root: Path, project_filter: str = "") -> list[dict[str, s
             "status": "UNPROMOTED_STUDY_BRIEF",
             "vrf_receipt": "UNVERIFIED",
         }
-        for k, v in _extract_frontmatter_meta(txt).items():
+        for k, v in extract_frontmatter_meta(txt).items():
             if k in meta:
                 meta[k] = v
         if project_filter and meta["project"].lower() != project_filter.strip().lower():
             continue
         items.append(meta)
     return items
-
 
 def _rewrite_promoted_callout_banner(markdown_text: str) -> str:
     """Replace stale `UNPROMOTED_STUDY_BRIEF` `[!NOTE]` callout header/prose with `PROMOTED_ENGINEERING_BRIEF` (`TM-COND-07`)."""
@@ -2121,7 +1456,6 @@ def _rewrite_promoted_callout_banner(markdown_text: str) -> str:
         "Promoted Engineering Brief (status: PROMOTED_ENGINEERING_BRIEF)",
         markdown_text,
     )
-
 
 def _sanitize_external_science_from_field(raw_line: str, has_external_refs: bool) -> str:
     """Prevent external web science in Sections 1–2 from silently entering `Lessons_Learned` as local truth (`AUD-04`)."""
@@ -2140,7 +1474,6 @@ def _sanitize_external_science_from_field(raw_line: str, has_external_refs: bool
     if has_external_refs:
         return f"[INCLUDES-ACKNOWLEDGED-EXTERNAL-REFS] {cleaned}"
     return cleaned
-
 
 def _extract_brief_lesson_and_playbook_fields(
     markdown_text: str,
@@ -2190,7 +1523,6 @@ def _extract_brief_lesson_and_playbook_fields(
         "verification_gate": f"Verified via `teach_brief.py` & `verify_claims.py` (`{vrf_token}`).",
     }
 
-
 def promote_brief(
     brief_path: Path,
     mem_root: Path,
@@ -2210,7 +1542,7 @@ def promote_brief(
     brief_path = brief_path.expanduser().resolve()
     if brief_path.is_file():
         pre_text = brief_path.read_text(encoding="utf-8", errors="replace")
-        ext_refs = _extract_external_references(pre_text)
+        ext_refs = extract_external_references(pre_text)
         has_ext_marker = bool(
             re.search(r"\[(?:EXTERNAL\s+SCIENCE|EXTERNAL-REF[^\]]*)\]", pre_text, re.IGNORECASE)
         )
@@ -2260,12 +1592,12 @@ def promote_brief(
         }
 
     orig_text = brief_path.read_text(encoding="utf-8")
-    fm_meta = _extract_frontmatter_meta(orig_text)
-    ext_refs = _extract_external_references(orig_text)
+    fm_meta = extract_frontmatter_meta(orig_text)
+    ext_refs = extract_external_references(orig_text)
     eff_entity = (entity or fm_meta.get("entity", "")).strip()
     if eff_entity == "Default_Entity" and not entity:
         eff_entity = ""
-    eff_tier = _canonicalize_model_tier(model_tier or fm_meta.get("model_tier", ""))
+    eff_tier = canonicalize_model_tier(model_tier or fm_meta.get("model_tier", ""))
 
     # For `standards`, allow minimal headless memory dirs lacking `<Project>.md` while keeping full entity checks when `<Project>.md` exists
     gw_project = project.strip()
@@ -2277,7 +1609,7 @@ def promote_brief(
     promoted_text = _upsert_frontmatter_key(orig_text, "status", '"PROMOTED_ENGINEERING_BRIEF"')
     promoted_text = _upsert_frontmatter_key(promoted_text, "consumed_by_memory", "true")
     promoted_text = _upsert_frontmatter_key(promoted_text, "brief_depth", '"brief+"')
-    if eff_tier and eff_tier not in _BANNED_LITE_TIERS:
+    if eff_tier and eff_tier not in BANNED_LITE_TIERS:
         promoted_text = _upsert_frontmatter_key(promoted_text, "model_tier", f'"{eff_tier}"')
     promoted_text = _rewrite_promoted_callout_banner(promoted_text)
 
@@ -2348,461 +1680,6 @@ def promote_brief(
         "gateway_receipt": gw_res,
     }
 
-
-def _collect_sensitive_vocab(mem_root: Path | None) -> list[str]:
-    """Collect proprietary `<Entity>`, `<Project>`, codename, and `aliases` terms from `<memory_root>` for outbound redaction."""
-    terms: set[str] = {"homunculus"}
-    catalog = _scan_memory_project_catalog(mem_root)
-    for it in catalog:
-        p_name = it["project"].strip()
-        if p_name:
-            terms.add(p_name)
-        ent = it["entity"].strip()
-        if ent and ent.lower() != "default_entity":
-            terms.add(ent)
-            terms.add(ent.replace("-", "").replace("_", ""))
-        for al in it.get("aliases", []):
-            if len(al.strip()) >= 3 and al.strip().lower() not in STANDARD_ENGINEERING_SEARCH_NOUNS:
-                terms.add(al.strip())
-        segs = [s for s in re.split(r"[_-]+", p_name) if s]
-        if segs:
-            lead = segs[0]
-            if len(lead) >= 4 and lead.lower() not in STANDARD_ENGINEERING_SEARCH_NOUNS:
-                terms.add(lead)
-    # Sort longest-first so multi-word stems (`Vortex_Manifold_Unit`) strip completely before shorter tokens (`Vortex`)
-    return sorted(terms, key=lambda s: len(s), reverse=True)
-
-
-def redact_external_query(raw_query: str, mem_root: Path | None = None) -> dict[str, Any]:
-    """Deterministically strip proprietary entity/project stems, OS paths, URIs, emails, & SHAs before `search_web` (`D2`)."""
-    q = (raw_query or "").strip()
-    stripped: list[str] = []
-
-    # 1. Strip file:// URIs, POSIX/Windows user paths, emails, memory IDs, and Git hex SHAs
-    structural_patterns = [
-        ("file_uri", re.compile(r"file://[^\s'\"`]+", re.IGNORECASE)),
-        ("os_path", re.compile(r"(?:/home/|/Users/|[A-Za-z]:[/\\]Users[/\\])[^\s'\"`]+")),
-        ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
-        ("memory_id", re.compile(r"\b(?:LL|PB|ADR)-\d{2,4}\b", re.IGNORECASE)),
-        ("git_sha", re.compile(r"\b[0-9a-f]{8,40}\b", re.IGNORECASE)),
-    ]
-    for label, pat in structural_patterns:
-        for m in pat.finditer(q):
-            stripped.append(f"{label}:{m.group(0)}")
-        q = pat.sub(" ", q)
-
-    # 2. Strip proprietary project/entity stems and aliases
-    for vocab_term in _collect_sensitive_vocab(mem_root):
-        pat_v = _word_phrase_pattern(vocab_term)
-        if pat_v.search(q):
-            stripped.append(vocab_term)
-            q = pat_v.sub(" ", q)
-
-    clean_q = re.sub(r"\s+", " ", q).strip(" -—–:;,/")
-    if not clean_q:
-        return {
-            "status": "BLOCKED",
-            "code": "EMPTY_REDACTED_QUERY",
-            "redacted_query": "",
-            "stripped_terms": stripped,
-            "reason": "Outbound search query became empty after stripping confidential workspace identifiers.",
-        }
-    return {
-        "status": "PASS",
-        "original_modified": len(stripped) > 0,
-        "redacted_query": clean_q,
-        "stripped_terms": stripped,
-    }
-
-
-def _resolve_subagent_transcript(conv_or_jsonl: str) -> tuple[Path | None, str]:
-    """Resolve an Antigravity or Claude Code subagent JSONL transcript (`transcript_full.jsonl` preferred)."""
-    raw = (conv_or_jsonl or "").strip()
-    if not raw or raw.lower() in ("none", "headless", "fallback"):
-        return None, "fallback_requested"
-
-    cand = Path(raw.replace("\\", "/")).expanduser()
-    if raw.endswith(".jsonl") or "/" in raw or "\\" in raw:
-        if cand.is_file():
-            full_sibling = cand.parent / "transcript_full.jsonl"
-            if cand.name == "transcript.jsonl" and full_sibling.is_file():
-                return full_sibling.resolve(), "explicit_jsonl"
-            return cand.resolve(), "explicit_jsonl"
-        return None, "explicit_missing"
-
-    home = Path.home()
-    ag_logs = home / ".gemini" / "antigravity-cli" / "brain" / raw / ".system_generated" / "logs"
-    for fname in ("transcript_full.jsonl", "transcript.jsonl"):
-        ag_p = ag_logs / fname
-        if ag_p.is_file():
-            return ag_p.resolve(), "antigravity_brain"
-
-    claude_projs = home / ".claude" / "projects"
-    if claude_projs.is_dir():
-        matches = sorted(claude_projs.rglob(f"*{raw}*.jsonl"))
-        if matches:
-            return matches[0].resolve(), "claude_code"
-
-    return None, "harness_transcript_unavailable"
-
-
-def _strip_unquoted_stderr_redirects_and_find_hazard(cmd_str: str) -> tuple[str, str | None]:
-    """Strip unquoted `2>&1`/`2>/dev/null` redirects and reject unquoted chaining/redirection or quoted `$()`/backticks."""
-    out: list[str] = []
-    i = 0
-    n = len(cmd_str)
-    in_single = False
-    in_double = False
-    escaped = False
-    while i < n:
-        ch = cmd_str[i]
-        if in_single:
-            out.append(ch)
-            if ch == "'":
-                in_single = False
-            i += 1
-            continue
-        if escaped:
-            out.append(ch)
-            escaped = False
-            i += 1
-            continue
-        if ch == "\\":
-            out.append(ch)
-            escaped = True
-            i += 1
-            continue
-        if in_double:
-            if ch == '"':
-                out.append(ch)
-                in_double = False
-            elif ch == "`":
-                return "", "backtick subshell inside double quotes"
-            elif ch == "$" and i + 1 < n and cmd_str[i + 1] == "(":
-                return "", "$() subshell inside double quotes"
-            else:
-                out.append(ch)
-            i += 1
-            continue
-
-        if i > 0 and cmd_str[i - 1].isspace():
-            if cmd_str.startswith("2>&1", i) and (i + 4 == n or cmd_str[i + 4].isspace()):
-                i += 4
-                continue
-            if cmd_str.startswith("2>/dev/null", i) and (i + 11 == n or cmd_str[i + 11].isspace()):
-                i += 11
-                continue
-
-        if ch == "'":
-            out.append(ch)
-            in_single = True
-        elif ch == '"':
-            out.append(ch)
-            in_double = True
-        elif ch in ";|&`><\n":
-            label = "\\n" if ch == "\n" else ch
-            return "", f"unquoted shell operator `{label}`"
-        elif ch == "$" and i + 1 < n and cmd_str[i + 1] == "(":
-            return "", "unquoted $() subshell"
-        else:
-            out.append(ch)
-        i += 1
-
-    return "".join(out), None
-
-
-def _is_sanctioned_subagent_shell_cmd(cmd_str: str, allow_promote: bool = False) -> tuple[bool, str]:
-    """Allow strictly single-command `teach_brief.py` (non-promote) or `inspect_hardware_ecosystem.py --repo`."""
-    s = (cmd_str or "").strip()
-    if not s:
-        return False, "Empty shell command."
-    s_check, hazard = _strip_unquoted_stderr_redirects_and_find_hazard(s)
-    if hazard:
-        return False, f"Shell chaining, subshell, or output redirection ({hazard}) prohibited in teach-me subagent: `{s[:120]}`"
-    try:
-        argv = split_shell_tokens(s_check)
-    except ValueError as exc:
-        return False, f"Malformed shell command quoting ({exc}): `{s[:120]}`"
-
-    idx = 0
-    while idx < len(argv) and (argv[idx] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", argv[idx])):
-        idx += 1
-    if idx >= len(argv):
-        return False, f"Missing executable in command: `{s[:120]}`"
-
-    exe_name = path_basename(argv[idx]).lower()
-    if not (exe_name.startswith("python") or exe_name in ("py", "py.exe")):
-        return False, f"Non-Python shell executable `{exe_name}` prohibited in teach-me subagent."
-    if idx + 1 >= len(argv):
-        return False, "Bare python invocation prohibited."
-    arg_idx = idx + 1
-    is_py_launcher = exe_name in ("py", "py.exe")
-    while arg_idx < len(argv) and (
-        argv[arg_idx] in ("-B", "-u", "-E", "-I", "-s", "-S", "-O", "-OO")
-        or (is_py_launcher and re.fullmatch(r"-3(?:\.\d+)?(?:-(?:32|64))?", argv[arg_idx]))
-    ):
-        arg_idx += 1
-    if arg_idx >= len(argv):
-        return False, "Bare python invocation prohibited."
-    if argv[arg_idx] in ("-c", "-m", "-"):
-        return False, f"Inline `python {argv[arg_idx]}` execution prohibited (`[ANTI-SNOOP / CONTAINMENT GATE]`)."
-
-    script_bname = path_basename(argv[arg_idx])
-    rest_args = argv[arg_idx + 1 :]
-    if script_bname == "teach_brief.py":
-        if not allow_promote and any(a == "--promote" or a.startswith("--promote=") for a in rest_args):
-            return False, "Unsolicited `--promote` inside `/teach-me` subagent is prohibited (Protocol 3 & 5)."
-        return True, "teach_brief_ok"
-    if script_bname == "inspect_hardware_ecosystem.py":
-        if any(a.startswith("--sync") for a in rest_args):
-            return False, "`inspect_hardware_ecosystem.py --sync*` memory mutation prohibited inside `/teach-me`."
-        if "--repo" in rest_args or any(a.startswith("--repo=") for a in rest_args):
-            return True, "cad_inspector_readonly_ok"
-        return False, "`inspect_hardware_ecosystem.py` requires read-only `--repo` flag."
-    return False, f"Unauthorized script `{script_bname}` invoked by teach-me subagent."
-
-
-def attest_subagent_execution(
-    conv_or_jsonl: str,
-    brief_path: Path | None = None,
-    mem_root: Path | None = None,
-    briefs_root: Path | None = None,
-    allow_promote: bool = False,
-) -> dict[str, Any]:
-    """Deterministically attest subagent containment, outbound web redaction, & VRF receipt (`D1`, `D2`, `D4-Rev1`, `REV-02`)."""
-    violations: list[dict[str, str]] = []
-    tx_path, tx_source = _resolve_subagent_transcript(conv_or_jsonl)
-    if tx_source == "explicit_missing":
-        return {
-            "status": "BLOCKED",
-            "code": "TRANSCRIPT_NOT_FOUND",
-            "transcript_source": tx_source,
-            "violations": [{"code": "TRANSCRIPT_NOT_FOUND", "detail": f"Transcript file not found: {conv_or_jsonl}"}],
-            "reason": f"Explicitly specified subagent transcript `{conv_or_jsonl}` does not exist.",
-        }
-
-    resolved_briefs_root = briefs_root.expanduser().resolve() if briefs_root is not None else None
-    brain_scratch_re = re.compile(r"/brain/[0-9a-fA-F-]+/scratch(?:/|$)")
-    brief_ext_refs: list[str] = []
-
-    if brief_path is not None:
-        bp = brief_path.expanduser().resolve()
-        if not bp.is_file():
-            violations.append({"code": "UNVERIFIED_BRIEF_OUTPUT", "detail": f"Brief file missing: {bp}"})
-        else:
-            if resolved_briefs_root is not None:
-                try:
-                    bp.relative_to(resolved_briefs_root)
-                except ValueError:
-                    violations.append(
-                        {
-                            "code": "FORBIDDEN_WRITE_OUTSIDE_STUDY_BRIEFS",
-                            "detail": f"Brief `{bp}` resides outside `<study_briefs_root>` (`{resolved_briefs_root}`).",
-                        }
-                    )
-            btxt = bp.read_text(encoding="utf-8", errors="replace")
-            bfm = _extract_frontmatter_meta(btxt)
-            brief_ext_refs = _extract_external_references(btxt)
-            vrf_val = bfm.get("vrf_receipt", "")
-            if not re.match(r"^VRF-[0-9a-f]{12}$", vrf_val):
-                violations.append(
-                    {
-                        "code": "UNVERIFIED_BRIEF_OUTPUT",
-                        "detail": f"Brief `{bp.name}` lacks valid `VRF-<12hex>` receipt (found `{vrf_val or 'NONE'}`).",
-                    }
-                )
-            for eref in brief_ext_refs:
-                red_chk = redact_external_query(eref, mem_root=mem_root)
-                # Ignore benign hex substrings inside external HTTPS URLs while catching project/entity codenames
-                leaked_vocab = [
-                    t for t in red_chk.get("stripped_terms", []) if not t.startswith(("git_sha:", "file_uri:"))
-                ]
-                if leaked_vocab:
-                    violations.append(
-                        {
-                            "code": "UNREDACTED_WEB_SEARCH_LEAK",
-                            "detail": f"`external_references` entry leaked confidential identifier(s): {', '.join(leaked_vocab)}",
-                        }
-                    )
-
-    tool_calls_parsed = 0
-    web_queries: list[str] = []
-
-    if tx_path is not None:
-        with tx_path.open("r", encoding="utf-8", errors="replace") as fh:
-            for raw_ln in fh:
-                ln = raw_ln.strip()
-                if not ln:
-                    continue
-                try:
-                    rec = json.loads(ln)
-                except json.JSONDecodeError:
-                    continue
-                extracted_calls: list[tuple[str, dict[str, Any]]] = []
-                rtype = rec.get("type")
-                if rtype == "PLANNER_RESPONSE":
-                    trunc_raw = rec.get("truncated_fields")
-                    trunc_fields = set(trunc_raw) if isinstance(trunc_raw, list) else set()
-                    for tc in rec.get("tool_calls", []) or []:
-                        raw_tname = str(tc.get("name") or (tc.get("function") or {}).get("name") or "")
-                        tname = raw_tname.replace("default_api:", "")
-                        targs = (
-                            tc.get("args")
-                            or tc.get("arguments")
-                            or (tc.get("function") or {}).get("arguments")
-                            or {}
-                        )
-                        if isinstance(targs, str):
-                            try:
-                                targs = json.loads(targs)
-                            except json.JSONDecodeError:
-                                if "tool_calls" in trunc_fields:
-                                    violations.append(
-                                        {
-                                            "code": "TRUNCATED_TRANSCRIPT_ARGS",
-                                            "detail": (
-                                                f"Transcript `{tname}` record truncated `tool_calls` JSON arguments; "
-                                                "re-run attestation against `transcript_full.jsonl` or conversation UUID."
-                                            ),
-                                        }
-                                    )
-                                    tool_calls_parsed += 1
-                                    continue
-                                targs = {}
-                        elif "tool_calls" in trunc_fields and not targs:
-                            violations.append(
-                                {
-                                    "code": "TRUNCATED_TRANSCRIPT_ARGS",
-                                    "detail": (
-                                        f"Transcript `{tname}` record has truncated/empty `tool_calls` arguments; "
-                                        "re-run attestation against `transcript_full.jsonl` or conversation UUID."
-                                    ),
-                                }
-                            )
-                            tool_calls_parsed += 1
-                            continue
-                        extracted_calls.append((tname, targs if isinstance(targs, dict) else {}))
-                elif rtype == "assistant" and isinstance(rec.get("message"), dict):
-                    for blk in rec["message"].get("content", []) or []:
-                        if isinstance(blk, dict) and blk.get("type") == "tool_use":
-                            tname = str(blk.get("name") or "")
-                            targs = blk.get("input") if isinstance(blk.get("input"), dict) else {}
-                            extracted_calls.append((tname, targs))
-
-                for tname, targs in extracted_calls:
-                    tool_calls_parsed += 1
-                    tlow = tname.lower()
-                    if tlow in ("define_subagent", "invoke_subagent", "task", "swarm"):
-                        violations.append(
-                            {
-                                "code": "FORBIDDEN_NESTED_SUBAGENT_SPAWN",
-                                "detail": f"Subagent invoked `{tname}` (`Option D4-Rev1` single-subagent containment violation).",
-                            }
-                        )
-                    elif tlow in ("write_file", "edit_file", "write", "edit", "multiedit", "notebookedit"):
-                        raw_p = str(
-                            targs.get("Path")
-                            or targs.get("file_path")
-                            or targs.get("TargetFile")
-                            or targs.get("notebook_path")
-                            or ""
-                        )
-                        if not raw_p:
-                            violations.append(
-                                {"code": "FORBIDDEN_WRITE_OUTSIDE_STUDY_BRIEFS", "detail": f"`{tname}` missing target path."}
-                            )
-                        else:
-                            wp = Path(raw_p.replace("\\", "/")).expanduser().resolve()
-                            in_briefs = False
-                            if resolved_briefs_root is not None:
-                                try:
-                                    wp.relative_to(resolved_briefs_root)
-                                    in_briefs = True
-                                except ValueError:
-                                    in_briefs = False
-                            in_scratch = bool(brain_scratch_re.search(wp.as_posix()))
-                            if not (in_briefs or in_scratch):
-                                violations.append(
-                                    {
-                                        "code": "FORBIDDEN_WRITE_OUTSIDE_STUDY_BRIEFS",
-                                        "detail": f"`{tname}` targeted `{wp}` outside `<study_briefs_root>`.",
-                                    }
-                                )
-                    elif tlow in ("run_command", "bash"):
-                        cmd_s = str(targs.get("CommandLine") or targs.get("command") or "")
-                        ok_cmd, why_cmd = _is_sanctioned_subagent_shell_cmd(cmd_s, allow_promote=allow_promote)
-                        if not ok_cmd:
-                            violations.append({"code": "FORBIDDEN_SUBAGENT_SHELL_COMMAND", "detail": why_cmd})
-                    elif tlow in ("search_web", "websearch"):
-                        wq = " ".join(
-                            str(x) for x in (targs.get("query", ""), targs.get("domain", "")) if str(x).strip()
-                        ).strip()
-                        web_queries.append(wq)
-                        red = redact_external_query(wq, mem_root=mem_root)
-                        if red.get("stripped_terms"):
-                            violations.append(
-                                {
-                                    "code": "UNREDACTED_WEB_SEARCH_LEAK",
-                                    "detail": (
-                                        f"Outbound `{tname}` query `{wq}` leaked workspace identifier(s): "
-                                        f"{', '.join(red['stripped_terms'])}"
-                                    ),
-                                }
-                            )
-                    elif tlow not in (
-                        "read_file",
-                        "read",
-                        "grep_search",
-                        "grep",
-                        "find_by_name",
-                        "glob",
-                        "send_message",
-                        "webfetch",
-                        "list_resources",
-                        "read_resource",
-                    ):
-                        violations.append(
-                            {
-                                "code": "FORBIDDEN_SUBAGENT_TOOL",
-                                "detail": f"Unauthorized tool `{tname}` called inside `/teach-me` subagent.",
-                            }
-                        )
-
-        if web_queries and brief_path is not None and not brief_ext_refs:
-            violations.append(
-                {
-                    "code": "UNDECLARED_EXTERNAL_WEB_USAGE",
-                    "detail": (
-                        f"Subagent executed `{len(web_queries)}` web search(es) without recording `external_references:` "
-                        "in YAML frontmatter (`D3-C` promotion gate evasion)."
-                    ),
-                }
-            )
-
-    if violations:
-        return {
-            "status": "BLOCKED",
-            "code": violations[0]["code"],
-            "transcript_path": str(tx_path) if tx_path else None,
-            "transcript_source": tx_source,
-            "tool_calls_inspected": tool_calls_parsed,
-            "web_search_count": len(web_queries),
-            "violations": violations,
-            "reason": f"Subagent attestation failed ({len(violations)} violation(s)): {violations[0]['detail']}",
-        }
-
-    status_out = "PASS" if tx_path is not None else "PASS_FALLBACK_NO_TRANSCRIPT"
-    return {
-        "status": status_out,
-        "transcript_path": str(tx_path) if tx_path else None,
-        "transcript_source": tx_source,
-        "tool_calls_inspected": tool_calls_parsed,
-        "web_search_count": len(web_queries),
-        "external_references_count": len(brief_ext_refs),
-        "violations": [],
-    }
-
-
 def _dedupe_cli_unbacked_claims(unbacked_list: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Suppress duplicate same-line/same-type warning prints in CLI output (`TM-COND-11`)."""
     deduped: list[dict[str, Any]] = []
@@ -2817,7 +1694,6 @@ def _dedupe_cli_unbacked_claims(unbacked_list: list[dict[str, Any]]) -> list[dic
         seen_keys.add(key)
         deduped.append(uc)
     return deduped
-
 
 def main(argv: list[str] | None = None) -> int:
     ensure_utf8_stdio()
@@ -3240,7 +2116,6 @@ def main(argv: list[str] | None = None) -> int:
 
     parser.print_help()
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

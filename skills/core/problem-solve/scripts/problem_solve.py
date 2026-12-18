@@ -46,6 +46,7 @@ from homunculus.claims.verify import verify_target  # noqa: E402
 from homunculus.config import resolve_memory_root  # noqa: E402
 from homunculus.memory.recall import recall  # noqa: E402
 from homunculus.memory.store import parse_frontmatter, parse_markdown_file, read_project_hub_meta  # noqa: E402
+from homunculus.proc_utils import run_git  # noqa: E402
 from homunculus.sandbox.runner import run_dry_run, sandbox_status  # noqa: E402
 
 
@@ -238,32 +239,15 @@ def _extract_subsystem_invariants(memory_root: Path | None, project: str) -> lis
 def _git_status_summary(repo_dir: Path | None) -> dict[str, Any]:
     if repo_dir is None or not repo_dir.is_dir():
         return {"available": False, "dirty": False, "head_sha": "", "entries": []}
-    try:
-        st = subprocess.run(
-            ["git", "-C", str(repo_dir), "status", "--short"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-        head = subprocess.run(
-            ["git", "-C", str(repo_dir), "rev-parse", "--short=12", "HEAD"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
+    rc_st, st_out = run_git(repo_dir, ["status", "--short"], timeout_s=10.0)
+    if rc_st != 0:
         return {"available": False, "dirty": False, "head_sha": "", "entries": []}
-    if st.returncode != 0:
-        return {"available": False, "dirty": False, "head_sha": "", "entries": []}
-    entries = [ln for ln in st.stdout.splitlines() if ln.strip()]
+    rc_h, head_out = run_git(repo_dir, ["rev-parse", "--short=12", "HEAD"], timeout_s=10.0)
+    entries = [ln for ln in st_out.splitlines() if ln.strip()]
     return {
         "available": True,
         "dirty": bool(entries),
-        "head_sha": head.stdout.strip() if head.returncode == 0 else "",
+        "head_sha": head_out if rc_h == 0 else "",
         "entries": entries[:30],
     }
 

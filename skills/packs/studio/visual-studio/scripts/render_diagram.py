@@ -13,33 +13,11 @@ publication-grade vector (.svg) and 300 DPI raster (.png) diagrams across
   5. spatial_topology          (2D multi-zone container map + Manhattan bus routing)
 
 Supports optional --github-card post-processing via format_image.py.
-
-=== DEVELOPER & AI NAVIGATION MAP ===
-  Owning Module : `visual-studio` (`skills/visual-studio/SKILL.md`)
-  Callers       : `pre-commit-gate` (Stage Y `--strict`), `test_core_skills.py`
-  Callees       : `homunculus_paths.py` (`resolve_workspace_config`, `ensure_directory_fresh`), `format_image.py` (`--github-card` subprocess)
-  Contract      : `scripts/script_contracts.json` [`render_diagram.py`]
-  CLI Flags     : --list-palettes, --list-blueprints, --memory-root, --spec, --blueprint, --palette, --out-dir, --basename, -o, --output, --png, --preview-png, --github-card, --svg-only, --strict
-  Symbol Index  (jump directly via read_file StartLine/EndLine):
-    - def _resolve_active_memory_root (#L64-L85)     | def esc (#L163-L164)
-    - def extract_frontmatter_aliases (#L167-L180)   | def apply_palette_defaults (#L183-L196)
-    - def normalize_key (#L199-L200)                 | def discover_palettes (#L203-L278)
-    - def discover_blueprints (#L281-L317)           | def load_spec (#L320-L329)
-    - def _best_header_text (#L332-L341)             | def strip_inline_markup (#L344-L345)
-    - def render_inline_markup (#L348-L357)          | def resolve_style_colors (#L360-L394)
-    - class DiagramBuilder (#L397-L631)              | def render_layered_architecture (#L634-L795)
-    - def render_column_dataflow (#L798-L949)        | def render_hardware_pinout_pneumatic (#L952-L1183)
-    - def render_comparison_matrix (#L1186-L1319)    | def _rect_port (#L1322-L1335)
-    - def _segment_hits_rect (#L1338-L1363)          | def render_spatial_topology (#L1366-L1599)
-    - def convert_svg_to_png (#L1602-L1625)          | def main (#L1628-L1787)
-=== END NAVIGATION MAP ===
 """
 
+from __future__ import annotations
+
 import argparse
-import html
-import json
-import os
-import re
 import shutil
 import subprocess
 import sys
@@ -47,602 +25,87 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-_HOM_ROOT = next(
+HOM_ROOT = next(
     (p for p in _SCRIPT_DIR.parents if (p / "homunculus" / "__init__.py").is_file()),
     _SCRIPT_DIR.parents[2],
 )
-for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT)):
+for _p in (str(_SCRIPT_DIR), str(HOM_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from homunculus.config import resolve_workspace_config  # noqa: E402
-from homunculus.shell import ensure_utf8_stdio  # noqa: E402
-from homunculus.text_utils import parse_frontmatter_full  # noqa: E402
 
-VAULT_TEMPLATES_DIR = _HOM_ROOT / "templates" / "diagrams"
-DIAGRAM_PALETTES_JSON = VAULT_TEMPLATES_DIR / "Diagram_Palettes.json"
-BLUEPRINTS_DIR = VAULT_TEMPLATES_DIR / "Diagram_Blueprints"
+from diagram_builder import (  # noqa: E402
+    DiagramBuilder,
+    best_header_text,
+    esc,
+    rect_port,
+    render_inline_markup,
+    resolve_style_colors,
+    segment_hits_rect,
+    strip_inline_markup,
+)
+from diagram_palettes import (  # noqa: E402
+    BLUEPRINTS_DIR,
+    DEFAULT_DARK_TOKENS,
+    DEFAULT_LIGHT_TOKENS,
+    DIAGRAM_PALETTES_JSON,
+    PALETTE_BLOCK_RE,
+    SPEC_BLOCK_RE,
+    VAULT_TEMPLATES_DIR,
+    apply_palette_defaults,
+    discover_blueprints,
+    discover_palettes,
+    extract_frontmatter_aliases,
+    load_spec,
+    normalize_key,
+    resolve_active_memory_root,
+)
+from homunculus.shell import ensure_utf8_stdio  # noqa: E402
+
+__all__ = [
+    "BLUEPRINTS_DIR",
+    "DEFAULT_DARK_TOKENS",
+    "DEFAULT_LIGHT_TOKENS",
+    "DIAGRAM_PALETTES_JSON",
+    "DiagramBuilder",
+    "FORMAT_IMAGE_SCRIPT",
+    "PALETTE_BLOCK_RE",
+    "SPEC_BLOCK_RE",
+    "VAULT_TEMPLATES_DIR",
+    "apply_palette_defaults",
+    "best_header_text",
+    "convert_svg_to_png",
+    "discover_blueprints",
+    "discover_palettes",
+    "esc",
+    "extract_frontmatter_aliases",
+    "load_spec",
+    "main",
+    "normalize_key",
+    "rect_port",
+    "render_column_dataflow",
+    "render_comparison_matrix",
+    "render_hardware_pinout_pneumatic",
+    "render_inline_markup",
+    "render_layered_architecture",
+    "render_spatial_topology",
+    "resolve_active_memory_root",
+    "resolve_style_colors",
+    "segment_hits_rect",
+    "strip_inline_markup",
+]
+
+
 FORMAT_IMAGE_SCRIPT = next(
     (
         c
         for c in (
-            _HOM_ROOT / "skills" / "doc-and-card-studio" / "scripts" / "format_image.py",
-            _HOM_ROOT / "skills" / "packs" / "studio" / "doc-and-card-studio" / "scripts" / "format_image.py",
+            HOM_ROOT / "skills" / "doc-and-card-studio" / "scripts" / "format_image.py",
+            HOM_ROOT / "skills" / "packs" / "studio" / "doc-and-card-studio" / "scripts" / "format_image.py",
         )
         if c.is_file()
     ),
-    _HOM_ROOT / "skills" / "doc-and-card-studio" / "scripts" / "format_image.py",
+    HOM_ROOT / "skills" / "doc-and-card-studio" / "scripts" / "format_image.py",
 )
-
-
-def _resolve_active_memory_root(explicit_memory_root: Optional[str] = None) -> Optional[Path]:
-    """Resolve optional active <memory_root> so <memory_root>/Templates/ palettes & blueprints are discovered."""
-    if explicit_memory_root:
-        cand = Path(explicit_memory_root).expanduser().resolve()
-        return cand if cand.is_dir() else None
-    env_mem = os.environ.get("HOMUNCULUS_MEMORY_ROOT", "").strip()
-    if env_mem:
-        cand = Path(env_mem).expanduser().resolve()
-        if cand.is_dir():
-            return cand
-    try:
-        cfg = resolve_workspace_config(homunculus_root=_HOM_ROOT)
-        cand = Path(cfg["memory_root"]).resolve()
-        if cand.is_dir():
-            return cand
-    except Exception:
-        pass
-    # Also check sibling ../memory relative to _HOM_ROOT if running inside a workstation layout
-    sibling_mem = (_HOM_ROOT.parent / "memory").resolve()
-    if sibling_mem.is_dir():
-        return sibling_mem
-    return None
-
-PALETTE_BLOCK_RE = re.compile(
-    r"```json\s+palette_tokens\s*\n(.*?)\n```", re.DOTALL
-)
-SPEC_BLOCK_RE = re.compile(
-    r"```json\s+diagram_spec\s*\n(.*?)\n```", re.DOTALL
-)
-
-DEFAULT_DARK_TOKENS: Dict[str, Any] = {
-    "mode": "dark",
-    "font_stack": "'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif",
-    "mono_stack": "'JetBrains Mono', 'Fira Code', Consolas, monospace",
-    "canvas_bg": "#0F141C",
-    "container_bg": "#151C28",
-    "container_bg_alt": "#18202E",
-    "card_bg_primary": "#1D2636",
-    "card_bg_secondary": "#232E42",
-    "card_bg_recessed": "#111722",
-    "banner_grad_start": "#111722",
-    "banner_grad_mid": "#1D2636",
-    "banner_grad_end": "#0284C7",
-    "banner_text": "#F8FAFC",
-    "banner_subtext": "#38BDF8",
-    "primary_accent": "#38BDF8",
-    "secondary_accent": "#A78BFA",
-    "tertiary_accent": "#94A3B8",
-    "structural_border": "#33435E",
-    "text_bright": "#F8FAFC",
-    "text_primary": "#E2E8F0",
-    "text_muted": "#94A3B8",
-    "text_on_accent": "#F8FAFC",
-    "status_pass": "#34D399",
-    "status_pass_bg": "#192B22",
-    "status_warn": "#FBBF24",
-    "status_warn_bg": "#2B2414",
-    "status_alert": "#F87171",
-    "status_alert_bg": "#2D1622",
-    "pill_bg": "#111722",
-    "pill_border": "#38BDF8",
-    "pill_text": "#E2E8F0",
-}
-
-DEFAULT_LIGHT_TOKENS: Dict[str, Any] = {
-    "mode": "light",
-    "font_stack": "'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif",
-    "mono_stack": "'JetBrains Mono', 'Fira Code', Consolas, monospace",
-    "canvas_bg": "#F8FAFC",
-    "container_bg": "#F1F5F9",
-    "container_bg_alt": "#E2E8F0",
-    "card_bg_primary": "#FFFFFF",
-    "card_bg_secondary": "#E2E8F0",
-    "card_bg_recessed": "#F8FAFC",
-    "banner_grad_start": "#0F172A",
-    "banner_grad_mid": "#1E293B",
-    "banner_grad_end": "#0284C7",
-    "banner_text": "#FFFFFF",
-    "banner_subtext": "#38BDF8",
-    "primary_accent": "#0284C7",
-    "secondary_accent": "#7C3AED",
-    "tertiary_accent": "#475569",
-    "structural_border": "#CBD5E1",
-    "text_bright": "#0F172A",
-    "text_primary": "#1E293B",
-    "text_muted": "#64748B",
-    "text_on_accent": "#FFFFFF",
-    "status_pass": "#059669",
-    "status_pass_bg": "#EAFAF1",
-    "status_warn": "#D97706",
-    "status_warn_bg": "#FEF9E7",
-    "status_alert": "#DC2626",
-    "status_alert_bg": "#FDEDEC",
-    "pill_bg": "#FFFFFF",
-    "pill_border": "#0284C7",
-    "pill_text": "#0F172A",
-}
-
-
-def esc(text: Any) -> str:
-    return html.escape(str(text), quote=True)
-
-
-def extract_frontmatter_aliases(md_text: str) -> List[str]:
-    aliases: List[str] = []
-    fields, _body, _start = parse_frontmatter_full(md_text)
-    for k, val_raw in fields.items():
-        if k.strip().lower() in ("aliases", "alias", "palette_id", "blueprint_id"):
-            val = str(val_raw).strip()
-            if val.startswith("[") and val.endswith("]"):
-                for item in val[1:-1].split(","):
-                    clean = item.strip().strip("\"'")
-                    if clean:
-                        aliases.append(clean)
-            elif val:
-                aliases.append(val.strip("\"'"))
-    return aliases
-
-
-def apply_palette_defaults(raw_tokens: Dict[str, Any]) -> Dict[str, Any]:
-    mode = str(raw_tokens.get("mode", "dark")).lower()
-    if "light" in str(raw_tokens.get("palette_id", "")).lower():
-        mode = "light"
-    base = dict(DEFAULT_LIGHT_TOKENS if mode == "light" else DEFAULT_DARK_TOKENS)
-    base.update(raw_tokens)
-    for src_k, dst_k in (
-        ("pass_accent", "status_pass"),
-        ("warn_accent", "status_warn"),
-        ("alert_accent", "status_alert"),
-    ):
-        if src_k in raw_tokens and dst_k not in raw_tokens:
-            base[dst_k] = raw_tokens[src_k]
-    return base
-
-
-def normalize_key(k: str) -> str:
-    return k.strip().lower().replace("-", "_")
-
-
-def discover_palettes(
-    palettes_dir: Optional[Path] = None,
-    memory_root: Optional[Path] = None,
-) -> Dict[str, Dict[str, Any]]:
-    default_dark = dict(DEFAULT_DARK_TOKENS)
-    default_dark["palette_id"] = "default_dark"
-    default_dark["_source_file"] = "<builtin:DEFAULT_DARK_TOKENS>"
-    default_light = dict(DEFAULT_LIGHT_TOKENS)
-    default_light["palette_id"] = "default_light"
-    default_light["_source_file"] = "<builtin:DEFAULT_LIGHT_TOKENS>"
-    palettes: Dict[str, Dict[str, Any]] = {
-        "default_dark": default_dark,
-        "dark": default_dark,
-        "default_light": default_light,
-        "light": default_light,
-    }
-    json_palettes_file = (
-        palettes_dir.parent / "Diagram_Palettes.json"
-        if palettes_dir is not None
-        else DIAGRAM_PALETTES_JSON
-    )
-    if json_palettes_file.is_file():
-        try:
-            raw_json = json.loads(json_palettes_file.read_text(encoding="utf-8"))
-            for p_key, p_tokens in (raw_json.get("palettes") or {}).items():
-                if isinstance(p_tokens, dict):
-                    merged = apply_palette_defaults(p_tokens)
-                    pid = normalize_key(merged.get("palette_id") or p_key)
-                    merged["palette_id"] = pid
-                    merged["_source_file"] = str(json_palettes_file)
-                    palettes[pid] = merged
-                    palettes[normalize_key(p_key)] = merged
-                    if pid == "default_dark":
-                        palettes["dark"] = merged
-                    elif pid == "default_light":
-                        palettes["light"] = merged
-                    elif pid == "gruvbox_dark":
-                        palettes["gruvbox"] = merged
-                        palettes["gruvbox_local"] = merged
-        except json.JSONDecodeError as exc:
-            print(f"[WARNING] Invalid JSON in {json_palettes_file}: {exc}", file=sys.stderr)
-
-    search_dirs: List[Path] = [palettes_dir] if palettes_dir is not None else []
-    active_mem = (
-        _resolve_active_memory_root()
-        if (memory_root is None and palettes_dir is None)
-        else memory_root
-    )
-    if active_mem is not None and active_mem.is_dir():
-        for cand_dir in (
-            active_mem / "Templates" / "Color_Palettes",
-            active_mem / "Templates",
-        ):
-            if cand_dir.is_dir() and cand_dir not in search_dirs:
-                search_dirs.append(cand_dir)
-
-    for sdir in search_dirs:
-        if not sdir.exists():
-            continue
-        for md_path in sorted(sdir.glob("*.md")):
-            content = md_path.read_text(encoding="utf-8")
-            match = PALETTE_BLOCK_RE.search(content)
-            if match:
-                try:
-                    raw_data = json.loads(match.group(1))
-                    data = apply_palette_defaults(raw_data)
-                    pid = normalize_key(data.get("palette_id") or md_path.stem)
-                    data["palette_id"] = pid
-                    data["_source_file"] = str(md_path)
-                    palettes[pid] = data
-                    palettes[normalize_key(md_path.stem)] = data
-                    for al in extract_frontmatter_aliases(content):
-                        palettes[normalize_key(al)] = data
-                except json.JSONDecodeError as exc:
-                    print(f"[WARNING] Invalid JSON in {md_path}: {exc}", file=sys.stderr)
-    return palettes
-
-
-def discover_blueprints(
-    blueprints_dir: Path = BLUEPRINTS_DIR,
-    memory_root: Optional[Path] = None,
-) -> Dict[str, Dict[str, Any]]:
-    blueprints: Dict[str, Dict[str, Any]] = {}
-    search_dirs: List[Path] = [blueprints_dir]
-    active_mem = (
-        _resolve_active_memory_root()
-        if (memory_root is None and blueprints_dir == BLUEPRINTS_DIR)
-        else memory_root
-    )
-    if active_mem is not None and active_mem.is_dir():
-        for cand_dir in (
-            active_mem / "Templates" / "Diagram_Blueprints",
-            active_mem / "Templates",
-        ):
-            if cand_dir.is_dir() and cand_dir not in search_dirs:
-                search_dirs.append(cand_dir)
-
-    for sdir in search_dirs:
-        if not sdir.exists():
-            continue
-        for md_path in sorted(sdir.glob("*.md")):
-            content = md_path.read_text(encoding="utf-8")
-            match = SPEC_BLOCK_RE.search(content)
-            if match:
-                try:
-                    data = json.loads(match.group(1))
-                    arch = normalize_key(data.get("archetype") or md_path.stem)
-                    data["_source_file"] = str(md_path)
-                    blueprints[arch] = data
-                    blueprints[normalize_key(md_path.stem)] = data
-                    for al in extract_frontmatter_aliases(content):
-                        blueprints[normalize_key(al)] = data
-                except json.JSONDecodeError as exc:
-                    print(f"[WARNING] Invalid JSON in {md_path}: {exc}", file=sys.stderr)
-    return blueprints
-
-
-def load_spec(spec_path: Path) -> Dict[str, Any]:
-    raw = spec_path.read_text(encoding="utf-8")
-    if spec_path.suffix.lower() in (".md", ".markdown"):
-        match = SPEC_BLOCK_RE.search(raw)
-        if not match:
-            raise ValueError(
-                f"No ```json diagram_spec block found inside Markdown file: {spec_path}"
-            )
-        return json.loads(match.group(1))
-    return json.loads(raw)
-
-
-def _best_header_text(bg_hex: str, dark_ink: str = "#1D2021", light_ink: str = "#FFFFFF") -> str:
-    h = str(bg_hex).strip().lstrip("#")
-    if len(h) == 6:
-        try:
-            r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-            lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
-            return dark_ink if lum > 0.52 else light_ink
-        except ValueError:
-            pass
-    return light_ink
-
-
-def strip_inline_markup(text: str) -> str:
-    return re.sub(r"\*\*(.+?)\*\*", r"\1", str(text))
-
-
-def render_inline_markup(text: str, bold_fill: str = "") -> str:
-    parts = re.split(r"(\*\*.+?\*\*)", str(text))
-    fill_attr = f' fill="{bold_fill}"' if bold_fill else ""
-    out: List[str] = []
-    for part in parts:
-        if part.startswith("**") and part.endswith("**") and len(part) > 4:
-            out.append(f'<tspan font-weight="bold"{fill_attr}>{esc(part[2:-2])}</tspan>')
-        else:
-            out.append(esc(part))
-    return "".join(out)
-
-
-def resolve_style_colors(
-    palette: Dict[str, Any], style_name: str
-) -> Tuple[str, str, str, str]:
-    """
-    Returns (border_hex, header_fill_hex, card_fill_hex, header_text_hex)
-    for a semantic style token ('primary', 'secondary', 'tertiary', 'pass', 'warn', 'alert', 'neutral').
-    """
-    s = (style_name or "primary").lower()
-    card_bg = palette["card_bg_primary"]
-    dark_ink = palette.get("card_bg_recessed", "#1D2021") if palette.get("mode", "dark") == "dark" else "#141417"
-
-    if s == "primary":
-        hdr = palette["primary_accent"]
-        return hdr, hdr, card_bg, _best_header_text(hdr, dark_ink)
-    if s == "secondary":
-        hdr = palette["secondary_accent"]
-        return hdr, hdr, card_bg, _best_header_text(hdr, dark_ink)
-    if s == "tertiary":
-        hdr = palette["tertiary_accent"]
-        return hdr, hdr, palette["card_bg_secondary"], _best_header_text(hdr, dark_ink)
-    if s == "pass":
-        hdr = palette["status_pass"]
-        return hdr, hdr, palette.get("status_pass_bg", card_bg), _best_header_text(hdr, dark_ink)
-    if s == "warn":
-        hdr = palette["status_warn"]
-        return hdr, hdr, palette.get("status_warn_bg", card_bg), _best_header_text(hdr, dark_ink)
-    if s == "alert":
-        hdr = palette["status_alert"]
-        return hdr, hdr, palette.get("status_alert_bg", card_bg), _best_header_text(hdr, dark_ink)
-    return (
-        palette["structural_border"],
-        palette["card_bg_secondary"],
-        card_bg,
-        palette["text_bright"],
-    )
-
-
-class DiagramBuilder:
-    def __init__(self, width: int, height: int, palette: Dict[str, Any]):
-        self.width = width
-        self.height = height
-        self.p = palette
-        self.warnings: List[str] = []
-        self.schema_errors: List[str] = []
-        self.layer_bg: List[str] = []
-        self.layer_cards: List[str] = []
-        self.layer_connectors: List[str] = []
-        self.layer_pills: List[str] = []
-
-    def check_fit(self, text: str, max_px: float, font_size: int, context: str) -> None:
-        clean = strip_inline_markup(text)
-        avg_char_px = font_size * 0.56
-        est_px = len(clean) * avg_char_px
-        if est_px > max_px:
-            self.warnings.append(
-                f"[LAYOUT WARNING] {context}: text ({len(clean)} chars, ~{int(est_px)}px) "
-                f"exceeds available width ({int(max_px)}px): '{clean[:48]}...'"
-            )
-
-    def build_defs(self) -> str:
-        p = self.p
-        markers = {
-            "primary": p["primary_accent"],
-            "secondary": p["secondary_accent"],
-            "tertiary": p["tertiary_accent"],
-            "pass": p["status_pass"],
-            "warn": p["status_warn"],
-            "alert": p["status_alert"],
-            "neutral": p["structural_border"],
-        }
-        marker_xml = []
-        for name, color in markers.items():
-            marker_xml.append(
-                f'    <marker id="arrow-{name}" viewBox="0 0 12 12" refX="10" refY="6" '
-                f'markerWidth="8" markerHeight="8" orient="auto-start-reverse">\n'
-                f'      <path d="M 1 2 L 10 6 L 1 10 z" fill="{color}"/>\n'
-                f"    </marker>"
-            )
-        return f"""  <defs>
-    <linearGradient id="banner-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="{p['banner_grad_start']}"/>
-      <stop offset="55%" stop-color="{p['banner_grad_mid']}"/>
-      <stop offset="100%" stop-color="{p['banner_grad_end']}"/>
-    </linearGradient>
-    <filter id="card-shadow" x="-4%" y="-4%" width="108%" height="112%">
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.22"/>
-    </filter>
-    <filter id="pill-shadow" x="-8%" y="-8%" width="116%" height="120%">
-      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#000000" flood-opacity="0.28"/>
-    </filter>
-{chr(10).join(marker_xml)}
-  </defs>"""
-
-    def add_banner(self, title: str, subtitle: str, badge: str = "") -> int:
-        p = self.p
-        banner_h = 84
-        self.layer_bg.append(
-            f'    <rect x="0" y="0" width="{self.width}" height="{self.height}" fill="{p["canvas_bg"]}"/>'
-        )
-        self.layer_bg.append(
-            f'    <rect x="24" y="18" width="{self.width - 48}" height="{banner_h}" rx="10" '
-            f'fill="url(#banner-grad)" stroke="{p["primary_accent"]}" stroke-width="1.5" filter="url(#card-shadow)"/>'
-        )
-        self.layer_bg.append(
-            f'    <text x="48" y="54" font-family="{p["font_stack"]}" font-size="23" '
-            f'font-weight="bold" fill="{p["banner_text"]}">{esc(title)}</text>'
-        )
-        self.layer_bg.append(
-            f'    <text x="48" y="82" font-family="{p["font_stack"]}" font-size="14" '
-            f'fill="{p["banner_subtext"]}">{esc(subtitle)}</text>'
-        )
-        if badge:
-            bw = max(140, len(badge) * 9 + 34)
-            bx = self.width - 48 - bw
-            self.layer_bg.append(
-                f'    <rect x="{bx}" y="38" width="{bw}" height="36" rx="18" '
-                f'fill="{p["card_bg_recessed"]}" stroke="{p["primary_accent"]}" stroke-width="1.5"/>'
-            )
-            self.layer_bg.append(
-                f'    <text x="{bx + bw / 2}" y="61" text-anchor="middle" '
-                f'font-family="{p["mono_stack"]}" font-size="13" font-weight="bold" '
-                f'fill="{p["text_bright"]}">{esc(badge)}</text>'
-            )
-        return 18 + banner_h + 22
-
-    def add_footer(self, left_text: str, right_text: str) -> None:
-        p = self.p
-        fy = self.height - 16
-        self.layer_bg.append(
-            f'    <text x="32" y="{fy}" font-family="{p["font_stack"]}" font-size="12" '
-            f'fill="{p["text_muted"]}">{esc(left_text)}</text>'
-        )
-        self.layer_bg.append(
-            f'    <text x="{self.width - 32}" y="{fy}" text-anchor="end" '
-            f'font-family="{p["font_stack"]}" font-size="12" '
-            f'fill="{p["text_muted"]}">{esc(right_text)}</text>'
-        )
-
-    def add_pill(self, cx: float, cy: float, label: str, style: str = "primary") -> None:
-        if not label:
-            return
-        p = self.p
-        border_col, _, _, _ = resolve_style_colors(p, style)
-        pw = max(84, len(label) * 7.6 + 24)
-        ph = 24
-        px = cx - pw / 2
-        py = cy - ph / 2
-        self.layer_pills.append(
-            f'    <rect x="{px:.1f}" y="{py:.1f}" width="{pw:.1f}" height="{ph}" rx="12" '
-            f'fill="{p["pill_bg"]}" stroke="{border_col}" stroke-width="1.5" filter="url(#pill-shadow)"/>'
-        )
-        self.layer_pills.append(
-            f'    <text x="{cx:.1f}" y="{cy + 4.5:.1f}" text-anchor="middle" '
-            f'font-family="{p["font_stack"]}" font-size="12" font-weight="bold" '
-            f'fill="{p["pill_text"]}">{esc(label)}</text>'
-        )
-
-    def add_connector(
-        self,
-        points: List[Tuple[float, float]],
-        style: str = "primary",
-        label: str = "",
-        dashed: bool = False,
-        pill_pos: Optional[Tuple[float, float]] = None,
-    ) -> None:
-        p = self.p
-        border_col, _, _, _ = resolve_style_colors(p, style)
-        marker_key = style.lower() if style.lower() in (
-            "primary", "secondary", "tertiary", "pass", "warn", "alert"
-        ) else "neutral"
-        pts_str = " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
-        dash_attr = ' stroke-dasharray="6,4"' if dashed else ""
-        self.layer_connectors.append(
-            f'    <polyline points="{pts_str}" fill="none" stroke="{border_col}" '
-            f'stroke-width="2.4"{dash_attr} marker-end="url(#arrow-{marker_key})"/>'
-        )
-        if label:
-            if pill_pos:
-                cx, cy = pill_pos
-            elif len(points) >= 4:
-                cx = (points[1][0] + points[2][0]) / 2
-                cy = (points[1][1] + points[2][1]) / 2
-            else:
-                cx = (points[0][0] + points[-1][0]) / 2
-                cy = (points[0][1] + points[-1][1]) / 2
-            self.add_pill(cx, cy, label, style)
-
-    def render_card(
-        self,
-        x: float,
-        y: float,
-        w: float,
-        h: float,
-        title: str,
-        lines: List[str],
-        badge: str = "",
-        style: str = "primary",
-        subtitle: str = "",
-    ) -> None:
-        p = self.p
-        border_col, hdr_fill, card_fill, hdr_text = resolve_style_colors(p, style)
-        hdr_h = 44 if subtitle else 34
-        self.layer_cards.append(
-            f'    <rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="8" '
-            f'fill="{card_fill}" stroke="{border_col}" stroke-width="1.8" filter="url(#card-shadow)"/>'
-        )
-        self.layer_cards.append(
-            f'    <rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{hdr_h}" rx="8" fill="{hdr_fill}"/>'
-        )
-        self.layer_cards.append(
-            f'    <rect x="{x:.1f}" y="{y + hdr_h - 8:.1f}" width="{w:.1f}" height="8" fill="{hdr_fill}"/>'
-        )
-
-        badge_reserve = (len(badge) * 7.5 + 28) if badge else 0
-        self.check_fit(title, w - 28 - badge_reserve, 14, f"Card '{title}' header")
-
-        self.layer_cards.append(
-            f'    <text x="{x + 14:.1f}" y="{y + 22:.1f}" font-family="{p["font_stack"]}" '
-            f'font-size="14" font-weight="bold" fill="{hdr_text}">{esc(title)}</text>'
-        )
-        if subtitle:
-            self.layer_cards.append(
-                f'    <text x="{x + 14:.1f}" y="{y + 38:.1f}" font-family="{p["font_stack"]}" '
-                f'font-size="11.5" fill="{hdr_text}" opacity="0.92">{esc(subtitle)}</text>'
-            )
-
-        if badge:
-            bw = max(58, len(badge) * 7.2 + 18)
-            bx = x + w - bw - 10
-            by = y + 7
-            self.layer_cards.append(
-                f'    <rect x="{bx:.1f}" y="{by:.1f}" width="{bw:.1f}" height="20" rx="10" '
-                f'fill="{p["card_bg_recessed"]}" stroke="{border_col}" stroke-width="1"/>'
-            )
-            self.layer_cards.append(
-                f'    <text x="{bx + bw / 2:.1f}" y="{by + 14:.1f}" text-anchor="middle" '
-                f'font-family="{p["mono_stack"]}" font-size="10.5" font-weight="bold" '
-                f'fill="{p["text_bright"]}">{esc(badge)}</text>'
-            )
-
-        ty = y + hdr_h + 22
-        for line in lines:
-            self.check_fit(line, w - 28, 12, f"Card '{title}' line")
-            if ty > y + h - 8:
-                self.warnings.append(
-                    f"[LAYOUT WARNING] Card '{title}': vertical line overflow (y={int(ty)} > card_bottom={int(y+h)})."
-                )
-            markup = render_inline_markup(line, bold_fill=p["text_bright"])
-            self.layer_cards.append(
-                f'    <text x="{x + 14:.1f}" y="{ty:.1f}" font-family="{p["font_stack"]}" '
-                f'font-size="12.5" fill="{p["text_primary"]}">{markup}</text>'
-            )
-            ty += 21
-
-    def to_svg(self) -> str:
-        return f"""<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.width} {self.height}" width="{self.width}" height="{self.height}">
-{self.build_defs()}
-  <g id="layer-backgrounds">
-{chr(10).join(self.layer_bg)}
-  </g>
-  <g id="layer-cards">
-{chr(10).join(self.layer_cards)}
-  </g>
-  <g id="layer-connectors">
-{chr(10).join(self.layer_connectors)}
-  </g>
-  <g id="layer-pills">
-{chr(10).join(self.layer_pills)}
-  </g>
-</svg>
-"""
-
 
 def render_layered_architecture(spec: Dict[str, Any], palette: Dict[str, Any]) -> DiagramBuilder:
     width = int(spec.get("width", 1600))
@@ -812,7 +275,6 @@ def render_layered_architecture(spec: Dict[str, Any], palette: Dict[str, Any]) -
     )
     return db
 
-
 def render_column_dataflow(spec: Dict[str, Any], palette: Dict[str, Any]) -> DiagramBuilder:
     width = int(spec.get("width", 1680))
     columns = spec.get("columns", [])
@@ -974,7 +436,6 @@ def render_column_dataflow(spec: Dict[str, Any], palette: Dict[str, Any]) -> Dia
         spec.get("footer_right", f"Palette: {palette.get('palette_name', palette.get('palette_id'))}"),
     )
     return db
-
 
 def render_hardware_pinout_pneumatic(
     spec: Dict[str, Any], palette: Dict[str, Any]
@@ -1212,7 +673,6 @@ def render_hardware_pinout_pneumatic(
     )
     return db
 
-
 def render_comparison_matrix(spec: Dict[str, Any], palette: Dict[str, Any]) -> DiagramBuilder:
     width = int(spec.get("width", 1600))
     criteria = spec.get("criteria", [])
@@ -1347,51 +807,6 @@ def render_comparison_matrix(spec: Dict[str, Any], palette: Dict[str, Any]) -> D
         spec.get("footer_right", f"Palette: {palette.get('palette_name', palette.get('palette_id'))}"),
     )
     return db
-
-
-def _rect_port(
-    rect: Tuple[float, float, float, float], side: str, offset: float = 0.0
-) -> Tuple[float, float]:
-    x, y, w, h = rect
-    s = (side or "bottom").lower()
-    if s == "top":
-        return (x + w / 2.0 + offset, y)
-    if s == "bottom":
-        return (x + w / 2.0 + offset, y + h)
-    if s == "left":
-        return (x, y + h / 2.0 + offset)
-    if s == "right":
-        return (x + w, y + h / 2.0 + offset)
-    return (x + w / 2.0 + offset, y + h / 2.0)
-
-
-def _segment_hits_rect(
-    p1: Tuple[float, float],
-    p2: Tuple[float, float],
-    rect: Tuple[float, float, float, float],
-    pad: float = 2.0,
-) -> bool:
-    rx, ry, rw, rh = rect
-    x_min, x_max = rx + pad, rx + rw - pad
-    y_min, y_max = ry + pad, ry + rh - pad
-    if x_min >= x_max or y_min >= y_max:
-        return False
-    x1, y1 = p1
-    x2, y2 = p2
-    if abs(x1 - x2) < 0.5:
-        x = (x1 + x2) / 2.0
-        if x_min < x < x_max:
-            sy1, sy2 = min(y1, y2), max(y1, y2)
-            if max(sy1, y_min) < min(sy2, y_max):
-                return True
-    elif abs(y1 - y2) < 0.5:
-        y = (y1 + y2) / 2.0
-        if y_min < y < y_max:
-            sx1, sx2 = min(x1, x2), max(x1, x2)
-            if max(sx1, x_min) < min(sx2, x_max):
-                return True
-    return False
-
 
 def render_spatial_topology(spec: Dict[str, Any], palette: Dict[str, Any]) -> DiagramBuilder:
     """
@@ -1555,8 +970,8 @@ def render_spatial_topology(spec: Dict[str, Any], palette: Dict[str, Any]) -> Di
             if src_id not in box_map or dst_id not in box_map:
                 db.schema_errors.append(f"[SCHEMA ERROR] Edge #{e_idx + 1} references unknown ID: '{src_id}' -> '{dst_id}'")
                 continue
-            p_start = _rect_port(box_map[src_id], e.get("from_side", "bottom"), float(e.get("from_offset", 0.0)))
-            p_end = _rect_port(box_map[dst_id], e.get("to_side", "top"), float(e.get("to_offset", 0.0)))
+            p_start = rect_port(box_map[src_id], e.get("from_side", "bottom"), float(e.get("from_offset", 0.0)))
+            p_end = rect_port(box_map[dst_id], e.get("to_side", "top"), float(e.get("to_offset", 0.0)))
             if "waypoints" in e and e["waypoints"]:
                 pts = [p_start] + [(float(w[0]), float(w[1])) for w in e["waypoints"]] + [p_end]
             elif "mid_y" in e:
@@ -1583,7 +998,7 @@ def render_spatial_topology(spec: Dict[str, Any], palette: Dict[str, Any]) -> Di
             for nid, nrect in node_rects:
                 if nid in (src_id, dst_id):
                     continue
-                if _segment_hits_rect(seg_a, seg_b, nrect, pad=2.0):
+                if segment_hits_rect(seg_a, seg_b, nrect, pad=2.0):
                     db.warnings.append(
                         f"[LAYOUT WARNING] Edge '{src_id}->{dst_id}' segment {s_i + 1} "
                         f"({int(seg_a[0])},{int(seg_a[1])})->({int(seg_b[0])},{int(seg_b[1])}) "
@@ -1627,7 +1042,6 @@ def render_spatial_topology(spec: Dict[str, Any], palette: Dict[str, Any]) -> Di
         spec.get("footer_right", f"Palette: {palette.get('palette_name', palette.get('palette_id'))}"),
     )
     return db
-
 
 def convert_svg_to_png(
     svg_path: Path,
@@ -1675,7 +1089,6 @@ def convert_svg_to_png(
                 continue
     return False
 
-
 def main(argv: Optional[List[str]] = None) -> int:
     ensure_utf8_stdio()
     parser = argparse.ArgumentParser(
@@ -1700,7 +1113,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     active_mem = (
         Path(args.memory_root).expanduser().resolve()
         if args.memory_root
-        else _resolve_active_memory_root()
+        else resolve_active_memory_root()
     )
     palettes = discover_palettes(memory_root=active_mem)
     blueprints = discover_blueprints(memory_root=active_mem)
@@ -1840,7 +1253,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     if gate_failed:
         return 2
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
