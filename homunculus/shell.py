@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import re
-import shlex
 import sys
 
 # Detects Windows drive-letter, UNC, or relative backslash paths inside a command string.
@@ -85,6 +84,8 @@ def strip_matched_quotes(token: str) -> str:
 
 def split_shell_tokens(command: str, *, windows_paths: bool | None = None) -> list[str]:
     """Split a shell command into argv tokens without stripping Windows backslashes."""
+    import shlex
+
     use_win = (
         windows_paths
         if windows_paths is not None
@@ -103,6 +104,8 @@ def shell_join(argv: list[str], *, is_windows: bool | None = None) -> str:
         import subprocess
 
         return subprocess.list2cmdline(argv)
+    import shlex
+
     return shlex.join(argv)
 
 

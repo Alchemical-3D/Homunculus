@@ -207,7 +207,7 @@ class TestPhase0CliParityAndInstallers(unittest.TestCase):
 
     def test_b8_cli_audit_portability_returns_nonzero_on_violation_and_note_archetype_parity(self) -> None:
         from homunculus import __main__ as cli_main
-        from homunculus.safety._portability_engine import audit_repository
+        from homunculus.safety.portability import audit_repository
 
         with tempfile.TemporaryDirectory() as td:
             bad_repo = Path(td)
@@ -507,7 +507,7 @@ class TestPhase0EnginesAndPackScripts(unittest.TestCase):
                     os.environ["HOMUNCULUS_HOOK_STATE_DIR"] = old_env
 
     def test_category_b_recursive_pure_stdlib_lock(self) -> None:
-        from homunculus.safety._portability_engine import audit_repository
+        from homunculus.safety.portability import audit_repository
 
         for sub in ("homunculus", "scripts", "skills"):
             rep = audit_repository(REPO_ROOT / sub)

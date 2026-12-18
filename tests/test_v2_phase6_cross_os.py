@@ -61,7 +61,7 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
         ag_cmd = _format_hook_command(win_py, win_dest, client="antigravity", is_windows=True)
         self.assertEqual(
             ag_cmd,
-            r'call "C:\Program Files (x86)\Python312\python.exe" -B "C:\Users\engineer\.gemini\config\plugins\homunculus\homunculus\hook.py"',
+            r'call "C:\Program Files (x86)\Python312\python.exe" -B "C:\Users\engineer\.gemini\config\plugins\homunculus\homunculus\hook_fastpath.py"',
         )
         ag_rendered = _render_json_template(
             plugin_src / "hooks.json.template",
@@ -81,7 +81,7 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
         cl_cmd = _format_hook_command(win_py, cl_dest, client="claude", is_windows=True)
         self.assertEqual(
             cl_cmd,
-            '"C:/Program Files (x86)/Python312/python.exe" -B "C:/Users/engineer/.claude/plugins/homunculus/homunculus/hook.py"',
+            '"C:/Program Files (x86)/Python312/python.exe" -B "C:/Users/engineer/.claude/plugins/homunculus/homunculus/hook_fastpath.py"',
         )
         cl_rendered = _render_json_template(
             plugin_src / "claude_hooks.json.template",
@@ -117,7 +117,7 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
         )
         self.assertEqual(
             posix_cmd,
-            '"/usr/bin/python3" -B "/home/engineer/.gemini/config/plugins/homunculus/homunculus/hook.py"',
+            '"/usr/bin/python3" -B "/home/engineer/.gemini/config/plugins/homunculus/homunculus/hook_fastpath.py"',
         )
 
     def test_cross_os_shell_tokenizer_preserves_windows_backslashes_and_posix_escapes(self) -> None:

@@ -9,35 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from homunculus import __version__
-from homunculus.claims import verify_target
-from homunculus.claims.registry import audit_receipt_staleness
 from homunculus.config import get_runtime_status, resolve_memory_root
-from homunculus.hook import main as hook_main
-from homunculus.mcp_stdio import serve_stdio
 from homunculus.shell import ensure_utf8_stdio
-from homunculus.text_utils import read_handoff_body_file
-from homunculus.memory import (
-    ack_weekly_cleanup,
-    add_lesson,
-    audit_vault,
-    check_weekly_cleanup,
-    init_memory,
-    init_project,
-    kickstart,
-    list_handoffs,
-    migrate_vault,
-    preflight,
-    promote_principle,
-    recall,
-    save_handoff,
-    set_lesson_status,
-    sync_directory_indexes,
-    sync_project_tree,
-)
-from homunculus.memory.recall import DEFAULT_CHAR_BUDGET
-from homunculus.packs import run_repo_docs_audit
-from homunculus.safety import audit_repository, scan_paths, scan_staged, scan_worktree
-from homunculus.sandbox import run_dry_run, sandbox_status
+
+_DEFAULT_CHAR_BUDGET = 8000
 
 
 def _require_memory_root(explicit: Path | None) -> Path:
@@ -71,12 +46,12 @@ def _add_memory_subparser(sub: argparse._SubParsersAction[argparse.ArgumentParse
     p_ks.add_argument("--query", default=None)
     p_ks.add_argument("--preflight", dest="preflight_file", default=None)
     p_ks.add_argument("--handoff-file", default=None, help="Optional earlier dated handoff file or substring to fork/rewind from")
-    p_ks.add_argument("--budget", type=int, default=DEFAULT_CHAR_BUDGET)
+    p_ks.add_argument("--budget", type=int, default=_DEFAULT_CHAR_BUDGET)
 
     p_pf = msub.add_parser("preflight", help="Pre-edit radar for a target file")
     p_pf.add_argument("--project", required=True)
     p_pf.add_argument("--file", dest="target_file", required=True)
-    p_pf.add_argument("--budget", type=int, default=DEFAULT_CHAR_BUDGET)
+    p_pf.add_argument("--budget", type=int, default=_DEFAULT_CHAR_BUDGET)
 
     p_rec = msub.add_parser("recall", help="Entity-isolated FTS5 (+ optional embeddings) recall")
     p_rec.add_argument("query")
@@ -85,7 +60,7 @@ def _add_memory_subparser(sub: argparse._SubParsersAction[argparse.ArgumentParse
     p_rec.add_argument("--include-archived", action="store_true")
     p_rec.add_argument("--compact", action="store_true")
     p_rec.add_argument("--top-k", type=int, default=None)
-    p_rec.add_argument("--budget", type=int, default=DEFAULT_CHAR_BUDGET)
+    p_rec.add_argument("--budget", type=int, default=_DEFAULT_CHAR_BUDGET)
 
     p_add = msub.add_parser("add", help="Append a new lesson entry")
     p_add.add_argument("--project", required=True)
@@ -141,6 +116,26 @@ def _add_memory_subparser(sub: argparse._SubParsersAction[argparse.ArgumentParse
 
 
 def _dispatch_memory(args: argparse.Namespace) -> int:
+    from homunculus.memory import (
+        ack_weekly_cleanup,
+        add_lesson,
+        audit_vault,
+        check_weekly_cleanup,
+        init_memory,
+        init_project,
+        kickstart,
+        list_handoffs,
+        migrate_vault,
+        preflight,
+        promote_principle,
+        recall,
+        save_handoff,
+        set_lesson_status,
+        sync_directory_indexes,
+        sync_project_tree,
+    )
+    from homunculus.text_utils import read_handoff_body_file
+
     act = args.mem_action
     root = _require_memory_root(args.memory_root)
     if act == "init":
@@ -296,33 +291,53 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "hook":
+        from homunculus.hook_fastpath import main as hook_main
+
         return hook_main()
 
     if args.command == "mcp":
+        from homunculus.mcp_stdio import serve_stdio
+
         return serve_stdio()
 
     if args.command == "memory":
         return _dispatch_memory(args)
 
     if args.command == "verify":
+        from homunculus.claims import verify_target
+
         res = verify_target(args.target, args.sources, repo_root=args.repo_root, no_cache=args.no_cache, fail_on_tbd=args.fail_on_tbd, strict_provenance=args.strict_provenance, write_repo_manifest=args.write_repo_manifest)
         _print_result(res)
         return int(res["exit_code"])
 
     if args.command == "audit":
         if args.mode == "boundary-worktree":
+            from homunculus.safety import scan_worktree
+
             res = scan_worktree(args.repo, safety_config=args.safety_config)
         elif args.mode == "boundary-staged":
+            from homunculus.safety import scan_staged
+
             res = scan_staged(args.repo, safety_config=args.safety_config)
         elif args.mode == "boundary-paths":
+            from homunculus.safety import scan_paths
+
             res = scan_paths(args.paths or [], safety_config=args.safety_config)
         elif args.mode == "portability":
+            from homunculus.safety import audit_repository
+
             res = audit_repository(args.repo)
         elif args.mode == "memory-hygiene":
+            from homunculus.memory import audit_vault
+
             res = audit_vault(_require_memory_root(args.memory_root))
         elif args.mode == "repo-docs":
+            from homunculus.packs import run_repo_docs_audit
+
             res = run_repo_docs_audit(args.repo)
         elif args.mode == "vrf-staleness":
+            from homunculus.claims.registry import audit_receipt_staleness
+
             res = audit_receipt_staleness(args.repo)
         else:
             return 2
@@ -334,6 +349,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if res.get("status") in ("ok", "PASS") else 1
 
     if args.command == "sandbox":
+        from homunculus.sandbox import run_dry_run, sandbox_status
+
         if args.mode == "status":
             _print_result(sandbox_status())
             return 0

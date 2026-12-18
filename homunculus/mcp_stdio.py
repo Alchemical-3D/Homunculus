@@ -2,11 +2,7 @@
 
 Zero third-party dependencies (no `pip install mcp`).
 Supports both newline-delimited JSON-RPC and `Content-Length` framed streams.
-Exposes 4 focused engineering tools:
-  - homunculus_memory  (Markdown-first FTS5 + opt-in local embeddings)
-  - homunculus_verify  (deterministic claim/math verification with VRF- receipts)
-  - homunculus_audit   (data boundary, portability, memory hygiene, optional repo docs)
-  - homunculus_sandbox (Cross-OS CoW dry-run sandbox)
+Heavy domain engines are imported lazily on first tool call to minimize server startup latency.
 """
 
 from __future__ import annotations
@@ -21,177 +17,13 @@ from pathlib import Path
 from typing import Any
 
 from homunculus import __version__
-from homunculus.claims import verify_target
-from homunculus.claims.registry import audit_receipt_staleness
 from homunculus.config import resolve_memory_root
-from homunculus.memory import (
-    ack_weekly_cleanup,
-    add_lesson,
-    audit_vault,
-    check_weekly_cleanup,
-    init_memory,
-    init_project,
-    kickstart,
-    list_handoffs,
-    migrate_vault,
-    preflight,
-    promote_principle,
-    recall,
-    save_handoff,
-    set_lesson_status,
-    sync_directory_indexes,
-    sync_project_tree,
-)
-from homunculus.memory.recall import DEFAULT_CHAR_BUDGET
-from homunculus.packs import run_repo_docs_audit
-from homunculus.safety import audit_repository, scan_paths, scan_staged, scan_worktree
-from homunculus.sandbox import run_dry_run, sandbox_status
+from homunculus.mcp_schemas import MCP_SERVER_INSTRUCTIONS, get_tool_definitions
 from homunculus.text_utils import read_handoff_body_file
 
 _MAX_FRAME_BYTES = 16 * 1024 * 1024
 _MAX_HEADER_LINE_BYTES = 16 * 1024
 _MAX_HEADER_COUNT = 64
-
-
-def get_tool_definitions() -> list[dict[str, Any]]:
-    return [
-        {
-            "name": "homunculus_memory",
-            "description": (
-                "Dynamic Markdown-first FTS5 (+ opt-in local embeddings) engineering memory. "
-                "Actions: kickstart, preflight, recall, add, set_status, handoff, list_handoffs, sync_tree, "
-                "audit, weekly_cleanup, promote_principle, migrate, init, init_project."
-            ),
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "action": {
-                        "type": "string",
-                        "enum": [
-                            "kickstart",
-                            "preflight",
-                            "recall",
-                            "add",
-                            "set_status",
-                            "handoff",
-                            "list_handoffs",
-                            "sync_tree",
-                            "audit",
-                            "weekly_cleanup",
-                            "promote_principle",
-                            "migrate",
-                            "init",
-                            "init_project",
-                        ],
-                    },
-                    "memory_root": {"type": "string", "description": "Optional explicit <memory_root> path"},
-                    "project": {"type": "string"},
-                    "entity": {"type": "string"},
-                    "compartment": {"type": "string"},
-                    "repo_path": {"type": "string"},
-                    "query": {"type": "string"},
-                    "target_file": {"type": "string"},
-                    "handoff_file": {"type": "string", "description": "Optional dated handoff filename or substring for forking/rewinding on kickstart"},
-                    "lesson_id": {"type": "string"},
-                    "title": {"type": "string"},
-                    "symptom": {"type": "string"},
-                    "root_cause": {"type": "string"},
-                    "guardrail": {"type": "string"},
-                    "context": {"type": "string"},
-                    "rule": {"type": "string"},
-                    "summary": {"type": "string"},
-                    "body": {"type": "string", "description": "Full rich Markdown handoff body written verbatim to Handoffs/<Project>/"},
-                    "body_file": {"type": "string", "description": "Optional path to a UTF-8 Markdown file (<= 512 KB) to ingest as the handoff body without re-emitting inline"},
-                    "next_steps": {"type": "array", "items": {"type": "string"}},
-                    "head_sha": {"type": "string"},
-                    "vrf_receipt": {"type": "string"},
-                    "memory_anchors": {"type": "array", "items": {"type": "string"}},
-                    "referenced_files": {"type": "array", "items": {"type": "string"}},
-                    "status": {"type": "string", "enum": ["pinned", "active", "archived"]},
-                    "archetype": {"type": "string", "enum": ["TRAP", "DEAD-END", "TRADE-OFF", "WIN", "NOTE"]},
-                    "scope": {"type": "string"},
-                    "files": {"type": "array", "items": {"type": "string"}},
-                    "reason": {"type": "string"},
-                    "include_archived": {"type": "boolean"},
-                    "compact": {"type": "boolean", "description": "Return lean 1-line handles instead of full bodies (best for N=0 probes or parallel reads)"},
-                    "dry_run": {"type": "boolean"},
-                    "ack": {"type": "boolean", "description": "For weekly_cleanup: mark the current week's cleanup addressed/dismissed and stamp a fresh baseline"},
-                    "top_k": {"type": "integer"},
-                    "limit": {"type": "integer", "description": "Max items returned by list_handoffs (default 20; 0 for all)"},
-                    "char_budget": {"type": "integer"},
-                    "mode": {"type": "string", "enum": ["headless", "obsidian"]},
-                },
-                "required": ["action"],
-            },
-        },
-        {
-            "name": "homunculus_verify",
-            "description": (
-                "Deterministic claim, dimensional math, and citation verification producing a VRF-<12hex> receipt."
-            ),
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "target": {"type": "string", "description": "Path to target Markdown document to verify"},
-                    "sources": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "Authoritative source files or directories",
-                    },
-                    "repo_root": {"type": "string", "description": "Optional repository root for relative anchors"},
-                    "no_cache": {"type": "boolean"},
-                    "fail_on_tbd": {"type": "boolean"},
-                    "strict_provenance": {"type": "boolean"},
-                    "write_repo_manifest": {"type": "boolean"},
-                },
-                "required": ["target", "sources"],
-            },
-        },
-        {
-            "name": "homunculus_audit",
-            "description": (
-                "Run data-boundary/secret scan, portability check, memory hygiene lint, or optional repo docs audit."
-            ),
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "mode": {
-                        "type": "string",
-                        "enum": [
-                            "boundary_worktree",
-                            "boundary_staged",
-                            "boundary_paths",
-                            "portability",
-                            "memory_hygiene",
-                            "repo_docs",
-                            "vrf_staleness",
-                        ],
-                    },
-                    "repo": {"type": "string"},
-                    "paths": {"type": "array", "items": {"type": "string"}},
-                    "safety_config": {"type": "string"},
-                    "memory_root": {"type": "string"},
-                },
-                "required": ["mode"],
-            },
-        },
-        {
-            "name": "homunculus_sandbox",
-            "description": "Cross-OS Copy-on-Write sandbox status and isolated dry-run execution.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "mode": {"type": "string", "enum": ["status", "dry_run"]},
-                    "target_dir": {"type": "string"},
-                    "command": {"type": "array", "items": {"type": "string"}},
-                    "timeout_s": {"type": "integer"},
-                },
-                "required": ["mode"],
-            },
-        },
-    ]
-
-
 _AUDIT_SEV_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "WARN": 3, "LOW": 4, "INFO": 5}
 
 
@@ -199,13 +31,18 @@ def _maybe_spill_audit_bundle(mode: str, result: dict[str, Any]) -> dict[str, An
     """Keep huge (>4 KB, >20 item) homunculus_audit payloads bounded inline while preserving full JSON on disk."""
     if not isinstance(result, dict):
         return result
-    list_key = next((k for k in ("findings", "violations") if isinstance(result.get(k), list) and len(result[k]) > 20), None)
+    list_key = next(
+        (k for k in ("findings", "violations") if isinstance(result.get(k), list) and len(result[k]) > 20),
+        None,
+    )
     if list_key is None:
         return result
     raw_json = json.dumps(result, ensure_ascii=False, indent=2)
     if len(raw_json.encode("utf-8", errors="ignore")) <= 4096:
         return result
-    base_dir = Path(os.environ.get("HOMUNCULUS_AUDIT_CACHE_DIR") or (Path.home() / ".cache" / "homunculus_audit" / "runs"))
+    base_dir = Path(
+        os.environ.get("HOMUNCULUS_AUDIT_CACHE_DIR") or (Path.home() / ".cache" / "homunculus_audit" / "runs")
+    )
     bundle_path = ""
     try:
         base_dir.mkdir(parents=True, exist_ok=True)
@@ -216,7 +53,11 @@ def _maybe_spill_audit_bundle(mode: str, result: dict[str, Any]) -> dict[str, An
         bundle_path = ""
     items = list(result[list_key])
     if any(isinstance(it, dict) and "severity" in it for it in items):
-        items.sort(key=lambda it: _AUDIT_SEV_RANK.get(str(it.get("severity", "")).upper(), 9) if isinstance(it, dict) else 9)
+        items.sort(
+            key=lambda it: _AUDIT_SEV_RANK.get(str(it.get("severity", "")).upper(), 9)
+            if isinstance(it, dict)
+            else 9
+        )
     out = dict(result)
     out[list_key] = items[:20]
     out["truncated_inline"] = True
@@ -250,8 +91,6 @@ def _resolve_mem(args: dict[str, Any]) -> Path:
                 continue
     found = resolve_memory_root()
     if found is None:
-        # Last-resort fallback for workspace-less MCP servers spawned outside $HOME (e.g. cwd=/):
-        # strictly after explicit memory_root, repo hints, env vars, and CWD discovery.
         try:
             found = resolve_memory_root(Path.home())
         except OSError:
@@ -261,132 +100,158 @@ def _resolve_mem(args: dict[str, Any]) -> Path:
     return found
 
 
+def _dispatch_memory_tool(args: dict[str, Any], name: str) -> dict[str, Any]:
+    from homunculus.memory import (
+        ack_weekly_cleanup,
+        add_lesson,
+        audit_vault,
+        check_weekly_cleanup,
+        init_memory,
+        init_project,
+        kickstart,
+        list_handoffs,
+        migrate_vault,
+        preflight,
+        promote_principle,
+        recall,
+        save_handoff,
+        set_lesson_status,
+        sync_directory_indexes,
+        sync_project_tree,
+    )
+    from homunculus.memory.recall import DEFAULT_CHAR_BUDGET
+
+    action = _req(args, "action", name)
+    root = _resolve_mem(args)
+    if action == "init":
+        return init_memory(root, mode=str(args.get("mode") or "headless"))
+    if action == "init_project":
+        return init_project(
+            root,
+            _req(args, "project", name),
+            _req(args, "entity", name),
+            compartment=str(args.get("compartment") or "private"),
+            repo_path=str(args.get("repo_path") or ""),
+        )
+    if action == "kickstart":
+        return kickstart(
+            root,
+            _req(args, "project", name),
+            query=args.get("query"),
+            preflight_file=args.get("target_file"),
+            handoff_file=args.get("handoff_file"),
+            char_budget=int(args.get("char_budget") or DEFAULT_CHAR_BUDGET),
+        )
+    if action == "preflight":
+        return preflight(
+            root,
+            _req(args, "project", name),
+            _req(args, "target_file", name),
+            char_budget=int(args.get("char_budget") or DEFAULT_CHAR_BUDGET),
+        )
+    if action == "recall":
+        raw_top_k = args.get("top_k")
+        return recall(
+            root,
+            _req(args, "query", name),
+            project=args.get("project"),
+            entity=args.get("entity"),
+            include_archived=bool(args.get("include_archived", False)),
+            top_k=int(raw_top_k) if raw_top_k is not None else None,
+            compact=bool(args.get("compact", False)),
+            char_budget=int(args.get("char_budget") or DEFAULT_CHAR_BUDGET),
+        )
+    if action == "add":
+        return add_lesson(
+            root,
+            _req(args, "project", name),
+            _req(args, "title", name),
+            _req(args, "symptom", name),
+            _req(args, "root_cause", name),
+            _req(args, "guardrail", name),
+            status=str(args.get("status") or "active"),
+            archetype=str(args.get("archetype") or "TRAP"),
+            scope=str(args.get("scope") or "global"),
+            files=args.get("files"),
+            lesson_id=args.get("lesson_id"),
+        )
+    if action == "set_status":
+        return set_lesson_status(
+            root,
+            _req(args, "project", name),
+            _req(args, "lesson_id", name),
+            _req(args, "status", name),
+            reason=str(args.get("reason") or ""),
+        )
+    if action == "handoff":
+        summary_raw = str(args.get("summary") or "").strip()
+        body_raw = str(args.get("body") or "").strip()
+        body_file_raw = str(args.get("body_file") or "").strip()
+        if body_file_raw and not body_raw:
+            body_raw = read_handoff_body_file(body_file_raw, context=name)
+        if not summary_raw and not body_raw:
+            raise ValueError(f"{name} missing required argument 'summary' (or 'body'/'body_file')")
+        return save_handoff(
+            root,
+            _req(args, "project", name),
+            summary=summary_raw,
+            next_steps=args.get("next_steps"),
+            repo_head_sha=args.get("head_sha"),
+            body=body_raw or None,
+            title=args.get("title"),
+            memory_anchors=args.get("memory_anchors"),
+            referenced_files=args.get("referenced_files"),
+            vrf_receipt=args.get("vrf_receipt"),
+        )
+    if action == "list_handoffs":
+        proj = _req(args, "project", name)
+        all_items = list_handoffs(root, proj)
+        raw_lim = args.get("limit")
+        lim = int(raw_lim) if raw_lim is not None else 20
+        shown = all_items if lim <= 0 else all_items[:lim]
+        return {
+            "status": "ok",
+            "project": proj,
+            "count": len(shown),
+            "total_handoffs": len(all_items),
+            "truncated": len(shown) < len(all_items),
+            "handoffs": shown,
+        }
+    if action == "sync_tree":
+        proj = args.get("project")
+        if isinstance(proj, str) and proj.strip():
+            rp = Path(args["repo_path"]) if args.get("repo_path") else None
+            return sync_project_tree(root, proj.strip(), repo_path=rp)
+        return sync_directory_indexes(root)
+    if action == "audit":
+        return audit_vault(root)
+    if action == "weekly_cleanup":
+        if bool(args.get("ack", False)):
+            return ack_weekly_cleanup(root)
+        return check_weekly_cleanup(root)
+    if action == "promote_principle":
+        return promote_principle(
+            root,
+            _req(args, "title", name),
+            _req(args, "context", name),
+            _req(args, "rule", name),
+            archetype=str(args.get("archetype") or "TRAP"),
+            scope=str(args.get("scope") or "global"),
+        )
+    if action == "migrate":
+        return migrate_vault(root, dry_run=bool(args.get("dry_run", True)))
+    raise ValueError(f"Unknown homunculus_memory action: {action}")
+
+
 def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
     args = dict(arguments or {})
 
     if name == "homunculus_memory":
-        action = _req(args, "action", name)
-        root = _resolve_mem(args)
-        if action == "init":
-            return init_memory(root, mode=str(args.get("mode") or "headless"))
-        if action == "init_project":
-            return init_project(
-                root,
-                _req(args, "project", name),
-                _req(args, "entity", name),
-                compartment=str(args.get("compartment") or "private"),
-                repo_path=str(args.get("repo_path") or ""),
-            )
-        if action == "kickstart":
-            return kickstart(
-                root,
-                _req(args, "project", name),
-                query=args.get("query"),
-                preflight_file=args.get("target_file"),
-                handoff_file=args.get("handoff_file"),
-                char_budget=int(args.get("char_budget") or DEFAULT_CHAR_BUDGET),
-            )
-        if action == "preflight":
-            return preflight(
-                root,
-                _req(args, "project", name),
-                _req(args, "target_file", name),
-                char_budget=int(args.get("char_budget") or DEFAULT_CHAR_BUDGET),
-            )
-        if action == "recall":
-            raw_top_k = args.get("top_k")
-            return recall(
-                root,
-                _req(args, "query", name),
-                project=args.get("project"),
-                entity=args.get("entity"),
-                include_archived=bool(args.get("include_archived", False)),
-                top_k=int(raw_top_k) if raw_top_k is not None else None,
-                compact=bool(args.get("compact", False)),
-                char_budget=int(args.get("char_budget") or DEFAULT_CHAR_BUDGET),
-            )
-        if action == "add":
-            return add_lesson(
-                root,
-                _req(args, "project", name),
-                _req(args, "title", name),
-                _req(args, "symptom", name),
-                _req(args, "root_cause", name),
-                _req(args, "guardrail", name),
-                status=str(args.get("status") or "active"),
-                archetype=str(args.get("archetype") or "TRAP"),
-                scope=str(args.get("scope") or "global"),
-                files=args.get("files"),
-                lesson_id=args.get("lesson_id"),
-            )
-        if action == "set_status":
-            return set_lesson_status(
-                root,
-                _req(args, "project", name),
-                _req(args, "lesson_id", name),
-                _req(args, "status", name),
-                reason=str(args.get("reason") or ""),
-            )
-        if action == "handoff":
-            summary_raw = str(args.get("summary") or "").strip()
-            body_raw = str(args.get("body") or "").strip()
-            body_file_raw = str(args.get("body_file") or "").strip()
-            if body_file_raw and not body_raw:
-                body_raw = read_handoff_body_file(body_file_raw, context=name)
-            if not summary_raw and not body_raw:
-                raise ValueError(f"{name} missing required argument 'summary' (or 'body'/'body_file')")
-            return save_handoff(
-                root,
-                _req(args, "project", name),
-                summary=summary_raw,
-                next_steps=args.get("next_steps"),
-                repo_head_sha=args.get("head_sha"),
-                body=body_raw or None,
-                title=args.get("title"),
-                memory_anchors=args.get("memory_anchors"),
-                referenced_files=args.get("referenced_files"),
-                vrf_receipt=args.get("vrf_receipt"),
-            )
-        if action == "list_handoffs":
-            proj = _req(args, "project", name)
-            all_items = list_handoffs(root, proj)
-            raw_lim = args.get("limit")
-            lim = int(raw_lim) if raw_lim is not None else 20
-            shown = all_items if lim <= 0 else all_items[:lim]
-            return {
-                "status": "ok",
-                "project": proj,
-                "count": len(shown),
-                "total_handoffs": len(all_items),
-                "truncated": len(shown) < len(all_items),
-                "handoffs": shown,
-            }
-        if action == "sync_tree":
-            proj = args.get("project")
-            if isinstance(proj, str) and proj.strip():
-                rp = Path(args["repo_path"]) if args.get("repo_path") else None
-                return sync_project_tree(root, proj.strip(), repo_path=rp)
-            return sync_directory_indexes(root)
-        if action == "audit":
-            return audit_vault(root)
-        if action == "weekly_cleanup":
-            if bool(args.get("ack", False)):
-                return ack_weekly_cleanup(root)
-            return check_weekly_cleanup(root)
-        if action == "promote_principle":
-            return promote_principle(
-                root,
-                _req(args, "title", name),
-                _req(args, "context", name),
-                _req(args, "rule", name),
-                archetype=str(args.get("archetype") or "TRAP"),
-                scope=str(args.get("scope") or "global"),
-            )
-        if action == "migrate":
-            return migrate_vault(root, dry_run=bool(args.get("dry_run", True)))
-        raise ValueError(f"Unknown homunculus_memory action: {action}")
+        return _dispatch_memory_tool(args, name)
 
     if name == "homunculus_verify":
+        from homunculus.claims import verify_target
+
         target = _req(args, "target", name)
         sources = args.get("sources")
         if not isinstance(sources, list) or not sources:
@@ -404,25 +269,45 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
     if name == "homunculus_audit":
         mode = _req(args, "mode", name)
         if mode == "boundary_worktree":
-            return _maybe_spill_audit_bundle(mode, scan_worktree(_req(args, "repo", name), safety_config=args.get("safety_config")))
+            from homunculus.safety import scan_worktree
+
+            return _maybe_spill_audit_bundle(
+                mode, scan_worktree(_req(args, "repo", name), safety_config=args.get("safety_config"))
+            )
         if mode == "boundary_staged":
-            return _maybe_spill_audit_bundle(mode, scan_staged(_req(args, "repo", name), safety_config=args.get("safety_config")))
+            from homunculus.safety import scan_staged
+
+            return _maybe_spill_audit_bundle(
+                mode, scan_staged(_req(args, "repo", name), safety_config=args.get("safety_config"))
+            )
         if mode == "boundary_paths":
+            from homunculus.safety import scan_paths
+
             paths = args.get("paths")
             if not isinstance(paths, list) or not paths:
                 raise ValueError("boundary_paths requires non-empty 'paths'")
             return _maybe_spill_audit_bundle(mode, scan_paths(paths, safety_config=args.get("safety_config")))
         if mode == "portability":
+            from homunculus.safety import audit_repository
+
             return _maybe_spill_audit_bundle(mode, audit_repository(_req(args, "repo", name)))
         if mode == "memory_hygiene":
+            from homunculus.memory import audit_vault
+
             return _maybe_spill_audit_bundle(mode, audit_vault(_resolve_mem(args)))
         if mode == "repo_docs":
+            from homunculus.packs import run_repo_docs_audit
+
             return _maybe_spill_audit_bundle(mode, run_repo_docs_audit(_req(args, "repo", name)))
         if mode == "vrf_staleness":
+            from homunculus.claims.registry import audit_receipt_staleness
+
             return _maybe_spill_audit_bundle(mode, audit_receipt_staleness(_req(args, "repo", name)))
         raise ValueError(f"Unknown homunculus_audit mode: {mode}")
 
     if name == "homunculus_sandbox":
+        from homunculus.sandbox import run_dry_run, sandbox_status
+
         mode = _req(args, "mode", name)
         if mode == "status":
             return sandbox_status()
@@ -461,14 +346,7 @@ def handle_jsonrpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
                 "protocolVersion": str(params.get("protocolVersion") or "2024-11-05"),
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": {"name": "homunculus", "version": __version__},
-                "instructions": (
-                    "Homunculus engineering rigor server (Priority: 1. Accuracy & Truth > 2. Efficiency > "
-                    "3. Data Safety > 4. Speed). Tools: homunculus_memory (kickstart/preflight/recall/add/handoff), "
-                    "homunculus_verify (VRF-<12hex> claim proofs), homunculus_audit (secret/entity/portability), "
-                    "homunculus_sandbox (CoW validation). Never invent specs (use [TBD: ...]) or expose secrets. "
-                    "At the end of every substantial engineering response, emit the compact `### ▪ Project State Ledger — [Concept: ...]` "
-                    "(Memory [verbatim `ledger_memory_line` or `None`], Protected, Active | Threat)."
-                ),
+                "instructions": MCP_SERVER_INSTRUCTIONS,
             }
         )
     if method == "ping":
@@ -534,11 +412,9 @@ def _read_frame(stdin: Any, default_content_length: bool) -> tuple[bytes | None,
     if not stripped:
         return None, default_content_length, False
 
-    # NDJSON frame (starts with JSON object/array delimiter)
     if stripped[:1] in (b"{", b"["):
         return stripped, False, False
 
-    # Header-framed stream (e.g. Content-Type + Content-Length in any order)
     if b":" in stripped:
         if len(first_line) > _MAX_HEADER_LINE_BYTES:
             return None, True, True
@@ -616,3 +492,13 @@ def serve_stdio(stdin: Any = None, stdout: Any = None) -> int:
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
     return 0
+
+
+__all__ = [
+    "MCP_SERVER_INSTRUCTIONS",
+    "dispatch_tool_call",
+    "get_tool_definitions",
+    "handle_jsonrpc_message",
+    "read_handoff_body_file",
+    "serve_stdio",
+]

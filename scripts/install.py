@@ -376,11 +376,11 @@ def _format_hook_command(
 ) -> str:
     """Format a shell-safe hook command across Linux, macOS, and Windows.
 
-    - Linux/macOS (`sh -c`): `"<py>" -B "<root>/homunculus/hook.py"`
-    - Windows Antigravity/Cursor/Generic (`cmd /c`): `call "<py>" -B "<root>\\homunculus\\hook.py"`
+    - Linux/macOS (`sh -c`): `"<py>" -B "<root>/homunculus/hook_fastpath.py"`
+    - Windows Antigravity/Cursor/Generic (`cmd /c`): `call "<py>" -B "<root>\\homunculus\\hook_fastpath.py"`
       (`call` prevents `cmd /c` from stripping outer quotes when paths contain spaces or parens,
       and stays valid under `cmd /c <cmd>`, `cmd /c "<cmd>"`, and `cmd /d /s /c "<cmd>"`).
-    - Windows Claude Code (Git Bash `sh -c`): `"<py_posix>" -B "<root_posix>/homunculus/hook.py"`.
+    - Windows Claude Code (Git Bash `sh -c`): `"<py_posix>" -B "<root_posix>/homunculus/hook_fastpath.py"`.
     """
     root_str = str(installed_root)
     use_win = (
@@ -389,13 +389,13 @@ def _format_hook_command(
         else (os.name == "nt" or looks_like_windows_path(py_bin) or looks_like_windows_path(root_str))
     )
     if use_win:
-        hook_win = ntpath.join(root_str.replace("/", "\\"), "homunculus", "hook.py")
+        hook_win = ntpath.join(root_str.replace("/", "\\"), "homunculus", "hook_fastpath.py")
         if client == "claude":
             py_posix = py_bin.replace("\\", "/")
             hook_posix = hook_win.replace("\\", "/")
             return f'"{py_posix}" -B "{hook_posix}"'
         return f'call "{py_bin}" -B "{hook_win}"'
-    hook_posix = posixpath.join(root_str, "homunculus", "hook.py")
+    hook_posix = posixpath.join(root_str, "homunculus", "hook_fastpath.py")
     return f'"{py_bin}" -B "{hook_posix}"'
 
 
