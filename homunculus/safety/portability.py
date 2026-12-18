@@ -136,6 +136,8 @@ def _walk_pruned_files(repo_root: Path) -> list[Path]:
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
         base = Path(dirpath)
         for fn in sorted(filenames):
+            if fn in SKIP_DIRS:
+                continue
             out.append(base / fn)
     return out
 

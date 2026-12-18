@@ -514,6 +514,21 @@ class TestPhase0EnginesAndPackScripts(unittest.TestCase):
             self.assertTrue(rep["passed"], msg=f"Portability/stdlib violations in {sub}: {rep['violations']}")
             self.assertEqual(rep["exit_code"], 0)
 
+    def test_inc04_portability_skips_git_worktree_pointer_file(self) -> None:
+        """Git worktrees/submodules store `.git` as a regular file containing an absolute gitdir pointer; skip it."""
+        from homunculus.safety.portability import audit_repository
+
+        with tempfile.TemporaryDirectory() as td:
+            wt = Path(td) / "worktree_repo"
+            wt.mkdir()
+            fake_gitdir = "/" + "home" + "/synthetic_dev_user/repo/.git/worktrees/wt"
+            (wt / ".git").write_text(f"gitdir: {fake_gitdir}\n", encoding="utf-8")
+            (wt / "README.md").write_text("# Clean Repo\n", encoding="utf-8")
+            rep = audit_repository(wt)
+            self.assertTrue(rep["passed"], msg=f"Git worktree .git pointer file falsely flagged: {rep['violations']}")
+            self.assertEqual(rep["violation_count"], 0)
+            self.assertEqual(rep["files_scanned"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
