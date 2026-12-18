@@ -652,6 +652,15 @@ def run_in_bwrap(
         return 124, out, err + f"\n[TIMEOUT after {timeout_sec}s]", True
 
 
+def _describe_isolation_tier() -> Tuple[str, str]:
+    """Return canonical (isolation_tier, human_cage_label) reflecting the actual active sandbox tier."""
+    if _is_bwrap_usable():
+        return "bwrap+cow", "bwrap RO-root + CoW"
+    if sys.platform == "darwin":
+        return "apfs_cow", "APFS CoW fallback (no namespace cage)"
+    return "isolated_copy", f"CoW/copy fallback on {sys.platform} (no namespace cage)"
+
+
 def check_bwrap_available() -> Tuple[bool, str]:
     if _is_bwrap_usable():
         return True, "ok (Tier-1 Linux Bubblewrap)"
@@ -2086,9 +2095,12 @@ def main() -> int:
         "visible_model_id": ab_comparison_obj.get("visible_model_id") if ab_comparison_obj else None,
     }
 
+    iso_tier, cage_label = _describe_isolation_tier()
     report_obj = {
         "run_id": run_id,
         "mode": args.mode,
+        "isolation_tier": iso_tier,
+        "cage": cage_label,
         "model_telemetry": model_telemetry_obj,
         "status": "PASS" if overall_pass else "FAIL",
         "elapsed_sec": elapsed,
@@ -2130,7 +2142,7 @@ def main() -> int:
     print(f"=== Engineering Sandbox Diagnostic Report ({run_id}) ===")
     print(
         f"[ISOLATION_RECEIPT] Mode: {args.mode} | Model: {model_receipt_str} | "
-        f"Cage: bwrap RO-root + CoW ({len(target_dirs)} targets) | "
+        f"Cage: {cage_label} ({len(target_dirs)} targets) | "
         f"Live Host Mutations: {host_mutations} | Elapsed: {elapsed:.2f}s"
     )
     vrf_str = ", ".join(vrf_receipts) if vrf_receipts else "none"

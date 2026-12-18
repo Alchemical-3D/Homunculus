@@ -147,8 +147,11 @@ def _infer_entity_project_shelf(rel_path: str, meta: dict[str, str]) -> tuple[st
         project = project or "Profile"
         shelf = "profile"
     else:
-        entity = entity or "shared"
-        project = project or "General"
+        # Fail-closed isolation: unlisted top-level folders (e.g. Briefings/, Notes/) must NOT
+        # silently become entity='shared' and bleed across isolated client entities.
+        # Explicit frontmatter `entity: "shared"` is still honored.
+        entity = entity or "default"
+        project = project or (parts[0] if len(parts) >= 2 else "General")
         shelf = "general"
 
     return entity or "default", project, shelf
