@@ -197,7 +197,7 @@ Action Required : Open a fresh chat / restart your AI editor to load the new run
 > [!NOTE]
 > **Engine vs. Data Shift (`v0.3.x` -> `r1.x`)**
 >
-> In `Release r1.x` (starting with `r1.0.1` and continuing in `r1.1.2`), **100% of `<memory_root>/` lives outside any read-only seal**. Legacy `0444` locks on memory archives/standards and `Directory/governance_seal.json` are removed cleanly in favor of writable Git-backed Markdown + a disposable `.cache/memory_fts.db` FTS5 cache.
+> In `Release r1.x` (including `r1.1.2`), **100% of `<memory_root>/` lives outside any read-only seal**. Legacy `0444` locks on memory archives/standards and `Directory/governance_seal.json` are removed cleanly in favor of writable Git-backed Markdown + a disposable `.cache/memory_fts.db` FTS5 cache.
 
 1. **Commit or Back Up Your Memory Vault First**:
    ```bash
@@ -244,7 +244,7 @@ Use this self-contained procedure if Wave 4 fails or if a regression appears lat
    python3 -B -m unittest discover -s tests -p "test_*.py" -v
    ```
 2. **Archive install**:
-   - Change into the intact `<previous_dir_path>` (e.g., `Homunculus-r1.0.1/`) and run the same unchained `--sync-installed --dry-run`, `--sync-installed`, and `unittest` commands.
+   - Change into the intact `<previous_dir_path>` (e.g., `Homunculus-rX.Y.Z/`) and run the same unchained `--sync-installed --dry-run`, `--sync-installed`, and `unittest` commands.
 3. Tell the user to open a **fresh chat** so the rolled-back runtime loads cleanly.
 
 ### Rollback — `SHALL NOT`

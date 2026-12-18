@@ -19,14 +19,11 @@ if _RUNTIME_ROOT_STR not in sys.path:
 
 from homunculus.hook_state import (
     FILE_MUTATING_TOOLS,
-    HOOK_STATE_TTL_S as _HOOK_STATE_TTL_S,
-    MAX_HOOK_STDIN_BYTES as _MAX_HOOK_STDIN_BYTES,
     SHELL_TOOLS,
     evaluate_pre_tool_use,
     extract_cwd as _extract_cwd,
     format_pre_tool_use_response,
     format_session_start_banner,
-    hook_state_dir as _hook_state_dir,
     is_antigravity_payload as _is_antigravity_payload,
     load_hook_state as _load_hook_state,
     read_bounded_stdin as _read_bounded_stdin,
@@ -35,6 +32,17 @@ from homunculus.hook_state import (
     save_hook_state as _save_hook_state,
 )
 from homunculus.shell import ensure_utf8_stdio
+
+__all__ = [
+    "FILE_MUTATING_TOOLS",
+    "SHELL_TOOLS",
+    "evaluate_pre_tool_use",
+    "format_pre_tool_use_response",
+    "format_session_start_banner",
+    "handle_cold_hook_payload",
+    "handle_hook_payload",
+    "main",
+]
 
 _TRANSCRIPT_TAIL_WINDOWS: tuple[int, ...] = (262_144, 1_048_576, 4_194_304)
 _TRANSCRIPT_INITIAL_SKIP_BYTES = 2 * 1024 * 1024

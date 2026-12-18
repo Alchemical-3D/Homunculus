@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -15,6 +16,7 @@ TARGETS = [
     REPO / "README.md",
     REPO / "ARCHITECTURE.md",
     REPO / "HOMUNCULUS_START_HERE.md",
+    REPO / "HOMUNCULUS_UPDATE.md",
     REPO / "docs" / "FAQ.md",
     REPO / "docs" / "Quick_Start_and_Setup_Guide.md",
     REPO / "docs" / "Memory_and_Obsidian_Guide.md",
@@ -27,6 +29,15 @@ TARGETS = [
     REPO / "docs" / "images" / "diagram_obsidian_neural_graph.svg",
     REPO / "docs" / "images" / "diagram_workflows_and_packs.svg",
 ]
+
+REMOVED_MONOLITH_TOKENS = (
+    "homunculus/claims/_engine.py",
+    "homunculus/sandbox/_runner_engine.py",
+    "homunculus/safety/_portability_engine.py",
+    "homunculus/_compat_paths.py",
+    "homunculus/memory/_compat_gateway.py",
+    "docs/images/homunculus_hero_card.png",
+)
 
 SUPERSEDED_TOKENS = [
     "r1.1.1",
@@ -122,6 +133,53 @@ def main() -> int:
         for tok in SUPERSEDED_TOKENS:
             if tok in text:
                 hits.append(f"STALE {tok!r} in {path.relative_to(REPO)}")
+        for dead_tok in REMOVED_MONOLITH_TOKENS:
+            if dead_tok in text:
+                hits.append(f"REMOVED MODULE/ASSET REF {dead_tok!r} in {path.relative_to(REPO)}")
+
+    # Always-on rule contract: plugin/rules/AGENTS.md (<= 3,500 B, zero frontmatter, zero sibling-plugin refs)
+    agents_md = REPO / "plugin" / "rules" / "AGENTS.md"
+    if not agents_md.is_file():
+        hits.append("MISSING: plugin/rules/AGENTS.md")
+    else:
+        agents_raw = agents_md.read_bytes()
+        if len(agents_raw) > 3500:
+            hits.append(f"RULE BUDGET EXCEEDED: plugin/rules/AGENTS.md is {len(agents_raw)} B > 3500 B")
+        agents_txt = agents_raw.decode("utf-8", errors="replace")
+        if agents_txt.lstrip().startswith("---"):
+            hits.append("RULE FRONTMATTER FORBIDDEN: plugin/rules/AGENTS.md must have zero YAML frontmatter")
+        if re.search(r"\bapprentice\b", agents_txt, re.IGNORECASE):
+            hits.append("STANDALONE ISOLATION VIOLATION: plugin/rules/AGENTS.md references 'Apprentice'")
+
+    # Unreferenced legacy PNG asset must remain removed
+    if (REPO / "docs" / "images" / "homunculus_hero_card.png").exists():
+        hits.append("ORPHAN ASSET: docs/images/homunculus_hero_card.png must remain removed (SVG is canonical)")
+
+    # Installer wrapper parity: install.ps1 and CHANGELOG.md presence & version sync
+    install_ps1 = REPO / "install.ps1"
+    if install_ps1.is_file():
+        ps1_txt = install_ps1.read_text(encoding="utf-8")
+        for old_v in ("r1.1.1", "r1.1.0", "r1.0.1", "r1.0.0"):
+            if old_v in ps1_txt:
+                hits.append(f"STALE VERSION {old_v!r} in install.ps1")
+    changelog = REPO / "CHANGELOG.md"
+    if changelog.is_file():
+        cl_txt = changelog.read_text(encoding="utf-8")
+        if f"## `{release_tag}`" not in cl_txt:
+            hits.append(f"MISSING release heading '## `{release_tag}`' in CHANGELOG.md")
+
+    # Live unittest discovery count parity in README.md (when README states an explicit count)
+    readme_txt = (REPO / "README.md").read_text(encoding="utf-8")
+    m_cnt = re.search(r"\(`(\d+)`\s+unit tests", readme_txt)
+    if m_cnt:
+        claimed_tests = int(m_cnt.group(1))
+        loader = unittest.TestLoader()
+        suite = loader.discover(str(REPO / "tests"))
+        actual_tests = suite.countTestCases()
+        if claimed_tests != actual_tests:
+            hits.append(
+                f"TEST COUNT DRIFT: README.md claims `{claimed_tests}` unit tests, but unittest discovers {actual_tests}"
+            )
 
     # Live command / MCP action / pack-script parity check for docs/Commands_and_Reference_Guide.md
     cmd_guide = REPO / "docs" / "Commands_and_Reference_Guide.md"

@@ -486,7 +486,7 @@ class TestPhase0EnginesAndPackScripts(unittest.TestCase):
             self.assertGreater(res_bad["unbacked_count"], 0, msg="Markdown legacy heading quarantine regressed!")
 
     def test_b21_inc02_hook_state_dir_erofs_stateless_fail_open(self) -> None:
-        from homunculus import hook
+        from homunculus.hook_state import hook_state_dir, load_hook_state, save_hook_state
 
         with tempfile.TemporaryDirectory() as td:
             ro = Path(td) / "ro_state"
@@ -495,10 +495,10 @@ class TestPhase0EnginesAndPackScripts(unittest.TestCase):
             old_env = os.environ.get("HOMUNCULUS_HOOK_STATE_DIR")
             os.environ["HOMUNCULUS_HOOK_STATE_DIR"] = str(ro)
             try:
-                self.assertIsNone(hook._hook_state_dir())
-                self.assertEqual(hook._load_hook_state("c10"), {})
-                hook._save_hook_state("c10", {"notified": True})
-                self.assertEqual(hook._load_hook_state("c10"), {})
+                self.assertIsNone(hook_state_dir())
+                self.assertEqual(load_hook_state("c10"), {})
+                save_hook_state("c10", {"notified": True})
+                self.assertEqual(load_hook_state("c10"), {})
             finally:
                 os.chmod(ro, 0o755)
                 if old_env is None:

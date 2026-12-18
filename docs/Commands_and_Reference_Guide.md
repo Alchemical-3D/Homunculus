@@ -27,7 +27,7 @@ Homunculus separates its **read-only engine** from your **writable memory vault*
 ```mermaid
 flowchart LR
     User["Chat Triggers / CLI / Installer"] --> MCP["MCP Server or CLI (homunculus)"]
-    User --> Hook["Lifecycle Hooks (homunculus/hook.py)"]
+    User --> Hook["Lifecycle Hooks (homunculus/hook_fastpath.py + hook.py)"]
     MCP -->|"Read / Write Markdown"| Vault[("<memory_root>/ — Git-Backed Markdown")]
     MCP -->|"Auto-Index / Search"| FTS[(".cache/memory_fts.db — FTS5 + Vectors")]
     MCP -->|"Read-Only Checks / CoW"| Repo["Active Workspace Repo"]
@@ -204,7 +204,7 @@ python3 -B -m homunculus sandbox dry-run --target-dir <dir> --cmd <arg1> [<arg2>
 > [!IMPORTANT]
 > **Post-Upgrade Reload Behavior (`Hooks` vs. `MCP Server`)**
 >
-> After running `scripts/install.py` (or `--sync-installed`), **hooks (`hook.py`) and skills (`SKILL.md`) take effect on the very next turn** because they load fresh from disk. Because AI clients like Antigravity share one long-lived `homunculus` stdio MCP process across conversations, **restart your AI client (or reload the MCP server) after upgrading** so the running MCP server picks up new `mcp_stdio.py` tools, parameters, and recall behavior.
+> After running `scripts/install.py` (or `--sync-installed`), **hooks (`hook_fastpath.py` / `hook.py`) and skills (`SKILL.md`) take effect on the very next turn** because they load fresh from disk. Because AI clients like Antigravity share one long-lived `homunculus` stdio MCP process across conversations, **restart your AI client (or reload the MCP server) after upgrading** so the running MCP server picks up new `mcp_stdio.py` tools, parameters, and recall behavior.
 
 ### 5.2 Modular Pack & Core Utility Scripts
 
@@ -224,7 +224,7 @@ Registered pack scripts (`homunculus/packs/__init__.py`) and core workflow runne
 
 ## 6. Lifecycle Hooks, Compaction Recovery & Environment Variables
 
-### 6.1 Editor Lifecycle Hooks (`homunculus/hook.py`)
+### 6.1 Editor Lifecycle Hooks (`homunculus/hook_fastpath.py` + `homunculus/hook.py`)
 
 Wired automatically by `scripts/install.py` via `plugin/hooks.json.template` (Antigravity) and `plugin/claude_hooks.json.template` (Claude Code) with a `5`-second hook timeout.
 
