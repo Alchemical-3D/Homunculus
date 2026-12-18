@@ -23,17 +23,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from homunculus._compat_paths import norm_slash_path
-from homunculus._shell import (
+from homunculus.config import get_runtime_status
+from homunculus.fs_io import norm_slash_path
+from homunculus.hook import evaluate_pre_tool_use
+from homunculus.sandbox import run_dry_run
+from homunculus.sandbox.runner import _format_sandbox_cmd
+from homunculus.shell import (
     expand_env_vars_cross_os,
     looks_like_windows_path,
     path_basename,
     split_shell_tokens,
 )
-from homunculus.config import get_runtime_status
-from homunculus.hook import evaluate_pre_tool_use
-from homunculus.sandbox import run_dry_run
-from homunculus.sandbox.runner import _format_sandbox_cmd
 from scripts.install import (
     _choose_stage_parent,
     _format_hook_command,

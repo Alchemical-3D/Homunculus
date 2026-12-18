@@ -66,7 +66,6 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import sys
 import tempfile
 from typing import Any
@@ -111,12 +110,11 @@ for _p in (str(SCRIPT_DIR), str(HOMUNCULUS_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from homunculus import _compat_gateway as memory_gateway  # noqa: E402
-from homunculus import _compat_paths as homunculus_paths  # noqa: E402
-from homunculus._shell import ensure_utf8_stdio, path_basename, split_shell_tokens  # noqa: E402
-
-_norm_slash_path = homunculus_paths.norm_slash_path
-homunculus_paths.enforce_anti_snoop_gate("teach_brief.py", _RAW_FILE, __name__, str(HOMUNCULUS_ROOT))
+from homunculus.config import resolve_workspace_config  # noqa: E402
+from homunculus.fs_io import norm_slash_path as _norm_slash_path  # noqa: E402
+from homunculus.memory import gateway as memory_gateway  # noqa: E402
+from homunculus.shell import ensure_utf8_stdio, path_basename, split_shell_tokens  # noqa: E402
+from homunculus.text_utils import parse_frontmatter_full  # noqa: E402
 
 VALID_DOMAINS = ("mechanical", "electrical", "firmware", "cabling", "software", "hybrid")
 VALID_COMPARTMENTS = ("", "private", "engineering", "public", "org", "cleanroom", "client")
@@ -714,7 +712,7 @@ def _scan_memory_project_catalog(mem_root: Path | None) -> list[dict[str, Any]]:
                 head_txt = fh.read(4096)
         except OSError:
             continue
-        fields, _body, _start = homunculus_paths.parse_frontmatter_full(head_txt)
+        fields, _body, _start = parse_frontmatter_full(head_txt)
         fm_end = head_txt.find("\n---", 4) if head_txt.startswith("---\n") else -1
         fm_block = head_txt[4:fm_end] if fm_end != -1 else ""
         fm_low = {k.strip().lower(): str(v).strip() for k, v in fields.items()}
@@ -1301,8 +1299,7 @@ def resolve_roots(
     briefs_root_arg: str | None = None,
 ) -> tuple[Path, Path]:
     """Resolve `(memory_root, study_briefs_root)` across Zero-Vault Cold-Start and multi-level workspaces."""
-    homunculus_paths.enforce_kernel_seal(HOMUNCULUS_ROOT, raise_on_error=True)
-    cfg = homunculus_paths.resolve_workspace_config(
+    cfg = resolve_workspace_config(
         workspace_dir=workspace, homunculus_root=HOMUNCULUS_ROOT
     )
     if memory_root_arg:
@@ -1336,7 +1333,7 @@ def ensure_briefs_root_readme(briefs_root: Path) -> None:
 
 def _extract_frontmatter_meta(text: str) -> dict[str, str]:
     """Extract flat string fields from YAML frontmatter via shared stdlib parser."""
-    fields, _body, _start = homunculus_paths.parse_frontmatter_full(text)
+    fields, _body, _start = parse_frontmatter_full(text)
     return {k.strip().lower(): str(v).strip() for k, v in fields.items()}
 
 

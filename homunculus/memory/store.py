@@ -11,10 +11,17 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import re
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from homunculus.proc_utils import git_head_sha
+from homunculus.text_utils import (
+    WIKILINK_RE as _WIKILINK_RE,
+    replace_last_marker_block as _replace_last_marker_block,
+    update_frontmatter_fields as _update_frontmatter_fields,
+    yaml_quote as _yaml_quote,
+)
 
 VALID_STATUSES: tuple[str, ...] = ("pinned", "active", "archived")
 VALID_ARCHETYPES: tuple[str, ...] = ("TRAP", "DEAD-END", "TRADE-OFF", "WIN", "NOTE")
@@ -44,7 +51,6 @@ _FILE_TOKEN_RE = re.compile(r"`([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8})`")
 _FILE_ANCHOR_RE = re.compile(r"`([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8})(?:#L\d+(?:-L\d+)?)?`")
 _MEMORY_ID_RE = re.compile(r"\b(?:LL(?:-[A-Z0-9]+)?-\d+|PRIN-\d+|PB-[A-Z0-9]+-\d+|MEM-[A-Z0-9_-]+)\b")
 _INV_ID_RE = re.compile(r"\bINV:[A-Za-z0-9_.-]+:\d+(?::[0-9a-f]{8})?\b")
-_WIKILINK_RE = re.compile(r"\[\[([^\]|#]+)")
 _STATUS_NOTE_LINE_RE = re.compile(
     r"(?m)^[ \t]*-\s*\*\*Status[- ]Note(?:\s*\([^)]*\))?:\*\*[^\n]*(?:\n[ \t]+(?![ \t]*-\s*\*\*)[^\n]*)*\n?"
 )
@@ -473,75 +479,8 @@ def read_project_hub_meta(memory_root: Path, project: str) -> dict[str, Any]:
     }
 
 
-def _yaml_quote(value: str) -> str:
-    """Escape backslashes, quotes, and newlines for flat single-line YAML frontmatter strings."""
-    cleaned = str(value).replace("\r", " ").replace("\n", " ")
-    return cleaned.replace("\\", "\\\\").replace('"', '\\"')
-
-
-def _update_frontmatter_fields(text: str, updates: dict[str, str]) -> str:
-    """Update existing YAML frontmatter fields strictly inside the leading --- block."""
-    if not updates or not text.startswith("---"):
-        return text
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].strip() != "---":
-        return text
-    end_idx = None
-    for idx in range(1, min(len(lines), 80)):
-        if lines[idx].strip() == "---":
-            end_idx = idx
-            break
-    if end_idx is None:
-        return text
-    for idx in range(1, end_idx):
-        stripped = lines[idx].strip()
-        if not stripped or stripped.startswith("#") or ":" not in stripped:
-            continue
-        key = stripped.split(":", 1)[0].strip()
-        if key in updates and updates[key]:
-            eol = "\r\n" if lines[idx].endswith("\r\n") else ("\n" if lines[idx].endswith("\n") else "")
-            lines[idx] = f'{key}: "{_yaml_quote(updates[key])}"{eol}'
-    return "".join(lines)
-
-
-def _replace_last_marker_block(
-    text: str,
-    start_marker: str,
-    end_marker: str,
-    replacement: str,
-) -> tuple[str, bool]:
-    """Replace the last start/end marker block via literal slicing (immune to regex escapes and earlier examples)."""
-    start_idx = text.rfind(start_marker)
-    if start_idx == -1:
-        return text, False
-    end_idx = text.find(end_marker, start_idx + len(start_marker))
-    if end_idx == -1:
-        return text, False
-    return text[:start_idx] + replacement + text[end_idx + len(end_marker) :], True
-
-
 def _detect_git_head_sha(repo_path: str | Path | None) -> str:
-    if not repo_path:
-        return ""
-    try:
-        rp = Path(repo_path).expanduser()
-        if not rp.is_dir():
-            return ""
-        proc = subprocess.run(
-            ["git", "-C", str(rp), "rev-parse", "--short=12", "HEAD"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=2,
-            check=False,
-        )
-        if proc.returncode == 0:
-            return proc.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return ""
+    return git_head_sha(repo_path, short=12, timeout_s=2.0)
 
 
 def _slugify_handoff_topic(text: str, max_len: int = 44) -> str:

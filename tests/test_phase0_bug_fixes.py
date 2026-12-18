@@ -348,7 +348,7 @@ class TestPhase0EnginesAndPackScripts(unittest.TestCase):
     def test_b13_tree_git_head_sha_handles_timeout(self) -> None:
         from homunculus.memory import tree
 
-        with mock.patch("homunculus.memory.tree.subprocess.run", side_effect=subprocess.TimeoutExpired(cmd=["git"], timeout=3)):
+        with mock.patch("homunculus.proc_utils.subprocess.run", side_effect=subprocess.TimeoutExpired(cmd=["git"], timeout=3)):
             sha = tree._git_head_sha(REPO_ROOT)
         self.assertEqual(sha, "untracked")
 

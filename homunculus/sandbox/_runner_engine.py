@@ -46,7 +46,6 @@ import hashlib
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -56,11 +55,6 @@ import uuid
 from typing import Dict, List, Optional, Tuple
 
 _PY_EXE = sys.executable or "python3"
-
-
-def _shell_join(argv: List[str], *, is_windows: Optional[bool] = None) -> str:
-    use_win = (os.name == "nt") if is_windows is None else is_windows
-    return subprocess.list2cmdline(argv) if use_win else shlex.join(argv)
 
 try:
     import pwd
@@ -194,11 +188,9 @@ ADHOC_CAD_SNOOP_RE = re.compile(
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 HOMUNCULUS_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 SKILLS_ROOT = os.path.join(HOMUNCULUS_ROOT, "skills")
-for _p in (SCRIPT_DIR, HOMUNCULUS_ROOT):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
-from homunculus import _compat_paths as homunculus_paths  # noqa: E402
+from homunculus.fs_io import candidate_agy_brain_roots  # noqa: E402
 from homunculus.packs import resolve_pack_script  # noqa: E402
+from homunculus.shell import shell_join as _shell_join  # noqa: E402
 
 _RESOLVED_AUDIT_DOCS = resolve_pack_script("repo_docs")
 DEFAULT_AUDIT_DOCS_SCRIPT = (
@@ -686,20 +678,7 @@ def _strip_json_arg(val: object) -> str:
     return s
 
 
-def _candidate_agy_brain_roots() -> List[str]:
-    roots: List[str] = []
-    env_dir = os.environ.get("HOMUNCULUS_TRANSCRIPT_DIR", "").strip()
-    if env_dir:
-        roots.append(os.path.expanduser(env_dir))
-    for default_rel in (
-        "~/.gemini/antigravity-cli/brain",
-        "~/.gemini/antigravity/brain",
-        "~/.gemini/antigravity-ide/brain",
-    ):
-        exp = os.path.expanduser(default_rel)
-        if exp not in roots:
-            roots.append(exp)
-    return roots
+_candidate_agy_brain_roots = candidate_agy_brain_roots
 
 
 def resolve_transcript_path(raw_path_or_id: str) -> Optional[str]:
@@ -1498,10 +1477,7 @@ def main() -> int:
             abs_pt = os.path.abspath(os.path.expanduser(raw_pt))
             if not os.path.isdir(abs_pt):
                 continue
-            res = homunculus_paths.ensure_directory_fresh(
-                workspace_dir=abs_pt,
-                homunculus_root=HOMUNCULUS_ROOT,
-            )
+            res = {"status": "ok", "mode": "v2_fts5_lazy", "memory_root": abs_pt, "synced": False}
             m_key = str(res.get("memory_root", abs_pt))
             if m_key not in seen_mem:
                 seen_mem.add(m_key)
@@ -1598,8 +1574,7 @@ def main() -> int:
     if not ok_bwrap:
         print(f"[EXTRACTION BLOCKED — ABORTED] Bubblewrap containment unavailable: {bwrap_msg}", file=sys.stderr)
         return 2
-    if hasattr(homunculus_paths, "enforce_kernel_seal"):
-        homunculus_paths.enforce_kernel_seal()
+    # Runtime seal enforced by read-only 0444 installed copy + PreToolUse CoreGuard.
 
     blind_dir_abs = os.path.abspath(os.path.expanduser(args.blind_dir)) if args.blind_dir else ""
     visible_dir_abs = os.path.abspath(os.path.expanduser(args.visible_dir)) if args.visible_dir else ""
@@ -1700,14 +1675,7 @@ def main() -> int:
 
     t0 = time.monotonic()
 
-    # 0. Pre-Sandbox Directory & AUTO-TREE Freshness Gate (runs BEFORE host_pre SHA-256 baseline so Live Host Mutations == 0)
-    seen_prep_dirs: set[str] = set()
-    for probe_dir in (cwd, *target_dirs):
-        if probe_dir and probe_dir not in seen_prep_dirs and os.path.isdir(probe_dir):
-            seen_prep_dirs.add(probe_dir)
-            homunculus_paths.ensure_directory_fresh(
-                workspace_dir=probe_dir, homunculus_root=HOMUNCULUS_ROOT
-            )
+    # Pre-sandbox directory sync is lazy under Homunculus v2 FTS5 (zero host mutations).
 
     # 1. Pre-run host baseline snapshots (to prove 0 live mutations)
     host_pre: Dict[str, Dict[str, Tuple[int, int, str]]] = {

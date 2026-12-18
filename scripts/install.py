@@ -17,7 +17,6 @@ import os
 import posixpath
 import shutil
 import stat
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -28,8 +27,9 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from homunculus import PACKAGE_NAME, __version__
-from homunculus._shell import ensure_utf8_stdio, looks_like_windows_path
 from homunculus.config import MANIFEST_FILENAME, PACK_SKILLS, parse_packs, resolve_memory_root
+from homunculus.proc_utils import run_git
+from homunculus.shell import ensure_utf8_stdio, looks_like_windows_path
 
 _T = TypeVar("_T")
 _RETRYABLE_WINERRORS: frozenset[int] = frozenset({5, 32, 33})
@@ -66,22 +66,8 @@ def _probe_repo_git(repo_root: Path) -> dict[str, Any]:
         }
 
     def _run_git(*args: str) -> str | None:
-        try:
-            proc = subprocess.run(
-                ["git", "-C", str(repo_root), *args],
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=5,
-                check=False,
-            )
-            if proc.returncode == 0:
-                return proc.stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            pass
-        return None
+        rc, out = run_git(repo_root, list(args), timeout_s=5.0)
+        return out if rc == 0 else None
 
     sha = _run_git("rev-parse", "--short=12", "HEAD")
     branch = _run_git("rev-parse", "--abbrev-ref", "HEAD")

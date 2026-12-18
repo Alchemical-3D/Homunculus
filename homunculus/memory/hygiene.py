@@ -12,8 +12,11 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from homunculus.fs_io import atomic_write_json
 from homunculus.memory.fts_index import MemoryIndex
-from homunculus.memory.store import _WIKILINK_RE, parse_frontmatter
+from homunculus.memory.store import parse_frontmatter
+from homunculus.proc_utils import run_git
+from homunculus.text_utils import WIKILINK_RE as _WIKILINK_RE
 
 _USER_PATH_RE = re.compile(r"(?:/home/[A-Za-z0-9._-]+|/Users/[A-Za-z0-9._-]+|[A-Z]:\\Users\\[A-Za-z0-9._-]+)")
 _MD_LINK_RE = re.compile(r"\]\(([^)]+)\)")
@@ -336,9 +339,7 @@ def _format_weekly_notice(state: dict[str, Any]) -> str:
 
 
 def _save_weekly_state(path: Path, state: dict[str, Any]) -> None:
-    tmp = path.parent / f".{path.name}.{os.getpid()}.tmp"
-    tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
-    tmp.replace(path)
+    atomic_write_json(path, state, indent=2)
 
 
 def _load_weekly_state(path: Path) -> dict[str, Any]:
@@ -610,22 +611,7 @@ _HANDOFF_UPD_RE = re.compile(r"\*\*Updated:\*\*\s*`([^`]+)`")
 
 
 def _run_git_fast(repo_dir: Path, args: list[str], timeout_s: float = 1.0) -> tuple[int, str]:
-    import subprocess
-
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo_dir), *args],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout_s,
-            check=False,
-        )
-        return proc.returncode, proc.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return 1, ""
+    return run_git(repo_dir, args, timeout_s=timeout_s)
 
 
 def _resolve_project_for_cwd(memory_root: Path, cwd: Path | None) -> tuple[str | None, Path | None]:

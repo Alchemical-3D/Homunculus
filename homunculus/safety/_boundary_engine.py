@@ -64,11 +64,12 @@ from typing import Any, Iterable
 import zipfile
 import zlib
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-from homunculus import _compat_paths as homunculus_paths  # noqa: E402
+from homunculus.text_utils import (
+    ALLOWED_PLACEHOLDER_USERS,
+    CLEANROOM_FORBIDDEN_SHA256,
+    RE_POSIX_HOME,
+    RE_WIN_USERS,
+)
 
 ZERO_OID = "0" * 40
 MAX_FULL_SCAN_BYTES = 16 * 1024 * 1024
@@ -82,8 +83,7 @@ ZIP_MAX_COMPRESSION_RATIO = 100.0
 ZIP_RATIO_MIN_BYTES = 64 * 1024
 STEP_NUMERIC_ENTITY_RE = re.compile(r"^#\d+\s*=\s*[A-Z0-9_]+\([0-9.,E+\-\s#()*]*\);\s*$")
 
-# Allowed placeholder usernames in documentation examples
-ALLOWED_PLACEHOLDER_USERS: frozenset[str] = homunculus_paths.ALLOWED_PLACEHOLDER_USERS
+# Allowed placeholder usernames in documentation examples (imported from homunculus.text_utils)
 
 # Universal Forbidden Filenames (All Compartments)
 UNIVERSAL_BAD_FILENAME_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -119,8 +119,6 @@ UNIVERSAL_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("UNICODE_BIDI_OR_TAG_SMUGGLING", re.compile(r"[\u202a-\u202e\u2066-\u2069\U000e0000-\U000e007f]")),
 )
 
-RE_POSIX_HOME = homunculus_paths.RE_POSIX_HOME
-RE_WIN_USERS = homunculus_paths.RE_WIN_USERS
 RE_AFFILIATE_PARAM = re.compile(r"(?:\?|&|\b)(?:affp|dt_id|aff_id|affiliate_id)=[A-Za-z0-9_-]+", re.IGNORECASE)
 RE_CANDIDATE_TOKENS = re.compile(r"[A-Za-z0-9._@=-]{6,64}")
 _BUILTIN_CONTENT_PREFILTER_RE = re.compile(
@@ -138,8 +136,7 @@ CLEANROOM_DEFAULT_BAD_FILENAMES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("voice_corpus_export", re.compile(r"(^|/)corpus_inbox/(?!README\.md$|\.gitkeep$).+", re.IGNORECASE)),
 )
 
-# Upstream clean-room SHA-256 token digests (shared with homunculus_paths.py so zero plaintext identifiers exist in source)
-CLEANROOM_FORBIDDEN_SHA256: frozenset[str] = homunculus_paths.CLEANROOM_FORBIDDEN_SHA256
+# Upstream clean-room SHA-256 token digests (imported from homunculus.text_utils)
 
 
 class BoundaryPolicy:

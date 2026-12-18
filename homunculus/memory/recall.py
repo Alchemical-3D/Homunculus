@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
-import subprocess
 import time
 from pathlib import Path
 from typing import Any
+
+from homunculus.proc_utils import run_git
 
 from homunculus.config import DEFAULT_EMBEDDINGS_CONFIG, load_config
 from homunculus.memory.embeddings import reciprocal_rank_fusion, search_vectors
@@ -483,20 +484,7 @@ _TITLE_DATE_RE = re.compile(r"\(`?(\d{4}-\d{2}-\d{2})`?\)")
 
 
 def _run_git(repo_path: Path, args: list[str], timeout_s: float = 2.0) -> tuple[int, str]:
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo_path), *args],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout_s,
-            check=False,
-        )
-        return proc.returncode, proc.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return -1, ""
+    return run_git(repo_path, args, timeout_s=timeout_s)
 
 
 def _compute_interim_changes(

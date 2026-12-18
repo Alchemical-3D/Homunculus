@@ -1,7 +1,8 @@
-"""Cross-OS pure-stdlib shell tokenization and path helpers for Homunculus v2.
+"""Layer-0 zero-subprocess cross-OS shell tokenization, path/env expansion, and stdio UTF-8 helpers.
 
 Designed so Linux, macOS, and Windows paths/commands behave consistently both on
-native OSes and under synthetic cross-OS unit tests on any host.
+native OSes and under synthetic cross-OS unit tests on any host, without importing
+`subprocess` on the hot hook fast path.
 """
 
 from __future__ import annotations
@@ -72,7 +73,7 @@ def expand_env_vars_cross_os(raw: str) -> str:
 
 
 def strip_matched_quotes(token: str) -> str:
-    """Strip one layer of matching outer single or double quotes (including flag="val")."""
+    """Strip one layer of matching outer single or double quotes (including flag=\"val\")."""
     if len(token) >= 2 and token[0] == token[-1] and token[0] in ('"', "'"):
         return token[1:-1]
     if "=" in token and not token.startswith("="):
@@ -83,12 +84,7 @@ def strip_matched_quotes(token: str) -> str:
 
 
 def split_shell_tokens(command: str, *, windows_paths: bool | None = None) -> list[str]:
-    """Split a shell command into argv tokens without stripping Windows backslashes.
-
-    - On Windows (`os.name == 'nt'`) or when Windows paths appear in `command`,
-      uses `shlex.split(..., posix=False)` and unwraps matched outer quotes.
-    - On POSIX commands without Windows paths, uses standard `shlex.split(..., posix=True)`.
-    """
+    """Split a shell command into argv tokens without stripping Windows backslashes."""
     use_win = (
         windows_paths
         if windows_paths is not None
@@ -98,6 +94,16 @@ def split_shell_tokens(command: str, *, windows_paths: bool | None = None) -> li
         return shlex.split(command, posix=True)
     raw_tokens = shlex.split(command, posix=False)
     return [strip_matched_quotes(tok) for tok in raw_tokens]
+
+
+def shell_join(argv: list[str], *, is_windows: bool | None = None) -> str:
+    """Format an argv list into a shell command valid for POSIX sh or Windows cmd.exe."""
+    use_win = (os.name == "nt") if is_windows is None else is_windows
+    if use_win:
+        import subprocess
+
+        return subprocess.list2cmdline(argv)
+    return shlex.join(argv)
 
 
 def ensure_utf8_stdio() -> None:

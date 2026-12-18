@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import platform
-import shlex
 import shutil
 import subprocess
 import sys
@@ -12,8 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from homunculus.config import resolve_runtime_root
-
-_ENGINE_PATH = Path(__file__).resolve().parent / "_runner_engine.py"
+from homunculus.shell import shell_join
 
 
 def _probe_bwrap_usable(has_bwrap: bool, plat: str) -> bool:
@@ -61,8 +59,7 @@ def sandbox_status() -> dict[str, Any]:
 
 def _format_sandbox_cmd(command: list[str], *, is_windows: bool | None = None) -> str:
     """Format an argv list into a shell command valid for POSIX sh or Windows cmd.exe."""
-    use_win = (os.name == "nt") if is_windows is None else is_windows
-    return subprocess.list2cmdline(command) if use_win else shlex.join(command)
+    return shell_join(command, is_windows=is_windows)
 
 
 def run_dry_run(
@@ -77,22 +74,13 @@ def run_dry_run(
     env = os.environ.copy()
     env["PYTHONPATH"] = str(runtime_root)
     cmd_str = _format_sandbox_cmd(command)
-    # Bootstrap homunculus._compat_paths as homunculus_paths before executing _runner_engine.
-    bootstrap = (
-        "import sys, runpy; "
-        "import homunculus._compat_paths as cp; "
-        "sys.modules['homunculus_paths'] = cp; "
-        "sys.argv = [sys.argv[1], *sys.argv[2:]]; "
-        "runpy.run_path(sys.argv[0], run_name='__main__')"
-    )
     try:
         proc = subprocess.run(
             [
                 sys.executable,
                 "-B",
-                "-c",
-                bootstrap,
-                str(_ENGINE_PATH),
+                "-m",
+                "homunculus.sandbox._runner_engine",
                 "--mode",
                 "dry-run",
                 "--target-dir",

@@ -132,7 +132,7 @@ def main() -> int:
         try:
             from homunculus.__main__ import build_parser as build_cli_parser
             from homunculus.mcp_stdio import get_tool_definitions
-            from homunculus.packs import _PACK_SCRIPTS
+            from homunculus.packs import PACK_SCRIPTS
             from scripts.install import build_parser as build_install_parser
         except Exception as exc:  # pragma: no cover - defensive import guard
             hits.append(f"COMMAND PARITY IMPORT ERROR: {exc}")
@@ -166,7 +166,7 @@ def main() -> int:
                 for opt in opt_act.option_strings:
                     if opt.startswith("--") and opt != "--help" and opt not in guide_txt:
                         hits.append(f"UNDOCUMENTED INSTALLER FLAG {opt!r} in docs/Commands_and_Reference_Guide.md")
-            for _key, (_pack, _skill, rel_script) in _PACK_SCRIPTS.items():
+            for _key, (_pack, _skill, rel_script) in PACK_SCRIPTS.items():
                 script_name = Path(rel_script).name
                 if script_name not in guide_txt:
                     hits.append(f"UNDOCUMENTED PACK SCRIPT {script_name!r} in docs/Commands_and_Reference_Guide.md")

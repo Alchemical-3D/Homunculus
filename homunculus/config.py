@@ -199,3 +199,32 @@ def get_runtime_status(cwd: Path | None = None) -> dict[str, Any]:
         "memory_mode": cfg.get("memory_mode", "headless"),
         "embeddings_enabled": embeddings_enabled,
     }
+
+
+def resolve_workspace_config(
+    homunculus_root: str | Path | None = None,
+    workspace: str | Path | None = None,
+    workspace_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Resolve workspace, memory_root, study_briefs_root, and config dictionary for pack scripts."""
+    raw_ws = workspace if workspace is not None else workspace_dir
+    start = Path(raw_ws).expanduser() if raw_ws else (safe_cwd(fallback=Path.home()) or Path.home())
+    cfg, cfg_path = load_config(start)
+    mem_root = resolve_memory_root(start)
+    base_dir = cfg_path.parent if cfg_path else start.resolve()
+    briefs_dir_cfg = str(cfg.get("study_briefs_dir") or "").strip()
+    if briefs_dir_cfg:
+        bp = Path(briefs_dir_cfg).expanduser()
+        study_briefs_root = str(bp.resolve() if bp.is_absolute() else (base_dir / bp).resolve())
+    elif mem_root is not None:
+        study_briefs_root = str((mem_root.parent / "study_briefs").resolve())
+    else:
+        study_briefs_root = str((base_dir / "study_briefs").resolve())
+    return {
+        "homunculus_root": str(Path(homunculus_root).resolve() if homunculus_root else resolve_runtime_root()),
+        "workspace_root": str(base_dir),
+        "memory_root": str(mem_root) if mem_root else "",
+        "study_briefs_root": study_briefs_root,
+        "memory_mode": cfg.get("memory_mode", "headless"),
+        "config": cfg,
+    }

@@ -245,9 +245,9 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
         uninstall_homunculus("generic", target_dir=gen_dest)
 
     def test_resolve_all_optional_pack_scripts(self) -> None:
-        from homunculus.packs import _PACK_SCRIPTS, resolve_pack_script
+        from homunculus.packs import PACK_SCRIPTS, resolve_pack_script
 
-        for key in _PACK_SCRIPTS:
+        for key in PACK_SCRIPTS:
             found = resolve_pack_script(key)
             self.assertIsNotNone(found, msg=f"Pack script not resolved for key={key!r}")
             assert found is not None

@@ -21,6 +21,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from homunculus.fs_io import atomic_write_json
+
 _WRITE_LOCK = threading.Lock()
 MANIFEST_REL = Path(".homunculus") / "receipts.json"
 _VRF_RE = re.compile(r"\bVRF-[0-9a-f]{12}\b", re.IGNORECASE)
@@ -75,9 +77,7 @@ def _atomic_update_json(reg_path: Path, key: str, entry: dict[str, Any]) -> tupl
                     # Self-heal truncated/corrupt JSON cache by rewriting fresh atomically.
                     data = {"schema_version": 1, "receipts": {}}
             data["receipts"][key] = entry
-            tmp = reg_path.parent / f".{reg_path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
-            tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-            tmp.replace(reg_path)
+            atomic_write_json(reg_path, data, indent=2, sort_keys=True)
             return True, str(reg_path)
         except OSError as exc:
             return False, f"unwritable:{type(exc).__name__}"

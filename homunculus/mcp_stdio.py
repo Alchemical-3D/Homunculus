@@ -46,49 +46,11 @@ from homunculus.memory.recall import DEFAULT_CHAR_BUDGET
 from homunculus.packs import run_repo_docs_audit
 from homunculus.safety import audit_repository, scan_paths, scan_staged, scan_worktree
 from homunculus.sandbox import run_dry_run, sandbox_status
+from homunculus.text_utils import read_handoff_body_file
 
 _MAX_FRAME_BYTES = 16 * 1024 * 1024
 _MAX_HEADER_LINE_BYTES = 16 * 1024
 _MAX_HEADER_COUNT = 64
-_MAX_HANDOFF_BODY_BYTES = 512 * 1024
-_ALLOWED_ENV_TEMPLATES = frozenset({".env.example", ".env.template", ".env.sample"})
-_BLOCKED_BODY_FILENAMES = frozenset(
-    {"id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", "credentials.json", "token.json", ".netrc"}
-)
-_BLOCKED_BODY_EXTS = (".env", ".pem", ".key", ".p12", ".pfx", ".keystore")
-
-
-def _is_blocked_credential_name(name: str) -> bool:
-    low = name.lower()
-    if low in _ALLOWED_ENV_TEMPLATES:
-        return False
-    if low == ".env" or low.startswith(".env.") or low.endswith(_BLOCKED_BODY_EXTS):
-        return True
-    if low in _BLOCKED_BODY_FILENAMES:
-        return True
-    if low.startswith(("client_secret", "token_")) and low.endswith(".json"):
-        return True
-    if low.startswith(("id_rsa.", "id_ed25519.", "id_ecdsa.", "id_dsa.")):
-        return True
-    return False
-
-
-def read_handoff_body_file(raw_path: str | Path, *, context: str = "homunculus_memory") -> str:
-    """Safely read a UTF-8 handoff body file (<= 512 KB), blocking credential paths including symlink targets."""
-    bf_raw = Path(raw_path).expanduser()
-    try:
-        bf_resolved = bf_raw.resolve()
-    except OSError as exc:
-        raise ValueError(f"{context} body_file cannot be resolved: {bf_raw} ({exc})") from exc
-    for candidate_name in (bf_raw.name, bf_resolved.name):
-        if _is_blocked_credential_name(candidate_name):
-            raise ValueError(f"{context} body_file blocked credential filename: {candidate_name}")
-    if not bf_resolved.is_file():
-        raise ValueError(f"{context} body_file does not exist or is not a file: {bf_raw}")
-    size = bf_resolved.stat().st_size
-    if size > _MAX_HANDOFF_BODY_BYTES:
-        raise ValueError(f"{context} body_file exceeds 512 KB limit ({size} B)")
-    return bf_resolved.read_text(encoding="utf-8").strip()
 
 
 def get_tool_definitions() -> list[dict[str, Any]]:

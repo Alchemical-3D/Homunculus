@@ -52,8 +52,8 @@ _HOM_ROOT = next(
 for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from homunculus import _compat_gateway as memory_gateway  # noqa: E402
-from homunculus import _compat_paths as homunculus_paths  # noqa: E402
+from homunculus.memory import gateway as memory_gateway  # noqa: E402
+from homunculus.text_utils import parse_frontmatter  # noqa: E402
 
 DEFAULT_VAULT = "./memory"
 DEFAULT_REPOS_ROOT = "."
@@ -91,7 +91,7 @@ STEM_PREFIX_RE = re.compile(
 STEM_SUFFIX_RE = re.compile(r"(?:\(\d+\)|\s*<\d+>)$")
 
 
-parse_frontmatter = homunculus_paths.parse_frontmatter
+# parse_frontmatter imported from homunculus.text_utils
 
 
 def normalize_part_stem(filename: str, repo_prefix: str = "") -> str:

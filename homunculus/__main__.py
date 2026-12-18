@@ -9,12 +9,13 @@ from pathlib import Path
 from typing import Any
 
 from homunculus import __version__
-from homunculus._shell import ensure_utf8_stdio
 from homunculus.claims import verify_target
 from homunculus.claims.registry import audit_receipt_staleness
 from homunculus.config import get_runtime_status, resolve_memory_root
 from homunculus.hook import main as hook_main
-from homunculus.mcp_stdio import read_handoff_body_file, serve_stdio
+from homunculus.mcp_stdio import serve_stdio
+from homunculus.shell import ensure_utf8_stdio
+from homunculus.text_utils import read_handoff_body_file
 from homunculus.memory import (
     ack_weekly_cleanup,
     add_lesson,

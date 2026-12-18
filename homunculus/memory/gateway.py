@@ -1,8 +1,8 @@
-"""Pure-stdlib Homunculus v2 compatibility facade for optional pack scripts.
+"""Public pure-stdlib Homunculus v2 memory gateway for optional skill pack scripts.
 
-Replaces legacy v0.3.x `scripts/memory_gateway.py` by delegating memory recall,
-hardware manifest upserts, and brief promotions directly to `homunculus.memory`.
+Delegates memory recall, hardware manifest upserts, and brief promotions directly to `homunculus.memory`.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -121,7 +121,7 @@ def get_context_pack(
     top_k: int = 6,
     **_kwargs: Any,
 ) -> dict[str, Any]:
-    """Assemble a compact FTS5 (+ opt-in embeddings) context pack in v1+v2 compatible shape."""
+    """Assemble a compact FTS5 (+ opt-in embeddings) context pack for optional pack scripts."""
     root = _resolve_root(memory_root, workspace=workspace)
     proj = (project or "").strip()
     hub = read_project_hub_meta(root, proj) if proj else {"exists": False}

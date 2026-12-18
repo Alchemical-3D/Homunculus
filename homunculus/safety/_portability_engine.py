@@ -35,22 +35,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
+from homunculus.ast_utils import inspect_python_ast_and_map
+from homunculus.text_utils import (
+    ALLOWED_PLACEHOLDER_USERS,
+    CLEANROOM_FORBIDDEN_SHA256 as FORBIDDEN_TOKEN_SHA256,
+    RE_POSIX_HOME,
+    RE_WIN_USERS,
+    decode_file_text,
+)
 
-from homunculus import _compat_paths as homunculus_paths  # noqa: E402
-
-# SHA-256 lowercase digests of forbidden upstream workstation, personal, partner-personal,
-# independent-enterprise, and affiliate identifiers (zero plaintext storage).
-FORBIDDEN_TOKEN_SHA256: frozenset[str] = homunculus_paths.CLEANROOM_FORBIDDEN_SHA256
-
-# Allowed placeholder usernames in documentation examples
-ALLOWED_PLACEHOLDER_USERS: frozenset[str] = homunculus_paths.ALLOWED_PLACEHOLDER_USERS
-
-# Hardcoded OS user-directory regexes across Linux, macOS, and Windows
-RE_POSIX_HOME = homunculus_paths.RE_POSIX_HOME
-RE_WIN_USERS = homunculus_paths.RE_WIN_USERS
 RE_AFFILIATE_PARAM = re.compile(r"(?:\?|&|\b)(?:affp|dt_id|aff_id|affiliate_id)=[A-Za-z0-9_-]+", re.IGNORECASE)
 
 # Credential and secret patterns
@@ -103,7 +96,7 @@ def _is_gitignored_ephemeral_cache_file(rel_parts: tuple[str, ...]) -> bool:
     )
 
 
-decode_file_text = homunculus_paths.decode_file_text
+# decode_file_text imported from homunculus.text_utils
 
 
 def _sha256_cached(tok: str) -> str:
@@ -134,7 +127,7 @@ def _check_cleanroom_hashes(line: str, clean_tokens: set[str] | None = None) -> 
 def _audit_python_stdlib_only(file_path: Path, rel_path: str, text: str, local_modules: set[str]) -> list[dict[str, Any]]:
     """Verify Python files import only Python 3.10+ stdlib or local Homunculus modules via Unified AST Kernel."""
     findings: list[dict[str, Any]] = []
-    info = homunculus_paths.inspect_python_ast_and_map(file_path, local_modules=local_modules, source_text=text)
+    info = inspect_python_ast_and_map(file_path, local_modules=local_modules, source_text=text)
     if info["syntax_error"] is not None:
         err = info["syntax_error"]
         findings.append(

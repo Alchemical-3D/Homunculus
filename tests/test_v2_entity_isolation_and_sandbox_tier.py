@@ -9,7 +9,6 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from homunculus._compat_paths import load_engine_module
 from homunculus.memory import MemoryIndex, audit_vault, init_memory, init_project, kickstart, recall
 from homunculus.sandbox import run_dry_run, sandbox_status
 
@@ -137,8 +136,7 @@ class TestEntityFirewallAndSandboxTierHonesty(unittest.TestCase):
             self.assertEqual(st_nested["backend"], "isolated_copy")
 
         # RT-13: _describe_isolation_tier for darwin & forced fallback
-        eng_path = Path(__file__).resolve().parent.parent / "homunculus" / "sandbox" / "_runner_engine.py"
-        eng = load_engine_module("homunculus._test_sbx_eng", eng_path)
+        from homunculus.sandbox import _runner_engine as eng
         with mock.patch.object(eng, "_is_bwrap_usable", return_value=False), mock.patch.object(eng.sys, "platform", "darwin"):
             tier, label = eng._describe_isolation_tier()
             self.assertEqual(tier, "apfs_cow")

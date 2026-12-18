@@ -54,7 +54,9 @@ _HOM_ROOT = next(
 for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from homunculus import _compat_paths as homunculus_paths  # noqa: E402
+from homunculus.config import resolve_workspace_config  # noqa: E402
+from homunculus.shell import ensure_utf8_stdio  # noqa: E402
+from homunculus.text_utils import parse_frontmatter_full  # noqa: E402
 
 VAULT_TEMPLATES_DIR = _HOM_ROOT / "templates" / "diagrams"
 DIAGRAM_PALETTES_JSON = VAULT_TEMPLATES_DIR / "Diagram_Palettes.json"
@@ -83,7 +85,7 @@ def _resolve_active_memory_root(explicit_memory_root: Optional[str] = None) -> O
         if cand.is_dir():
             return cand
     try:
-        cfg = homunculus_paths.resolve_workspace_config(homunculus_root=_HOM_ROOT)
+        cfg = resolve_workspace_config(homunculus_root=_HOM_ROOT)
         cand = Path(cfg["memory_root"]).resolve()
         if cand.is_dir():
             return cand
@@ -177,7 +179,7 @@ def esc(text: Any) -> str:
 
 def extract_frontmatter_aliases(md_text: str) -> List[str]:
     aliases: List[str] = []
-    fields, _body, _start = homunculus_paths.parse_frontmatter_full(md_text)
+    fields, _body, _start = parse_frontmatter_full(md_text)
     for k, val_raw in fields.items():
         if k.strip().lower() in ("aliases", "alias", "palette_id", "blueprint_id"):
             val = str(val_raw).strip()
@@ -1675,12 +1677,7 @@ def convert_svg_to_png(
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    for _stream in (sys.stdout, sys.stderr):
-        if hasattr(_stream, "reconfigure"):
-            try:
-                _stream.reconfigure(encoding="utf-8", errors="replace")
-            except (OSError, ValueError, AttributeError):
-                pass
+    ensure_utf8_stdio()
     parser = argparse.ArgumentParser(
         description="Render publication-grade SVG technical diagrams (plus opt-in 300 DPI PNG / GitHub showcase cards) using Obsidian Vault Color Palettes and Blueprints."
     )

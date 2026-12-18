@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
-import subprocess
 from pathlib import Path
 from typing import Any
 
-from homunculus.memory.store import (
-    _replace_last_marker_block,
-    _update_frontmatter_fields,
-    parse_frontmatter,
+from homunculus.memory.store import parse_frontmatter
+from homunculus.proc_utils import git_head_sha
+from homunculus.text_utils import (
+    replace_last_marker_block as _replace_last_marker_block,
+    update_frontmatter_fields as _update_frontmatter_fields,
 )
 
 _TREE_START = "<!-- AUTO-TREE:START -->"
@@ -20,22 +20,7 @@ _SKIP_DIRS = frozenset({".git", "__pycache__", ".pytest_cache", "node_modules", 
 
 
 def _git_head_sha(repo_path: Path) -> str:
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo_path), "rev-parse", "--short=12", "HEAD"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=3,
-            check=False,
-        )
-        if proc.returncode == 0:
-            return proc.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return "untracked"
+    return git_head_sha(repo_path, short=12, timeout_s=3.0) or "untracked"
 
 
 def build_repo_tree(repo_path: Path, max_entries: int = 350) -> tuple[str, str]:

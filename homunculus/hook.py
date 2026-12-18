@@ -24,14 +24,14 @@ _RUNTIME_ROOT_STR = str(Path(__file__).resolve().parent.parent)
 if _RUNTIME_ROOT_STR not in sys.path:
     sys.path.insert(0, _RUNTIME_ROOT_STR)
 
-from homunculus._shell import (
+from homunculus.config import get_runtime_status, load_install_manifest, resolve_runtime_root
+from homunculus.shell import (
     ensure_utf8_stdio,
     expand_env_vars_cross_os,
     looks_like_windows_path,
     path_basename,
     split_shell_tokens,
 )
-from homunculus.config import get_runtime_status, load_install_manifest, resolve_runtime_root
 
 _MAX_HOOK_STDIN_BYTES = 4 * 1024 * 1024
 _HOOK_STATE_TTL_S = 7 * 86400.0

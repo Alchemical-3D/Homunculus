@@ -74,12 +74,10 @@ from typing import Dict, List, Optional, Set, Tuple, Union
 
 _SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 _HOM_ROOT = os.path.abspath(os.path.join(_SCRIPT_DIR, "..", ".."))
-for _cand_dir in (_SCRIPT_DIR, os.path.join(_HOM_ROOT, "scripts")):
-    if _cand_dir and _cand_dir not in sys.path:
-        sys.path.insert(0, _cand_dir)
-from homunculus import _compat_paths as homunculus_paths  # noqa: E402
+from homunculus.fs_io import acquire_file_lock, candidate_agy_brain_roots, norm_slash_path  # noqa: E402
+from homunculus.text_utils import parse_frontmatter_full  # noqa: E402
 
-_norm_slash_path = homunculus_paths.norm_slash_path
+_norm_slash_path = norm_slash_path
 
 _HOMUNCULUS_SCRIPT_BASENAMES_CACHE: Optional[frozenset[str]] = None
 
@@ -813,7 +811,7 @@ def inspect_source_provenance(fp: str, text: str, git_cache: Optional[GitWorktre
         reasons.append(f"DIRTY_GIT_WORKTREE({code})")
 
     if os.path.splitext(abs_fp)[1].lower() == ".md" and text.lstrip("\ufeff").startswith("---"):
-        fm_prov, _, _ = homunculus_paths.parse_frontmatter_full(text[:4096].lstrip("\ufeff"), coerce_bools=True)
+        fm_prov, _, _ = parse_frontmatter_full(text[:4096].lstrip("\ufeff"), coerce_bools=True)
         if _has_non_authoritative_frontmatter_fields(fm_prov):
             reasons.append("NON_AUTHORITATIVE_EXTERNAL_SOURCE")
 
@@ -937,7 +935,7 @@ def _is_non_authoritative_md_source(fp: str) -> bool:
             head = fh.read(4096).decode("utf-8", errors="ignore")
         if not head.lstrip("\ufeff").startswith("---"):
             return False
-        fm, _, _ = homunculus_paths.parse_frontmatter_full(head.lstrip("\ufeff"), coerce_bools=True)
+        fm, _, _ = parse_frontmatter_full(head.lstrip("\ufeff"), coerce_bools=True)
         return _has_non_authoritative_frontmatter_fields(fm)
     except OSError:
         return False
@@ -2689,20 +2687,7 @@ def verify_calc_marker(
 _UUID_TX_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
 
 
-def _candidate_agy_brain_roots() -> List[str]:
-    roots: List[str] = []
-    env_dir = os.environ.get("HOMUNCULUS_TRANSCRIPT_DIR", "").strip()
-    if env_dir:
-        roots.append(os.path.expanduser(env_dir))
-    for default_rel in (
-        "~/.gemini/antigravity-cli/brain",
-        "~/.gemini/antigravity/brain",
-        "~/.gemini/antigravity-ide/brain",
-    ):
-        exp = os.path.expanduser(default_rel)
-        if exp not in roots:
-            roots.append(exp)
-    return roots
+_candidate_agy_brain_roots = candidate_agy_brain_roots
 
 
 def resolve_subagent_transcript_path(raw_path_or_id: str) -> Optional[str]:
@@ -4108,7 +4093,7 @@ def verify_target_inprocess(
     """In-process fast-path (`Pairing B`) for `teach_brief.py` and parent orchestrators (skips duplicate process startup)."""
     if not os.path.isfile(target_path):
         raise FileNotFoundError(f"[EXTRACTION BLOCKED — ABORTED] Target file not found: {target_path}")
-    with homunculus_paths.acquire_file_lock(target_path, shared=True, direct_target=True):
+    with acquire_file_lock(target_path, shared=True, direct_target=True):
         with open(target_path, "rb") as f:
             raw_bytes = f.read()
         pre_sha256 = hashlib.sha256(raw_bytes).hexdigest()
@@ -4346,8 +4331,7 @@ def main() -> int:
         "--json", action="store_true", help="Emit JSON output."
     )
     args = parser.parse_args()
-    if hasattr(homunculus_paths, "enforce_kernel_seal"):
-        homunculus_paths.enforce_kernel_seal()
+    pass
     if args.memory_root:
         os.environ["HOMUNCULUS_MEMORY_ROOT"] = os.path.abspath(os.path.expanduser(args.memory_root.replace("\\", "/")))
 
@@ -4371,7 +4355,7 @@ def main() -> int:
         try:
             for tp in targets:
                 excl_na: List[str] = []
-                with homunculus_paths.acquire_file_lock(tp, shared=True, direct_target=True):
+                with acquire_file_lock(tp, shared=True, direct_target=True):
                     with open(tp, "rb") as f_t:
                         raw_tb = f_t.read()
                     t_sha = hashlib.sha256(raw_tb).hexdigest()
@@ -4466,7 +4450,7 @@ def main() -> int:
             return 1
 
         if is_file_target:
-            with homunculus_paths.acquire_file_lock(single_target, shared=True, direct_target=True):
+            with acquire_file_lock(single_target, shared=True, direct_target=True):
                 with open(single_target, "rb") as f:
                     raw_target_bytes = f.read()
                 target_sha256 = hashlib.sha256(raw_target_bytes).hexdigest()

@@ -11,7 +11,7 @@ from typing import Any
 from homunculus.config import resolve_runtime_root
 
 # Maps tool_key -> (pack_category, skill_name, relative_script_path)
-_PACK_SCRIPTS: dict[str, tuple[str, str, str]] = {
+PACK_SCRIPTS: dict[str, tuple[str, str, str]] = {
     "repo_docs": ("studio", "doc-and-card-studio", "scripts/audit_repo_docs.py"),
     "format_image": ("studio", "doc-and-card-studio", "scripts/format_image.py"),
     "render_diagram": ("studio", "visual-studio", "scripts/render_diagram.py"),
@@ -22,9 +22,9 @@ _PACK_SCRIPTS: dict[str, tuple[str, str, str]] = {
 
 
 def resolve_pack_script(tool_key: str) -> Path | None:
-    if tool_key not in _PACK_SCRIPTS:
+    if tool_key not in PACK_SCRIPTS:
         return None
-    pack_cat, skill_name, rel_script = _PACK_SCRIPTS[tool_key]
+    pack_cat, skill_name, rel_script = PACK_SCRIPTS[tool_key]
     root = resolve_runtime_root()
     candidates = [
         root / "skills" / skill_name / rel_script,

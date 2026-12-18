@@ -5,13 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from homunculus._compat_paths import load_engine_module
-
-_ENGINE_PATH = Path(__file__).resolve().parent / "_engine.py"
-
 
 def _get_engine():
-    return load_engine_module("homunculus._verify_claims_engine", _ENGINE_PATH)
+    import homunculus.claims._engine as claims_engine
+
+    return claims_engine
 
 
 def _resolve_under(raw: str | Path, base_dir: Path | None) -> str:
