@@ -22,6 +22,7 @@ from typing import Any
 
 from homunculus import __version__
 from homunculus.claims import verify_target
+from homunculus.claims.registry import audit_receipt_staleness
 from homunculus.config import resolve_memory_root
 from homunculus.memory import (
     ack_weekly_cleanup,
@@ -136,6 +137,9 @@ def get_tool_definitions() -> list[dict[str, Any]]:
                     },
                     "repo_root": {"type": "string", "description": "Optional repository root for relative anchors"},
                     "no_cache": {"type": "boolean"},
+                    "fail_on_tbd": {"type": "boolean"},
+                    "strict_provenance": {"type": "boolean"},
+                    "write_repo_manifest": {"type": "boolean"},
                 },
                 "required": ["target", "sources"],
             },
@@ -157,6 +161,7 @@ def get_tool_definitions() -> list[dict[str, Any]]:
                             "portability",
                             "memory_hygiene",
                             "repo_docs",
+                            "vrf_staleness",
                         ],
                     },
                     "repo": {"type": "string"},
@@ -396,6 +401,9 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
             sources,
             repo_root=args.get("repo_root"),
             no_cache=bool(args.get("no_cache", False)),
+            fail_on_tbd=bool(args.get("fail_on_tbd", False)),
+            strict_provenance=bool(args.get("strict_provenance", False)),
+            write_repo_manifest=bool(args.get("write_repo_manifest", False)),
         )
 
     if name == "homunculus_audit":
@@ -415,6 +423,8 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
             return _maybe_spill_audit_bundle(mode, audit_vault(_resolve_mem(args)))
         if mode == "repo_docs":
             return _maybe_spill_audit_bundle(mode, run_repo_docs_audit(_req(args, "repo", name)))
+        if mode == "vrf_staleness":
+            return _maybe_spill_audit_bundle(mode, audit_receipt_staleness(_req(args, "repo", name)))
         raise ValueError(f"Unknown homunculus_audit mode: {mode}")
 
     if name == "homunculus_sandbox":

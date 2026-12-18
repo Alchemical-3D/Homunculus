@@ -28,6 +28,9 @@ def verify_target(
     repo_root: str | Path | None = None,
     entity: str = "",
     no_cache: bool = False,
+    fail_on_tbd: bool = False,
+    strict_provenance: bool = False,
+    write_repo_manifest: bool = False,
 ) -> dict[str, Any]:
     """Run deterministic in-process claim verification against authoritative sources."""
     eng = _get_engine()
@@ -38,18 +41,51 @@ def verify_target(
     rep = eng.verify_target_inprocess(tgt, src_paths, entity=entity, use_cache=not no_cache)
 
     unbacked_count = int(rep.get("unbacked_count", 0))
-    ok = unbacked_count == 0
+    tbd_count = int(rep.get("tbd_count", 0))
+    prov_warnings = list(rep.get("provenance_warnings", []))
+    prov_count = len(prov_warnings)
+
+    exit_code = int(
+        eng._report_exit_code(
+            {
+                "unbacked_count": unbacked_count,
+                "tbd_count": tbd_count,
+                "provenance_warning_count": prov_count,
+                "provenance_warnings": prov_warnings,
+            },
+            strict_provenance=strict_provenance,
+            fail_on_tbd=fail_on_tbd,
+        )
+    )
+    ok = exit_code == 0
+
+    registry_info: dict[str, Any] = {"recorded": False}
+    if unbacked_count == 0 and rep.get("vrf_token") and exit_code in (0, 2):
+        from homunculus.claims.registry import record_verification_receipt
+
+        registry_info = record_verification_receipt(
+            repo_root=base_dir,
+            target_path=Path(tgt),
+            target_sha256=str(rep.get("target_sha256") or ""),
+            vrf_token=str(rep.get("vrf_token") or ""),
+            source_hashes=list(rep.get("source_hashes") or []),
+            tbd_count=tbd_count,
+            provenance_warning_count=prov_count,
+            write_repo_manifest=write_repo_manifest,
+        )
+
     return {
         "status": "ok" if ok else "failed",
-        "exit_code": 0 if ok else 1,
+        "exit_code": exit_code,
         "target": tgt,
         "sources_checked": int(rep.get("sources_checked", 0)),
         "receipt": str(rep.get("vrf_token") or ""),
         "target_sha256": str(rep.get("target_sha256") or ""),
         "supported_count": int(rep.get("supported_count", 0)),
         "unbacked_count": unbacked_count,
-        "tbd_count": int(rep.get("tbd_count", 0)),
+        "tbd_count": tbd_count,
         "unbacked_claims": rep.get("unbacked_claims", []),
         "tbd_offenders": rep.get("tbd_offenders", []),
-        "provenance_warnings": rep.get("provenance_warnings", []),
+        "provenance_warnings": prov_warnings,
+        "registry": registry_info,
     }

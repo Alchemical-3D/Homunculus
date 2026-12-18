@@ -205,12 +205,28 @@ def audit_vault(memory_root: Path) -> dict[str, Any]:
 
     errors = [f for f in findings if f["severity"] == "error"]
     warnings = [f for f in findings if f["severity"] == "warn"]
+    staleness_list: list[dict[str, Any]] = []
+    proj_dir = root / "Projects"
+    if proj_dir.is_dir():
+        for pdir in sorted(proj_dir.iterdir()):
+            if not pdir.is_dir():
+                continue
+            hub = pdir / f"{pdir.name}.md"
+            if not hub.is_file():
+                continue
+            meta, _, _ = parse_frontmatter(hub.read_text(encoding="utf-8", errors="replace")[:2048])
+            lp = str(meta.get("local_path") or "").strip()
+            if lp and Path(lp).expanduser().is_dir():
+                st = check_handoff_staleness(root, Path(lp))
+                if st.get("status") not in ("fresh", "skip"):
+                    staleness_list.append(st)
     return {
         "status": "ok" if not errors else "issues_found",
         "memory_root": str(root),
         "error_count": len(errors),
         "warning_count": len(warnings),
         "findings": findings,
+        "handoff_staleness": staleness_list,
         "index": idx_stats,
     }
 
@@ -575,3 +591,228 @@ def promote_principle(
     with target.open("a", encoding="utf-8") as fh:
         fh.write(block)
     return {"status": "ok", "principle_id": pid, "target_file": str(target)}
+
+
+_HANDOFF_SHA_RE = re.compile(r"\*\*HEAD SHA:\*\*\s*`([^`]+)`")
+_HANDOFF_UPD_RE = re.compile(r"\*\*Updated:\*\*\s*`([^`]+)`")
+
+
+def _run_git_fast(repo_dir: Path, args: list[str], timeout_s: float = 1.0) -> tuple[int, str]:
+    import subprocess
+
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_dir), *args],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_s,
+            check=False,
+        )
+        return proc.returncode, proc.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return 1, ""
+
+
+def _resolve_project_for_cwd(memory_root: Path, cwd: Path | None) -> tuple[str | None, Path | None]:
+    """Match cwd to the most specific Project Hub local_path (zero SQLite, read-only)."""
+    if cwd is None:
+        return None, None
+    try:
+        cwd_res = cwd.expanduser().resolve()
+    except OSError:
+        return None, None
+    proj_dir = memory_root / "Projects"
+    if not proj_dir.is_dir():
+        return None, None
+    best: tuple[int, str, Path] | None = None
+    for pdir in sorted(proj_dir.iterdir()):
+        if not pdir.is_dir():
+            continue
+        hub = pdir / f"{pdir.name}.md"
+        if not hub.is_file():
+            continue
+        try:
+            head_txt = hub.read_text(encoding="utf-8", errors="replace")[:2048]
+        except OSError:
+            continue
+        meta, _, _ = parse_frontmatter(head_txt)
+        lp = str(meta.get("local_path") or "").strip()
+        if not lp:
+            continue
+        try:
+            repo_res = Path(lp).expanduser().resolve()
+        except OSError:
+            continue
+        if cwd_res == repo_res or repo_res in cwd_res.parents:
+            depth = len(repo_res.parts)
+            if best is None or depth > best[0]:
+                best = (depth, pdir.name, repo_res)
+    if best is None:
+        return None, None
+    return best[1], best[2]
+
+
+def _latest_handoff_checkpoint(memory_root: Path, project: str) -> dict[str, str]:
+    """Pick the newest handoff checkpoint across Handoffs/<Project>/ and inline SESSION-HANDOFF."""
+    from homunculus.memory.store import list_handoffs, read_handoff_file, read_project_hub_meta
+
+    candidates: list[tuple[str, dict[str, str]]] = []
+    dated = list_handoffs(memory_root, project)
+    if dated:
+        newest = dated[0]
+        h_path = Path(newest["path"])
+        if h_path.is_file():
+            obj = read_handoff_file(memory_root, h_path)
+            created = str(obj.get("created") or newest.get("created") or "")
+            candidates.append(
+                (
+                    created,
+                    {
+                        "source": "dated_file",
+                        "file": h_path.name,
+                        "head_sha": str(obj.get("head_sha") or "").strip(),
+                        "created": created[:10] if len(created) >= 10 else created,
+                    },
+                )
+            )
+    hub = read_project_hub_meta(memory_root, project)
+    inline = str(hub.get("handoff") or "")
+    if inline:
+        sm = _HANDOFF_SHA_RE.search(inline)
+        um = _HANDOFF_UPD_RE.search(inline)
+        created = um.group(1).strip() if um else str(hub.get("last_synced") or "")
+        sha = sm.group(1).strip() if sm else str(hub.get("repo_head_sha") or "").strip()
+        candidates.append(
+            (
+                created,
+                {
+                    "source": "hub_inline",
+                    "file": f"{project}.md",
+                    "head_sha": sha,
+                    "created": created[:10] if len(created) >= 10 else created,
+                },
+            )
+        )
+    if not candidates:
+        return {"source": "none", "file": "", "head_sha": "", "created": ""}
+    candidates.sort(key=lambda item: (item[0][:10], 1 if item[1]["source"] == "dated_file" else 0), reverse=True)
+    return candidates[0][1]
+
+
+def check_handoff_staleness(
+    memory_root: Path,
+    cwd: Path | None = None,
+    *,
+    now: dt.datetime | None = None,
+    min_commits: int = 1,
+    dirty_age_days: int = 3,
+) -> dict[str, Any]:
+    """Stateless, zero-SQLite, read-only handoff staleness check (cross-cut S1 synthesis)."""
+    root = memory_root.expanduser().resolve()
+    cur_dt = now or dt.datetime.now()
+    project, repo_dir = _resolve_project_for_cwd(root, cwd)
+    if not project or repo_dir is None or not (repo_dir / ".git").exists():
+        return {"status": "skip", "project": project, "notice": None}
+
+    rc_h, live_sha = _run_git_fast(repo_dir, ["rev-parse", "--short=12", "HEAD"])
+    if rc_h != 0 or not live_sha:
+        return {"status": "skip", "project": project, "notice": None}
+    rc_br, branch = _run_git_fast(repo_dir, ["rev-parse", "--abbrev-ref", "HEAD"])
+    branch_name = branch if rc_br == 0 and branch else "HEAD"
+    rc_st, st_out = _run_git_fast(repo_dir, ["status", "--short"])
+    dirty_cnt = len([ln for ln in st_out.splitlines() if ln.strip()]) if rc_st == 0 else 0
+
+    cp = _latest_handoff_checkpoint(root, project)
+    h_sha = cp["head_sha"]
+    age_days = 0
+    if cp["created"]:
+        try:
+            age_days = max(0, (cur_dt.date() - dt.date.fromisoformat(cp["created"][:10])).days)
+        except ValueError:
+            age_days = 0
+
+    if not h_sha:
+        return {
+            "status": "missing",
+            "project": project,
+            "branch": branch_name,
+            "live_head_sha": live_sha,
+            "dirty_files": dirty_cnt,
+            "notice": (
+                f"[HOMUNCULUS HANDOFF MISSING] {project} ({branch_name}): no handoff SHA recorded "
+                f"(live HEAD {live_sha[:7]}) — run kickstart or handoff to set baseline."
+            ),
+        }
+
+    if live_sha.startswith(h_sha) or h_sha.startswith(live_sha):
+        if dirty_cnt > 0 and age_days >= dirty_age_days:
+            return {
+                "status": "dirty_aged",
+                "project": project,
+                "branch": branch_name,
+                "live_head_sha": live_sha,
+                "handoff_head_sha": h_sha,
+                "dirty_files": dirty_cnt,
+                "age_days": age_days,
+                "notice": (
+                    f"[HOMUNCULUS HANDOFF STALE] {project} ({branch_name}): {dirty_cnt} uncommitted file(s) "
+                    f"and last handoff is {age_days}d old ({cp['created']}) — save a handoff before context loss."
+                ),
+            }
+        return {
+            "status": "fresh",
+            "project": project,
+            "branch": branch_name,
+            "live_head_sha": live_sha,
+            "handoff_head_sha": h_sha,
+            "commits_ahead": 0,
+            "dirty_files": dirty_cnt,
+            "age_days": age_days,
+            "notice": None,
+        }
+
+    rc_anc, _ = _run_git_fast(repo_dir, ["merge-base", "--is-ancestor", h_sha, "HEAD"])
+    if rc_anc != 0:
+        return {
+            "status": "diverged",
+            "project": project,
+            "branch": branch_name,
+            "live_head_sha": live_sha,
+            "handoff_head_sha": h_sha,
+            "dirty_files": dirty_cnt,
+            "notice": (
+                f"[HOMUNCULUS HANDOFF STALE] {project} ({branch_name}): handoff {h_sha[:7]} diverged from "
+                f"live HEAD {live_sha[:7]} (branch switch or rebase) — run kickstart to reconcile."
+            ),
+        }
+
+    rc_cnt, cnt_s = _run_git_fast(repo_dir, ["rev-list", "--count", f"{h_sha}..HEAD"])
+    commits = int(cnt_s) if (rc_cnt == 0 and cnt_s.isdigit()) else 1
+    if commits >= min_commits:
+        return {
+            "status": "stale",
+            "project": project,
+            "branch": branch_name,
+            "live_head_sha": live_sha,
+            "handoff_head_sha": h_sha,
+            "commits_ahead": commits,
+            "dirty_files": dirty_cnt,
+            "age_days": age_days,
+            "notice": (
+                f"[HOMUNCULUS HANDOFF STALE] {project} ({branch_name}): repo HEAD is {commits} "
+                f"commit{'s' if commits != 1 else ''} ahead of last handoff ({h_sha[:7]} -> {live_sha[:7]}, "
+                f"{cp['created'] or 'undated'}) — run kickstart before editing."
+            ),
+        }
+    return {
+        "status": "fresh",
+        "project": project,
+        "branch": branch_name,
+        "live_head_sha": live_sha,
+        "handoff_head_sha": h_sha,
+        "commits_ahead": commits,
+        "notice": None,
+    }

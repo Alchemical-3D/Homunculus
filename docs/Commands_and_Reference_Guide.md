@@ -44,7 +44,7 @@ flowchart LR
 | **Dated Handoffs (`<memory_root>/Handoffs/<Project>/`)** | **Append-only** dated Markdown (excluded from FTS5) | Written by `handoff`, listed by `list_handoffs`, and hydrated with drift checks by `kickstart`. |
 | **Session Scratch Ledger (`<artifact_dir>/scratch/working_ledger.md`)** | **Conversation-scoped** ephemeral scratch | Optional manual multi-compact scratch (`<= 3 KB` flat file), surfaced once post-compact by `PreInvocation` only if modified since the prior compaction, and surveyed during manual session wrap-up. |
 | **Quarantined Auxiliary Roots (`<memory_root.parent>/`)** | **Isolated outside FTS5** | `/problem-solve` scratch (`problem_solve/<Project>/`) and `/teach-me` briefs (`study_briefs/`) stay out of active recall until explicitly graduated or promoted. |
-| **Local Runtime Caches (`~/.cache/homunculus/...`)** | **Disposable** host caches | `hook_state/` (`7`-day TTL per-conversation hook offset/debounce state), `weekly/` (per-vault Sunday→Monday cleanup baseline state), and `~/.cache/homunculus_audit/runs/` (spilled audit reports `> 4096` bytes and `> 20` items). |
+| **Local Runtime Caches (`~/.cache/homunculus/...`)** | **Disposable** host caches | `hook_state/` (`7`-day TTL per-conversation hook offset/debounce state), `weekly/` (per-vault Sunday→Monday cleanup baseline state), `receipts/` (per-repo VRF receipt-staleness cache), and `~/.cache/homunculus_audit/runs/` (spilled audit reports `> 4096` bytes and `> 20` items). |
 
 ---
 
@@ -112,9 +112,9 @@ When `memory_root` is omitted, `homunculus_memory` resolves `<memory_root>/` in 
 
 | Tool | Required & Optional Arguments | What It Does | Reads / Writes / Interacts With |
 | :--- | :--- | :--- | :--- |
-| **`homunculus_verify`** | `target` (req), `sources` (req list), `repo_root`, `no_cache` (bool) | Deterministically verifies quantitative literals, `[CALC]` dimensional math, Markdown table `(qty, noun)` pairs, Git SHAs, 24-byte PNG `IHDR` dimensions, and verbatim `#L` citations against live sources. Emits a cryptographic `VRF-<12hex>` receipt or blocks unbacked claims / speculative `[TBD]` guesses. | **Reads** `target` and `sources` (excludes `Quarantine/`, `*_Lessons*.md`, and frontmatter as ground truth). **Caches** pure-JSON `SourceIndex` (skipped when `no_cache=True`). Zero edits to target or source files. |
+| **`homunculus_verify`** | `target` (req), `sources` (req list), `repo_root`, `no_cache` (bool), `fail_on_tbd` (bool), `strict_provenance` (bool), `write_repo_manifest` (bool) | Deterministically verifies quantitative literals, `[CALC]` dimensional math, Markdown table `(qty, noun)` pairs, Git SHAs, 24-byte PNG `IHDR` dimensions, and verbatim `#L` citations against live sources. Emits a cryptographic `VRF-<12hex>` receipt, records target/source hashes to the outside-repo receipt cache (`~/.cache/homunculus/receipts/`) and optionally cleanroom `.homunculus/receipts.json`, or blocks unbacked claims / speculative `[TBD]` guesses. | **Reads** `target` and `sources` (excludes `Quarantine/`, `*_Lessons*.md`, and frontmatter as ground truth). **Caches** pure-JSON `SourceIndex` (skipped when `no_cache=True`) and records receipt staleness metadata (fail-open on `EROFS`). Zero edits to target or source files. |
 
-### 3.3 `homunculus_audit` (`6` Modes)
+### 3.3 `homunculus_audit` (`7` Modes)
 
 If an audit returns more than `20` items and exceeds `4096` bytes, `homunculus_audit` returns the top `20` highest-severity items inline (`truncated_inline: true`) and spills the complete JSON report to `~/.cache/homunculus_audit/runs/` (or `HOMUNCULUS_AUDIT_CACHE_DIR`).
 
@@ -126,6 +126,7 @@ If an audit returns more than `20` items and exceeds `4096` bytes, `homunculus_a
 | **`portability`** | `repo` | Pure-stdlib Python `ast` and path scanner confirming public/cleanroom repos contain zero hardcoded OS user paths and zero top-level third-party `pip` imports. | **Reads** repository source files (skips `.cache/`). Zero mutations. |
 | **`memory_hygiene`** | `memory_root` | Same non-blocking vault hygiene linter as `homunculus_memory(action="audit")`. | **Reads** `<memory_root>/`. Zero mutations. |
 | **`repo_docs`** | `repo` | Delegates to the optional `studio` pack's `audit_repo_docs.py` to check UTF-8 encoding, relative Markdown/HTML links, GitHub alert syntax, and showcase image formatting. | **Reads** Markdown and image assets in `repo`. Zero mutations. |
+| **`vrf_staleness`** | `repo` | Checks recorded `VRF-<12hex>` receipts across `~/.cache/homunculus/receipts/`, opt-in cleanroom `.homunculus/receipts.json`, and inline `Source Hashes:` footers for `STALE_SOURCE`, `STALE_TARGET`, `ORPHANED_SOURCE`, `UNRESOLVED_TBD`, or `FORGED_RECEIPT`. | **Reads** repo files and receipt registries (zero mutations). |
 
 ### 3.4 `homunculus_sandbox` (`2` Modes)
 
@@ -164,8 +165,8 @@ python3 -B -m homunculus memory promote-principle --title <T> --context <C> --ru
 python3 -B -m homunculus memory migrate [--dry-run] [--no-agents-update]
 
 # Claim verifier, safety auditor & CoW sandbox
-python3 -B -m homunculus verify --target <doc.md> --sources <src1> [<src2> ...] [--repo-root <dir>] [--no-cache]
-python3 -B -m homunculus audit boundary-worktree|boundary-staged|boundary-paths|portability|memory-hygiene|repo-docs [--repo .] [--paths <p1> ...] [--safety-config <cfg.json>] [--memory-root <dir>]
+python3 -B -m homunculus verify --target <doc.md> --sources <src1> [<src2> ...] [--repo-root <dir>] [--no-cache] [--fail-on-tbd] [--strict-provenance] [--write-repo-manifest]
+python3 -B -m homunculus audit boundary-worktree|boundary-staged|boundary-paths|portability|memory-hygiene|repo-docs|vrf-staleness [--repo .] [--paths <p1> ...] [--safety-config <cfg.json>] [--memory-root <dir>]
 python3 -B -m homunculus sandbox status
 python3 -B -m homunculus sandbox dry-run --target-dir <dir> --cmd <arg1> [<arg2> ...] [--timeout 120]
 ```
@@ -230,7 +231,7 @@ Wired automatically by `scripts/install.py` via `plugin/hooks.json.template` (An
 | Hook Event | Trigger / Matcher | What It Does | State & Markers Emitted |
 | :--- | :--- | :--- | :--- |
 | **`SessionStart`** | New session or compaction boundary | On Claude Code, prints the 1-line status banner (including on `source="compact"` without re-triggering the weekly cleanup notice). On Antigravity, sets `pending_notice` in hook state and defers display cleanly to `PreInvocation`. | Updates per-conversation JSON state under `~/.cache/homunculus/hook_state/` (`7`-day TTL prune). |
-| **`PreInvocation`** | Every user turn (Antigravity) | Emits `HOMUNCULUS=READY (v...) \| Memory: ... \| Packs: ... \| CoreGuard: ON` once on Turn 1, after every compaction, or if config changes. On Turn 1 of fresh conversations only, checks the zero-SQLite weekly cleanup state (`weekly_cleanup`) without scanning mid-chat. Incrementally scans newly appended JSONL transcript bytes (with progressive backward tail windows `256 KB` -> `1 MB` -> `4 MB` and zero JSON parsing on normal turns) strictly for `CHECKPOINT` / `compact_boundary` markers. | Emits **`[HOMUNCULUS WEEKLY CLEANUP]`** once on Turn 1 of fresh chats when Monday rolls over with changed files or structural issues (until cleared via `weekly_cleanup(ack=True)`). Re-emits **`HOMUNCULUS=READY`** after compaction, and appends **`[HOMUNCULUS POST-COMPACT]`** once strictly if `<artifact_dir>/scratch/working_ledger.md` exists, is non-empty, and was modified after the prior compaction. |
+| **`PreInvocation`** | Every user turn (Antigravity) | Emits `HOMUNCULUS=READY (v...) \| Memory: ... \| Packs: ... \| CoreGuard: ON` once on Turn 1, after every compaction, or if config changes. On Turn 1 of fresh conversations only, checks the zero-SQLite weekly cleanup state (`weekly_cleanup`) and stateless handoff-staleness watchdog (`check_handoff_staleness`) without scanning mid-chat. Incrementally scans newly appended JSONL transcript bytes (with progressive backward tail windows `256 KB` -> `1 MB` -> `4 MB` and zero JSON parsing on normal turns) strictly for `CHECKPOINT` / `compact_boundary` markers. | Emits **`[HOMUNCULUS WEEKLY CLEANUP]`** once on Turn 1 of fresh chats when Monday rolls over with changed files or structural issues (until cleared via `weekly_cleanup(ack=True)`), and **`[HOMUNCULUS HANDOFF STALE]`** / **`[HOMUNCULUS HANDOFF MISSING]`** once on Turn 1 when the active repo `HEAD` drifted past the newest handoff or uncommitted files aged past threshold. Re-emits **`HOMUNCULUS=READY`** after compaction, and appends **`[HOMUNCULUS POST-COMPACT]`** once strictly if `<artifact_dir>/scratch/working_ledger.md` exists, is non-empty, and was modified after the prior compaction. |
 | **`PreToolUse`** (`CoreGuard`) | File-mutating tools (`edit_file`, `write_file`, `Edit`, `Write`, etc.) and shell tools (`run_command`, `Bash`) | Blocks ad-hoc edits or shell mutations targeting the installed `0444` Homunculus plugin directory (`[HOMUNCULUS_CORE_GUARD]`). Explicitly allows single verified `scripts/install.py` runs, installed pack scripts, and all `<memory_root>/` edits. | Read-only check against `.homunculus-manifest.json`. Zero disk mutations. |
 
 > [!TIP]
@@ -258,6 +259,7 @@ Wired automatically by `scripts/install.py` via `plugin/hooks.json.template` (An
 | **`HOMUNCULUS_INSTALLED_ROOT`** | Explicit installed plugin root override for `status` and `CoreGuard`. |
 | **`HOMUNCULUS_HOOK_STATE_DIR`** | Overrides the hook state directory (defaults to `~/.cache/homunculus/hook_state/` or `PLUGIN_DATA/hook_state/`). |
 | **`HOMUNCULUS_AUDIT_CACHE_DIR`** | Overrides the spilled audit report directory (defaults to `~/.cache/homunculus_audit/runs/`). |
+| **`HOMUNCULUS_RECEIPT_CACHE_DIR`** | Overrides the outside-repo VRF receipt-staleness cache directory (defaults to `~/.cache/homunculus/receipts/`). |
 | **`HOMUNCULUS_PYTHON`** | Overrides the Python `3.10+` interpreter selected by `install.sh` and `install.ps1`. |
 
 ***

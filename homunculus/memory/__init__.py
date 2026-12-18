@@ -1,7 +1,14 @@
 """Homunculus v2 Markdown-first dynamic memory engine."""
 
 from homunculus.memory.fts_index import MemoryIndex
-from homunculus.memory.hygiene import ack_weekly_cleanup, audit_vault, check_weekly_cleanup, promote_principle, scan_vault_files
+from homunculus.memory.hygiene import (
+    ack_weekly_cleanup,
+    audit_vault,
+    check_handoff_staleness,
+    check_weekly_cleanup,
+    promote_principle,
+    scan_vault_files,
+)
 from homunculus.memory.migrate import migrate_vault
 from homunculus.memory.recall import kickstart, preflight, recall
 from homunculus.memory.store import (
@@ -24,6 +31,7 @@ __all__ = [
     "ack_weekly_cleanup",
     "add_lesson",
     "audit_vault",
+    "check_handoff_staleness",
     "check_weekly_cleanup",
     "init_memory",
     "init_project",

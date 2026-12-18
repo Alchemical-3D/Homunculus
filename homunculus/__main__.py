@@ -11,6 +11,7 @@ from typing import Any
 from homunculus import __version__
 from homunculus._shell import ensure_utf8_stdio
 from homunculus.claims import verify_target
+from homunculus.claims.registry import audit_receipt_staleness
 from homunculus.config import get_runtime_status, resolve_memory_root
 from homunculus.hook import main as hook_main
 from homunculus.mcp_stdio import serve_stdio
@@ -246,11 +247,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver.add_argument("--sources", required=True, nargs="+", type=Path)
     p_ver.add_argument("--repo-root", type=Path, default=None)
     p_ver.add_argument("--no-cache", action="store_true")
+    p_ver.add_argument("--fail-on-tbd", action="store_true")
+    p_ver.add_argument("--strict-provenance", action="store_true")
+    p_ver.add_argument("--write-repo-manifest", action="store_true")
 
     p_aud = sub.add_parser("audit", help="Data boundary, portability, memory hygiene, or repo docs audit")
     p_aud.add_argument(
         "mode",
-        choices=("boundary-worktree", "boundary-staged", "boundary-paths", "portability", "memory-hygiene", "repo-docs"),
+        choices=("boundary-worktree", "boundary-staged", "boundary-paths", "portability", "memory-hygiene", "repo-docs", "vrf-staleness"),
     )
     p_aud.add_argument("--repo", type=Path, default=Path("."))
     p_aud.add_argument("--paths", nargs="*", type=Path, default=None)
@@ -300,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         return _dispatch_memory(args)
 
     if args.command == "verify":
-        res = verify_target(args.target, args.sources, repo_root=args.repo_root, no_cache=args.no_cache)
+        res = verify_target(args.target, args.sources, repo_root=args.repo_root, no_cache=args.no_cache, fail_on_tbd=args.fail_on_tbd, strict_provenance=args.strict_provenance, write_repo_manifest=args.write_repo_manifest)
         _print_result(res)
         return int(res["exit_code"])
 
@@ -317,6 +321,8 @@ def main(argv: list[str] | None = None) -> int:
             res = audit_vault(_require_memory_root(args.memory_root))
         elif args.mode == "repo-docs":
             res = run_repo_docs_audit(args.repo)
+        elif args.mode == "vrf-staleness":
+            res = audit_receipt_staleness(args.repo)
         else:
             return 2
         _print_result(res)

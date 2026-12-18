@@ -765,6 +765,28 @@ def _working_ledger_notice(artifact_dir_raw: str, *, min_mtime: float = 0.0) -> 
         return None, 0.0
 
 
+def _handoff_staleness_notice(cwd: Path | None = None) -> str | None:
+    """Return a 1-line Turn-1 handoff-staleness reminder when active repo drifted (0 SQLite, fail-open)."""
+    try:
+        from homunculus.config import load_config, resolve_memory_root
+        from homunculus.memory.hygiene import check_handoff_staleness
+
+        mem_root = resolve_memory_root(cwd)
+        if mem_root is None or not mem_root.is_dir():
+            return None
+        cfg, _ = load_config(cwd)
+        wd_cfg = cfg.get("handoff_watchdog") if isinstance(cfg.get("handoff_watchdog"), dict) else {}
+        if wd_cfg.get("enabled") is False:
+            return None
+        min_c = int(wd_cfg.get("min_commits", 1))
+        dirty_d = int(wd_cfg.get("dirty_age_days", 3))
+        res = check_handoff_staleness(mem_root, cwd, min_commits=max(1, min_c), dirty_age_days=max(1, dirty_d))
+        notice = res.get("notice")
+        return str(notice) if isinstance(notice, str) and notice.strip() else None
+    except (OSError, ValueError, TypeError, RuntimeError):
+        return None
+
+
 def _weekly_cleanup_notice(cwd: Path | None = None) -> str | None:
     """Return a 1-line Turn-1 weekly cleanup reminder strictly when pending (0 SQLite, fail-open)."""
     try:
@@ -827,8 +849,8 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
         banner = format_session_start_banner(cwd)
         if str(payload.get("source") or "").strip().lower() == "compact":
             return 0, banner
-        wk_note = _weekly_cleanup_notice(cwd)
-        return 0, (f"{banner}\n{wk_note}" if wk_note else banner)
+        extra = [n for n in (_weekly_cleanup_notice(cwd), _handoff_staleness_notice(cwd)) if n]
+        return 0, ("\n".join([banner, *extra]) if extra else banner)
 
     if event == "PreInvocation":
         banner = format_session_start_banner(cwd)
@@ -858,6 +880,9 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
                     wk_note = _weekly_cleanup_notice(cwd)
                     if wk_note:
                         messages.append(wk_note)
+                    hs_note = _handoff_staleness_notice(cwd)
+                    if hs_note:
+                        messages.append(hs_note)
                 if compacted:
                     rec_note, ledger_mtime = _working_ledger_notice(art_dir, min_mtime=prev_compact_ts)
                     if rec_note:
@@ -902,8 +927,8 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
                     inv_int = 0
                 if inv_int > 1:
                     return 0, {}
-                wk_note = _weekly_cleanup_notice(cwd)
-                msg_text = f"{banner}\n{wk_note}" if wk_note else banner
+                extra = [n for n in (_weekly_cleanup_notice(cwd), _handoff_staleness_notice(cwd)) if n]
+                msg_text = "\n".join([banner, *extra]) if extra else banner
                 return 0, {
                     "injectSteps": [
                         {
