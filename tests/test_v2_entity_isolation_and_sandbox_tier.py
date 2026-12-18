@@ -135,10 +135,10 @@ class TestEntityFirewallAndSandboxTierHonesty(unittest.TestCase):
             self.assertFalse(st_nested["bwrap_usable"])
             self.assertEqual(st_nested["backend"], "isolated_copy")
 
-        # RT-13: _describe_isolation_tier for darwin & forced fallback
-        from homunculus.sandbox import _runner_engine as eng
-        with mock.patch.object(eng, "_is_bwrap_usable", return_value=False), mock.patch.object(eng.sys, "platform", "darwin"):
-            tier, label = eng._describe_isolation_tier()
+        # RT-13: describe_isolation_tier for darwin & forced fallback
+        from homunculus.sandbox import cow as eng
+        with mock.patch.object(eng, "is_bwrap_usable", return_value=False), mock.patch.object(eng.sys, "platform", "darwin"):
+            tier, label = eng.describe_isolation_tier()
             self.assertEqual(tier, "apfs_cow")
             self.assertIn("APFS CoW fallback", label)
             self.assertNotIn("bwrap", label)

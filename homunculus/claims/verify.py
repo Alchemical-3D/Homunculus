@@ -6,10 +6,10 @@ from pathlib import Path
 from typing import Any
 
 
-def _get_engine():
-    import homunculus.claims._engine as claims_engine
+def _get_auditor():
+    import homunculus.claims.auditor as claims_auditor
 
-    return claims_engine
+    return claims_auditor
 
 
 def _resolve_under(raw: str | Path, base_dir: Path | None) -> str:
@@ -27,10 +27,10 @@ def verify_target_inprocess(
     use_cache: bool = True,
 ) -> dict[str, Any]:
     """Run raw deterministic in-process claim verification without mutating the VRF registry."""
-    eng = _get_engine()
+    aud = _get_auditor()
     tgt = str(Path(target_path).expanduser().resolve())
     srcs = [str(Path(s).expanduser().resolve()) for s in sources]
-    return dict(eng.verify_target_inprocess(target_path=tgt, sources=srcs, entity=entity, use_cache=use_cache))
+    return dict(aud.verify_target_inprocess(target_path=tgt, sources=srcs, entity=entity, use_cache=use_cache))
 
 
 def verify_multiple_targets(
@@ -40,10 +40,10 @@ def verify_multiple_targets(
     entity: str = "",
 ) -> dict[str, dict[str, Any]]:
     """Shared-SourceIndex batch verification across multiple target files."""
-    eng = _get_engine()
+    aud = _get_auditor()
     tgts = [str(Path(t).expanduser().resolve()) for t in target_paths]
     srcs = [str(Path(s).expanduser().resolve()) for s in sources]
-    return dict(eng.verify_multiple_targets_inprocess(target_paths=tgts, sources=srcs, entity=entity))
+    return dict(aud.verify_multiple_targets_inprocess(target_paths=tgts, sources=srcs, entity=entity))
 
 
 def verify_target(
@@ -58,12 +58,12 @@ def verify_target(
     write_repo_manifest: bool = False,
 ) -> dict[str, Any]:
     """Run deterministic in-process claim verification against authoritative sources."""
-    eng = _get_engine()
+    aud = _get_auditor()
     base_dir = Path(repo_root).expanduser().resolve() if repo_root else None
     tgt = _resolve_under(target, base_dir)
     src_paths = [_resolve_under(s, base_dir) for s in sources]
 
-    rep = eng.verify_target_inprocess(tgt, src_paths, entity=entity, use_cache=not no_cache)
+    rep = aud.verify_target_inprocess(tgt, src_paths, entity=entity, use_cache=not no_cache)
 
     unbacked_count = int(rep.get("unbacked_count", 0))
     tbd_count = int(rep.get("tbd_count", 0))
@@ -71,7 +71,7 @@ def verify_target(
     prov_count = len(prov_warnings)
 
     exit_code = int(
-        eng._report_exit_code(
+        aud.report_exit_code(
             {
                 "unbacked_count": unbacked_count,
                 "tbd_count": tbd_count,

@@ -34,8 +34,8 @@ from homunculus.memory import (
 )
 from homunculus.memory.embeddings import pack_vector
 from homunculus.memory.fts_index import MemoryIndex
-from homunculus.memory.recall import DEFAULT_CHAR_BUDGET, _format_chunk_entry
-from homunculus.memory.store import read_handoff_file, resolve_handoff_file
+from homunculus.memory.handoffs import read_handoff_file, resolve_handoff_file
+from homunculus.memory.recall import DEFAULT_CHAR_BUDGET, format_chunk_entry
 
 
 class TestContextEfficiencyAndHook(unittest.TestCase):
@@ -65,20 +65,20 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
             "line_end": 20,
             "body": long_lesson,
         }
-        entry_proj = _format_chunk_entry(ch_proj, 0.5)
+        entry_proj = format_chunk_entry(ch_proj, 0.5)
         self.assertFalse(entry_proj["truncated"])
         self.assertIn("Keep exact guardrail intact.", entry_proj["body"])
 
         # Preview shelves stay capped at 900 chars and flag truncated=True.
         ch_hub = {**ch_proj, "chunk_id": "HUB:Alpha_App", "shelf": "hub"}
-        entry_hub = _format_chunk_entry(ch_hub, 0.5)
+        entry_hub = format_chunk_entry(ch_hub, 0.5)
         self.assertTrue(entry_hub["truncated"])
         self.assertLessEqual(len(entry_hub["body"]), 900)
 
         # Unclosed fenced code block gets closed cleanly strictly <= cap.
         fenced_body = "Intro line\n```python\n" + ("x = 1\n" * 260) + "```\n"
         ch_fence = {**ch_proj, "body": fenced_body}
-        entry_fence = _format_chunk_entry(ch_fence, 0.5)
+        entry_fence = format_chunk_entry(ch_fence, 0.5)
         self.assertTrue(entry_fence["truncated"])
         self.assertLessEqual(len(entry_fence["body"]), 1200)
         self.assertEqual(entry_fence["body"].count("```") % 2, 0)
@@ -100,12 +100,12 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         }
         # 1. Tiny caps (0..5) must never exceed cap
         for c in (0, 1, 2, 3, 4, 5):
-            e = _format_chunk_entry({**base, "body": "Hello world test"}, max_body_chars=c)
+            e = format_chunk_entry({**base, "body": "Hello world test"}, max_body_chars=c)
             self.assertTrue(e["truncated"])
             self.assertLessEqual(len(e["body"]), c, msg=f"cap={c}: {e['body']!r}")
 
         # 2. Inline prose ``` must NOT trigger a bogus fence close
-        e_inline = _format_chunk_entry(
+        e_inline = format_chunk_entry(
             {**base, "body": "Never leave raw ``` in prose " + ("word " * 40)},
             max_body_chars=60,
         )
@@ -113,14 +113,14 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         self.assertLessEqual(len(e_inline["body"]), 60)
 
         # 3. 4-backtick carousel & tilde fences close with matching opener strictly <= cap
-        e_quad = _format_chunk_entry(
+        e_quad = format_chunk_entry(
             {**base, "body": "Intro\n````markdown\n```py\nx=1\n```\n" + ("Z" * 100) + "\n````"},
             max_body_chars=60,
         )
         self.assertTrue(e_quad["body"].endswith("\n````..."))
         self.assertLessEqual(len(e_quad["body"]), 60)
 
-        e_tilde = _format_chunk_entry(
+        e_tilde = format_chunk_entry(
             {**base, "body": "Intro\n~~~python\n" + ("y = 2\n" * 30) + "~~~"},
             max_body_chars=60,
         )
@@ -128,21 +128,21 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         self.assertLessEqual(len(e_tilde["body"]), 60)
 
         # 4. Partial trailing Markdown link, table row, inline backtick, and ⚠️ ZWJ emoji guard
-        e_link = _format_chunk_entry(
+        e_link = format_chunk_entry(
             {**base, "body": "Keep this sentence clean.\nSee [`Very_Long_Doc_Name.md`](Projects/Alpha/Very_Long_Doc_Name.md) for more details."},
             max_body_chars=65,
         )
         self.assertFalse(e_link["body"].rfind("[") > e_link["body"].rfind("]"))
         self.assertLessEqual(len(e_link["body"]), 65)
 
-        e_table = _format_chunk_entry(
+        e_table = format_chunk_entry(
             {**base, "body": "| A | B |\n|---|---|\n| row1 | val1 |\n| row2_very_long_cell | value_that_gets_chopped_mid_row |"},
             max_body_chars=62,
         )
         last_ln = e_table["body"][:-3].splitlines()[-1]
         self.assertTrue(last_ln.rstrip().endswith("|"), msg=e_table["body"])
 
-        e_emoji = _format_chunk_entry(
+        e_emoji = format_chunk_entry(
             {**base, "body": ("A" * 46) + "\u26a0\ufe0f" + ("B" * 40)},
             max_body_chars=50,
         )
@@ -676,7 +676,7 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         #    and a separate clean vault in the same state dir stays silent (multi-vault isolation).
         env = {"HOMUNCULUS_HOOK_STATE_DIR": str(state_root), "HOMUNCULUS_MEMORY_ROOT": str(self.vault)}
         with mock.patch.dict(os.environ, env, clear=False):
-            with mock.patch("homunculus.memory.hygiene.dt.datetime") as m_dt:
+            with mock.patch("homunculus.memory.weekly.dt.datetime") as m_dt:
                 m_dt.now.return_value = mon_w52
                 rc1, out1 = handle_hook_payload({
                     "hookEventName": "PreInvocation",
@@ -781,8 +781,8 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         base_env = {k: v for k, v in os.environ.items() if k not in ("HOMUNCULUS_HOOK_STATE_DIR", "PLUGIN_DATA")}
         base_env["HOMUNCULUS_MEMORY_ROOT"] = str(self.vault)
 
-        with mock.patch("homunculus.memory.hygiene.Path.home", return_value=fake_home):
-            with mock.patch("homunculus.memory.hygiene.dt.datetime") as m_dt:
+        with mock.patch("homunculus.memory.weekly.Path.home", return_value=fake_home):
+            with mock.patch("homunculus.memory.weekly.dt.datetime") as m_dt:
                 # Hook initializes on Sunday with PLUGIN_DATA set.
                 m_dt.now.return_value = sun_w50
                 with mock.patch.dict(os.environ, {**base_env, "PLUGIN_DATA": str(fake_plugin_data)}, clear=True):
@@ -838,7 +838,7 @@ class TestContextEfficiencyAndHook(unittest.TestCase):
         blocker.write_text("file-blocking-mkdir\n", encoding="utf-8")
         iso_tmp = self.tmp_path / "isolated_tmp"
         iso_tmp.mkdir()
-        with mock.patch("homunculus.memory.hygiene.tempfile.gettempdir", return_value=str(iso_tmp)):
+        with mock.patch("homunculus.memory.weekly.tempfile.gettempdir", return_value=str(iso_tmp)):
             with self.assertRaises(OSError) as ctx:
                 ack_weekly_cleanup(self.vault, state_dir=blocker)
         self.assertIn("Cannot persist weekly cleanup acknowledgment", str(ctx.exception))

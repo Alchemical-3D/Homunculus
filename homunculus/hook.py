@@ -153,7 +153,7 @@ def _handoff_staleness_notice(cwd: Path | None = None) -> str | None:
     """Return a 1-line Turn-1 handoff-staleness reminder when active repo drifted (0 SQLite, fail-open)."""
     try:
         from homunculus.config import load_config, resolve_memory_root
-        from homunculus.memory.hygiene import check_handoff_staleness
+        from homunculus.memory.handoffs import check_handoff_staleness
 
         mem_root = resolve_memory_root(cwd)
         if mem_root is None or not mem_root.is_dir():
@@ -179,7 +179,7 @@ def _weekly_cleanup_notice(cwd: Path | None = None) -> str | None:
         mem_root = resolve_memory_root(cwd)
         if mem_root is None or not mem_root.is_dir():
             return None
-        from homunculus.memory.hygiene import check_weekly_cleanup
+        from homunculus.memory.weekly import check_weekly_cleanup
 
         res = check_weekly_cleanup(mem_root)
         notice = res.get("notice")

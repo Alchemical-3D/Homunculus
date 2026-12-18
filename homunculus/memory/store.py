@@ -15,13 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from homunculus.proc_utils import git_head_sha
-from homunculus.text_utils import (
-    WIKILINK_RE as _WIKILINK_RE,
-    replace_last_marker_block as _replace_last_marker_block,
-    update_frontmatter_fields as _update_frontmatter_fields,
-    yaml_quote as _yaml_quote,
-)
+from homunculus.text_utils import WIKILINK_RE as _WIKILINK_RE
 
 VALID_STATUSES: tuple[str, ...] = ("pinned", "active", "archived")
 VALID_ARCHETYPES: tuple[str, ...] = ("TRAP", "DEAD-END", "TRADE-OFF", "WIN", "NOTE")
@@ -45,8 +39,8 @@ _LESSON_HEADING_RE = re.compile(
 _TAG_BRACKET_RE = re.compile(r"\[([A-Za-z0-9_-]+)\]")
 _SUBSYSTEM_START = "<!-- SUBSYSTEM-INVARIANTS:START -->"
 _SUBSYSTEM_END = "<!-- SUBSYSTEM-INVARIANTS:END -->"
-_HANDOFF_START = "<!-- SESSION-HANDOFF:START -->"
-_HANDOFF_END = "<!-- SESSION-HANDOFF:END -->"
+HANDOFF_START = "<!-- SESSION-HANDOFF:START -->"
+HANDOFF_END = "<!-- SESSION-HANDOFF:END -->"
 _FILE_TOKEN_RE = re.compile(r"`([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8})`")
 _FILE_ANCHOR_RE = re.compile(r"`([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8})(?:#L\d+(?:-L\d+)?)?`")
 _MEMORY_ID_RE = re.compile(r"\b(?:LL(?:-[A-Z0-9]+)?-\d+|PRIN-\d+|PB-[A-Z0-9]+-\d+|MEM-[A-Z0-9_-]+)\b")
@@ -456,7 +450,7 @@ def read_project_hub_meta(memory_root: Path, project: str) -> dict[str, Any]:
     meta, _body, _ = parse_frontmatter(text)
     handoff = ""
     hm = re.search(
-        rf"{re.escape(_HANDOFF_START)}(.*?){re.escape(_HANDOFF_END)}",
+        rf"{re.escape(HANDOFF_START)}(.*?){re.escape(HANDOFF_END)}",
         text,
         flags=re.DOTALL,
     )
@@ -477,22 +471,6 @@ def read_project_hub_meta(memory_root: Path, project: str) -> dict[str, Any]:
         "handoff": handoff,
         "open_tbd_count": tbd_count,
     }
-
-
-def _detect_git_head_sha(repo_path: str | Path | None) -> str:
-    return git_head_sha(repo_path, short=12, timeout_s=2.0)
-
-
-def _slugify_handoff_topic(text: str, max_len: int = 44) -> str:
-    raw = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
-    if not raw:
-        return "handoff"
-    if len(raw) <= max_len:
-        return raw
-    cut = raw[:max_len]
-    if "-" in cut:
-        cut = cut.rsplit("-", 1)[0]
-    return cut.strip("-") or raw[:max_len]
 
 
 def extract_memory_anchors(text: str) -> list[str]:
@@ -529,182 +507,6 @@ def extract_referenced_files(text: str) -> list[str]:
             seen.add(tok)
             found.append(tok)
     return found[:40]
-
-
-def _collect_archived_anchor_tokens(memory_root: Path, project: str) -> set[str]:
-    """Return anchor tokens (chunk_ids and short IDs) already archived in project or shared shelves."""
-    archived: set[str] = set()
-    scan_dirs = [
-        memory_root / "Projects" / project,
-        memory_root / "Host_Runtime",
-        memory_root / "Principles",
-    ]
-    for sdir in scan_dirs:
-        if not sdir.is_dir():
-            continue
-        for md in sdir.rglob("*.md"):
-            for ch in parse_markdown_file(memory_root, md):
-                if ch.status != "archived":
-                    continue
-                archived.add(ch.chunk_id)
-                parts = ch.chunk_id.split(":")
-                if parts[0] in ("LESSON", "PRINCIPLE") and len(parts) >= 3:
-                    archived.add(parts[2])
-    return archived
-
-
-def _parse_csv_list(raw: str) -> list[str]:
-    if not raw:
-        return []
-    return [item.strip() for item in raw.split(",") if item.strip()]
-
-
-_HANDOFF_STAMP_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}(?:_\d{4})?)")
-
-
-def _handoff_sort_key(path: Path, created: str = "") -> tuple[str, str, int, str]:
-    """Chronological sort key prioritizing YYYY-MM-DD_HHMM prefix, ISO created timestamp, and mtime_ns over slug."""
-    m = _HANDOFF_STAMP_RE.match(path.name)
-    stamp = m.group(1) if m else ""
-    try:
-        mtime_ns = path.stat().st_mtime_ns
-    except OSError:
-        mtime_ns = 0
-    return (stamp, created or "", mtime_ns, path.name)
-
-
-def _normalize_summary(raw: Any, max_chars: int = 140) -> str:
-    """Collapse whitespace and word-boundary truncate a 1-line handoff summary strictly <= max_chars."""
-    clean = re.sub(r"\s+", " ", str(raw or "")).strip()
-    if len(clean) <= max_chars:
-        return clean
-    if max_chars <= 3:
-        return clean[: max(0, max_chars)]
-    limit = max_chars - 3
-    cut = clean[:limit]
-    if limit < len(clean) and not clean[limit].isspace():
-        ws = cut.rfind(" ", max(1, limit - 24))
-        if ws > 0:
-            cut = cut[:ws]
-    return cut.rstrip() + "..."
-
-
-def list_handoffs(memory_root: Path, project: str, *, limit: int | None = None) -> list[dict[str, Any]]:
-    """List dated Markdown handoffs under <memory_root>/Handoffs/<project>/ sorted newest-first."""
-    root = memory_root.expanduser().resolve()
-    hdir = root / "Handoffs" / project
-    if not hdir.is_dir():
-        return []
-    files = [p for p in hdir.iterdir() if p.is_file() and p.suffix.lower() == ".md"]
-    ranked: list[tuple[tuple[str, str, int, str], dict[str, Any]]] = []
-    for p in files:
-        try:
-            text = p.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        meta, _, _ = parse_frontmatter(text)
-        created = meta.get("created", "")
-        summary_val = _normalize_summary(meta.get("summary"))
-        ranked.append(
-            (
-                _handoff_sort_key(p, created=created),
-                {
-                    "file": p.name,
-                    "rel_path": p.relative_to(root).as_posix(),
-                    "path": str(p),
-                    "created": created,
-                    "title": meta.get("title", p.stem),
-                    "summary": summary_val,
-                    "head_sha": meta.get("head_sha", ""),
-                    "tree_hash": meta.get("tree_hash", ""),
-                    "vrf_receipt": meta.get("vrf_receipt", ""),
-                    "entity": meta.get("entity", ""),
-                },
-            )
-        )
-    ranked.sort(key=lambda pair: pair[0], reverse=True)
-    items = [item for _, item in ranked]
-    if limit is not None and limit > 0:
-        return items[:limit]
-    return items
-
-
-def resolve_handoff_file(
-    memory_root: Path,
-    project: str,
-    handoff_file: str | None = None,
-) -> Path | None:
-    """Resolve the newest dated handoff for project, or a specific earlier file for forking/rewinding."""
-    root = memory_root.expanduser().resolve()
-    hdir = (root / "Handoffs" / project).resolve()
-    if not hdir.is_dir():
-        if handoff_file:
-            raise FileNotFoundError(f"No Handoffs directory found for project '{project}': {hdir}")
-        return None
-    raw_files = [p for p in hdir.iterdir() if p.is_file() and p.suffix.lower() == ".md"]
-    ranked_files: list[tuple[tuple[str, str, int, str], Path]] = []
-    for p in raw_files:
-        created = ""
-        try:
-            meta, _, _ = parse_frontmatter(p.read_text(encoding="utf-8", errors="replace"))
-            created = meta.get("created", "")
-        except OSError:
-            pass
-        ranked_files.append((_handoff_sort_key(p, created=created), p))
-    ranked_files.sort(key=lambda pair: pair[0], reverse=True)
-    files = [p for _, p in ranked_files]
-    if not handoff_file:
-        return files[0] if files else None
-
-    raw = handoff_file.strip()
-    if ".." in Path(raw).parts:
-        raise ValueError(f"Invalid handoff_file path traversal: {handoff_file}")
-    # Exact filename match first (or basename match inside hdir).
-    target_name = Path(raw).name
-    for p in files:
-        if p.name == target_name or p.relative_to(root).as_posix() == raw.replace("\\", "/"):
-            return p
-    # Unique case-insensitive substring match for convenient forking (e.g. "2026-12-04" or slug).
-    needle = raw.lower()
-    matches = [p for p in files if needle in p.name.lower()]
-    if len(matches) == 1:
-        return matches[0]
-    if len(matches) > 1:
-        names = ", ".join(m.name for m in matches[:8])
-        raise ValueError(f"Ambiguous handoff_file '{handoff_file}' matched {len(matches)} files: {names}")
-    raise FileNotFoundError(f"Handoff file '{handoff_file}' not found under {hdir}")
-
-
-def read_handoff_file(memory_root: Path, file_path: Path) -> dict[str, Any]:
-    """Read a dated handoff Markdown file and parse its frontmatter, anchors, and full body."""
-    root = memory_root.expanduser().resolve()
-    text = file_path.read_text(encoding="utf-8", errors="replace")
-    meta, body, _ = parse_frontmatter(text)
-    if "memory_anchors" in meta:
-        anchors = _parse_csv_list(meta.get("memory_anchors", ""))
-    else:
-        anchors = extract_memory_anchors(body)
-    if "referenced_files" in meta:
-        ref_files = _parse_csv_list(meta.get("referenced_files", ""))
-    else:
-        ref_files = extract_referenced_files(body)
-    return {
-        "source": "dated_file",
-        "file": file_path.name,
-        "rel_path": file_path.resolve().relative_to(root).as_posix(),
-        "path": str(file_path.resolve()),
-        "project": meta.get("project", ""),
-        "entity": meta.get("entity", ""),
-        "created": meta.get("created", ""),
-        "title": meta.get("title", file_path.stem),
-        "summary": _normalize_summary(meta.get("summary")),
-        "head_sha": meta.get("head_sha", ""),
-        "tree_hash": meta.get("tree_hash", ""),
-        "vrf_receipt": meta.get("vrf_receipt", ""),
-        "memory_anchors": anchors,
-        "referenced_files": ref_files,
-        "content": body.strip(),
-    }
 
 
 def init_memory(memory_root: Path, mode: str = "headless") -> dict[str, Any]:
@@ -792,7 +594,7 @@ def init_project(
             f"local_path: \"{repo_path}\"\nlast_synced: \"{today}\"\n---\n\n"
             f"# {project}\n\n"
             "## Session Handoff\n"
-            f"{_HANDOFF_START}\n_Initial project setup ({today})._\n{_HANDOFF_END}\n\n"
+            f"{HANDOFF_START}\n_Initial project setup ({today})._\n{HANDOFF_END}\n\n"
             "## Repository Tree\n"
             "<!-- AUTO-TREE:START -->\n```text\n(pending sync_tree)\n```\n<!-- AUTO-TREE:END -->\n",
             encoding="utf-8",
@@ -988,158 +790,3 @@ def set_lesson_status(
                 }
 
     raise FileNotFoundError(f"Lesson '{lesson_id}' not found under project '{project}'")
-
-
-def _normalize_bullet_item(step: str) -> str:
-    s = str(step).strip()
-    if s.startswith("- "):
-        s = s[2:].strip()
-    elif s.startswith("* "):
-        s = s[2:].strip()
-    return f"- {s}"
-
-
-def save_handoff(
-    memory_root: Path,
-    project: str,
-    summary: str = "",
-    next_steps: list[str] | None = None,
-    repo_head_sha: str | None = None,
-    *,
-    body: str | None = None,
-    title: str | None = None,
-    memory_anchors: list[str] | None = None,
-    referenced_files: list[str] | None = None,
-    vrf_receipt: str | None = None,
-    update_hub_pointer: bool = True,
-) -> dict[str, Any]:
-    """Write a dated Markdown handoff under Handoffs/<Project>/ and update the hub pointer cleanly.
-
-    Supports both:
-    - Rich skill-authored Markdown via `body` (written verbatim with zero regex escaping hazards), and
-    - Concise `summary` + `next_steps` calls (backward-compatible).
-    """
-    root = memory_root.expanduser().resolve()
-    hub = root / "Projects" / project / f"{project}.md"
-    if not hub.is_file():
-        raise FileNotFoundError(f"Project hub not found: {hub}")
-
-    body_clean = (body or "").strip()
-    summary_clean = (summary or "").strip()
-    if not body_clean and not summary_clean:
-        raise ValueError("save_handoff requires either non-empty 'body' or 'summary'")
-
-    hub_text = hub.read_text(encoding="utf-8", errors="replace")
-    hub_meta, _, _ = parse_frontmatter(hub_text)
-    entity = hub_meta.get("entity", "default")
-    compartment = hub_meta.get("compartment", "private")
-    tree_hash = hub_meta.get("tree_hash", "")
-    resolved_sha = (repo_head_sha or "").strip() or _detect_git_head_sha(hub_meta.get("local_path", ""))
-
-    now = dt.datetime.now()
-    today = now.date().isoformat()
-    created_iso = now.isoformat(timespec="seconds")
-    stamp = now.strftime("%Y-%m-%d_%H%M")
-
-    handoff_title = (title or "").strip()
-    if not handoff_title:
-        first_line = (summary_clean or body_clean).splitlines()[0].lstrip("#").strip()
-        handoff_title = first_line[:90] if first_line else f"{project} Session Handoff"
-    slug = _slugify_handoff_topic(handoff_title)
-
-    if body_clean:
-        md_body = body_clean
-        if next_steps and "## Next Steps" not in body_clean and "**Next Steps:**" not in body_clean:
-            bullets = "\n".join(_normalize_bullet_item(step) for step in next_steps if str(step).strip())
-            if bullets:
-                md_body += f"\n\n## Next Steps\n{bullets}"
-    else:
-        bullets = "\n".join(_normalize_bullet_item(step) for step in (next_steps or []) if str(step).strip())
-        sha_line = f"- **HEAD SHA:** `{resolved_sha}`\n" if resolved_sha else ""
-        md_body = f"# {project} — Session Handoff ({today})\n\n- **Updated:** `{today}`\n{sha_line}- **Summary:** {summary_clean}"
-        if bullets:
-            md_body += f"\n\n## Next Steps\n{bullets}"
-
-    # Merge explicit + auto-extracted memory anchors (skipping IDs already archived at save time).
-    archived_tokens = _collect_archived_anchor_tokens(root, project)
-    anchors: list[str] = []
-    for a in list(memory_anchors or []):
-        tok = str(a).strip()
-        if tok and tok not in anchors:
-            anchors.append(tok)
-    for a in extract_memory_anchors(md_body):
-        tok = str(a).strip()
-        if tok and tok not in anchors and tok not in archived_tokens:
-            anchors.append(tok)
-    ref_files: list[str] = []
-    for rf in list(referenced_files or []) + extract_referenced_files(md_body):
-        tok = str(rf).strip()
-        if tok and tok not in ref_files:
-            ref_files.append(tok)
-
-    hdir = root / "Handoffs" / project
-    hdir.mkdir(parents=True, exist_ok=True)
-    candidate = hdir / f"{stamp}_{slug}.md"
-    suffix_idx = 2
-    while candidate.exists():
-        candidate = hdir / f"{stamp}_{slug}_{suffix_idx:02d}.md"
-        suffix_idx += 1
-
-    vrf_val = (vrf_receipt or "").strip() or "pending"
-    fm_summary = _normalize_summary(summary_clean)
-    fm_lines = [
-        "---",
-        f'project: "{_yaml_quote(project)}"',
-        f'entity: "{_yaml_quote(entity)}"',
-        f'compartment: "{_yaml_quote(compartment)}"',
-        'note_type: "session_handoff"',
-        f'created: "{_yaml_quote(created_iso)}"',
-        f'title: "{_yaml_quote(handoff_title)}"',
-        f'summary: "{_yaml_quote(fm_summary)}"',
-        f'head_sha: "{_yaml_quote(resolved_sha)}"',
-        f'tree_hash: "{_yaml_quote(tree_hash)}"',
-        f'vrf_receipt: "{_yaml_quote(vrf_val)}"',
-        f'memory_anchors: "{_yaml_quote(", ".join(anchors))}"',
-        f'referenced_files: "{_yaml_quote(", ".join(ref_files))}"',
-        "---",
-    ]
-    candidate.write_text("\n".join(fm_lines) + "\n\n" + md_body + "\n", encoding="utf-8")
-    rel_handoff = candidate.relative_to(root).as_posix()
-
-    if update_hub_pointer:
-        pointer_summary = summary_clean or handoff_title
-        pointer_bullets = "\n".join(_normalize_bullet_item(step) for step in (next_steps or []) if str(step).strip())
-        sha_ptr = f"- **HEAD SHA:** `{resolved_sha}`\n" if resolved_sha else ""
-        ptr_body = (
-            f"- **Updated:** `{today}`\n"
-            f"- **Latest Handoff:** [`{candidate.name}`](../../{rel_handoff})\n"
-            f"{sha_ptr}"
-            f"- **Summary:** {pointer_summary}"
-        )
-        if pointer_bullets:
-            ptr_body += f"\n- **Next Steps:**\n{pointer_bullets}"
-        replacement = f"{_HANDOFF_START}\n{ptr_body}\n{_HANDOFF_END}"
-
-        new_hub_text, replaced = _replace_last_marker_block(hub_text, _HANDOFF_START, _HANDOFF_END, replacement)
-        if not replaced:
-            new_hub_text = hub_text.rstrip() + f"\n\n## Session Handoff\n{replacement}\n"
-
-        fm_updates = {"last_synced": today}
-        if resolved_sha:
-            fm_updates["repo_head_sha"] = resolved_sha
-        new_hub_text = _update_frontmatter_fields(new_hub_text, fm_updates)
-        hub.write_text(new_hub_text, encoding="utf-8")
-
-    return {
-        "status": "ok",
-        "project": project,
-        "entity": entity,
-        "handoff_file": str(candidate),
-        "rel_path": rel_handoff,
-        "hub_file": str(hub),
-        "head_sha": resolved_sha,
-        "vrf_receipt": vrf_val,
-        "memory_anchors": anchors,
-        "referenced_files": ref_files,
-        "last_synced": today,
-    }

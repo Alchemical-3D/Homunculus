@@ -298,7 +298,7 @@ class TestPhase0EnginesAndPackScripts(unittest.TestCase):
 
     def test_b11_sandbox_homunculus_root_and_timeout_handling(self) -> None:
         from homunculus.sandbox import runner
-        from homunculus.sandbox._runner_engine import HOMUNCULUS_ROOT
+        from homunculus.sandbox.cow import HOMUNCULUS_ROOT
 
         self.assertTrue(
             (Path(HOMUNCULUS_ROOT) / "homunculus" / "__init__.py").is_file(),

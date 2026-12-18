@@ -80,7 +80,7 @@ def run_dry_run(
                 sys.executable,
                 "-B",
                 "-m",
-                "homunculus.sandbox._runner_engine",
+                "homunculus.sandbox.cli_runner",
                 "--mode",
                 "dry-run",
                 "--target-dir",

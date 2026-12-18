@@ -276,7 +276,7 @@ class TestHomunculusV2Phase7InstallSafety(unittest.TestCase):
         self.assertTrue((cfg / "skills" / "my-custom-skill").is_symlink())
 
     def test_sandbox_safe_rmtree_within_blocks_escapes_and_symlinks(self) -> None:
-        from homunculus.sandbox import _runner_engine as eng
+        from homunculus.sandbox import cow as eng
         allowed = self.tmp_path / "sandbox_work"
         allowed.mkdir()
         outside = self.tmp_path / "outside_host"
