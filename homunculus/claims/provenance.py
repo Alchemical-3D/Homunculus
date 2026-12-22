@@ -292,50 +292,49 @@ def inspect_source_provenance(fp: str, text: str, git_cache: Optional[GitWorktre
     if not is_exempt_spec:
         if PLACEHOLDER_STUB_RE.search(text):
             reasons.append("PLACEHOLDER_STUB_SOURCE")
-        if AI_PROVENANCE_RE.search(text):
-            vrf_m = VRF_RECEIPT_RE.search(text)
-            if not vrf_m:
+        has_ai_prov = bool(AI_PROVENANCE_RE.search(text))
+        vrf_m = VRF_RECEIPT_RE.search(text)
+        m_src_hashes = re.search(r"Source Hashes:\s*([^\n]+)", text) if vrf_m else None
+        if has_ai_prov or (vrf_m and m_src_hashes):
+            if not vrf_m or not m_src_hashes:
                 reasons.append("AI_AUTHORED_UNRECEIPTED")
             else:
-                m_src_hashes = re.search(r"Source Hashes:\s*([^\n]+)", text)
-                if not m_src_hashes:
-                    reasons.append("AI_AUTHORED_UNRECEIPTED")
-                else:
-                    claimed_token = vrf_m.group(0).upper()
-                    hash_entries = re.findall(r"([A-Za-z0-9_./-]+)\(([0-9a-f]{10})\)", m_src_hashes.group(1))
-                    if not hash_entries:
+                claimed_token = vrf_m.group(0).upper()
+                hash_entries = re.findall(r"([A-Za-z0-9_./-]+)\(([0-9a-f]{10})\)", m_src_hashes.group(1))
+                if not hash_entries:
+                    if has_ai_prov:
                         reasons.append("AI_AUTHORED_UNRECEIPTED")
+                else:
+                    seed = "|".join(f"{normalize_source_relpath(fn)}:{h}" for fn, h in sorted(hash_entries))
+                    computed = "VRF-" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:12].upper()
+                    seed_legacy = "|".join(f"{os.path.basename(fn)}:{h}" for fn, h in sorted(hash_entries))
+                    computed_legacy = "VRF-" + hashlib.sha256(seed_legacy.encode("utf-8")).hexdigest()[:12].upper()
+                    if claimed_token != computed and claimed_token != computed_legacy:
+                        reasons.append("FORGED_VRF_RECEIPT (forged or mismatched VRF receipt)")
                     else:
-                        seed = "|".join(f"{normalize_source_relpath(fn)}:{h}" for fn, h in sorted(hash_entries))
-                        computed = "VRF-" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:12].upper()
-                        seed_legacy = "|".join(f"{os.path.basename(fn)}:{h}" for fn, h in sorted(hash_entries))
-                        computed_legacy = "VRF-" + hashlib.sha256(seed_legacy.encode("utf-8")).hexdigest()[:12].upper()
-                        if claimed_token != computed and claimed_token != computed_legacy:
-                            reasons.append("AI_AUTHORED_UNRECEIPTED (forged or mismatched VRF receipt)")
-                        else:
-                            for fn, h in hash_entries:
-                                mem_root = os.environ.get(
-                                    "HOMUNCULUS_MEMORY_ROOT",
-                                    os.path.join(HOM_ROOT, "memory"),
-                                )
-                                cwd_dir = _safe_getcwd()
-                                cand_paths = [
-                                    os.path.join(parent_dir, fn),
-                                    os.path.join(mem_root, fn),
-                                    os.path.join(HOM_ROOT, fn),
-                                    os.path.join(cwd_dir, fn) if cwd_dir else "",
-                                    fn if os.path.isabs(fn) else "",
-                                ]
-                                resolved = next((cp for cp in cand_paths if cp and os.path.isfile(cp)), None)
-                                if resolved:
-                                    with open(resolved, "rb") as f_res:
-                                        actual_h = hashlib.sha256(f_res.read()).hexdigest()[:10]
-                                    if actual_h != h:
-                                        reasons.append(f"AI_AUTHORED_UNRECEIPTED (hash mismatch for {fn}: claimed {h} != actual {actual_h})")
-                                        break
-                                elif os.path.isabs(fn) or "/" in fn:
-                                    reasons.append(f"AI_AUTHORED_UNRECEIPTED (referenced source file '{fn}' not found)")
+                        for fn, h in hash_entries:
+                            mem_root = os.environ.get(
+                                "HOMUNCULUS_MEMORY_ROOT",
+                                os.path.join(HOM_ROOT, "memory"),
+                            )
+                            cwd_dir = _safe_getcwd()
+                            cand_paths = [
+                                os.path.join(parent_dir, fn),
+                                os.path.join(mem_root, fn),
+                                os.path.join(HOM_ROOT, fn),
+                                os.path.join(cwd_dir, fn) if cwd_dir else "",
+                                fn if os.path.isabs(fn) else "",
+                            ]
+                            resolved = next((cp for cp in cand_paths if cp and os.path.isfile(cp)), None)
+                            if resolved:
+                                with open(resolved, "rb") as f_res:
+                                    actual_h = hashlib.sha256(f_res.read()).hexdigest()[:10]
+                                if actual_h != h:
+                                    reasons.append(f"FORGED_VRF_RECEIPT (hash mismatch for {fn}: claimed {h} != actual {actual_h})")
                                     break
+                            elif os.path.isabs(fn) or "/" in fn:
+                                reasons.append(f"AI_AUTHORED_UNRECEIPTED (referenced source file '{fn}' not found)")
+                                break
         if TBD_MARKER_RE.search(text):
             prov_lines = text.splitlines()
             fm_r, q_rs = compute_line_zones(prov_lines, is_markdown=is_markdown_path(abs_fp))

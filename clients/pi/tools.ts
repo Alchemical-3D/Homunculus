@@ -26,11 +26,14 @@ function asTextComp(lastComp: unknown): Text {
 
 function formatVerifyBadge(data: Record<string, unknown> | null, isError: boolean): string {
   if (!data) return isError ? "verify · error" : "verify · done";
-  const receipt = typeof data.receipt === "string" ? data.receipt : "";
+  const ok = data.status === "ok" && data.exit_code === 0 && !isError;
+  const receipt = ok && typeof data.receipt === "string" ? data.receipt : "";
   const status = typeof data.status === "string" ? data.status : (data.exit_code === 0 ? "PASS" : "FAIL");
-  const count = typeof data.unverified_count === "number" ? data.unverified_count : null;
+  const unbacked = typeof data.unbacked_count === "number" ? data.unbacked_count : 0;
+  const tbd = typeof data.tbd_count === "number" ? data.tbd_count : 0;
   const parts = [receipt || "verify", status];
-  if (count !== null && count > 0) parts.push(`${count} unverified`);
+  if (unbacked > 0) parts.push(`${unbacked} unbacked`);
+  if (tbd > 0) parts.push(`${tbd} TBD`);
   return parts.join(" · ");
 }
 

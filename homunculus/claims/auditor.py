@@ -1280,13 +1280,18 @@ def print_human_report(
     strict_provenance: bool,
     fail_on_tbd: bool,
 ) -> None:
-    status = "PASS" if int(report["unbacked_count"]) == 0 else "FAIL — UNBACKED CLAIMS DETECTED"  # type: ignore[arg-type]
-    if int(report["unbacked_count"]) == 0 and strict_provenance and int(report["provenance_warning_count"]) > 0:  # type: ignore[arg-type]
-        status = "BLOCKED — UNVETTED SOURCE PROVENANCE"
-    elif int(report["unbacked_count"]) == 0 and fail_on_tbd and int(report["tbd_count"]) > 0:  # type: ignore[arg-type]
+    rc = report_exit_code(report, strict_provenance=strict_provenance, fail_on_tbd=fail_on_tbd)
+    if rc == 0:
+        status = "PASS"
+    elif rc == 1:
+        status = "FAIL — UNBACKED CLAIMS DETECTED"
+    elif rc == 2:
         status = "BLOCKED — UNRESOLVED [TBD] OFFENDERS"
+    else:
+        status = "BLOCKED — UNVETTED OR FORGED SOURCE PROVENANCE"
+    receipt_display = str(report.get("vrf_token") or "") if rc == 0 else "NONE (unverified)"
     print(f"=== Claim Verification Audit: {target_label} ===")
-    print(f"Status: {status} | Receipt: {report['vrf_token']} | Sources: {report['sources_checked']}")
+    print(f"Status: {status} | Receipt: {receipt_display} | Sources: {report['sources_checked']}")
     print(
         f"Supported Claims: {report['supported_count']} | "
         f"Unbacked Claims: {report['unbacked_count']} | "

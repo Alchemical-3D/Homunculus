@@ -83,16 +83,17 @@ def verify_target(
         )
     )
     ok = exit_code == 0
+    issued_receipt = str(rep.get("vrf_token") or "") if ok else ""
 
     registry_info: dict[str, Any] = {"recorded": False}
-    if unbacked_count == 0 and rep.get("vrf_token") and exit_code in (0, 2):
+    if ok and unbacked_count == 0 and issued_receipt:
         from homunculus.claims.registry import record_verification_receipt
 
         registry_info = record_verification_receipt(
             repo_root=base_dir,
             target_path=Path(tgt),
             target_sha256=str(rep.get("target_sha256") or ""),
-            vrf_token=str(rep.get("vrf_token") or ""),
+            vrf_token=issued_receipt,
             source_hashes=list(rep.get("source_hashes") or []),
             tbd_count=tbd_count,
             provenance_warning_count=prov_count,
@@ -104,7 +105,7 @@ def verify_target(
         "exit_code": exit_code,
         "target": tgt,
         "sources_checked": int(rep.get("sources_checked", 0)),
-        "receipt": str(rep.get("vrf_token") or ""),
+        "receipt": issued_receipt,
         "target_sha256": str(rep.get("target_sha256") or ""),
         "supported_count": int(rep.get("supported_count", 0)),
         "unbacked_count": unbacked_count,
