@@ -115,21 +115,33 @@ function matchProjectByRepoPath(cwd: string, boundMemoryRoot?: string): string |
   return null;
 }
 
+function projectExistsInVault(vaultRoot: string | null, project: string): boolean {
+  if (!vaultRoot || !project) return false;
+  try {
+    const meta = path.join(vaultRoot, "projects", project, "_project.md");
+    return fs.existsSync(meta) && !fs.lstatSync(meta).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
 export function inferActiveProject(cwd: string, boundMemoryRoot?: string): string {
+  const vaultRoot = resolveConfiguredVaultRoot(cwd, boundMemoryRoot);
   const matched = matchProjectByRepoPath(cwd, boundMemoryRoot);
   if (matched) return matched;
+  const base = path.basename(path.resolve(cwd)).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+  if (base && projectExistsInVault(vaultRoot, base)) return base;
   const cfg = discoverHomunculusJson(cwd);
   if (cfg) {
     const mem = cfg.data.memory as Record<string, unknown> | undefined;
-    if (mem && typeof mem.project === "string" && mem.project.trim()) {
-      return mem.project.trim();
-    }
-    if (typeof cfg.data.project === "string" && cfg.data.project.trim()) {
-      return cfg.data.project.trim();
+    const cfgProj = (mem && typeof mem.project === "string" && mem.project.trim())
+      ? mem.project.trim()
+      : (typeof cfg.data.project === "string" ? cfg.data.project.trim() : "");
+    if (cfgProj && (!vaultRoot || projectExistsInVault(vaultRoot, cfgProj))) {
+      return cfgProj;
     }
   }
-  const base = path.basename(path.resolve(cwd)).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
-  return base || "default";
+  return "global";
 }
 
 export function hasConfiguredVault(cwd: string, boundMemoryRoot?: string): boolean {
@@ -527,6 +539,15 @@ export function registerMemoryPack(
       const cwd = ctx.cwd || initialCwd;
       const extra = (args || "").trim();
       const project = activeProject || inferActiveProject(cwd, worker.config.memoryRoot);
+      if (project === "global") {
+        pi.sendUserMessage(
+          `Run the Homunculus Reflect workflow from non-project directory \`${cwd}\`${extra ? ` — focus: ${extra}` : ""}:\n` +
+          "1. Propose 1-3 high-surprisal workstation/cross-project memories using `homunculus_memory(action=\"remember\", project=\"global\", ..., dry_run=true)`.\n" +
+          "2. Note that dated git-anchored handoffs require an initialized project; ask whether to save these `global` memories only or target a specific initialized project.\n" +
+          "3. STOP and wait for one-shot confirmation before writing.",
+        );
+        return;
+      }
       pi.sendUserMessage(
         `Run the Homunculus Reflect + Handoff workflow for project \`${project}\` (repo: \`${cwd}\`)${extra ? ` — focus: ${extra}` : ""}:\n` +
         "1. Propose 1-3 high-surprisal memories from this session and preview each with " +
@@ -555,7 +576,7 @@ export function registerMemoryPack(
         const adminScript = path.join(worker.config.installedRoot, "skills", "memory", "scripts", "memory_admin.py");
         pi.sendUserMessage(
           `Onboard ${proj ? `project \`${proj}\`` : "a new project"} at repo \`${targetRepo}\`${extraNote ? ` (${extraNote})` : ""} into Homunculus Memory:\n` +
-          "1. Confirm the project key, `entity`, and `compartment` (`private` | `public` | `cleanroom`) with the user first—never guess entity boundaries.\n" +
+          "1. Confirm the project key, `entity` (ownership/isolation slug such as brand, `personal`, or client name keeping separate worlds firewalled), and `compartment` (`private` for internal repos, `public` for open-source repos, `cleanroom` for zero-identity public repos) with a brief 1-line explanation—never guess entity boundaries.\n" +
           `2. Once confirmed, initialize \`_project.md\` by running: \`python3 -B "${adminScript}" init-project <project> --entity <entity> --compartment <compartment> --repo-path "${targetRepo}"\`.\n` +
           "3. Inspect the repo's load-bearing foundations (README, configs/manifests, build/test setup, git HEAD).\n" +
           "4. Preview 2-5 high-surprisal initial memories (`invariant`/`decision`/`trap`) via `homunculus_memory(action=\"remember\", ..., dry_run=true)` plus a baseline `handoff`, and ask for one-shot confirmation before writing.",
