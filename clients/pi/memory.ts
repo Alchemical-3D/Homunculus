@@ -71,9 +71,10 @@ function discoverHomunculusJson(startDir: string): { data: Record<string, unknow
   return null;
 }
 
-function resolveConfiguredVaultRoot(cwd: string): string | null {
+function resolveConfiguredVaultRoot(cwd: string, boundMemoryRoot?: string): string | null {
   const envRoot = (process.env.HOMUNCULUS_MEMORY_ROOT || "").trim();
   if (envRoot) return resolvePath(envRoot, cwd);
+  if (boundMemoryRoot && boundMemoryRoot.trim()) return resolvePath(boundMemoryRoot.trim(), cwd);
   const cfg = discoverHomunculusJson(cwd);
   if (!cfg) return null;
   const mem = cfg.data.memory as Record<string, unknown> | undefined;
@@ -84,8 +85,8 @@ function resolveConfiguredVaultRoot(cwd: string): string | null {
   return resolvePath(raw, cfg.dir);
 }
 
-function matchProjectByRepoPath(cwd: string): string | null {
-  const vaultRoot = resolveConfiguredVaultRoot(cwd);
+function matchProjectByRepoPath(cwd: string, boundMemoryRoot?: string): string | null {
+  const vaultRoot = resolveConfiguredVaultRoot(cwd, boundMemoryRoot);
   if (!vaultRoot) return null;
   const projectsDir = path.join(vaultRoot, "projects");
   try {
@@ -114,7 +115,9 @@ function matchProjectByRepoPath(cwd: string): string | null {
   return null;
 }
 
-export function inferActiveProject(cwd: string): string {
+export function inferActiveProject(cwd: string, boundMemoryRoot?: string): string {
+  const matched = matchProjectByRepoPath(cwd, boundMemoryRoot);
+  if (matched) return matched;
   const cfg = discoverHomunculusJson(cwd);
   if (cfg) {
     const mem = cfg.data.memory as Record<string, unknown> | undefined;
@@ -125,14 +128,12 @@ export function inferActiveProject(cwd: string): string {
       return cfg.data.project.trim();
     }
   }
-  const matched = matchProjectByRepoPath(cwd);
-  if (matched) return matched;
   const base = path.basename(path.resolve(cwd)).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
   return base || "default";
 }
 
-export function hasConfiguredVault(cwd: string): boolean {
-  return resolveConfiguredVaultRoot(cwd) !== null;
+export function hasConfiguredVault(cwd: string, boundMemoryRoot?: string): boolean {
+  return resolveConfiguredVaultRoot(cwd, boundMemoryRoot) !== null;
 }
 
 function resolveEmbedEndpoint(cwd: string): { enabled: boolean; url: string; model: string } {
@@ -296,6 +297,9 @@ function runMemoryAdminCli(
     PYTHONPATH: existingPyPath ? `${pyPathRoot}${path.delimiter}${existingPyPath}` : pyPathRoot,
     HOMUNCULUS_INSTALLED_ROOT: worker.config.installedRoot,
   };
+  if (worker.config.memoryRoot && worker.config.packs.includes("memory") && !env.HOMUNCULUS_MEMORY_ROOT) {
+    env.HOMUNCULUS_MEMORY_ROOT = worker.config.memoryRoot;
+  }
   return new Promise((resolve) => {
     execFile(
       worker.config.pythonBin,
@@ -421,8 +425,8 @@ export function registerMemoryPack(
   pi.on("session_before_compact", async (event, ctx) => {
     const cwd = ctx?.cwd || initialCwd;
     pendingCompactAnchor = null;
-    if (!hasConfiguredVault(cwd)) return;
-    const project = activeProject || inferActiveProject(cwd);
+    if (!hasConfiguredVault(cwd, worker.config.memoryRoot)) return;
+    const project = activeProject || inferActiveProject(cwd, worker.config.memoryRoot);
     try {
       const res = await worker.callTool(
         "homunculus_memory",
@@ -474,7 +478,7 @@ export function registerMemoryPack(
       const cwd = ctx.cwd || initialCwd;
       const trimmed = (args || "").trim();
       const parts = trimmed ? trimmed.split(/\s+/) : [];
-      const project = parts[0] || activeProject || inferActiveProject(cwd);
+      const project = parts[0] || activeProject || inferActiveProject(cwd, worker.config.memoryRoot);
       const query = parts.slice(1).join(" ").trim();
       activeProject = project;
 
@@ -506,7 +510,7 @@ export function registerMemoryPack(
         ctx.ui.notify("Usage: /remember <lesson or engineering invariant to evaluate & save>", "info");
         return;
       }
-      const project = activeProject || inferActiveProject(ctx.cwd || initialCwd);
+      const project = activeProject || inferActiveProject(ctx.cwd || initialCwd, worker.config.memoryRoot);
       pi.sendUserMessage(
         `Evaluate this candidate memory for project \`${project}\`: ${text}\n` +
         "1. Check surprisal (skip trivial/derivable facts).\n" +
@@ -522,7 +526,7 @@ export function registerMemoryPack(
     handler: async (args, ctx) => {
       const cwd = ctx.cwd || initialCwd;
       const extra = (args || "").trim();
-      const project = activeProject || inferActiveProject(cwd);
+      const project = activeProject || inferActiveProject(cwd, worker.config.memoryRoot);
       pi.sendUserMessage(
         `Run the Homunculus Reflect + Handoff workflow for project \`${project}\` (repo: \`${cwd}\`)${extra ? ` — focus: ${extra}` : ""}:\n` +
         "1. Propose 1-3 high-surprisal memories from this session and preview each with " +

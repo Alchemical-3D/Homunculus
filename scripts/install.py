@@ -674,12 +674,28 @@ def install_homunculus(
     python_bin: str | None = None,
     dev_mode: bool = False,
     dry_run: bool = False,
+    memory_root: Path | None = None,
 ) -> dict[str, Any]:
     """Install or upgrade Homunculus cleanly into target_dir."""
     packs = parse_packs(packs)
     dest = _normalize_target_no_follow(target_dir or _default_plugin_dir(client), action="install")
     _validate_target_dir(dest, action="install")
     py_bin = python_bin or sys.executable or "python3"
+
+    bound_memory_root: str | None = None
+    if "memory" in packs:
+        if memory_root is not None:
+            raw_mem = Path(memory_root).expanduser()
+            if raw_mem.is_symlink():
+                raise ValueError(f"[SAFETY BLOCK] --memory-root cannot be a symlink: {raw_mem}")
+            bound_memory_root = str(raw_mem.resolve())
+        elif not dest.is_symlink() and (dest / MANIFEST_FILENAME).is_file():
+            try:
+                prev_m = json.loads((dest / MANIFEST_FILENAME).read_text(encoding="utf-8"))
+                if isinstance(prev_m, dict) and isinstance(prev_m.get("memory_root"), str) and prev_m["memory_root"].strip():
+                    bound_memory_root = prev_m["memory_root"].strip()
+            except (OSError, json.JSONDecodeError):
+                pass
 
     selected_skills: list[tuple[str, str, Path]] = []
     missing_skills: list[str] = []
@@ -723,6 +739,8 @@ def install_homunculus(
         "exported_adapters": [],
         "next_steps": next_steps,
     }
+    if bound_memory_root:
+        plan["memory_root"] = bound_memory_root
     if dry_run:
         return plan
 
@@ -767,7 +785,7 @@ def install_homunculus(
                 },
             }
             (stage_dir / "package.json").write_text(json.dumps(pkg_json, indent=2) + "\n", encoding="utf-8")
-            rt_cfg = {
+            rt_cfg: dict[str, Any] = {
                 "version": __version__,
                 "installed_root": str(dest),
                 "repo_root": str(REPO_ROOT),
@@ -775,6 +793,8 @@ def install_homunculus(
                 "packs": packs,
                 "dev_mode": dev_mode,
             }
+            if bound_memory_root:
+                rt_cfg["memory_root"] = bound_memory_root
             (stage_dir / "runtime-config.json").write_text(json.dumps(rt_cfg, indent=2) + "\n", encoding="utf-8")
         else:
             replacements = {
@@ -863,7 +883,7 @@ def install_homunculus(
                 managed_rule_exports.append(str(claude_target))
 
         # 6. Write install manifest with provenance metadata.
-        manifest = {
+        manifest: dict[str, Any] = {
             "package": PACKAGE_NAME,
             "version": __version__,
             "client": client,
@@ -878,6 +898,8 @@ def install_homunculus(
             "read_only": not dev_mode,
             "installed_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
+        if bound_memory_root:
+            manifest["memory_root"] = bound_memory_root
         (stage_dir / MANIFEST_FILENAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
         # 7. Crash-safe swap with rollback + Windows transient lock retry, then lock 0444 (unless --dev).
@@ -1055,6 +1077,7 @@ def inspect_installs(
                 "installed_read_only": bool(mdata.get("read_only", True)),
                 "installed_source_repo": mdata.get("source_repo"),
                 "installed_python_bin": mdata.get("python_bin"),
+                "installed_memory_root": mdata.get("memory_root"),
                 "installed_git_sha": inst_sha,
                 "in_sync": in_sync,
             }
@@ -1104,6 +1127,7 @@ def sync_installed_homunculus(
     for entry in clients:
         eff_py = _resolve_client_python(entry.get("installed_python_bin"), python_bin)
         packs = parse_packs(",".join(entry.get("installed_packs") or ["core"]))
+        rec_mem = entry.get("installed_memory_root")
         res = install_homunculus(
             client=entry["client"],
             packs=packs,
@@ -1111,6 +1135,7 @@ def sync_installed_homunculus(
             python_bin=eff_py,
             dev_mode=bool(entry.get("installed_dev_mode", False)),
             dry_run=dry_run,
+            memory_root=Path(rec_mem) if isinstance(rec_mem, str) and rec_mem.strip() else None,
         )
         results.append(res)
     return {
@@ -1136,6 +1161,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Comma-separated packs to install: core,memory,studio,hardware or all (default: core)",
     )
     p.add_argument("--target", type=Path, default=None, help="Explicit install directory override")
+    p.add_argument("--memory-root", type=Path, default=None, help="Optional bound Obsidian v2 memory vault path (recorded for memory pack isolation)")
     p.add_argument("--workspace", type=Path, default=None, help="Optional workspace for Cursor .mdc / Claude .claude/rules / generic AGENTS.md export")
     p.add_argument("--python", dest="python_bin", default=None, help="Python 3.10+ interpreter path")
     p.add_argument("--dev", action="store_true", help="Maintainer dev mode (skip 0444 lock & CoreGuard)")
@@ -1225,6 +1251,7 @@ def main(argv: list[str] | None = None) -> int:
                 python_bin=args.python_bin,
                 dev_mode=args.dev,
                 dry_run=args.dry_run,
+                memory_root=args.memory_root,
             )
     except ValueError as exc:
         print(str(exc), file=sys.stderr)

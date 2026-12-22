@@ -14,6 +14,7 @@ export interface HomunculusRuntimeConfig {
   pythonBin: string;
   packs: string[];
   devMode: boolean;
+  memoryRoot?: string;
 }
 
 interface PendingCall {
@@ -65,7 +66,10 @@ export function loadRuntimeConfig(packageRoot?: string): HomunculusRuntimeConfig
     : ["core"];
   const version = typeof raw.version === "string" && raw.version.trim() ? raw.version.trim() : "2.0.0";
   const devMode = Boolean(raw.dev_mode);
-  return { version, installedRoot, repoRoot, pythonBin, packs, devMode };
+  const memoryRoot = typeof raw.memory_root === "string" && raw.memory_root.trim()
+    ? path.resolve(raw.memory_root.trim())
+    : undefined;
+  return { version, installedRoot, repoRoot, pythonBin, packs, devMode, memoryRoot };
 }
 
 export class HomunculusWorker {
@@ -88,6 +92,7 @@ export class HomunculusWorker {
       pythonBin: config?.pythonBin ?? resolved.pythonBin,
       packs: config?.packs ?? resolved.packs,
       devMode: config?.devMode ?? resolved.devMode,
+      memoryRoot: config?.memoryRoot ?? resolved.memoryRoot,
     };
   }
 
@@ -129,6 +134,9 @@ export class HomunculusWorker {
       PYTHONPATH: existingPyPath ? `${pyPathRoot}${path.delimiter}${existingPyPath}` : pyPathRoot,
       HOMUNCULUS_INSTALLED_ROOT: this.config.installedRoot,
     };
+    if (this.config.memoryRoot && this.config.packs.includes("memory") && !env.HOMUNCULUS_MEMORY_ROOT) {
+      env.HOMUNCULUS_MEMORY_ROOT = this.config.memoryRoot;
+    }
     if (!fs.existsSync(path.join(this.config.installedRoot, ".homunculus-manifest.json")) && !env.HOMUNCULUS_PACKS) {
       env.HOMUNCULUS_PACKS = this.config.packs.join(",");
     }

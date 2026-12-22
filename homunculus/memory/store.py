@@ -188,6 +188,10 @@ def resolve_memory_root(
             raw = base / raw
         return _assert_non_symlink_root(raw)
 
+    rt_root = _read_runtime_config_memory_root()
+    if rt_root:
+        return _assert_non_symlink_root(Path(rt_root).expanduser())
+
     cfg, cfg_path = load_config(start_dir)
     if isinstance(cfg, dict):
         mem_section = cfg.get("memory")
@@ -201,10 +205,6 @@ def resolve_memory_root(
             if not p.is_absolute() and cfg_path is not None:
                 p = cfg_path.parent / p
             return _assert_non_symlink_root(p)
-
-    rt_root = _read_runtime_config_memory_root()
-    if rt_root:
-        return _assert_non_symlink_root(Path(rt_root).expanduser())
 
     raise ValueError(
         "Memory vault not configured. Set HOMUNCULUS_MEMORY_ROOT, add `memory.root` to .homunculus.json, "

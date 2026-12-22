@@ -1012,6 +1012,82 @@ console.log("PI_MEMORY_WORKER_ROUNDTRIP_OK");
         finally:
             uninstall_homunculus("pi", target_dir=pi_mem_dir)
 
+    def test_pi_bound_memory_root_isolates_from_ancestor_v1_homunculus_json(self) -> None:
+        node_bin = shutil.which("node")
+        if not node_bin:
+            self.skipTest("node not installed")
+
+        # Simulate a parent workspace with a legacy v1 .homunculus.json pointing to a decoy vault
+        parent_ws = self.tmp_path / "workspace_root"
+        child_repo = parent_ws / "subrepo"
+        decoy_v1_vault = self.tmp_path / "v1_decoy_vault"
+        v2_vault = self.tmp_path / "v2_isolated_vault"
+        child_repo.mkdir(parents=True)
+        decoy_v1_vault.mkdir(parents=True)
+        (parent_ws / ".homunculus.json").write_text(
+            json.dumps({"memory_root": str(decoy_v1_vault)}) + "\n",
+            encoding="utf-8",
+        )
+        init_vault(v2_vault)
+        init_project(v2_vault, "iso_proj", entity="lab")
+
+        pi_bound = self.tmp_path / "pi_bound"
+        res = install_homunculus("pi", ["all"], target_dir=pi_bound, memory_root=v2_vault)
+        self.assertEqual(res.get("memory_root"), str(v2_vault.resolve()))
+        try:
+            # Verify runtime-config.json & manifest recorded memory_root
+            rt_cfg = json.loads((pi_bound / "runtime-config.json").read_text(encoding="utf-8"))
+            self.assertEqual(rt_cfg.get("memory_root"), str(v2_vault.resolve()))
+
+            # Re-install without passing memory_root preserves bound memory_root
+            res2 = install_homunculus("pi", ["all"], target_dir=pi_bound)
+            self.assertEqual(res2.get("memory_root"), str(v2_vault.resolve()))
+
+            # Live Node worker running inside child_repo (under v1 .homunculus.json) MUST hit v2_vault, NEVER decoy_v1_vault
+            probe_js = f"""
+import assert from "node:assert/strict";
+import {{ HomunculusWorker }} from "{(pi_bound / 'extension' / 'worker.ts').as_posix()}";
+
+const root = {json.dumps(str(pi_bound.resolve()))};
+const worker = new HomunculusWorker(undefined, root);
+assert.equal(worker.config.memoryRoot, {json.dumps(str(v2_vault.resolve()))});
+try {{
+  const r = await worker.callTool("homunculus_memory", {{
+    action: "remember",
+    project: "iso_proj",
+    title: "Bound vault isolation check",
+    body: "Must write strictly to v2_vault even under ancestor v1 .homunculus.json.",
+    type: "invariant",
+  }});
+  assert.equal(r.isError, false, r.text);
+  assert.equal(r.data?.status, "ok", r.text);
+}} finally {{
+  await worker.shutdown();
+}}
+console.log("PI_BOUND_MEMORY_ROOT_ISOLATED_OK");
+"""
+            pf = self.tmp_path / "bound_probe.mjs"
+            pf.write_text(probe_js, encoding="utf-8")
+            clean_env = os.environ.copy()
+            clean_env.pop("HOMUNCULUS_MEMORY_ROOT", None)
+            proc = subprocess.run(
+                [node_bin, str(pf)],
+                cwd=str(child_repo),
+                env=clean_env,
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=f"stdout={proc.stdout}\nstderr={proc.stderr}")
+            self.assertIn("PI_BOUND_MEMORY_ROOT_ISOLATED_OK", proc.stdout)
+            # Confirm decoy v1 vault has ZERO files written inside it!
+            self.assertEqual(list(decoy_v1_vault.rglob("*")), [])
+            # Confirm v2 vault received the note
+            self.assertEqual(len(list((v2_vault / "projects" / "iso_proj" / "memories").glob("*.md"))), 1)
+        finally:
+            uninstall_homunculus("pi", target_dir=pi_bound)
+
 
 if __name__ == "__main__":
     unittest.main()
