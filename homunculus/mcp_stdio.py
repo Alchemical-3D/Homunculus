@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Any
 
 from homunculus import __version__
-from homunculus.mcp_schemas import MCP_SERVER_INSTRUCTIONS, get_tool_definitions
+from homunculus.config import is_memory_pack_enabled
+from homunculus.mcp_schemas import MCP_SERVER_INSTRUCTIONS, get_server_instructions, get_tool_definitions
 
 _MAX_FRAME_BYTES = 16 * 1024 * 1024
 _MAX_HEADER_LINE_BYTES = 16 * 1024
@@ -145,6 +146,15 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
             )
         raise ValueError(f"Unknown homunculus_sandbox mode: {mode}")
 
+    if name == "homunculus_memory":
+        if not is_memory_pack_enabled():
+            raise ValueError(
+                "homunculus_memory is unavailable because the optional 'memory' pack is not enabled (--packs core,memory)."
+            )
+        from homunculus.memory import dispatch_memory_action
+
+        return dispatch_memory_action(args)
+
     raise ValueError(f"Unknown MCP tool: {name}")
 
 
@@ -169,7 +179,7 @@ def handle_jsonrpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
                 "protocolVersion": str(params.get("protocolVersion") or "2024-11-05"),
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": {"name": "homunculus", "version": __version__},
-                "instructions": MCP_SERVER_INSTRUCTIONS,
+                "instructions": get_server_instructions(),
             }
         )
     if method == "ping":

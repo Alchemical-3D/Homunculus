@@ -129,6 +129,9 @@ export class HomunculusWorker {
       PYTHONPATH: existingPyPath ? `${pyPathRoot}${path.delimiter}${existingPyPath}` : pyPathRoot,
       HOMUNCULUS_INSTALLED_ROOT: this.config.installedRoot,
     };
+    if (!fs.existsSync(path.join(this.config.installedRoot, ".homunculus-manifest.json")) && !env.HOMUNCULUS_PACKS) {
+      env.HOMUNCULUS_PACKS = this.config.packs.join(",");
+    }
 
     const proc = spawn(this.config.pythonBin, ["-B", "-m", "homunculus", "mcp"], {
       stdio: ["pipe", "pipe", "pipe"],

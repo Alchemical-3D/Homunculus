@@ -57,6 +57,30 @@ def build_parser() -> argparse.ArgumentParser:
     p_sbx.add_argument("--cmd", nargs="+", default=None)
     p_sbx.add_argument("--timeout", type=int, default=120)
 
+    p_mem = sub.add_parser("memory", help="Optional Memory Pack admin CLI (init, init-project, audit, rebuild-index, status)")
+    mem_sub = p_mem.add_subparsers(dest="memory_command")
+
+    pm_init = mem_sub.add_parser("init", help="Initialize a clean-slate Obsidian memory vault")
+    pm_init.add_argument("vault_root", type=Path, help="Vault root directory to create/initialize")
+
+    pm_proj = mem_sub.add_parser("init-project", help="Initialize a project hub (_project.md) inside the vault")
+    pm_proj.add_argument("project", help="Project key (alphanumeric, dots, dashes, underscores)")
+    pm_proj.add_argument("--entity", required=True, help="Entity boundary label (e.g., personal, acme, shared)")
+    pm_proj.add_argument("--compartment", choices=("private", "public", "cleanroom"), default="private")
+    pm_proj.add_argument("--repo-path", default="", help="Optional associated git repository path")
+    pm_proj.add_argument("--memory-root", type=Path, default=None, help="Explicit vault root override")
+
+    pm_aud = mem_sub.add_parser("audit", help="Audit vault entity isolation, symlinks, unlisted notes, secrets, and links")
+    pm_aud.add_argument("--memory-root", type=Path, default=None, help="Explicit vault root override")
+
+    pm_reb = mem_sub.add_parser("rebuild-index", help="Delete and rebuild disposable .cache/index.db from Markdown")
+    pm_reb.add_argument("--memory-root", type=Path, default=None, help="Explicit vault root override")
+
+    pm_st = mem_sub.add_parser("status", help="Show memory vault, index, and Nomic/FTS5 status")
+    pm_st.add_argument("--memory-root", type=Path, default=None, help="Explicit vault root override")
+    pm_st.add_argument("--cwd", type=Path, default=None, help="Workspace hint for .homunculus.json discovery")
+    pm_st.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
+
     return parser
 
 
@@ -153,6 +177,63 @@ def main(argv: list[str] | None = None) -> int:
         res = run_dry_run(args.target_dir, args.cmd, timeout_s=args.timeout)
         _print_result(res)
         return int(res["exit_code"])
+
+    if args.command == "memory":
+        try:
+            from homunculus.memory import (
+                audit_vault,
+                init_project,
+                init_vault,
+                memory_status,
+                rebuild_index,
+                resolve_memory_root,
+            )
+        except ModuleNotFoundError:
+            print(
+                "[FAIL] Optional 'memory' pack is not installed in this runtime. Reinstall with --packs core,memory.",
+                file=sys.stderr,
+            )
+            return 2
+
+        mcmd = getattr(args, "memory_command", None)
+        if mcmd == "init":
+            _print_result(init_vault(args.vault_root))
+            return 0
+        if mcmd == "init-project":
+            vault = resolve_memory_root(args.memory_root)
+            _print_result(
+                init_project(
+                    vault,
+                    args.project,
+                    entity=args.entity,
+                    compartment=args.compartment,
+                    repo_path=args.repo_path,
+                )
+            )
+            return 0
+        if mcmd == "audit":
+            vault = resolve_memory_root(args.memory_root)
+            res = audit_vault(vault)
+            _print_result(res)
+            return int(res.get("exit_code", 0))
+        if mcmd == "rebuild-index":
+            vault = resolve_memory_root(args.memory_root)
+            _print_result(rebuild_index(vault))
+            return 0
+        if mcmd == "status":
+            st = memory_status(args.memory_root, start_dir=args.cwd)
+            if args.as_json:
+                _print_result(st)
+            else:
+                emb = st.get("embeddings") or {}
+                print(f"Homunculus Memory: {st['status']} ({emb.get('mode', 'fts5')})")
+                print(f"  Vault Root : {st.get('vault_root') or 'unconfigured'}")
+                if st.get("configured"):
+                    print(f"  Projects   : {', '.join(st.get('projects') or []) or '(none)'}")
+                    print(f"  Notes      : {st.get('note_count', 0)}")
+            return 0
+        print("[FAIL] memory requires a subcommand: init, init-project, audit, rebuild-index, status", file=sys.stderr)
+        return 2
 
     parser.print_help()
     return 0

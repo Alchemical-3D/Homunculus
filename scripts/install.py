@@ -232,9 +232,11 @@ def _forbidden_container_dirs(home: Path) -> set[Path]:
 def _looks_like_memory_vault(path: Path) -> bool:
     if path.is_symlink() or not path.is_dir():
         return False
-    if (path / ".cache" / "memory_fts.db").is_file():
+    if (path / ".cache" / "memory_fts.db").is_file() or (path / ".cache" / "index.db").is_file():
         return True
-    return (path / "Projects").is_dir() and (path / "Principles").is_dir()
+    if (path / "Projects").is_dir() and (path / "Principles").is_dir():
+        return True
+    return (path / "projects").is_dir() and (path / "global").is_dir()
 
 
 def _assert_safe_rmtree_path(path: Path) -> None:
@@ -516,9 +518,15 @@ def _find_skill_source(skill_name: str, pack_name: str) -> Path | None:
     return None
 
 
-def _copy_tree_clean(src: Path, dst: Path) -> None:
-    def _ignore(_dir: str, names: list[str]) -> set[str]:
-        return {n for n in names if n in ("__pycache__", ".pytest_cache", ".DS_Store") or n.endswith(".pyc")}
+def _copy_tree_clean(src: Path, dst: Path, *, exclude_top_level: set[str] | None = None) -> None:
+    src_resolved = src.resolve()
+    excluded = exclude_top_level or set()
+
+    def _ignore(cur_dir: str, names: list[str]) -> set[str]:
+        ignored = {n for n in names if n in ("__pycache__", ".pytest_cache", ".DS_Store") or n.endswith(".pyc")}
+        if excluded and Path(cur_dir).resolve() == src_resolved:
+            ignored.update(n for n in names if n in excluded)
+        return ignored
 
     shutil.copytree(src, dst, ignore=_ignore)
 
@@ -668,6 +676,7 @@ def install_homunculus(
     dry_run: bool = False,
 ) -> dict[str, Any]:
     """Install or upgrade Homunculus cleanly into target_dir."""
+    packs = parse_packs(packs)
     dest = _normalize_target_no_follow(target_dir or _default_plugin_dir(client), action="install")
     _validate_target_dir(dest, action="install")
     py_bin = python_bin or sys.executable or "python3"
@@ -724,8 +733,9 @@ def install_homunculus(
     stage_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        # 1. Copy homunculus Python package.
-        _copy_tree_clean(REPO_ROOT / "homunculus", stage_dir / "homunculus")
+        # 1. Copy homunculus Python package (omit optional memory subpackage when not enabled).
+        pkg_excludes = None if "memory" in packs else {"memory"}
+        _copy_tree_clean(REPO_ROOT / "homunculus", stage_dir / "homunculus", exclude_top_level=pkg_excludes)
 
         # 2. Render client manifests/adapters.
         plugin_src = REPO_ROOT / "plugin"
@@ -1123,7 +1133,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--packs",
         default="core",
-        help="Comma-separated packs to install: core,studio,hardware or all (default: core)",
+        help="Comma-separated packs to install: core,memory,studio,hardware or all (default: core)",
     )
     p.add_argument("--target", type=Path, default=None, help="Explicit install directory override")
     p.add_argument("--workspace", type=Path, default=None, help="Optional workspace for Cursor .mdc / Claude .claude/rules / generic AGENTS.md export")

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from homunculus.config import is_memory_pack_enabled
+
 MCP_SERVER_INSTRUCTIONS = (
     "Homunculus engineering & maker rigor server (Priority: 1. Accuracy & Truth > 2. Efficiency > "
     "3. Data Safety > 4. Speed). Tools: homunculus_verify (VRF-<12hex> claim proofs), "
@@ -13,10 +15,84 @@ MCP_SERVER_INSTRUCTIONS = (
     "`### ▪ Project State Ledger — [Concept: ...]` (Protected, Active | Threat)."
 )
 
+_MEMORY_INSTRUCTIONS_SUFFIX = (
+    " Optional Memory Pack enabled: homunculus_memory (kickstart, recall with file_path preflight, "
+    "surprisal-gated remember with Nomic reconsolidation, update, handoff)."
+)
 
-def get_tool_definitions() -> list[dict[str, Any]]:
-    """Return the canonical 3-tool JSON-RPC MCP tool schemas."""
-    return [
+
+def get_server_instructions(*, include_memory: bool | None = None) -> str:
+    """Return server instructions; zero memory prose when optional memory pack is inactive."""
+    mem_on = is_memory_pack_enabled() if include_memory is None else bool(include_memory)
+    return MCP_SERVER_INSTRUCTIONS + _MEMORY_INSTRUCTIONS_SUFFIX if mem_on else MCP_SERVER_INSTRUCTIONS
+
+
+def _memory_tool_schema() -> dict[str, Any]:
+    return {
+        "name": "homunculus_memory",
+        "description": (
+            "Obsidian-native atomic Markdown memory with Nomic+FTS5 hybrid recall, "
+            "entity firewall, reconsolidation gating, and git-drift session handoffs."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["kickstart", "recall", "remember", "update", "handoff"],
+                    "description": "Memory operation to perform.",
+                },
+                "project": {"type": "string", "description": "Project key (or 'global' for shared notes)."},
+                "repo_path": {"type": "string", "description": "Optional git repo directory for kickstart/handoff."},
+                "query": {"type": "string", "description": "Search query for recall or optional kickstart recall."},
+                "entity": {"type": "string", "description": "Entity boundary filter for recall."},
+                "file_path": {"type": "string", "description": "Target file path for preflight overlap boost in recall."},
+                "include_archived": {"type": "boolean", "description": "Include superseded/archived notes in recall."},
+                "limit": {"type": "integer", "description": "Maximum notes returned by recall (1-30)."},
+                "char_budget": {"type": "integer", "description": "Total character budget for fence-safe recall output."},
+                "title": {"type": "string", "description": "Concise title for remember or handoff."},
+                "body": {"type": "string", "description": "Markdown body for remember or update."},
+                "type": {
+                    "type": "string",
+                    "enum": ["trap", "decision", "invariant", "pattern"],
+                    "description": "Atomic memory classification for remember.",
+                },
+                "status": {
+                    "type": "string",
+                    "enum": ["pinned", "active", "superseded", "archived"],
+                    "description": "Lifecycle status stored strictly in YAML frontmatter.",
+                },
+                "files": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Linked workspace file paths for overlap-boosted recall.",
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Concise tags for remember or update.",
+                },
+                "supersedes": {"type": "string", "description": "Prior MEM-<8hex> ID superseded by remember."},
+                "force_new": {"type": "boolean", "description": "Bypass >=0.86 conflict gate to keep both notes."},
+                "dry_run": {"type": "boolean", "description": "Preview reconsolidation matches without writing."},
+                "id": {"type": "string", "description": "Target MEM-<8hex> ID for update."},
+                "summary": {"type": "string", "description": "Checkpoint summary for handoff."},
+                "next_steps": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Concrete next actions for handoff.",
+                },
+                "vrf_receipt": {"type": "string", "description": "Optional VRF-<12hex> receipt for handoff."},
+                "memory_root": {"type": "string", "description": "Optional explicit vault directory override."},
+            },
+            "required": ["action"],
+        },
+    }
+
+
+def get_tool_definitions(*, include_memory: bool | None = None) -> list[dict[str, Any]]:
+    """Return canonical MCP tool schemas (3 core tools, +1 homunculus_memory when memory pack is active)."""
+    tools: list[dict[str, Any]] = [
         {
             "name": "homunculus_verify",
             "description": (
@@ -81,3 +157,7 @@ def get_tool_definitions() -> list[dict[str, Any]]:
             },
         },
     ]
+    mem_on = is_memory_pack_enabled() if include_memory is None else bool(include_memory)
+    if mem_on:
+        tools.append(_memory_tool_schema())
+    return tools

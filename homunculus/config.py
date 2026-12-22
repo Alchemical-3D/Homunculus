@@ -12,7 +12,7 @@ from homunculus import PACKAGE_NAME, __version__
 CONFIG_FILENAME = ".homunculus.json"
 MANIFEST_FILENAME = ".homunculus-manifest.json"
 
-VALID_PACKS: tuple[str, ...] = ("core", "studio", "hardware")
+VALID_PACKS: tuple[str, ...] = ("core", "memory", "studio", "hardware")
 
 PACK_SKILLS: dict[str, tuple[str, ...]] = {
     "core": (
@@ -21,6 +21,9 @@ PACK_SKILLS: dict[str, tuple[str, ...]] = {
         "engineering-sandbox",
         "problem-solve",
         "skill-architect",
+    ),
+    "memory": (
+        "memory",
     ),
     "studio": (
         "visual-studio",
@@ -125,6 +128,37 @@ def load_install_manifest(runtime_root: Path | None = None) -> dict[str, Any]:
         return data if isinstance(data, dict) else {}
     except (OSError, json.JSONDecodeError):
         return {}
+
+
+def active_packs(runtime_root: Path | None = None) -> list[str]:
+    """Return active pack list from HOMUNCULUS_PACKS env override or installed manifest."""
+    env_packs = (os.environ.get("HOMUNCULUS_PACKS") or "").strip()
+    if env_packs:
+        try:
+            return parse_packs(env_packs)
+        except ValueError:
+            pass
+    root = (runtime_root or resolve_runtime_root()).resolve()
+    manifest = load_install_manifest(root)
+    if not manifest:
+        installed_env = os.environ.get("HOMUNCULUS_INSTALLED_ROOT")
+        if installed_env:
+            manifest = load_install_manifest(Path(installed_env).expanduser())
+    raw = manifest.get("packs")
+    if isinstance(raw, list) and raw:
+        try:
+            return parse_packs([str(p) for p in raw])
+        except ValueError:
+            pass
+    return ["core"]
+
+
+def is_memory_pack_enabled(runtime_root: Path | None = None) -> bool:
+    """Return True iff the optional 'memory' pack is active and present on disk."""
+    root = (runtime_root or resolve_runtime_root()).resolve()
+    if not (root / "homunculus" / "memory" / "__init__.py").is_file():
+        return False
+    return "memory" in active_packs(root)
 
 
 def get_runtime_status(cwd: Path | None = None) -> dict[str, Any]:

@@ -13,20 +13,41 @@ const INLINE_OR_SCRIPT_EXEC_RE =
   /\b(?:python3?(?:\.\d+)?|node|ruby|perl|pwsh|powershell|bash|sh)\s+(?:-[a-zA-Z]*[ce]|--eval|\S+\.(?:py|js|mjs|ts|sh|ps1|rb|pl)\b)/i;
 
 function safeRealpath(p: string): string {
+  const abs = path.resolve(p);
   try {
-    return fs.realpathSync(p);
+    return fs.realpathSync(abs);
   } catch {
-    return path.resolve(p);
+    // Walk upward to resolve symlinked ancestors even when the leaf does not exist yet.
+    const tail: string[] = [];
+    let cur = abs;
+    while (true) {
+      const parent = path.dirname(cur);
+      if (parent === cur) return abs;
+      tail.unshift(path.basename(cur));
+      cur = parent;
+      try {
+        return path.join(fs.realpathSync(cur), ...tail);
+      } catch {
+        continue;
+      }
+    }
   }
+}
+
+function expandHomeVars(raw: string, cwd: string): string {
+  const home = process.env.HOME || process.env.USERPROFILE || cwd;
+  let expanded = raw.trim();
+  if (expanded.startsWith("~/") || expanded === "~") {
+    return path.join(home, expanded.slice(2));
+  }
+  expanded = expanded.replace(/^\$\{HOME\}(?=[/\\]|$)/, home);
+  expanded = expanded.replace(/^\$HOME(?=[/\\]|$)/, home);
+  return expanded;
 }
 
 export function isPathWithin(targetPath: string, rootDir: string, cwd: string): boolean {
   if (!targetPath || !rootDir) return false;
-  let expanded = targetPath.trim();
-  if (expanded.startsWith("~/") || expanded === "~") {
-    const home = process.env.HOME || process.env.USERPROFILE || cwd;
-    expanded = path.join(home, expanded.slice(2));
-  }
+  const expanded = expandHomeVars(targetPath, cwd);
   const resolvedTarget = path.isAbsolute(expanded)
     ? safeRealpath(expanded)
     : safeRealpath(path.resolve(cwd, expanded));
@@ -48,7 +69,9 @@ function isInstalledSkillScriptCmd(cmd: string, installedRoot: string, cwd: stri
   for (let i = 1; i < tokens.length; i++) {
     const cleaned = tokens[i].replace(/^["']|["']$/g, "").replace(/\\/g, "/");
     if (cleaned.startsWith("-")) continue;
-    const resolved = path.isAbsolute(cleaned) ? safeRealpath(cleaned).replace(/\\/g, "/") : safeRealpath(path.resolve(cwd, cleaned)).replace(/\\/g, "/");
+    const resolved = path.isAbsolute(cleaned)
+      ? safeRealpath(cleaned).replace(/\\/g, "/")
+      : safeRealpath(path.resolve(cwd, cleaned)).replace(/\\/g, "/");
     if (resolved.startsWith(`${normRoot}/skills/`) && /\/scripts\/[A-Za-z0-9_.-]+\.py$/.test(resolved)) {
       scriptIdx = i;
       break;
@@ -56,16 +79,36 @@ function isInstalledSkillScriptCmd(cmd: string, installedRoot: string, cwd: stri
     return false;
   }
   if (scriptIdx === -1) return false;
-  // Fail-closed: reject if ANY argument after the script path targets installedRoot
+  // Fail-closed: reject if ANY argument (including `--flag=path`) after the script targets installedRoot.
   for (let i = scriptIdx + 1; i < tokens.length; i++) {
     const cleaned = tokens[i].replace(/^["']|["']$/g, "");
-    if (!cleaned || cleaned.startsWith("-")) continue;
-    const val = cleaned.includes("=") ? cleaned.split("=", 2)[1] : cleaned;
-    if (val && (val.includes("/") || val.includes("\\") || val.startsWith("~") || val.startsWith("."))) {
+    if (!cleaned) continue;
+    let val = cleaned;
+    if (cleaned.startsWith("-")) {
+      const eqIdx = cleaned.indexOf("=");
+      if (eqIdx === -1) continue;
+      val = cleaned.slice(eqIdx + 1).replace(/^["']|["']$/g, "");
+    }
+    if (val && (val.includes("/") || val.includes("\\") || val.startsWith("~") || val.startsWith(".") || val.startsWith("$"))) {
       if (isPathWithin(val, installedRoot, cwd)) return false;
     }
   }
   return true;
+}
+
+function extractCandidateCwds(cmd: string, baseCwd: string): string[] {
+  const cwds = [baseCwd];
+  const cdRe = /\bcd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))/g;
+  let m: RegExpExecArray | null;
+  let active = baseCwd;
+  while ((m = cdRe.exec(cmd)) !== null) {
+    const raw = (m[1] || m[2] || m[3] || "").trim();
+    if (!raw || raw === "-") continue;
+    const exp = expandHomeVars(raw, active);
+    active = path.isAbsolute(exp) ? safeRealpath(exp) : safeRealpath(path.resolve(active, exp));
+    cwds.push(active);
+  }
+  return cwds;
 }
 
 function commandTargetsInstalledRoot(cmd: string, installedRoot: string, cwd: string): boolean {
@@ -74,22 +117,32 @@ function commandTargetsInstalledRoot(cmd: string, installedRoot: string, cwd: st
   const normRawRoot = path.resolve(installedRoot).replace(/\\/g, "/");
   const home = (process.env.HOME || process.env.USERPROFILE || "").replace(/\\/g, "/");
   const tildeRoot = home && normRawRoot.startsWith(home) ? "~" + normRawRoot.slice(home.length) : "";
-  const normCmd = cmd.replace(/\\/g, "/");
+  const expandedCmd = home
+    ? cmd.replace(/\$\{HOME\}/g, home).replace(/\$HOME\b/g, home).replace(/\\/g, "/")
+    : cmd.replace(/\\/g, "/");
   if (
-    normCmd.includes(normRoot) ||
-    normCmd.includes(normRawRoot) ||
-    (Boolean(tildeRoot) && normCmd.includes(tildeRoot))
+    expandedCmd.includes(normRoot) ||
+    expandedCmd.includes(normRawRoot) ||
+    (Boolean(tildeRoot) && expandedCmd.includes(tildeRoot))
   ) {
     return true;
   }
-  // Check relative path tokens resolved against cwd (e.g. `rm -rf homunculus` from `~/.pi/agent`)
+  const candidateCwds = extractCandidateCwds(cmd, cwd);
   const tokens = cmd.match(/"[^"]*"|'[^']*'|\S+/g) || [];
   for (const tok of tokens) {
     const cleaned = tok.replace(/^["'`()\[\]{};,&|<>]+|["'`()\[\]{};,&|<>]+$/g, "");
-    if (!cleaned || cleaned.startsWith("-")) continue;
-    const candidate = cleaned.includes("=") ? cleaned.split("=", 2)[1] : cleaned;
-    if (candidate && isPathWithin(candidate, installedRoot, cwd)) {
-      return true;
+    if (!cleaned) continue;
+    let candidate = cleaned;
+    if (cleaned.startsWith("-")) {
+      const eqIdx = cleaned.indexOf("=");
+      if (eqIdx === -1) continue;
+      candidate = cleaned.slice(eqIdx + 1).replace(/^["']|["']$/g, "");
+    }
+    if (!candidate) continue;
+    for (const c of candidateCwds) {
+      if (isPathWithin(candidate, installedRoot, c)) {
+        return true;
+      }
     }
   }
   return false;

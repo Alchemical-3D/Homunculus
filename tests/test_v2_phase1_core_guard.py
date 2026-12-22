@@ -36,8 +36,9 @@ class TestHomunculusV2Phase1(unittest.TestCase):
 
     def test_parse_packs_defaults_and_validation(self) -> None:
         self.assertEqual(parse_packs(None), ["core"])
+        self.assertEqual(parse_packs("memory"), ["core", "memory"])
         self.assertEqual(parse_packs("studio"), ["core", "studio"])
-        self.assertEqual(parse_packs("all"), ["core", "studio", "hardware"])
+        self.assertEqual(parse_packs("all"), ["core", "memory", "studio", "hardware"])
         with self.assertRaises(ValueError):
             parse_packs("core,nonexistent")
 

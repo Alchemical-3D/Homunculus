@@ -1,0 +1,558 @@
+/**
+ * Optional Native Pi Memory Pack integration (`clients/pi/memory.ts`).
+ *
+ * Loaded ONLY when `"memory"` is present in `runtime-config.json` `packs`.
+ * Zero external npm dependencies (pure Node stdlib + Pi host peer deps).
+ *
+ * Provides:
+ * - `homunculus_memory` tool (exact 5 actions: kickstart, recall, remember, update, handoff)
+ * - Collapsed TUI result badges
+ * - Slash commands: `/kickstart`, `/remember`, `/handoff`, `/memory`
+ * - Non-destructive `session_before_compact` + `session_compact` anchor injection
+ * - Fast async `Nomic` / `FTS5` footer backend probe
+ */
+import { execFile } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import { Text } from "@earendil-works/pi-tui";
+import { Type } from "typebox";
+import type { HomunculusWorker } from "./worker.ts";
+
+const DEFAULT_EMBED_URL = "http://127.0.0.1:8085/v1/embeddings";
+const DEFAULT_EMBED_MODEL = "text-embedding-nomic-embed-text-v1.5";
+
+function resolvePath(raw: string, cwd: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return cwd;
+  if (trimmed.startsWith("~/") || trimmed === "~") {
+    const home = process.env.HOME || process.env.USERPROFILE || cwd;
+    return path.resolve(home, trimmed.slice(2));
+  }
+  return path.isAbsolute(trimmed) ? path.resolve(trimmed) : path.resolve(cwd, trimmed);
+}
+
+function asTextComp(lastComp: unknown): Text {
+  return lastComp instanceof Text ? lastComp : new Text("", 0, 0);
+}
+
+function discoverHomunculusJson(startDir: string): { data: Record<string, unknown>; dir: string } | null {
+  const envCfg = (process.env.HOMUNCULUS_CONFIG || "").trim();
+  if (envCfg) {
+    try {
+      const p = path.resolve(envCfg);
+      if (fs.existsSync(p)) {
+        const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
+        if (parsed && typeof parsed === "object") {
+          return { data: parsed as Record<string, unknown>, dir: path.dirname(p) };
+        }
+      }
+    } catch {
+      // Fall through to upward walk
+    }
+  }
+  let cur = path.resolve(startDir);
+  for (let i = 0; i < 16; i++) {
+    const cand = path.join(cur, ".homunculus.json");
+    try {
+      if (fs.existsSync(cand)) {
+        const parsed = JSON.parse(fs.readFileSync(cand, "utf-8"));
+        if (parsed && typeof parsed === "object") {
+          return { data: parsed as Record<string, unknown>, dir: cur };
+        }
+      }
+    } catch {
+      return null;
+    }
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  return null;
+}
+
+function resolveConfiguredVaultRoot(cwd: string): string | null {
+  const envRoot = (process.env.HOMUNCULUS_MEMORY_ROOT || "").trim();
+  if (envRoot) return resolvePath(envRoot, cwd);
+  const cfg = discoverHomunculusJson(cwd);
+  if (!cfg) return null;
+  const mem = cfg.data.memory as Record<string, unknown> | undefined;
+  const raw = (mem && typeof mem.root === "string" && mem.root.trim())
+    ? mem.root.trim()
+    : (typeof cfg.data.memory_root === "string" ? cfg.data.memory_root.trim() : "");
+  if (!raw) return null;
+  return resolvePath(raw, cfg.dir);
+}
+
+function matchProjectByRepoPath(cwd: string): string | null {
+  const vaultRoot = resolveConfiguredVaultRoot(cwd);
+  if (!vaultRoot) return null;
+  const projectsDir = path.join(vaultRoot, "projects");
+  try {
+    if (!fs.existsSync(projectsDir) || fs.lstatSync(projectsDir).isSymbolicLink()) return null;
+    const normCwd = path.resolve(cwd);
+    for (const entry of fs.readdirSync(projectsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+      const metaPath = path.join(projectsDir, entry.name, "_project.md");
+      if (!fs.existsSync(metaPath) || fs.lstatSync(metaPath).isSymbolicLink()) continue;
+      const raw = fs.readFileSync(metaPath, "utf-8");
+      const m = raw.match(/^repo_path:\s*(.+)$/m);
+      if (!m) continue;
+      let rp = m[1].trim();
+      if ((rp.startsWith('"') && rp.endsWith('"')) || (rp.startsWith("'") && rp.endsWith("'"))) {
+        try { rp = JSON.parse(rp); } catch { rp = rp.slice(1, -1); }
+      }
+      if (!rp) continue;
+      const resolvedRepo = path.resolve(rp);
+      if (normCwd === resolvedRepo || normCwd.startsWith(resolvedRepo + path.sep)) {
+        return entry.name;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function inferActiveProject(cwd: string): string {
+  const cfg = discoverHomunculusJson(cwd);
+  if (cfg) {
+    const mem = cfg.data.memory as Record<string, unknown> | undefined;
+    if (mem && typeof mem.project === "string" && mem.project.trim()) {
+      return mem.project.trim();
+    }
+    if (typeof cfg.data.project === "string" && cfg.data.project.trim()) {
+      return cfg.data.project.trim();
+    }
+  }
+  const matched = matchProjectByRepoPath(cwd);
+  if (matched) return matched;
+  const base = path.basename(path.resolve(cwd)).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+  return base || "default";
+}
+
+export function hasConfiguredVault(cwd: string): boolean {
+  return resolveConfiguredVaultRoot(cwd) !== null;
+}
+
+function resolveEmbedEndpoint(cwd: string): { enabled: boolean; url: string; model: string } {
+  const cfg = discoverHomunculusJson(cwd);
+  const mem = (cfg?.data.memory && typeof cfg.data.memory === "object")
+    ? (cfg.data.memory as Record<string, unknown>)
+    : {};
+  const emb = (mem.embeddings && typeof mem.embeddings === "object")
+    ? (mem.embeddings as Record<string, unknown>)
+    : {};
+
+  let enabled = typeof emb.enabled === "boolean" ? emb.enabled : true;
+  let url = typeof emb.base_url === "string" && emb.base_url.trim() ? emb.base_url.trim() : DEFAULT_EMBED_URL;
+  let model = typeof emb.model === "string" && emb.model.trim() ? emb.model.trim() : DEFAULT_EMBED_MODEL;
+
+  const envEnabled = process.env.HOMUNCULUS_EMBED_ENABLED;
+  if (envEnabled !== undefined) {
+    const low = envEnabled.trim().toLowerCase();
+    if (["0", "false", "no", "off"].includes(low)) enabled = false;
+    else if (["1", "true", "yes", "on"].includes(low)) enabled = true;
+  }
+  if ((process.env.HOMUNCULUS_EMBED_URL || "").trim()) url = process.env.HOMUNCULUS_EMBED_URL!.trim();
+  if ((process.env.HOMUNCULUS_EMBED_MODEL || "").trim()) model = process.env.HOMUNCULUS_EMBED_MODEL!.trim();
+  return { enabled, url, model };
+}
+
+export async function probeEmbedBackend(cwd: string): Promise<"Nomic" | "FTS5"> {
+  const { enabled, url, model } = resolveEmbedEndpoint(cwd);
+  if (!enabled) return "FTS5";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1200);
+  try {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ model, input: ["search_query: ping"] }),
+      signal: controller.signal,
+    });
+    if (!resp.ok) return "FTS5";
+    const parsed = (await resp.json()) as { data?: Array<{ embedding?: unknown }> };
+    const first = Array.isArray(parsed?.data) ? parsed.data[0] : null;
+    if (first && Array.isArray(first.embedding) && first.embedding.length > 0) {
+      return "Nomic";
+    }
+    return "FTS5";
+  } catch {
+    return "FTS5";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function formatMemoryBadge(
+  action: string,
+  data: Record<string, unknown> | null,
+  isError: boolean,
+): string {
+  if (!data) return isError ? `memory(${action}) · error` : `memory(${action}) · done`;
+  const status = typeof data.status === "string" ? data.status : (isError ? "error" : "ok");
+  if (action === "kickstart") {
+    const proj = typeof data.project === "string" ? data.project : "";
+    const pinned = typeof data.pinned_count === "number" ? data.pinned_count : 0;
+    const drift = (data.git_drift && typeof data.git_drift === "object")
+      ? (data.git_drift as Record<string, unknown>)
+      : null;
+    const commits = Array.isArray(drift?.commits_since_handoff) ? drift.commits_since_handoff.length : 0;
+    const driftTxt = commits > 0 ? `${commits} drift commits` : (drift?.drift_detected ? "dirty tree" : "clean");
+    return `memory(kickstart:${proj}) · ${pinned} pinned · ${driftTxt}`;
+  }
+  if (action === "recall") {
+    const count = typeof data.count === "number" ? data.count : 0;
+    const mode = typeof data.search_mode === "string" ? data.search_mode : "fts5";
+    return `memory(recall) · ${count} hits (${mode})`;
+  }
+  if (action === "remember") {
+    const sim = Array.isArray(data.similar_memories) ? data.similar_memories : [];
+    if (status === "conflict_blocked" || status === "conflict_preview") {
+      const top = sim[0] && typeof sim[0] === "object" ? (sim[0] as Record<string, unknown>) : null;
+      const score = typeof top?.similarity === "number" ? ` (${top.similarity})` : "";
+      return `memory(remember) · ${status}${score}`;
+    }
+    if (status === "dry_run_ok") {
+      return `memory(remember:dry_run) · ${sim.length} similar`;
+    }
+    const id = typeof data.id === "string" ? data.id : status;
+    return `memory(remember) · ${id}`;
+  }
+  if (action === "update") {
+    const id = typeof data.id === "string" ? data.id : "note";
+    const st = typeof data.note_status === "string" ? data.note_status : status;
+    return `memory(update) · ${id} (${st})`;
+  }
+  if (action === "handoff") {
+    const proj = typeof data.project === "string" ? data.project : "";
+    const sha = typeof data.head_sha === "string" && data.head_sha ? `HEAD ${data.head_sha.slice(0, 7)}` : "saved";
+    return `memory(handoff:${proj}) · ${sha}`;
+  }
+  return `memory(${action}) · ${status}`;
+}
+
+export function buildCompactionAnchor(kickstartData: Record<string, unknown>): string {
+  const project = String(kickstartData.project || "unknown");
+  const entity = String(kickstartData.entity || "unknown");
+  const lines: string[] = [
+    `[HOMUNCULUS MEMORY ANCHOR — ${project} (entity: ${entity})]`,
+  ];
+
+  const pinned = Array.isArray(kickstartData.pinned_invariants)
+    ? (kickstartData.pinned_invariants as Array<Record<string, unknown>>)
+    : [];
+  if (pinned.length > 0) {
+    lines.push("Pinned Invariants:");
+    for (const item of pinned.slice(0, 8)) {
+      const id = String(item.id || "");
+      const title = String(item.title || "");
+      const body = String(item.body || "").replace(/\s+/g, " ").trim().slice(0, 180);
+      lines.push(`- ${id} [${String(item.type || "invariant")}] ${title}${body ? ` — ${body}` : ""}`);
+    }
+  } else {
+    lines.push("Pinned Invariants: (none)");
+  }
+
+  const ho = (kickstartData.latest_handoff && typeof kickstartData.latest_handoff === "object")
+    ? (kickstartData.latest_handoff as Record<string, unknown>)
+    : null;
+  if (ho) {
+    const sha = typeof ho.head_sha === "string" && ho.head_sha ? ` · HEAD ${ho.head_sha}` : "";
+    lines.push(`Latest Handoff: ${String(ho.title || ho.rel_path || "checkpoint")} (${String(ho.created || "")}${sha})`);
+  }
+
+  const drift = (kickstartData.git_drift && typeof kickstartData.git_drift === "object")
+    ? (kickstartData.git_drift as Record<string, unknown>)
+    : null;
+  if (drift && drift.drift_detected) {
+    const commits = Array.isArray(drift.commits_since_handoff) ? drift.commits_since_handoff.length : 0;
+    const dirty = typeof drift.dirty_count === "number" ? drift.dirty_count : 0;
+    lines.push(`Git Drift: ${commits} commit(s) since handoff, ${dirty} dirty file(s).`);
+  }
+
+  lines.push(
+    "Reflect Reminder (non-destructive): If 1-3 high-surprisal lessons emerged before compaction, " +
+    "preview them with `homunculus_memory(action=\"remember\", ..., dry_run=true)` or run `/handoff` " +
+    "to confirm before writing.",
+  );
+  return lines.join("\n");
+}
+
+function runMemoryAdminCli(
+  worker: HomunculusWorker,
+  subArgs: string[],
+  cwd: string,
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  const pyPathRoot = fs.existsSync(path.join(worker.config.installedRoot, "homunculus", "__init__.py"))
+    ? worker.config.installedRoot
+    : worker.config.repoRoot;
+  const existingPyPath = process.env.PYTHONPATH || "";
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PYTHONUTF8: "1",
+    PYTHONIOENCODING: "utf-8",
+    PYTHONPATH: existingPyPath ? `${pyPathRoot}${path.delimiter}${existingPyPath}` : pyPathRoot,
+    HOMUNCULUS_INSTALLED_ROOT: worker.config.installedRoot,
+  };
+  return new Promise((resolve) => {
+    execFile(
+      worker.config.pythonBin,
+      ["-B", "-m", "homunculus", "memory", ...subArgs],
+      { cwd, env, timeout: 15_000, windowsHide: true },
+      (err, stdout, stderr) => {
+        const code = err && typeof (err as { code?: unknown }).code === "number"
+          ? ((err as { code: number }).code)
+          : (err ? 1 : 0);
+        resolve({ code, stdout: String(stdout || ""), stderr: String(stderr || "") });
+      },
+    );
+  });
+}
+
+const memorySchema = Type.Object({
+  action: Type.Union([
+    Type.Literal("kickstart"),
+    Type.Literal("recall"),
+    Type.Literal("remember"),
+    Type.Literal("update"),
+    Type.Literal("handoff"),
+  ]),
+  project: Type.Optional(Type.String({ description: "Project key (or 'global' for shared notes)" })),
+  repo_path: Type.Optional(Type.String({ description: "Optional git repo directory for kickstart/handoff" })),
+  query: Type.Optional(Type.String({ description: "Search query for recall or optional kickstart recall" })),
+  entity: Type.Optional(Type.String({ description: "Entity boundary filter for recall" })),
+  file_path: Type.Optional(Type.String({ description: "Target file path for preflight overlap boost in recall" })),
+  include_archived: Type.Optional(Type.Boolean({ description: "Include superseded/archived notes in recall" })),
+  limit: Type.Optional(Type.Number({ description: "Maximum results returned by recall (1-30)" })),
+  char_budget: Type.Optional(Type.Number({ description: "Total character budget for fence-safe recall" })),
+  title: Type.Optional(Type.String({ description: "Concise title for remember or handoff" })),
+  body: Type.Optional(Type.String({ description: "Markdown body for remember or update" })),
+  type: Type.Optional(Type.Union([
+    Type.Literal("trap"),
+    Type.Literal("decision"),
+    Type.Literal("invariant"),
+    Type.Literal("pattern"),
+  ])),
+  status: Type.Optional(Type.Union([
+    Type.Literal("pinned"),
+    Type.Literal("active"),
+    Type.Literal("superseded"),
+    Type.Literal("archived"),
+  ])),
+  files: Type.Optional(Type.Array(Type.String(), { description: "Linked workspace file paths" })),
+  tags: Type.Optional(Type.Array(Type.String(), { description: "Concise note tags" })),
+  supersedes: Type.Optional(Type.String({ description: "Prior MEM-<8hex> ID superseded by remember" })),
+  force_new: Type.Optional(Type.Boolean({ description: "Bypass >=0.86 conflict gate to keep both notes" })),
+  dry_run: Type.Optional(Type.Boolean({ description: "Preview Nomic reconsolidation matches without writing" })),
+  id: Type.Optional(Type.String({ description: "Target MEM-<8hex> ID for update" })),
+  summary: Type.Optional(Type.String({ description: "Checkpoint summary for handoff" })),
+  next_steps: Type.Optional(Type.Array(Type.String(), { description: "Concrete next steps for handoff" })),
+  vrf_receipt: Type.Optional(Type.String({ description: "Optional VRF-<12hex> receipt for handoff" })),
+  memory_root: Type.Optional(Type.String({ description: "Optional explicit vault directory override" })),
+});
+
+export function registerMemoryPack(
+  pi: ExtensionAPI,
+  worker: HomunculusWorker,
+  initialCwd: string,
+  onBackendDetected: (backend: "Nomic" | "FTS5", ctx?: ExtensionContext) => void,
+): void {
+  let activeProject: string | null = null;
+  let pendingCompactAnchor: string | null = null;
+
+  const memoryTool: ToolDefinition<typeof memorySchema, any> = {
+    name: "homunculus_memory",
+    label: "homunculus_memory",
+    description:
+      "Obsidian-native atomic Markdown memory with Nomic+FTS5 hybrid recall, " +
+      "file_path preflight boost, surprisal-gated remember, update, and git-drift handoffs.",
+    promptSnippet: "Memory: kickstart, hybrid recall (+file_path), remember (dry_run/supersedes), update, handoff",
+    parameters: memorySchema,
+    renderResult(result, options, theme, context) {
+      const badge = (result.details as { badge?: string } | undefined)?.badge;
+      const comp = asTextComp(context.lastComponent);
+      if (!options.expanded && !context.isError && badge) {
+        comp.setText(`\n${theme.fg("dim", `↳ ${badge}`)}`);
+        return comp;
+      }
+      const text = result.content?.[0]?.type === "text" ? result.content[0].text : "";
+      comp.setText(`\n${text}`);
+      return comp;
+    },
+    async execute(_id, params, signal, _onUpdate, ctx) {
+      const cwd = ctx?.cwd || initialCwd;
+      const args: Record<string, unknown> = { action: params.action };
+      if (params.project) {
+        args.project = params.project;
+        activeProject = params.project;
+      }
+      if (params.repo_path) args.repo_path = resolvePath(params.repo_path, cwd);
+      if (params.memory_root) args.memory_root = resolvePath(params.memory_root, cwd);
+      const passthroughKeys = [
+        "query", "entity", "file_path", "include_archived", "limit", "char_budget",
+        "title", "body", "type", "status", "files", "tags", "supersedes",
+        "force_new", "dry_run", "id", "summary", "next_steps", "vrf_receipt",
+      ] as const;
+      for (const key of passthroughKeys) {
+        const val = params[key];
+        if (val !== undefined) args[key] = val;
+      }
+
+      const res = await worker.callTool("homunculus_memory", args, signal);
+      return {
+        content: [{ type: "text", text: res.text }],
+        details: { badge: formatMemoryBadge(params.action, res.data, res.isError) },
+        isError: res.isError,
+      };
+    },
+  };
+
+  pi.registerTool(memoryTool);
+
+  // Fast async Nomic/FTS5 backend check on session_start (zero tokens, never blocks UI).
+  pi.on("session_start", (_event, ctx) => {
+    const cwd = ctx?.cwd || initialCwd;
+    void probeEmbedBackend(cwd).then((backend) => onBackendDetected(backend, ctx));
+  });
+
+  // Option A: Non-destructive compaction boundary hook (NEVER mutates the vault silently).
+  pi.on("session_before_compact", async (event, ctx) => {
+    const cwd = ctx?.cwd || initialCwd;
+    pendingCompactAnchor = null;
+    if (!hasConfiguredVault(cwd)) return;
+    const project = activeProject || inferActiveProject(cwd);
+    try {
+      const res = await worker.callTool(
+        "homunculus_memory",
+        { action: "kickstart", project, repo_path: cwd },
+        event.signal,
+        4000,
+      );
+      if (!res.isError && res.data) {
+        pendingCompactAnchor = buildCompactionAnchor(res.data);
+        if (ctx?.hasUI) {
+          ctx.ui.notify(
+            `Homunculus Memory (${project}): pinned invariants & handoff anchor queued for post-compact context. ` +
+            "Run /handoff or remember(dry_run=true) to capture 1-3 high-surprisal deltas.",
+            "info",
+          );
+        }
+      }
+    } catch {
+      // Fail-open cleanly: never block Pi compaction on memory errors
+    }
+  });
+
+  pi.on("session_compact", () => {
+    if (!pendingCompactAnchor) return;
+    const content = pendingCompactAnchor;
+    pendingCompactAnchor = null;
+    try {
+      pi.sendMessage(
+        {
+          customType: "homunculus-memory-anchor",
+          content,
+          display: true,
+        },
+        { triggerTurn: false },
+      );
+    } catch {
+      // Fail-open if session is not accepting custom messages
+    }
+  });
+
+  pi.on("session_compact_failed", () => {
+    pendingCompactAnchor = null;
+  });
+
+  // Option C: Explicit slash commands
+  pi.registerCommand("kickstart", {
+    description: "Hydrate latest handoff, live git drift, and pinned invariants for the active project",
+    handler: async (args, ctx) => {
+      const cwd = ctx.cwd || initialCwd;
+      const trimmed = (args || "").trim();
+      const parts = trimmed ? trimmed.split(/\s+/) : [];
+      const project = parts[0] || activeProject || inferActiveProject(cwd);
+      const query = parts.slice(1).join(" ").trim();
+      activeProject = project;
+
+      const callArgs: Record<string, unknown> = { action: "kickstart", project, repo_path: cwd };
+      if (query) callArgs.query = query;
+      const res = await worker.callTool("homunculus_memory", callArgs);
+      if (res.isError || !res.data) {
+        ctx.ui.notify(`Kickstart failed (${project}): ${res.text}`, "error");
+        return;
+      }
+      const anchor = buildCompactionAnchor(res.data);
+      pi.sendMessage(
+        {
+          customType: "homunculus-kickstart",
+          content: `${anchor}\n\nFull Kickstart Payload:\n\`\`\`json\n${res.text}\n\`\`\``,
+          display: true,
+        },
+        { triggerTurn: false },
+      );
+      ctx.ui.notify(formatMemoryBadge("kickstart", res.data, false), "info");
+    },
+  });
+
+  pi.registerCommand("remember", {
+    description: "Preview and capture a high-surprisal atomic memory (dry_run reconsolidation first)",
+    handler: async (args, ctx) => {
+      const text = (args || "").trim();
+      if (!text) {
+        ctx.ui.notify("Usage: /remember <lesson or engineering invariant to evaluate & save>", "info");
+        return;
+      }
+      const project = activeProject || inferActiveProject(ctx.cwd || initialCwd);
+      pi.sendUserMessage(
+        `Evaluate this candidate memory for project \`${project}\`: ${text}\n` +
+        "1. Check surprisal (skip trivial/derivable facts).\n" +
+        "2. Run `homunculus_memory(action=\"remember\", project=\"" + project + "\", ..., dry_run=true)` first " +
+        "to surface any Nomic >=0.80 advisory or >=0.86 conflict matches.\n" +
+        "3. Present the dry-run preview (and whether to create, update, or supersede) and confirm before writing.",
+      );
+    },
+  });
+
+  pi.registerCommand("handoff", {
+    description: "Reflect on 1-3 high-surprisal deltas (dry_run preview) and stage a dated git-anchored handoff",
+    handler: async (args, ctx) => {
+      const cwd = ctx.cwd || initialCwd;
+      const extra = (args || "").trim();
+      const project = activeProject || inferActiveProject(cwd);
+      pi.sendUserMessage(
+        `Run the Homunculus Reflect + Handoff workflow for project \`${project}\` (repo: \`${cwd}\`)${extra ? ` — focus: ${extra}` : ""}:\n` +
+        "1. Propose 1-3 high-surprisal memories from this session and preview each with " +
+        "`homunculus_memory(action=\"remember\", ..., dry_run=true)` so all Nomic >=0.80 reconsolidation matches are visible.\n" +
+        "2. Draft the dated handoff summary + concrete next steps (include any VRF- receipts).\n" +
+        "3. STOP and ask for one-shot confirmation before writing memories or calling `homunculus_memory(action=\"handoff\", ...)`.",
+      );
+    },
+  });
+
+  pi.registerCommand("memory", {
+    description: "Memory vault admin status, audit, or rebuild-index (CLI-only admin commands)",
+    handler: async (args, ctx) => {
+      const cwd = ctx.cwd || initialCwd;
+      const sub = (args || "").trim().toLowerCase() || "status";
+      if (!["status", "audit", "rebuild-index"].includes(sub)) {
+        ctx.ui.notify("Usage: /memory [status | audit | rebuild-index]", "info");
+        return;
+      }
+      const cliArgs = sub === "status" ? ["status", "--cwd", cwd, "--json"] : [sub];
+      const res = await runMemoryAdminCli(worker, cliArgs, cwd);
+      if (sub === "status") {
+        void probeEmbedBackend(cwd).then((b) => onBackendDetected(b, ctx));
+      }
+      if (res.code !== 0 && !res.stdout.trim()) {
+        ctx.ui.notify(`Homunculus memory ${sub} failed: ${res.stderr.trim() || "unknown error"}`, "error");
+        return;
+      }
+      const summary = res.stdout.trim().slice(0, 1400);
+      ctx.ui.notify(summary || `memory ${sub} complete (exit ${res.code})`, res.code === 0 ? "info" : "warning");
+    },
+  });
+}

@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Homunculus Cross-Platform POSIX Installer Shim (Linux / macOS)
 # Pure Python 3.10+ stdlib — 0 pip installs, 0 venvs.
-# Usage: bash install.sh [--client antigravity|claude|cursor|generic|pi] [--packs core|studio|hardware|all] [--inspect] [--sync-installed] [--upgrade] [--uninstall] [--dry-run] [--check]
+# Usage: bash install.sh [--client antigravity|claude|cursor|generic|pi] [--packs core|memory|studio|hardware|all] [--inspect] [--sync-installed] [--upgrade] [--uninstall] [--dry-run] [--check]
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PYTHON_BIN="${HOMUNCULUS_PYTHON:-$(command -v python3 || true)}"

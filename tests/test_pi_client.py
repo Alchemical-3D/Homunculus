@@ -41,8 +41,8 @@ class TestHomunculusV2PiClient(unittest.TestCase):
             _rmtree_safe(self.pi_target)
         self._tmp.cleanup()
 
-    def test_v2_pruned_footprint_and_zero_apprentice_or_memory_coupling(self) -> None:
-        self.assertEqual(VALID_PACKS, ("core", "studio", "hardware"))
+    def test_v2_pruned_footprint_and_zero_apprentice_coupling(self) -> None:
+        self.assertEqual(VALID_PACKS, ("core", "memory", "studio", "hardware"))
         all_skills = {s for skills in PACK_SKILLS.values() for s in skills}
         self.assertEqual(
             all_skills,
@@ -52,12 +52,11 @@ class TestHomunculusV2PiClient(unittest.TestCase):
                 "engineering-sandbox",
                 "problem-solve",
                 "skill-architect",
+                "memory",
                 "visual-studio",
                 "hardware-cad-inspector",
             },
         )
-        # Zero memory module in package
-        self.assertFalse((REPO_ROOT / "homunculus" / "memory").exists())
         # Zero Apprentice or .gemini coupling inside clients/pi/
         for ts_file in (REPO_ROOT / "clients" / "pi").glob("*.ts"):
             txt = ts_file.read_text(encoding="utf-8").lower()
