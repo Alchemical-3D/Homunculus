@@ -42,8 +42,8 @@ Once `inspect_hardware_ecosystem.py` prints `[CAD STOP GATE — ONE-PASS TELEMET
 
 ### Step 3 — End-of-Pass Claim Verification (`claim-verification` & `pre-commit-gate`)
 - Whenever authoring or auditing a hardware README, BOM, Assembly Guide, or audit report, validate the drafted `.md` file via `homunculus_verify` (`VRF-<12hex>`):
-  - MCP: `homunculus_verify(target="<draft.md>", sources=["/path/to/repo"])`
-  - CLI: `python3 -B -m homunculus verify --target <draft.md> --sources /path/to/repo`
+  - **Tool (Preferred):** `homunculus_verify(target="<draft.md>", sources=["/path/to/repo"])`
+  - **CLI Fallback (if tool unavailable):** `PYTHONPATH=<installed_root> python3 -B -m homunculus verify --target <draft.md> --sources /path/to/repo`
 - Defer derived doc/visual refreshes to `pre-commit-gate` (`X -> Y -> Z`) prior to commit, and validate any script/skill modifications via `engineering-sandbox` (`homunculus_sandbox` `dry_run` / `[SANDBOX-PENDING]`).
 
 ---

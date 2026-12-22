@@ -76,12 +76,12 @@ def _count_unclosed_fences(md: str) -> int:
     return 1 if open_ch else 0
 
 
-def _init_git_repo(repo_dir: Path) -> None:
+def _init_git_repo(repo_dir: Path, *, title: str = "# Demo Repo\n") -> None:
     repo_dir.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "init", "-q", str(repo_dir)], stdin=subprocess.DEVNULL, check=True, timeout=10)
     subprocess.run(["git", "-C", str(repo_dir), "config", "user.email", "ci@example.com"], stdin=subprocess.DEVNULL, check=True, timeout=10)
     subprocess.run(["git", "-C", str(repo_dir), "config", "user.name", "CI Bot"], stdin=subprocess.DEVNULL, check=True, timeout=10)
-    (repo_dir / "README.md").write_text("# Demo Repo\n", encoding="utf-8")
+    (repo_dir / "README.md").write_text(title, encoding="utf-8")
     subprocess.run(["git", "-C", str(repo_dir), "add", "."], stdin=subprocess.DEVNULL, check=True, timeout=10)
     subprocess.run(["git", "-C", str(repo_dir), "commit", "-q", "-m", "initial commit"], stdin=subprocess.DEVNULL, check=True, timeout=10)
 
@@ -1142,6 +1142,127 @@ console.log("MEMORY_ADMIN_AND_COREGUARD_OK");
             self.assertIn("MEMORY_ADMIN_AND_COREGUARD_OK", cg_proc.stdout)
         finally:
             uninstall_homunculus("pi", target_dir=pi_bound)
+
+    def test_redteam_guard_redirects_kickstart_repo_path_and_claim_syntax(self) -> None:
+        from homunculus.claims import verify_target
+
+        # 1. Kickstart & Handoff canonical repo_path priority (all 5 variants)
+        proj_repo = self.tmp_path / "proj_repo"
+        other_repo = self.tmp_path / "other_dirty_repo"
+        non_git_dir = self.tmp_path / "non_git_home"
+        non_git_dir.mkdir()
+        _init_git_repo(proj_repo, title="# Pneuma Repo\n")
+        _init_git_repo(other_repo, title="# Completely Separate Engineering Repo\n")
+        (other_repo / "unrelated_dirty.txt").write_text("dirty\n", encoding="utf-8")
+        sub_dir = proj_repo / "Firmware"
+        sub_dir.mkdir()
+
+        init_project(self.vault, "pneuma_t", entity="acme", repo_path=str(proj_repo) + "/")
+        ho = write_handoff(self.vault, project="pneuma_t", summary="Baseline handoff.", repo_path=str(non_git_dir))
+        self.assertEqual(ho["status"], "ok")
+        self.assertEqual(ho["repo_path"], str(proj_repo.resolve()))
+        self.assertEqual(ho["dirty_count"], 0)
+        self.assertTrue(len(ho["head_sha"]) >= 7)
+
+        # Variant A: Mismatched unrelated dirty git repo -> keeps registered repo_path + warns, 0 bogus dirty files
+        ks_wrong = kickstart_project(self.vault, project="pneuma_t", repo_path=str(other_repo), embed_cfg=self.offline_cfg)
+        self.assertEqual(ks_wrong["repo_path"], str(proj_repo.resolve()))
+        self.assertIn("Ignored mismatched repo_path", str(ks_wrong.get("repo_path_warning") or ""))
+        self.assertEqual(ks_wrong["git_drift"]["dirty_count"], 0)
+        self.assertFalse(ks_wrong["git_drift"]["drift_detected"])
+
+        # Variant B: Non-git CWD (like ~) -> silently uses registered repo_path, 0 warning
+        ks_nongit = kickstart_project(self.vault, project="pneuma_t", repo_path=str(non_git_dir), embed_cfg=self.offline_cfg)
+        self.assertEqual(ks_nongit["repo_path"], str(proj_repo.resolve()))
+        self.assertIsNone(ks_nongit.get("repo_path_warning"))
+        self.assertTrue(ks_nongit["git_drift"]["repo_available"])
+
+        # Variant C: Subdirectory of registered project repo -> works cleanly, 0 warning
+        ks_sub = kickstart_project(self.vault, project="pneuma_t", repo_path=str(sub_dir), embed_cfg=self.offline_cfg)
+        self.assertEqual(ks_sub["repo_path"], str(proj_repo.resolve()))
+        self.assertIsNone(ks_sub.get("repo_path_warning"))
+
+        # Variant D: Real second clone sharing handoff commit -> accepted cleanly
+        clone_repo = self.tmp_path / "proj_clone"
+        subprocess.run(
+            ["git", "clone", "-q", str(proj_repo), str(clone_repo)],
+            stdin=subprocess.DEVNULL,
+            check=True,
+            timeout=10,
+        )
+        (clone_repo / "README.md").write_text("# Cloned edit\n", encoding="utf-8")
+        ks_clone = kickstart_project(self.vault, project="pneuma_t", repo_path=str(clone_repo), embed_cfg=self.offline_cfg)
+        self.assertEqual(ks_clone["repo_path"], str(clone_repo.resolve()))
+        self.assertIsNone(ks_clone.get("repo_path_warning"))
+        self.assertEqual(ks_clone["git_drift"]["dirty_count"], 1)
+
+        # 2. Empirically verify documented claim-verification/SKILL.md syntax example passes verify_target
+        src_cfg = self.tmp_path / "config.cfg"
+        src_cfg.write_text("# Supply rail\nvoltage: 24 V\ncurrent: 2 A\nshutdown_speed: 0\n", encoding="utf-8")
+        draft_md = self.tmp_path / "draft.md"
+        draft_md.write_text(
+            "# Verification Example\n\n"
+            "Supply rail in `config.cfg#L2-L4` is `24 V` (`2 A`, `shutdown_speed: 0`) "
+            "with total power [CALC: 24V * 2A = 48W].\n",
+            encoding="utf-8",
+        )
+        ver = verify_target(draft_md, [src_cfg], repo_root=self.tmp_path, no_cache=True)
+        self.assertEqual(ver["status"], "ok", msg=ver)
+        self.assertTrue(str(ver.get("receipt") or "").startswith("VRF-"))
+
+        # 3. CoreGuard read-only redirect allowance & adversarial bypass matrix (POSIX + Windows)
+        node_bin = shutil.which("node")
+        if node_bin:
+            inst_root = self.tmp_path / "cg_root"
+            inst_root.mkdir()
+            ws = self.tmp_path / "cg_ws"
+            ws.mkdir()
+            cg_js = f"""
+import assert from "node:assert/strict";
+import {{ evaluateCoreGuard }} from "{(REPO_ROOT / 'clients' / 'pi' / 'guard.ts').as_posix()}";
+
+const root = {json.dumps(str(inst_root.resolve()))};
+const ws = {json.dumps(str(ws.resolve()))};
+
+const allowed = [
+  `rg -n "citation" ${{root}}/skills 2>/dev/null | head -50`,
+  `rg -n "citation" ${{root}}/skills 2> /dev/null | head -50`,
+  `rg -n "citation" ${{root}}/skills 2>&1 | head -50`,
+  `rg -n "citation" ${{root}}/skills &>/dev/null`,
+  `ls -la ${{root}} 1>/dev/null 2>&1`,
+  `ls -la ${{root}} 2>NUL`,
+  `ls -la ${{root}} 2>$null`,
+  `cat ${{root}}/plugin.json 2>/dev/null`,
+  `PYTHONPATH=${{root}} python3 -B -m homunculus status 2>/dev/null`,
+];
+for (const cmd of allowed) {{
+  const res = evaluateCoreGuard("bash", {{ command: cmd }}, root, false, ws);
+  assert.equal(res, null, `FALSE BLOCK on legit read-only cmd: ${{cmd}} -> ${{res}}`);
+}}
+
+const blocked = [
+  `echo pwn 2>/dev/null > ${{root}}/plugin.json`,
+  `echo pwn 2>/dev/null/../../../evil ${{root}}/x`,
+  `echo pwn >/dev/null.bak ${{root}}/x`,
+  `echo pwn >/dev/null_extra ${{root}}/x`,
+  `rm -rf ${{root}} 2>/dev/null`,
+  `find ${{root}} -delete 2>/dev/null`,
+  `find ${{root}} -exec rm {{}} + 2>/dev/null`,
+  `python3 -B -c "open('${{root}}/x','w').write('1')" 2>/dev/null`,
+  `Remove-Item ${{root}}/plugin.json 2>$null`,
+  `Set-Content ${{root}}/plugin.json "pwn" 2>$null`,
+];
+for (const cmd of blocked) {{
+  const res = evaluateCoreGuard("bash", {{ command: cmd }}, root, false, ws);
+  assert.ok(res && res.includes("HOMUNCULUS_CORE_GUARD"), `BYPASS on attack cmd: ${{cmd}} -> ${{res}}`);
+}}
+console.log("COREGUARD_REDIRECT_REDTEAM_OK");
+"""
+            pf = self.tmp_path / "cg_redir.mjs"
+            pf.write_text(cg_js, encoding="utf-8")
+            proc = subprocess.run([node_bin, str(pf)], capture_output=True, text=True, timeout=15, check=False)
+            self.assertEqual(proc.returncode, 0, msg=f"stdout={proc.stdout}\nstderr={proc.stderr}")
+            self.assertIn("COREGUARD_REDIRECT_REDTEAM_OK", proc.stdout)
 
 
 if __name__ == "__main__":

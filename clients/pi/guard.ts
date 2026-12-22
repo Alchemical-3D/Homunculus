@@ -8,9 +8,15 @@ import * as path from "node:path";
 const FILE_MUTATING_TOOLS = new Set(["write", "edit"]);
 const SHELL_TOOLS = new Set(["bash", "powershell"]);
 const SHELL_MUTATION_RE =
-  /(?:>>?|<<|\b(?:rm|mv|cp|chmod|chown|touch|tee|sed\s+-i|perl\s+-i|dd|truncate|mkdir|rmdir|ln|unlink|git\s+(?:checkout|reset|clean|apply|rm))\b)/i;
+  /(?:>>?|<<|\b(?:rm|mv|cp|chmod|chown|touch|tee|sed\s+-i|perl\s+-i|dd|truncate|mkdir|rmdir|ln|unlink|del|erase|ren|rename|remove-item|set-content|add-content|out-file|git\s+(?:checkout|reset|clean|apply|rm|mv))\b|\bfind\b[^\r\n]*(?:-delete\b|-exec(?:dir)?\b))/i;
+const HARMLESS_REDIRECT_RE =
+  /(?:^|(?<=[\s;|&(]))(?:[012&*]?>>?\s*(?:\/dev\/null|nul|\$null)|[012]>&[012])(?=$|[\s;|&)])/gi;
 const INLINE_OR_SCRIPT_EXEC_RE =
   /\b(?:python3?(?:\.\d+)?|node|ruby|perl|pwsh|powershell|bash|sh)\s+(?:-[a-zA-Z0-9]+\s+)*(?:-[a-zA-Z]*[ce]|--eval|["']?\S+\.(?:py|js|mjs|ts|sh|ps1|rb|pl)["']?(?:\s|$))/i;
+
+function stripHarmlessRedirects(cmd: string): string {
+  return cmd.replace(HARMLESS_REDIRECT_RE, " ");
+}
 
 function safeRealpath(p: string): string {
   const abs = path.resolve(p);
@@ -175,8 +181,9 @@ export function evaluateCoreGuard(
     if (isBlessedInstallerCmd(cmd)) return null;
     if (isInstalledSkillScriptCmd(cmd, installedRoot, cwd)) return null;
 
+    const sanitizedCmd = stripHarmlessRedirects(cmd);
     if (
-      (SHELL_MUTATION_RE.test(cmd) || INLINE_OR_SCRIPT_EXEC_RE.test(cmd)) &&
+      (SHELL_MUTATION_RE.test(sanitizedCmd) || INLINE_OR_SCRIPT_EXEC_RE.test(cmd)) &&
       commandTargetsInstalledRoot(cmd, installedRoot, cwd)
     ) {
       return (

@@ -31,16 +31,73 @@ VRF_RECEIPT_RE = re.compile(r"^VRF-[0-9a-fA-F]{8,32}$")
 GIT_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 
 
-def _resolve_repo_dir(explicit_repo: str | Path | None, meta_repo: str) -> Path | None:
-    raw = str(explicit_repo).strip() if explicit_repo is not None and str(explicit_repo).strip() else meta_repo.strip()
-    if not raw:
+def _resolve_existing_dir(raw: str | Path | None) -> Path | None:
+    text = str(raw).strip() if raw is not None else ""
+    if not text:
         return None
-    p = Path(raw).expanduser()
     try:
-        resolved = p.resolve()
+        resolved = Path(text).expanduser().resolve()
     except OSError:
         return None
     return resolved if resolved.is_dir() else None
+
+
+def _git_toplevel(repo_dir: Path | None) -> Path | None:
+    if repo_dir is None:
+        return None
+    rc, out = run_git(repo_dir, ["rev-parse", "--show-toplevel"])
+    if rc != 0 or not out:
+        return None
+    try:
+        return Path(out).resolve()
+    except OSError:
+        return None
+
+
+def _has_commit(repo_dir: Path | None, sha: str) -> bool:
+    if repo_dir is None or not sha or not GIT_SHA_RE.match(sha):
+        return False
+    rc, _ = run_git(repo_dir, ["rev-parse", "--verify", f"{sha}^{{commit}}"])
+    return rc == 0
+
+
+def _select_project_repo(
+    explicit_repo: str | Path | None,
+    meta_repo: str,
+    *,
+    handoff_repo: str = "",
+    handoff_sha: str = "",
+) -> tuple[Path | None, str | None]:
+    """Select canonical project git repo, preferring _project.md over mismatched or non-git caller paths."""
+    meta_dir = _resolve_existing_dir(meta_repo)
+    handoff_dir = _resolve_existing_dir(handoff_repo)
+    explicit_dir = _resolve_existing_dir(explicit_repo)
+
+    meta_top = _git_toplevel(meta_dir)
+    explicit_top = _git_toplevel(explicit_dir)
+    handoff_top = _git_toplevel(handoff_dir)
+
+    if meta_top is not None and meta_dir is not None:
+        if explicit_dir is None:
+            return meta_dir, None
+        if explicit_top is None:
+            # Non-git caller CWD (e.g., ~ when invoking /kickstart or /handoff): silently use project repo.
+            return meta_dir, None
+        if explicit_top == meta_top:
+            return meta_dir, None
+        if handoff_sha and _has_commit(explicit_dir, handoff_sha):
+            # Legitimate moved clone or worktree sharing project commit history.
+            return explicit_dir, None
+        return (
+            meta_dir,
+            f"Ignored mismatched repo_path ({explicit_dir}); using registered project repo_path ({meta_dir}).",
+        )
+
+    if explicit_top is not None and explicit_dir is not None:
+        return explicit_dir, None
+    if handoff_top is not None and handoff_dir is not None:
+        return handoff_dir, None
+    return explicit_dir or meta_dir or handoff_dir, None
 
 
 def _capture_git_snapshot(repo_dir: Path | None) -> dict[str, Any]:
@@ -144,7 +201,7 @@ def write_handoff(
     if steps_list:
         assert_no_secrets("\n".join(steps_list), label="handoff.next_steps")
 
-    repo_dir = _resolve_repo_dir(repo_path, meta.repo_path)
+    repo_dir, repo_warning = _select_project_repo(repo_path, meta.repo_path)
     git_snap = _capture_git_snapshot(repo_dir)
     now_dt = dt.datetime.now(dt.timezone.utc)
     now_iso = now_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -213,6 +270,8 @@ def write_handoff(
         "title": clean_title,
         "created": now_iso,
         "rel_path": rel_path,
+        "repo_path": str(repo_dir) if repo_dir is not None else meta.repo_path,
+        "repo_path_warning": repo_warning,
         "head_sha": git_snap["head_sha"],
         "branch": git_snap["branch"],
         "dirty_count": git_snap["dirty_count"],
@@ -306,7 +365,12 @@ def kickstart_project(
                     }
                 )
 
-    repo_dir = _resolve_repo_dir(repo_path or handoff_repo or None, meta.repo_path)
+    repo_dir, repo_warning = _select_project_repo(
+        repo_path,
+        meta.repo_path,
+        handoff_repo=handoff_repo,
+        handoff_sha=handoff_sha,
+    )
     git_drift = _compute_git_drift(repo_dir, handoff_sha)
 
     # Lock #3: surface ONLY live `pinned` notes (never superseded or archived).
@@ -347,6 +411,8 @@ def kickstart_project(
         "project": meta.project,
         "entity": meta.entity,
         "compartment": meta.compartment,
+        "repo_path": str(repo_dir) if repo_dir is not None else meta.repo_path,
+        "repo_path_warning": repo_warning,
         "latest_handoff": handoff_payload,
         "stale_handoff_refs": stale_handoff_refs,
         "git_drift": git_drift,

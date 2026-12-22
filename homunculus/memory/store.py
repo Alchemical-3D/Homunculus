@@ -527,6 +527,12 @@ def init_project(
 
     meta_path = ensure_safe_vault_path(root, proj_dir / "_project.md")
     clean_repo = str(repo_path or "").strip()
+    if clean_repo:
+        try:
+            rp = Path(clean_repo).expanduser()
+            clean_repo = str(rp.resolve()) if rp.exists() else clean_repo.rstrip("/\\") or clean_repo
+        except OSError:
+            clean_repo = clean_repo.rstrip("/\\") or clean_repo
     fm = serialize_frontmatter(
         [
             ("project", proj, True),

@@ -12,7 +12,7 @@ Priority: **`1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed`**.
 
 ## 2. Verifiable Accuracy
 - **Source-Backed Literals:** Every number, part key, pin/port, default, and identifier must trace to a verified workspace source or explicit user input.
-- **Verify Before Shipping:** Run `homunculus_verify` (or `python3 -m homunculus verify`) on docs, BOMs, specs, and reports before shipping. Never cite unverified prose as ground truth.
+- **Verify Before Shipping:** Call `homunculus_verify` (native tool; CLI fallback requires `PYTHONPATH=<installed_root> python3 -B -m homunculus verify`) on docs, BOMs, specs, and reports before shipping. Never cite unverified prose as ground truth.
 
 ## 3. Data & Credential Safety
 - **Zero Secret Exposure:** Never read, echo, or log raw OAuth JSONs, `~/.ssh/id_*` private keys, `.env*`, `*.pem`, `*.key`, `client_secret*.json`, or auth tokens.
