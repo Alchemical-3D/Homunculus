@@ -99,12 +99,13 @@ FORMAT_IMAGE_SCRIPT = next(
     (
         c
         for c in (
-            HOM_ROOT / "skills" / "doc-and-card-studio" / "scripts" / "format_image.py",
-            HOM_ROOT / "skills" / "packs" / "studio" / "doc-and-card-studio" / "scripts" / "format_image.py",
+            Path(__file__).resolve().parent / "format_image.py",
+            HOM_ROOT / "skills" / "visual-studio" / "scripts" / "format_image.py",
+            HOM_ROOT / "skills" / "packs" / "studio" / "visual-studio" / "scripts" / "format_image.py",
         )
         if c.is_file()
     ),
-    HOM_ROOT / "skills" / "doc-and-card-studio" / "scripts" / "format_image.py",
+    Path(__file__).resolve().parent / "format_image.py",
 )
 
 def render_layered_architecture(spec: Dict[str, Any], palette: Dict[str, Any]) -> DiagramBuilder:

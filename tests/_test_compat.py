@@ -8,31 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from homunculus.memory import init_memory, init_project
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
-
-
-def make_temp_vault(
-    base_dir: Path,
-    *,
-    project: str = "Demo_Proj",
-    entity: str = "Entity_Demo",
-    compartment: str = "private",
-    repo_path: Path | None = None,
-    mode: str = "headless",
-) -> Path:
-    """Create a fresh writable memory vault initialized with one project hub."""
-    vault = base_dir / "memory"
-    init_memory(vault, mode=mode)
-    init_project(
-        vault,
-        project,
-        entity=entity,
-        compartment=compartment,
-        repo_path=repo_path,
-    )
-    return vault
 
 
 def make_temp_git_repo(repo_dir: Path, *, initial_files: dict[str, str] | None = None) -> str:

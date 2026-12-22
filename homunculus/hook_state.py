@@ -611,8 +611,7 @@ def evaluate_pre_tool_use(
                     "reason": (
                         f"[HOMUNCULUS_CORE_GUARD] Direct edits to the installed Homunculus runtime "
                         f"({installed_root}) are blocked. Edit the Homunculus source repo and run "
-                        f"scripts/install.py (or follow HOMUNCULUS_UPDATE.md). Note: <memory_root> is "
-                        f"always writable and never guarded."
+                        f"scripts/install.py (or follow HOMUNCULUS_UPDATE.md)."
                     ),
                 }
         return {"decision": "allow", "reason": ""}
@@ -646,11 +645,8 @@ def format_session_start_banner(cwd: Path | None = None) -> str:
     """Format the 1-line SessionStart status banner."""
     st = get_runtime_status(cwd)
     packs_str = ",".join(st["packs"])
-    mem_label = st["memory_root"] if st["memory_exists"] else "uninitialized"
-    embed_tag = "+embed" if st["embeddings_enabled"] else ""
     return (
         f"HOMUNCULUS=READY (v{st['version']}) | "
-        f"Memory: {mem_label} (FTS5{embed_tag}) | "
         f"Packs: {packs_str} | CoreGuard: {st['core_guard']}"
     )
 

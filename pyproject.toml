@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "homunculus-mcp"
-version = "1.1.2"
-description = "Stop AI hallucinations, fresh-chat amnesia & secret leaks — writable Obsidian Markdown memory, cryptographic VRF proof, PII audit & CoW sandboxing (0 deps)"
+version = "2.0.0"
+description = "Deterministic AI Engineer & Maker co-engineering rigor, VRF claim verification, secret/portability audit & CoW sandboxing (0 deps)"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"

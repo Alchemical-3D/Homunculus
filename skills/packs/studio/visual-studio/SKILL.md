@@ -1,61 +1,54 @@
 ---
 name: visual-studio
-description: Use this skill whenever creating, updating, or styling publication-grade SVG engineering diagrams (and opt-in 300 DPI PNG showcase cards), system architectures, relational data-flow maps, hardware MCU pinout/wiring diagrams, pneumatic/fluid routing maps, or side-by-side engineering comparison cards. Dynamically loads expandable color palettes and diagram blueprints from templates/diagrams/ or <memory_root>/Templates/.
+description: Publication-grade SVG engineering diagrams, rounded-corner showcase image cards, and repository documentation/BOM/link audits via render_diagram.py, format_image.py, and audit_repo_docs.py.
 ---
 
-# Visual Diagram Studio (`visual-studio`)
+# Visual & Documentation Studio (`visual-studio`)
 
-This skill governs deterministic, zero-collision SVG diagram generation and optional PNG showcase card rendering via [`render_diagram.py`](scripts/render_diagram.py) under **`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`**.
+Governs deterministic SVG engineering diagrams ([`render_diagram.py`](scripts/render_diagram.py)), showcase image cards ([`format_image.py`](scripts/format_image.py)), and repository Markdown/BOM/link audits ([`audit_repo_docs.py`](scripts/audit_repo_docs.py)) under **`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`**.
 
 ---
 
 ## 1. Pre-Flight Foundation Checks
 
-1. **Select Diagram Archetype**:
-   - `layered_architecture`: Horizontal tier bands with weighted cards and side-channel bypass routing.
-   - `column_dataflow`: Left-to-right multi-stage pipeline columns with orthogonal Manhattan connectors.
-   - `hardware_pinout_pneumatic`: Hardware stages with left/right port pills (`ports_in` / `ports_out`), intra-stage routing, and engineering callout bar.
-   - `comparison_matrix`: Evaluation criteria table with status indicator dots (`pass`, `warn`, `alert`, `neutral`) and takeaway banner.
-   - `spatial_topology`: 2D zone containers (`zones`), positioned module cards (`nodes`), and collision-checked Manhattan edges (`edges`).
-2. **Verify Source Claims First**:
-   - Every port pin, dimension, bus protocol, or quantitative metric inside the diagram JSON spec must trace to an authoritative workspace source (`plugin/rules/AGENTS.md` / `homunculus_verify`).
-3. **Deferred Rendering Rule**:
-   - Batch SVG/PNG diagram rendering at milestone completion (`pre-commit-gate` step `Y`) unless the user explicitly requests a diagram render during the current turn.
+1. **Verify Source Claims First:** Every pin, dimension, fastener count, print setting, or metric in a diagram, README, BOM, or Assembly Guide must trace to verified workspace sources (`homunculus_verify`) or carry an explicit `[TBD: <missing_variable>]` / `[TBD: CONFLICT — <A> vs <B>]` marker.
+2. **Modular Docs & Templates:** Read [`references/doc_templates.md`](references/doc_templates.md) before drafting `README.md`, `BOM.md`, `Print_Settings.md`, or `Assembly_Guide.md`. In GFM alerts (`> [!NOTE]`, `> [!WARNING]`, etc.) with a bold title line, insert an empty `>` line between the title and body.
+3. **Diagram Archetypes:** `layered_architecture`, `column_dataflow`, `hardware_pinout_pneumatic`, `comparison_matrix`, `spatial_topology`.
+4. **Deferred Rendering:** Batch SVG/PNG renders and doc audits in `pre-commit-gate` unless explicitly requested during the current turn.
 
 ---
 
-## 2. Step-Level Verification Gates (`render_diagram.py` CLI)
+## 2. Verification Gates & Commands
 
-### Gate 1 — List Available Palettes & Archetype Blueprints
+### Gate 1 — SVG Diagrams (`render_diagram.py`)
 ```bash
 python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/render_diagram.py --list-palettes
 python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/render_diagram.py --list-blueprints
-```
-
-### Gate 2 — Render & Validate Zero-Collision SVG (Spec or Built-In Blueprint)
-Render the JSON/Markdown specification (or a registered `--blueprint` archetype) into SVG and enforce strict text-fit, node-containment, and Manhattan edge-collision checks:
-
-```bash
 python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/render_diagram.py \
-  --spec path/to/diagram_spec.json \
-  --palette default_dark \
-  --output path/to/diagram.svg \
-  --strict
-```
-
-### Gate 3 — Optional 300 DPI PNG + Showcase Card Export
-When a raster PNG or formatted showcase card is requested (requires system `resvg`/`rsvg-convert`/`inkscape` and optional `Pillow` for `--github-card`):
-
-```bash
+  --spec path/to/diagram_spec.json --palette default_dark --output path/to/diagram.svg --strict
+# Optional 300 DPI PNG + showcase card (requires resvg/rsvg-convert/inkscape + Pillow)
 python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/render_diagram.py \
-  --spec path/to/diagram_spec.json \
-  --output path/to/diagram.svg \
-  --png \
-  --github-card
+  --spec path/to/diagram_spec.json --output path/to/diagram.svg --png --github-card
 ```
+
+### Gate 2 — Showcase Image Cards (`format_image.py`)
+```bash
+python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/format_image.py input.png -o docs/images/card_Formatted.png
+python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/format_image.py left.png right.png --combine -o docs/images/pair_Formatted.png
+python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/format_image.py --inspect docs/images/
+```
+
+### Gate 3 — Repository Markdown & Link Audit (`audit_repo_docs.py`)
+```bash
+python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/audit_repo_docs.py /path/to/repo
+python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/audit_repo_docs.py /path/to/repo --skip-image-check
+```
+*(Also callable via `homunculus_audit(mode="repo_docs", repo="<repo>")`.)*
 
 ---
 
 ## 3. Stop & Escalation Conditions
 
-- **`[SCHEMA ERROR]` / `[LAYOUT WARNING]` under `--strict`**: If `render_diagram.py` reports any text overflow (`TEXT OVERFLOW`), node overlap (`overlaps node`), zone overflow (`overflows parent zone`), or wire-through-card collision (`crosses unrelated node`), halt and adjust the JSON spec dimensions/waypoints until warnings reach `0`.
+- **Diagram `--strict` warnings (`TEXT OVERFLOW`, overlap, wire collision):** Adjust JSON spec dimensions/waypoints until warnings reach `0`.
+- **Doc audit `[FAIL]` (broken relative link, malformed GFM alert):** Fix before committing.
+- **Missing optional `Pillow`/`numpy`:** Scripts fall back to stdlib inspection or exit cleanly with an actionable install hint.

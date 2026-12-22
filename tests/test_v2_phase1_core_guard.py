@@ -37,7 +37,7 @@ class TestHomunculusV2Phase1(unittest.TestCase):
     def test_parse_packs_defaults_and_validation(self) -> None:
         self.assertEqual(parse_packs(None), ["core"])
         self.assertEqual(parse_packs("studio"), ["core", "studio"])
-        self.assertEqual(parse_packs("all"), ["core", "studio", "hardware", "learning", "voice"])
+        self.assertEqual(parse_packs("all"), ["core", "studio", "hardware"])
         with self.assertRaises(ValueError):
             parse_packs("core,nonexistent")
 
@@ -261,7 +261,7 @@ class TestHomunculusV2Phase1(unittest.TestCase):
         self.assertIn("HOMUNCULUS_CORE_GUARD", agy_deny["reason"])
 
     def test_red_team_core_guard_and_antigravity_lifecycle(self) -> None:
-        install_homunculus("antigravity", ["core", "learning", "studio"], target_dir=self.install_dir)
+        install_homunculus("antigravity", ["core", "studio"], target_dir=self.install_dir)
         state_dir = self.tmp_path / "hook_state_test"
         # Direct hook.py invocation with ZERO PYTHONPATH / HOMUNCULUS_INSTALLED_ROOT env vars (Windows-safe path).
         clean_env = {
@@ -342,9 +342,9 @@ class TestHomunculusV2Phase1(unittest.TestCase):
             ("run_command", {"CommandLine": f"python3 {fake_py} --target {self.install_dir}"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"python3 {REPO_ROOT}/scripts/install.py --check\nrm -rf {self.install_dir}"}, str(self.tmp_path)),
             # Installed skill-script escape/abuse attempts -> ALL DENIED.
-            ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/teach-me/scripts/teach_brief.py --list && rm -rf {self.install_dir}"}, str(self.tmp_path)),
-            ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/teach-me/scripts/teach_brief.py --list > {self.install_dir}/plugin.json"}, str(self.tmp_path)),
-            ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/teach-me/scripts/teach_brief.py --init-brief --briefs-root {self.install_dir}/skills"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/visual-studio/scripts/render_diagram.py --list-palettes && rm -rf {self.install_dir}"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/visual-studio/scripts/render_diagram.py --list-palettes > {self.install_dir}/plugin.json"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/visual-studio/scripts/render_diagram.py --output {self.install_dir}/skills/x.svg"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/teach-me/scripts/../../../../tmp/evil.py"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"python3 {self.install_dir}/homunculus/hook.py"}, str(self.tmp_path)),
         ]
@@ -364,7 +364,7 @@ class TestHomunculusV2Phase1(unittest.TestCase):
         # 3. Legitimate verified Homunculus installer + installed skill scripts + memory edit + read-only inspect -> ALLOWED.
         legit = [
             ("run_command", {"CommandLine": f"python3 -B {REPO_ROOT}/scripts/install.py --client antigravity --packs all"}, str(self.tmp_path)),
-            ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/teach-me/scripts/teach_brief.py --context-seed --routing-only --query \"how to install and patch Homunculus\" --json"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/visual-studio/scripts/render_diagram.py --list-palettes"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"python3 -B {self.install_dir}/skills/visual-studio/scripts/render_diagram.py --list-palettes"}, str(self.tmp_path)),
             ("edit_file", {"Path": str(self.memory_dir / "Projects" / "Demo" / "Demo.md")}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"cat {self.install_dir}/plugin.json"}, str(self.tmp_path)),
@@ -393,11 +393,9 @@ class TestHomunculusV2Phase1(unittest.TestCase):
         self.assertFalse(text.lstrip().startswith("---"))
         for required in (
             "### ▪ Project State Ledger — [Concept:",
-            "- **Memory:**",
             "- **Protected:**",
             "- **Active:**",
             "| **Threat:**",
-            "ledger_memory_line",
         ):
             self.assertIn(required, text)
         for forbidden in ("Ring 0", "sudo:", "kernel_seal", "governance_seal", "Apprentice", "apprentice"):

@@ -17,9 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from homunculus import __version__
-from homunculus.config import resolve_memory_root
 from homunculus.mcp_schemas import MCP_SERVER_INSTRUCTIONS, get_tool_definitions
-from homunculus.text_utils import read_handoff_body_file
 
 _MAX_FRAME_BYTES = 16 * 1024 * 1024
 _MAX_HEADER_LINE_BYTES = 16 * 1024
@@ -75,179 +73,8 @@ def _req(args: dict[str, Any], key: str, tool: str) -> str:
     return val.strip()
 
 
-def _resolve_mem(args: dict[str, Any]) -> Path:
-    explicit = args.get("memory_root")
-    if isinstance(explicit, str) and explicit.strip():
-        return Path(explicit.strip()).expanduser().resolve()
-    for hint_key in ("repo_path", "repo", "target_file"):
-        raw_hint = args.get(hint_key)
-        if isinstance(raw_hint, str) and raw_hint.strip():
-            try:
-                hint_path = Path(raw_hint.strip()).expanduser().resolve()
-                found = resolve_memory_root(hint_path)
-                if found is not None:
-                    return found
-            except OSError:
-                continue
-    found = resolve_memory_root()
-    if found is None:
-        try:
-            found = resolve_memory_root(Path.home())
-        except OSError:
-            found = None
-    if found is None:
-        raise ValueError("Could not locate <memory_root>. Provide memory_root or configure .homunculus.json.")
-    return found
-
-
-def _dispatch_memory_tool(args: dict[str, Any], name: str) -> dict[str, Any]:
-    from homunculus.memory import (
-        ack_weekly_cleanup,
-        add_lesson,
-        audit_vault,
-        check_weekly_cleanup,
-        init_memory,
-        init_project,
-        kickstart,
-        list_handoffs,
-        migrate_vault,
-        preflight,
-        promote_principle,
-        recall,
-        save_handoff,
-        set_lesson_status,
-        sync_directory_indexes,
-        sync_project_tree,
-    )
-    from homunculus.memory.recall import DEFAULT_CHAR_BUDGET
-
-    action = _req(args, "action", name)
-    root = _resolve_mem(args)
-    if action == "init":
-        return init_memory(root, mode=str(args.get("mode") or "headless"))
-    if action == "init_project":
-        return init_project(
-            root,
-            _req(args, "project", name),
-            _req(args, "entity", name),
-            compartment=str(args.get("compartment") or "private"),
-            repo_path=str(args.get("repo_path") or ""),
-        )
-    if action == "kickstart":
-        return kickstart(
-            root,
-            _req(args, "project", name),
-            query=args.get("query"),
-            preflight_file=args.get("target_file"),
-            handoff_file=args.get("handoff_file"),
-            char_budget=int(args.get("char_budget") or DEFAULT_CHAR_BUDGET),
-        )
-    if action == "preflight":
-        return preflight(
-            root,
-            _req(args, "project", name),
-            _req(args, "target_file", name),
-            char_budget=int(args.get("char_budget") or DEFAULT_CHAR_BUDGET),
-        )
-    if action == "recall":
-        raw_top_k = args.get("top_k")
-        return recall(
-            root,
-            _req(args, "query", name),
-            project=args.get("project"),
-            entity=args.get("entity"),
-            include_archived=bool(args.get("include_archived", False)),
-            top_k=int(raw_top_k) if raw_top_k is not None else None,
-            compact=bool(args.get("compact", False)),
-            char_budget=int(args.get("char_budget") or DEFAULT_CHAR_BUDGET),
-        )
-    if action == "add":
-        return add_lesson(
-            root,
-            _req(args, "project", name),
-            _req(args, "title", name),
-            _req(args, "symptom", name),
-            _req(args, "root_cause", name),
-            _req(args, "guardrail", name),
-            status=str(args.get("status") or "active"),
-            archetype=str(args.get("archetype") or "TRAP"),
-            scope=str(args.get("scope") or "global"),
-            files=args.get("files"),
-            lesson_id=args.get("lesson_id"),
-        )
-    if action == "set_status":
-        return set_lesson_status(
-            root,
-            _req(args, "project", name),
-            _req(args, "lesson_id", name),
-            _req(args, "status", name),
-            reason=str(args.get("reason") or ""),
-        )
-    if action == "handoff":
-        summary_raw = str(args.get("summary") or "").strip()
-        body_raw = str(args.get("body") or "").strip()
-        body_file_raw = str(args.get("body_file") or "").strip()
-        if body_file_raw and not body_raw:
-            body_raw = read_handoff_body_file(body_file_raw, context=name)
-        if not summary_raw and not body_raw:
-            raise ValueError(f"{name} missing required argument 'summary' (or 'body'/'body_file')")
-        return save_handoff(
-            root,
-            _req(args, "project", name),
-            summary=summary_raw,
-            next_steps=args.get("next_steps"),
-            repo_head_sha=args.get("head_sha"),
-            body=body_raw or None,
-            title=args.get("title"),
-            memory_anchors=args.get("memory_anchors"),
-            referenced_files=args.get("referenced_files"),
-            vrf_receipt=args.get("vrf_receipt"),
-        )
-    if action == "list_handoffs":
-        proj = _req(args, "project", name)
-        all_items = list_handoffs(root, proj)
-        raw_lim = args.get("limit")
-        lim = int(raw_lim) if raw_lim is not None else 20
-        shown = all_items if lim <= 0 else all_items[:lim]
-        return {
-            "status": "ok",
-            "project": proj,
-            "count": len(shown),
-            "total_handoffs": len(all_items),
-            "truncated": len(shown) < len(all_items),
-            "handoffs": shown,
-        }
-    if action == "sync_tree":
-        proj = args.get("project")
-        if isinstance(proj, str) and proj.strip():
-            rp = Path(args["repo_path"]) if args.get("repo_path") else None
-            return sync_project_tree(root, proj.strip(), repo_path=rp)
-        return sync_directory_indexes(root)
-    if action == "audit":
-        return audit_vault(root)
-    if action == "weekly_cleanup":
-        if bool(args.get("ack", False)):
-            return ack_weekly_cleanup(root)
-        return check_weekly_cleanup(root)
-    if action == "promote_principle":
-        return promote_principle(
-            root,
-            _req(args, "title", name),
-            _req(args, "context", name),
-            _req(args, "rule", name),
-            archetype=str(args.get("archetype") or "TRAP"),
-            scope=str(args.get("scope") or "global"),
-        )
-    if action == "migrate":
-        return migrate_vault(root, dry_run=bool(args.get("dry_run", True)))
-    raise ValueError(f"Unknown homunculus_memory action: {action}")
-
-
 def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
     args = dict(arguments or {})
-
-    if name == "homunculus_memory":
-        return _dispatch_memory_tool(args, name)
 
     if name == "homunculus_verify":
         from homunculus.claims import verify_target
@@ -291,10 +118,6 @@ def dispatch_tool_call(name: str, arguments: dict[str, Any] | None) -> dict[str,
             from homunculus.safety import audit_repository
 
             return _maybe_spill_audit_bundle(mode, audit_repository(_req(args, "repo", name)))
-        if mode == "memory_hygiene":
-            from homunculus.memory import audit_vault
-
-            return _maybe_spill_audit_bundle(mode, audit_vault(_resolve_mem(args)))
         if mode == "repo_docs":
             from homunculus.packs import run_repo_docs_audit
 
@@ -499,6 +322,5 @@ __all__ = [
     "dispatch_tool_call",
     "get_tool_definitions",
     "handle_jsonrpc_message",
-    "read_handoff_body_file",
     "serve_stdio",
 ]

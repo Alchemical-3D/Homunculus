@@ -19,7 +19,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from homunculus.memory import init_memory, migrate_vault
 from scripts.install import (
     _make_writable_recursive,
     _rmtree_safe,
@@ -78,7 +77,9 @@ class TestHomunculusV2Phase7InstallSafety(unittest.TestCase):
 
         # 5. Memory vault directory.
         vault = self.tmp_path / "memory"
-        init_memory(vault)
+        (vault / "Projects").mkdir(parents=True)
+        (vault / "Principles").mkdir(parents=True)
+        (vault / "AGENTS.md").write_text("# Vault\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "SAFETY BLOCK"):
             uninstall_homunculus("antigravity", target_dir=vault)
         self.assertTrue((vault / "AGENTS.md").is_file())
@@ -113,7 +114,8 @@ class TestHomunculusV2Phase7InstallSafety(unittest.TestCase):
         git_repo = self.tmp_path / "git_dir"
         (git_repo / ".git").mkdir(parents=True)
         vault = self.tmp_path / "mem_vault"
-        init_memory(vault)
+        (vault / "Projects").mkdir(parents=True)
+        (vault / "Principles").mkdir(parents=True)
         home_dir = Path.home().expanduser().resolve()
 
         for dangerous in (
@@ -133,8 +135,8 @@ class TestHomunculusV2Phase7InstallSafety(unittest.TestCase):
         res1 = install_homunculus("antigravity", ["core"], target_dir=empty_target)
         self.assertTrue((empty_target / "plugin.json").is_file())
         self.assertEqual(res1["packs"], ["core"])
-        res2 = install_homunculus("antigravity", ["core", "voice"], target_dir=empty_target)
-        self.assertEqual(res2["packs"], ["core", "voice"])
+        res2 = install_homunculus("antigravity", ["core", "studio"], target_dir=empty_target)
+        self.assertEqual(res2["packs"], ["core", "studio"])
         uninstall_homunculus("antigravity", target_dir=empty_target)
         self.assertFalse(empty_target.exists())
 
@@ -231,18 +233,6 @@ class TestHomunculusV2Phase7InstallSafety(unittest.TestCase):
         self.assertTrue((ws / ".cursor" / "rules" / "homunculus_v2.mdc").is_file())
         self.assertIn(str(custom_mdc.resolve()), res_c.get("preserved_existing_files", []))
         uninstall_homunculus("cursor", target_dir=cur_dir)
-
-        # Vault migration backs up pre-existing AGENTS.md before updating it.
-        vault = self.tmp_path / "vault_mig"
-        init_memory(vault)
-        vault_agents = vault / "AGENTS.md"
-        vault_agents.write_text("# Legacy Custom Vault Rules\nOriginal line.\n", encoding="utf-8")
-        mig = migrate_vault(vault, dry_run=False, update_agents_md=True)
-        self.assertTrue(mig["agents_md_updated"])
-        self.assertTrue(mig["agents_md_backup"])
-        bak = Path(mig["agents_md_backup"])
-        self.assertTrue(bak.is_file())
-        self.assertIn("Original line.", bak.read_text(encoding="utf-8"))
 
     def test_clean_legacy_symlinks_ignores_unrelated_homunculus_named_folders(self) -> None:
         cfg = self.tmp_path / "gemini_cfg"

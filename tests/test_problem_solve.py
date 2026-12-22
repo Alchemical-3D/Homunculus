@@ -241,9 +241,7 @@ class TestProblemSolveSkill(unittest.TestCase):
         self.assertEqual(state["phase"], "complete")
         self.assertEqual(state["vrf_receipt"], rep["receipt"])
 
-    def test_publish_to_memory_graduates_verified_decision_and_indexes_in_fts5(self) -> None:
-        from homunculus.memory.recall import recall
-
+    def test_publish_to_memory_graduates_verified_decision(self) -> None:
         mem_root = self.tmp / "memory"
         proj_dir = mem_root / "Projects" / "Demo"
         proj_dir.mkdir(parents=True)
@@ -306,12 +304,6 @@ class TestProblemSolveSkill(unittest.TestCase):
         self.assertEqual(pub_path.parent, proj_dir / "Decisions")
         self.assertIn(good_rep["receipt"], pub_path.read_text(encoding="utf-8"))
 
-        rec = recall(mem_root, "Queue Limit Hardening", project="Demo", entity="TestEntity", top_k=5)
-        self.assertTrue(
-            any("queue_limit_hardening" in r.get("citation", "").lower() for r in rec.get("results", [])),
-            msg=f"Graduated decision not found in FTS5 recall: {rec}",
-        )
-
     def test_redteam_masking_evasion_vectors_and_clean_controls(self) -> None:
         # 1. Multi-line except/pass swallowing
         r1 = PS.audit_diff_text("+++ b/app/core.py\n+try:\n+    risky()\n+except Exception:\n+    pass\n")
@@ -366,21 +358,7 @@ class TestProblemSolveSkill(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "INVALID_PROJECT_NAME"):
             PS.context_seed(project="../../escaped", problem="x", memory_root=mem_root)
 
-        # 2. Plain H1/H2 Decision Record with 0 FTS5 chunks fails closed (nothing left in Decisions/)
-        plain = self.tmp / "plain.md"
-        plain.write_text(
-            "---\nproject: Demo\nentity: TestEntity\nvrf_receipt: \"UNVERIFIED\"\n---\n"
-            "# Plain\n\n## Decision\n- Latency is `12 ms`.\n",
-            encoding="utf-8",
-        )
-        r_zero = PS.verify_decision_record(
-            plain, [str(src)], publish_memory_root=mem_root, project="Demo", slug="plain_zero"
-        )
-        self.assertEqual(r_zero["status"], "FTS5_ZERO_CHUNKS_BLOCKED")
-        self.assertEqual(r_zero["exit_code"], 1)
-        self.assertFalse(list((proj_dir / "Decisions").glob("*.md")))
-
-        # 3. Cross-entity graduation blocked
+        # 2. Cross-entity graduation blocked
         cross = self.tmp / "cross.md"
         cross.write_text(
             "---\nproject: Demo\nentity: OtherEntity\nvrf_receipt: \"UNVERIFIED\"\n---\n"
@@ -680,7 +658,6 @@ class TestProblemSolveSkill(unittest.TestCase):
         d_vrf = json.loads(p_vrf.stdout)
         self.assertEqual(d_vrf["status"], "ok")
         self.assertTrue(d_vrf["receipt"].startswith("VRF-"))
-        self.assertGreaterEqual(d_vrf["indexed_chunks"], 1)
         self.assertTrue(Path(d_vrf["published_path"]).is_file())
 
 

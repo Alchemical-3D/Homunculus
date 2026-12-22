@@ -6,8 +6,8 @@ description: >-
   Triggers on `/problem-solve` (or `resume <phase>`, `--serial`). Executes a
   6-phase, 3-gate empirical loop: Pre-Flight Foundation Seed -> Deep Root Analysis
   & Area Inspection -> Multi-Angle Solutions -> Parallel CoW Sandboxing ->
-  Empirical Cross-Cut & Synthesis -> Second-Round Hardening Re-Test -> Opt-In
-  Homunculus Memory Harvest.
+  Empirical Cross-Cut & Synthesis -> Second-Round Hardening Re-Test -> Verified
+  Apply & Decision Record.
 ---
 
 # Empirical Root-Cause Problem Solver (`problem-solve`)
@@ -20,9 +20,9 @@ Resolves high-stakes engineering defects bound between *broken product* and *fou
 1. **Origin-Only Fixes (No Masking):** Fix where the defect *originates*, never where it is *observed*. Every candidate diff is audited deterministically via `problem_solve.py --audit-diff` (suppressions, swallowed errors, sleeps, symptom-site guards, test erosion disqualify an option unless declared as `SHIM(<slug>): <exit condition>`).
 2. **Zero Silent Regressions (Existing-System Protection):** Damaging existing systems or triggering regressions without **express user permission** is strictly prohibited. Any candidate or synthesis that breaks an existing test, contract, or `SUBSYSTEM-INVARIANTS` guardrail MUST be surfaced front and center at the active gate for explicit user discussion before proceeding.
 3. **Evidence Labels:** Tag every factual claim `[CONFIRMED]` (`file:line` or command), `[INFERRED]`, or `[VERIFY]`. Never present `[INFERRED]`/`[VERIFY]` as fact.
-4. **Parallel-By-Default Isolation (`Live Host Mutations: 0`):** Explore and sandbox candidate angles concurrently (`subagent-orchestrator` / `homunculus_sandbox`) without mutating live host files. Pass `--serial` only when explicitly requested or hardware-constrained.
+4. **Parallel-By-Default Isolation (`Live Host Mutations: 0`):** Explore and sandbox candidate angles concurrently (`homunculus_sandbox`) without mutating live host files. Pass `--serial` only when explicitly requested or hardware-constrained.
 5. **No Recommendation Before Empirical Cross-Cut:** Present Phase 2 angles neutrally so early options do not anchor the decision.
-6. **Quarantined Scratch → Live Memory Graduation:** Keep in-flight scratch (`run_state.json`, candidate patches, `sandbox_matrix.json`, raw `ledger.md`) in `<memory_root.parent>/problem_solve/<Project>/YYYY-MM-DD_<slug>/` so unverified dead ends never pollute FTS5. Once verified (`VRF-<12hex>`), graduate the final Decision Record directly into `<memory_root>/Projects/<Project>/Decisions/YYYY-MM-DD_<slug>.md` so it is immediately searchable via `homunculus_memory(action="recall")` and Obsidian.
+6. **Quarantined Scratch & Verified Decision Record:** Keep in-flight scratch (`run_state.json`, candidate patches, `sandbox_matrix.json`, raw `ledger.md`) isolated in the run scratch directory (`problem_solve/<Project>/YYYY-MM-DD_<slug>/`) and verify the final `decision_record.md` via `homunculus_verify` (`VRF-<12hex>`).
 
 ---
 
@@ -33,7 +33,7 @@ Read [`references/playbook.md`](references/playbook.md) once at Phase 0 for temp
 ### Phase 0 — Pre-Flight Foundation Seed (`1` CLI Call)
 Run:
 `python3 <HOMUNCULUS_ROOT>/skills/problem-solve/scripts/problem_solve.py --context-seed --project <Project> --problem "<description>" [--repo <repo_dir>] [--serial] --json`
-Loads `SUBSYSTEM-INVARIANTS` (*Chesterton's Fence* foundation boundaries), pinned `TRAP`/`DEAD-END` memories, and initializes the quarantined `problem_solve/<Project>/YYYY-MM-DD_<slug>/` workspace (`run_state.json`, `ledger.md`). For `/problem-solve resume <phase>`, run `--status --run-dir <dir>` and reload `ledger.md`.
+Initializes the quarantined `problem_solve/<Project>/YYYY-MM-DD_<slug>/` workspace (`run_state.json`, `ledger.md`) and captures git baseline state. For `/problem-solve resume <phase>`, run `--status --run-dir <dir>` and reload `ledger.md`.
 
 ### Phase 1 — Deep Root Analysis & Area Inspection
 1. **Reproduce deterministically** (failing test/command `[CONFIRMED]`). Do not proceed on an unreproduced defect without explicit user consent.
@@ -63,23 +63,17 @@ Using real Phase 3 telemetry:
 
 ### Phase 5 — Second-Round Hardening Verification
 Sandbox the synthesized candidate(s) (`S1`...) in a **fresh** CoW run (`--sandbox-eval`) against the expanded matrix: repro + sibling-sweep coverage + full blast-radius suite + adversarial fault tests + `homunculus_audit` (`boundary_worktree` / `portability`) + `--audit-diff`. Compare predicted vs. actual blast radius.
-- **⏸ GATE 3 (Final Decision & Harvest Gate):** Emit the Solid-Line Decision Card with hardened `S1` (and `S2` if applicable), `SBX-...` receipts, explicit **Regression / Existing-System Impact** check, empirical reasons losing angles were retired, Blast Radius, Crack Triage (`Blocking` / `Same-class` / `Independent`), and the proposed **Phase 6 Memory Harvest** (Decision Record graduation + `TRAP`/`DEAD-END`/`TRADE-OFF` capsule + `Tasks/<Entity>_Tasks.md` cracks). User approves the fix and harvest in **one** decision (zero extra round-trips).
+- **⏸ GATE 3 (Final Decision Gate):** Emit the Solid-Line Decision Card with hardened `S1` (and `S2` if applicable), `SBX-...` receipts, explicit **Regression / Existing-System Impact** check, empirical reasons losing angles were retired, Blast Radius, and Crack Triage (`Blocking` / `Same-class` / `Independent`). User approves the fix in **one** decision (zero extra round-trips).
 
-### Phase 6 — Live Apply, Verification & Memory Graduation (`1` Clean Pass)
+### Phase 6 — Live Apply & Verification (`1` Clean Pass)
 1. Apply the approved hardened solution to the live repository and verify tests + `pre-commit-gate` (`0` unapproved regressions).
-2. Write `decision_record.md` and verify + graduate it directly into `<memory_root>/Projects/<Project>/Decisions/YYYY-MM-DD_<slug>.md` in one call:
-   `python3 <HOMUNCULUS_ROOT>/skills/problem-solve/scripts/problem_solve.py --verify <decision_record.md> --publish-to-memory --project <Project> --run-dir <run_dir> --sources <sources...>`
-   *(Stamps `VRF-<12hex>` and makes the Decision Record immediately searchable via `homunculus_memory(action="recall")`, while leaving raw scratch patches quarantined).*
-3. Execute the Gate-3-approved harvest items: `homunculus_memory(action="add")` for durable lessons / `SUBSYSTEM-INVARIANTS` updates, and `Tasks/<Entity>_Tasks.md` entries for `medium+` Independent cracks (flagging **3+ cracks in the same layer/class** as a **Systemic Finding**).
+2. Write `decision_record.md` and verify it via `problem_solve.py --verify <decision_record.md> --run-dir <run_dir> --sources <sources...>` (stamps `VRF-<12hex>`).
 
 ---
 
 ## 3. Optional Local-Sidecar Acceleration (`Zero-Coupling / Never Gated`)
-If a local code-reading/review sidecar (such as Apprentice: `apprentice_read` / `apprentice_review`) is already active in the session, opportunistically offload heavy context work to save cloud quota and wall-clock time:
-- **Phase 1 (Area Inspection) & Phase 4 (Sibling Sweep):** Batch `>= 4 KB` multi-file lookups via `tasks=[<= 2 sync]` or `< 10 ms` 0-GPU `extract`.
-- **Phase 3 (Sandbox Failure Triage):** Sieve `> 4 KB` sandbox `stderr.log`/`stdout.log` bundles with 0-GPU `sieve` before reading into cloud context.
-- **Phase 5 (Second-Round Hardening):** Pair CoW `homunculus_sandbox` + `homunculus_audit` with an async local GPU diff review (`focus="gpu"`, `async_job=True`) on the synthesized `S1` diff.
-- **Standalone Guarantee:** Never require or gate `/problem-solve` on sidecar availability; if absent, offline, or degraded, execute natively via `read_file`, `subagent-orchestrator`, and `homunculus_sandbox` with identical rigor.
+If a local code-reading/review sidecar is already active in the session, opportunistically offload heavy context work (`>= 4 KB` reads, sandbox log sieving, or diff review) to save quota and wall-clock time.
+- **Standalone Guarantee:** Never require or gate `/problem-solve` on sidecar availability; if absent, offline, or degraded, execute natively via `read` and `homunculus_sandbox` with identical rigor.
 
 ---
 

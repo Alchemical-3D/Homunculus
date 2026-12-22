@@ -1,4 +1,4 @@
-"""Lazy loader for optional Homunculus v2 skill packs (studio, hardware, learning, voice)."""
+"""Lazy loader for optional Homunculus v2 skill packs (studio, hardware)."""
 
 from __future__ import annotations
 
@@ -12,12 +12,10 @@ from homunculus.config import resolve_runtime_root
 
 # Maps tool_key -> (pack_category, skill_name, relative_script_path)
 PACK_SCRIPTS: dict[str, tuple[str, str, str]] = {
-    "repo_docs": ("studio", "doc-and-card-studio", "scripts/audit_repo_docs.py"),
-    "format_image": ("studio", "doc-and-card-studio", "scripts/format_image.py"),
+    "repo_docs": ("studio", "visual-studio", "scripts/audit_repo_docs.py"),
+    "format_image": ("studio", "visual-studio", "scripts/format_image.py"),
     "render_diagram": ("studio", "visual-studio", "scripts/render_diagram.py"),
     "hardware_cad": ("hardware", "hardware-cad-inspector", "scripts/inspect_hardware_ecosystem.py"),
-    "teach_brief": ("learning", "teach-me", "scripts/teach_brief.py"),
-    "voice_cadence": ("voice", "author-voice-cadence", "scripts/extract_voice_cadence.py"),
 }
 
 
@@ -51,7 +49,7 @@ def run_repo_docs_audit(repo_dir: str | Path, *, timeout_s: int = 120) -> dict[s
         return {
             "status": "pack_not_installed",
             "pack": "studio",
-            "detail": "Optional 'studio' pack (doc-and-card-studio) is not installed. Run install.py --packs core,studio.",
+            "detail": "Optional 'studio' pack (visual-studio) is not installed. Run install.py --packs core,studio.",
         }
     target_repo = Path(repo_dir).expanduser().resolve()
     runtime_root = str(resolve_runtime_root())

@@ -18,11 +18,8 @@ This optional side-loaded add-on (`skills/packs/hardware/hardware-cad-inspector/
 
 Before running `inspect_hardware_ecosystem.py` on a hardware or hybrid repository:
 
-1. **Check Project Memory First (`project-memory`)**:
-   - Read `<memory_root>/Projects/<Project>/<Project>.md` (`AUTO-TREE`) and `<Project>_Hardware.md` on Turn 1.
-   - If `<Project>_Hardware.md` is already present and `inspect_hardware_ecosystem.py --memory-root <memory_root> --project <Project> --check-cache` exits `0` (`CACHE_VALID`), use the cached manifest directly (`0` re-parse turns).
-2. **Zero Ad-Hoc CAD Parsing (`ZERO_ADHOC_CAD_PARSING`)**:
-   - Never call `read_file`, `grep`, `sed`, `awk`, or custom `python3` scripts on raw `.step`, `.stp`, `.stl`, `.3mf`, `.iges`, or `.fcstd` files.
+1. **Zero Ad-Hoc CAD Parsing (`ZERO_ADHOC_CAD_PARSING`)**:
+   - Never call `read`, `grep`, `sed`, `awk`, or custom `python3` scripts on raw `.step`, `.stp`, `.stl`, `.3mf`, `.iges`, or `.fcstd` files.
    - Resolve [`inspect_hardware_ecosystem.py`](scripts/inspect_hardware_ecosystem.py) directly from the active skill directory (`<installed_root>/skills/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py`, or `<repo_root>/skills/packs/hardware/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py` from a source checkout).
 
 ---
@@ -30,25 +27,13 @@ Before running `inspect_hardware_ecosystem.py` on a hardware or hybrid repositor
 ## 2. Step-by-Step Execution Procedures
 
 ### Step 1 — Run Single-Pass Hardware Envelope & Firmware Telemetry
-Execute `inspect_hardware_ecosystem.py` once per repository and consume the stdout summary table or cached `<Project>_Hardware.md` manifest directly:
+Execute `inspect_hardware_ecosystem.py` once per repository and consume the stdout summary table directly:
 
 ```bash
-# Read-only stdout summary (safe for subagents and Primary Thread;
-# substitute <repo_root>/skills/packs/hardware/... when running from a source checkout)
+# Read-only stdout summary
 python3 <HOMUNCULUS_ROOT>/skills/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py \
-  --repo /path/to/repo \
-  [--memory-root ./memory] \
-  [--project <Project>]
+  --repo /path/to/repo
 ```
-
-- **Primary Thread Manifest Sync** (when updating `<memory_root>/Projects/<Project>/<Project>_Hardware.md` prior to `pre-commit-gate`):
-  ```bash
-  python3 <HOMUNCULUS_ROOT>/skills/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py \
-    --repo /path/to/repo \
-    --memory-root ./memory \
-    --project <Project> \
-    --sync-manifest
-  ```
 
 ### Step 2 — Enforce the One-Pass CAD Stop Gate (`0` Follow-Up CAD Loops)
 Once `inspect_hardware_ecosystem.py` prints `[CAD STOP GATE — ONE-PASS TELEMETRY COMPLETE]`:
@@ -59,7 +44,7 @@ Once `inspect_hardware_ecosystem.py` prints `[CAD STOP GATE — ONE-PASS TELEMET
 - Whenever authoring or auditing a hardware README, BOM, Assembly Guide, or audit report, validate the drafted `.md` file via `homunculus_verify` (`VRF-<12hex>`):
   - MCP: `homunculus_verify(target="<draft.md>", sources=["/path/to/repo"])`
   - CLI: `python3 -B -m homunculus verify --target <draft.md> --sources /path/to/repo`
-- Defer memory tree and visual refreshes (`homunculus_memory(action="sync_tree", project="<Project>")`) to `pre-commit-gate` (`X -> Y -> Z`) prior to commit, and validate any script/skill modifications via `engineering-sandbox` (`homunculus_sandbox` `dry_run` / `[SANDBOX-PENDING]`).
+- Defer derived doc/visual refreshes to `pre-commit-gate` (`X -> Y -> Z`) prior to commit, and validate any script/skill modifications via `engineering-sandbox` (`homunculus_sandbox` `dry_run` / `[SANDBOX-PENDING]`).
 
 ---
 

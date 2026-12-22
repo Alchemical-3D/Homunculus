@@ -52,7 +52,6 @@ _HOM_ROOT = next(
 for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from homunculus.memory import gateway as memory_gateway  # noqa: E402
 from homunculus.text_utils import parse_frontmatter  # noqa: E402
 
 DEFAULT_VAULT = "./memory"
@@ -922,15 +921,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
     if args.vault == DEFAULT_VAULT and not os.path.isdir(os.path.join(args.vault, "Projects")):
         cand_mem = os.path.join(str(_HOM_ROOT.parent), "memory")
-        if not os.path.isdir(os.path.join(cand_mem, "Projects")):
-            try:
-                from homunculus.config import resolve_memory_root as _resolve_v2_mem  # noqa: E402
-
-                found_mem = _resolve_v2_mem(Path(args.repo).resolve() if args.repo else Path.cwd())
-                if found_mem is not None:
-                    cand_mem = str(found_mem)
-            except Exception:
-                pass
         if os.path.isdir(os.path.join(cand_mem, "Projects")):
             if not args.repo:
                 args.vault = cand_mem
@@ -1063,14 +1053,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             md_content = render_manifest_markdown(
                 proj, note_stem, full_scan, existing_meta=m_meta, existing_text=existing_hw_text
             )
-            gw_res = memory_gateway.upsert_hardware_manifest(
-                note_stem,
-                md_content,
-                allow_uninitialized_project=True,
-                memory_root=args.vault,
-                homunculus_root=_HOM_ROOT,
-            )
-            manifest_path = str(gw_res["manifest_path"])
+            out_path = Path(args.vault).expanduser().resolve() / "Projects" / note_stem / f"{note_stem}_Hardware.md"
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(md_content, encoding="utf-8")
+            manifest_path = str(out_path)
             print(f"  -> Synced Hardware Manifest: {manifest_path} [CAD STOP GATE — ONE-PASS TELEMETRY COMPLETE]")
         elif not args.check_cache:
             if not is_stale and os.path.isfile(manifest_path) and not args.force_rescan:

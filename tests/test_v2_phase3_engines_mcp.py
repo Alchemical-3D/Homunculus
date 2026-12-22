@@ -19,9 +19,8 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from homunculus.claims import verify_target
-from homunculus.config import discover_config_path, resolve_memory_root
+from homunculus.config import discover_config_path
 from homunculus.mcp_stdio import dispatch_tool_call
-from homunculus.memory import add_lesson, init_memory, init_project
 from homunculus.packs import run_repo_docs_audit
 from homunculus.safety import audit_repository, scan_paths
 from homunculus.sandbox import sandbox_status
@@ -82,17 +81,6 @@ class TestHomunculusV2Phase3(unittest.TestCase):
 
     def test_warm_mcp_stdio_roundtrip_from_installed_readonly_plugin(self) -> None:
         install_dir = self.tmp_path / "plugins" / "homunculus"
-        vault = self.tmp_path / "memory"
-        init_memory(vault)
-        init_project(vault, "DemoProj", entity="DemoEntity")
-        add_lesson(
-            vault,
-            "DemoProj",
-            "Keep cache disposable",
-            symptom="Stale shadow cache drifted",
-            root_cause="Tightly coupled shadow JSON",
-            guardrail="Rebuild SQLite FTS5 cache cleanly from Markdown",
-        )
         src = self.tmp_path / "src.md"
         src.write_text("Voltage rating: `24V`.\n", encoding="utf-8")
         doc = self.tmp_path / "doc.md"
@@ -113,7 +101,6 @@ class TestHomunculusV2Phase3(unittest.TestCase):
             env = os.environ.copy()
             env["PYTHONPATH"] = str(install_dir)
             env["HOMUNCULUS_INSTALLED_ROOT"] = str(install_dir)
-            env["HOMUNCULUS_MEMORY_ROOT"] = str(vault)
 
             proc = subprocess.Popen(
                 [sys.executable, "-B", "-m", "homunculus", "mcp"],
@@ -141,31 +128,13 @@ class TestHomunculusV2Phase3(unittest.TestCase):
             self.assertEqual(init_r["result"]["serverInfo"]["name"], "homunculus")
             instr = str(init_r["result"].get("instructions") or "")
             self.assertIn("### ▪ Project State Ledger", instr)
-            self.assertIn("ledger_memory_line", instr)
 
             # 2. tools/list
             list_r = send_recv({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
             names = [t["name"] for t in list_r["result"]["tools"]]
-            self.assertEqual(names, ["homunculus_memory", "homunculus_verify", "homunculus_audit", "homunculus_sandbox"])
+            self.assertEqual(names, ["homunculus_verify", "homunculus_audit", "homunculus_sandbox"])
 
-            # 3. homunculus_memory recall
-            mem_r = send_recv(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 3,
-                    "method": "tools/call",
-                    "params": {
-                        "name": "homunculus_memory",
-                        "arguments": {"action": "recall", "query": "disposable FTS5 cache", "project": "DemoProj"},
-                    },
-                }
-            )
-            self.assertFalse(mem_r["result"]["isError"])
-            mem_payload = json.loads(mem_r["result"]["content"][0]["text"])
-            self.assertGreaterEqual(mem_payload["count"], 1)
-            self.assertIn("DemoProj (recall,", mem_payload.get("ledger_memory_line", ""))
-
-            # 4. homunculus_verify
+            # 3. homunculus_verify
             ver_r = send_recv(
                 {
                     "jsonrpc": "2.0",
@@ -182,19 +151,7 @@ class TestHomunculusV2Phase3(unittest.TestCase):
             self.assertEqual(ver_payload["status"], "ok")
             self.assertTrue(ver_payload["receipt"].startswith("VRF-"))
 
-            # 5. homunculus_audit (memory_hygiene)
-            aud_r = send_recv(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 5,
-                    "method": "tools/call",
-                    "params": {"name": "homunculus_audit", "arguments": {"mode": "memory_hygiene"}},
-                }
-            )
-            aud_payload = json.loads(aud_r["result"]["content"][0]["text"])
-            self.assertEqual(aud_payload["error_count"], 0)
-
-            # 6. homunculus_audit (boundary_worktree — exercises git subprocess while stdin pipe remains open!)
+            # 4. homunculus_audit (boundary_worktree — exercises git subprocess while stdin pipe remains open!)
             bw_r = send_recv(
                 {
                     "jsonrpc": "2.0",
@@ -264,12 +221,10 @@ class TestHomunculusV2Phase3(unittest.TestCase):
 
         # All shipped pack scripts define main(argv=None)
         pack_scripts = [
-            REPO_ROOT / "skills" / "packs" / "studio" / "doc-and-card-studio" / "scripts" / "audit_repo_docs.py",
-            REPO_ROOT / "skills" / "packs" / "studio" / "doc-and-card-studio" / "scripts" / "format_image.py",
+            REPO_ROOT / "skills" / "packs" / "studio" / "visual-studio" / "scripts" / "audit_repo_docs.py",
+            REPO_ROOT / "skills" / "packs" / "studio" / "visual-studio" / "scripts" / "format_image.py",
             REPO_ROOT / "skills" / "packs" / "studio" / "visual-studio" / "scripts" / "render_diagram.py",
             REPO_ROOT / "skills" / "packs" / "hardware" / "hardware-cad-inspector" / "scripts" / "inspect_hardware_ecosystem.py",
-            REPO_ROOT / "skills" / "packs" / "learning" / "teach-me" / "scripts" / "teach_brief.py",
-            REPO_ROOT / "skills" / "packs" / "voice" / "author-voice-cadence" / "scripts" / "extract_voice_cadence.py",
         ]
         for script_path in pack_scripts:
             tree = ast.parse(script_path.read_text(encoding="utf-8"), filename=str(script_path))
@@ -280,11 +235,9 @@ class TestHomunculusV2Phase3(unittest.TestCase):
     def test_stale_unlinked_cwd_resilience_across_verify_memory_and_repo_docs(self) -> None:
         # 2B: Unlinked/missing process CWD must never crash verify, config discovery, memory hint lookup, or repo_docs
         ws = self.tmp_path / "ws"
-        vault = ws / "memory"
         repo = ws / "subproj"
         repo.mkdir(parents=True)
-        init_memory(vault)
-        (ws / ".homunculus.json").write_text(json.dumps({"memory_dir": "memory"}), encoding="utf-8")
+        (ws / ".homunculus.json").write_text(json.dumps({"entity": "demo"}), encoding="utf-8")
         (repo / "pyproject.toml").write_text("[project]\nname='sub'\n", encoding="utf-8")
         (repo / "LICENSE.md").write_text("MIT\n", encoding="utf-8")
         src = repo / "spec.md"
@@ -305,14 +258,8 @@ class TestHomunculusV2Phase3(unittest.TestCase):
             # Without hints or env vars, config/memory discovery returns None instead of raising ENOENT
             with mock.patch.dict(os.environ, {}, clear=False):
                 os.environ.pop("HOMUNCULUS_CONFIG", None)
-                os.environ.pop("HOMUNCULUS_MEMORY_ROOT", None)
                 self.assertIsNone(discover_config_path())
-                self.assertIsNone(resolve_memory_root())
-
-                # With repo_path hint, MCP homunculus_memory discovers .homunculus.json upward cleanly
-                mem_res = dispatch_tool_call("homunculus_memory", {"action": "audit", "repo_path": str(repo)})
-                self.assertEqual(mem_res["status"], "ok", msg=mem_res)
-                self.assertEqual(Path(mem_res["memory_root"]).resolve(), vault.resolve())
+                self.assertEqual(discover_config_path(repo), (ws / ".homunculus.json").resolve())
 
             # Isolated subprocess repo_docs sets cwd=target_repo and succeeds even with dead parent CWD
             rd_res = run_repo_docs_audit(repo)

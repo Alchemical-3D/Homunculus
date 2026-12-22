@@ -25,7 +25,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests._test_compat import REPO_ROOT, make_temp_vault, run_python_isolated
+from tests._test_compat import REPO_ROOT, run_python_isolated
 
 _PROD_DIRS = ("homunculus", "scripts", "skills")
 _OPTIONAL_LAZY_MODS = frozenset({"PIL", "numpy", "winreg", "fcntl", "msvcrt", "pwd"})
@@ -390,36 +390,6 @@ class TestArchitectureInvariants(unittest.TestCase):
                     [],
                     f"{label} loaded forbidden heavy modules on hook fast-path: {res['loaded']}",
                 )
-
-    def test_phase3_kickstart_with_preflight_runs_single_index_sync(self) -> None:
-        """kickstart(..., preflight_file=...) must share one MemoryIndex and run sync() exactly once."""
-        from homunculus.memory import MemoryIndex, add_lesson, kickstart, save_handoff
-
-        with tempfile.TemporaryDirectory(prefix="hom_p3_sync_") as td:
-            vault = make_temp_vault(Path(td), project="SyncProj", entity="EntSync")
-            add_lesson(
-                vault,
-                "SyncProj",
-                title="Guard config",
-                symptom="Bad config",
-                root_cause="Drift",
-                guardrail="Check `homunculus/config.py`",
-                status="pinned",
-            )
-            save_handoff(vault, "SyncProj", summary="Initial checkpoint", next_steps=["Next"])
-
-            sync_calls = 0
-            orig_sync = MemoryIndex.sync
-
-            def _counting_sync(self_idx: MemoryIndex) -> dict[str, int]:
-                nonlocal sync_calls
-                sync_calls += 1
-                return orig_sync(self_idx)
-
-            with mock.patch.object(MemoryIndex, "sync", _counting_sync):
-                res = kickstart(vault, "SyncProj", preflight_file="homunculus/config.py")
-            self.assertEqual(res["status"], "ok")
-            self.assertEqual(sync_calls, 1, f"Expected 1 MemoryIndex.sync() call in kickstart+preflight, got {sync_calls}")
 
     def test_soft_advisory_loc_policy_zero_hard_loc_assertions(self) -> None:
         """Hard-vs-Soft Limit Law: Python LOC is soft advisory telemetry only (never hard-asserted in tests)."""

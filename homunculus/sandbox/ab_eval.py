@@ -28,7 +28,7 @@ _RESOLVED_AUDIT_DOCS = resolve_pack_script("repo_docs")
 DEFAULT_AUDIT_DOCS_SCRIPT = (
     str(_RESOLVED_AUDIT_DOCS)
     if _RESOLVED_AUDIT_DOCS is not None
-    else os.path.join(SKILLS_ROOT, "packs", "studio", "doc-and-card-studio", "scripts", "audit_repo_docs.py")
+    else os.path.join(SKILLS_ROOT, "packs", "studio", "visual-studio", "scripts", "audit_repo_docs.py")
 )
 
 

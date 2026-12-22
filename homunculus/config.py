@@ -12,39 +12,22 @@ from homunculus import PACKAGE_NAME, __version__
 CONFIG_FILENAME = ".homunculus.json"
 MANIFEST_FILENAME = ".homunculus-manifest.json"
 
-VALID_PACKS: tuple[str, ...] = ("core", "studio", "hardware", "learning", "voice")
+VALID_PACKS: tuple[str, ...] = ("core", "studio", "hardware")
 
 PACK_SKILLS: dict[str, tuple[str, ...]] = {
     "core": (
-        "project-memory",
-        "session-handoff",
         "claim-verification",
         "pre-commit-gate",
         "engineering-sandbox",
-        "subagent-orchestrator",
-        "skill-architect",
         "problem-solve",
+        "skill-architect",
     ),
     "studio": (
-        "doc-and-card-studio",
         "visual-studio",
     ),
     "hardware": (
         "hardware-cad-inspector",
     ),
-    "learning": (
-        "teach-me",
-    ),
-    "voice": (
-        "author-voice-cadence",
-    ),
-}
-
-DEFAULT_EMBEDDINGS_CONFIG: dict[str, Any] = {
-    "enabled": False,
-    "endpoint": "http://127.0.0.1:1234/v1/embeddings",
-    "model": "text-embedding-nomic-embed-text-v1.5",
-    "timeout_s": 5.0,
 }
 
 
@@ -131,28 +114,6 @@ def load_config(start_dir: Path | None = None) -> tuple[dict[str, Any], Path | N
     return {}, cfg_path
 
 
-def resolve_memory_root(start_dir: Path | None = None) -> Path | None:
-    """Resolve the dynamic <memory_root> directory if configured or present."""
-    env_mem = os.environ.get("HOMUNCULUS_MEMORY_ROOT")
-    if env_mem:
-        return Path(env_mem).expanduser().resolve()
-    cfg, cfg_path = load_config(start_dir)
-    mem_dir = cfg.get("memory_dir")
-    if isinstance(mem_dir, str) and mem_dir.strip():
-        p = Path(mem_dir).expanduser()
-        if p.is_absolute():
-            return p.resolve()
-        base = cfg_path.parent if cfg_path else _safe_resolve_dir(start_dir)
-        if base is not None:
-            return (base / p).resolve()
-    base = _safe_resolve_dir(start_dir)
-    if base is not None:
-        local_default = base / "memory"
-        if local_default.is_dir():
-            return local_default
-    return None
-
-
 def load_install_manifest(runtime_root: Path | None = None) -> dict[str, Any]:
     """Read .homunculus-manifest.json from the active runtime root if installed."""
     root = (runtime_root or resolve_runtime_root()).resolve()
@@ -178,13 +139,10 @@ def get_runtime_status(cwd: Path | None = None) -> dict[str, Any]:
     )
     if not manifest and installed_root is not None:
         manifest = load_install_manifest(installed_root)
-    cfg, cfg_path = load_config(cwd)
-    memory_root = resolve_memory_root(cwd)
+    _cfg, cfg_path = load_config(cwd)
     packs = manifest.get("packs") or ["core"]
     dev_mode = bool(manifest.get("dev_mode", False))
     core_guard_on = bool(installed_root and not dev_mode)
-    embed_cfg = cfg.get("embeddings") if isinstance(cfg.get("embeddings"), dict) else {}
-    embeddings_enabled = bool(embed_cfg.get("enabled", False))
     return {
         "package": PACKAGE_NAME,
         "version": __version__,
@@ -194,10 +152,6 @@ def get_runtime_status(cwd: Path | None = None) -> dict[str, Any]:
         "core_guard": "ON" if core_guard_on else "OFF",
         "packs": packs,
         "config_path": str(cfg_path) if cfg_path else None,
-        "memory_root": str(memory_root) if memory_root else None,
-        "memory_exists": bool(memory_root and memory_root.is_dir()),
-        "memory_mode": cfg.get("memory_mode", "headless"),
-        "embeddings_enabled": embeddings_enabled,
     }
 
 
@@ -206,25 +160,13 @@ def resolve_workspace_config(
     workspace: str | Path | None = None,
     workspace_dir: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Resolve workspace, memory_root, study_briefs_root, and config dictionary for pack scripts."""
+    """Resolve workspace and config dictionary for pack scripts."""
     raw_ws = workspace if workspace is not None else workspace_dir
     start = Path(raw_ws).expanduser() if raw_ws else (safe_cwd(fallback=Path.home()) or Path.home())
     cfg, cfg_path = load_config(start)
-    mem_root = resolve_memory_root(start)
     base_dir = cfg_path.parent if cfg_path else start.resolve()
-    briefs_dir_cfg = str(cfg.get("study_briefs_dir") or "").strip()
-    if briefs_dir_cfg:
-        bp = Path(briefs_dir_cfg).expanduser()
-        study_briefs_root = str(bp.resolve() if bp.is_absolute() else (base_dir / bp).resolve())
-    elif mem_root is not None:
-        study_briefs_root = str((mem_root.parent / "study_briefs").resolve())
-    else:
-        study_briefs_root = str((base_dir / "study_briefs").resolve())
     return {
         "homunculus_root": str(Path(homunculus_root).resolve() if homunculus_root else resolve_runtime_root()),
         "workspace_root": str(base_dir),
-        "memory_root": str(mem_root) if mem_root else "",
-        "study_briefs_root": study_briefs_root,
-        "memory_mode": cfg.get("memory_mode", "headless"),
         "config": cfg,
     }

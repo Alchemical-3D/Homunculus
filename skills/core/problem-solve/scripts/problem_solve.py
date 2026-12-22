@@ -43,11 +43,23 @@ def _bootstrap_homunculus_path() -> Path:
 HOMUNCULUS_ROOT = _bootstrap_homunculus_path()
 
 from homunculus.claims.verify import verify_target  # noqa: E402
-from homunculus.config import resolve_memory_root  # noqa: E402
-from homunculus.memory.recall import recall  # noqa: E402
-from homunculus.memory.store import parse_frontmatter, parse_markdown_file, read_project_hub_meta  # noqa: E402
 from homunculus.proc_utils import run_git  # noqa: E402
 from homunculus.sandbox.runner import run_dry_run, sandbox_status  # noqa: E402
+
+
+def _parse_simple_frontmatter(text: str) -> dict[str, str]:
+    """Minimal stdlib YAML-frontmatter key:value extractor (decoupled from any memory engine)."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}
+    meta: dict[str, str] = {}
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if ":" in line:
+            k, v = line.split(":", 1)
+            meta[k.strip().lower()] = v.strip().strip("\"'")
+    return meta
 
 
 VALID_PHASES: tuple[str, ...] = (
@@ -285,38 +297,21 @@ def context_seed(
     ps_root_override: str | None = None,
     serial: bool = False,
 ) -> dict[str, Any]:
-    mem_root = memory_root or resolve_memory_root(repo_dir)
+    mem_root = memory_root
     proj_name = _validate_project_name(project)
     entity = "default"
     compartment = "private"
     hub_meta: dict[str, Any] = {}
     if mem_root is not None and proj_name.lower() != "general":
-        hub_meta = read_project_hub_meta(mem_root, proj_name)
-        if hub_meta.get("exists"):
-            entity = str(hub_meta.get("entity") or "default")
-            compartment = str(hub_meta.get("compartment") or "private")
-
+        hub_file = mem_root / "Projects" / proj_name / f"{proj_name}.md"
+        if hub_file.is_file():
+            try:
+                hub_meta = _parse_simple_frontmatter(hub_file.read_text(encoding="utf-8"))
+                entity = str(hub_meta.get("entity") or "default")
+                compartment = str(hub_meta.get("compartment") or "private")
+            except OSError:
+                hub_meta = {}
     recalled_traps: list[dict[str, Any]] = []
-    if mem_root is not None and mem_root.is_dir() and problem.strip():
-        try:
-            rec = recall(
-                mem_root,
-                problem,
-                project=None if proj_name.lower() == "general" else proj_name,
-                entity=entity,
-                top_k=6,
-            )
-            for item in rec.get("results", []):
-                recalled_traps.append(
-                    {
-                        "chunk_id": item.get("chunk_id", ""),
-                        "title": item.get("title", ""),
-                        "archetype": item.get("archetype", ""),
-                        "citation": item.get("citation", ""),
-                    }
-                )
-        except Exception:
-            recalled_traps = []
 
     invariants = _extract_subsystem_invariants(mem_root, proj_name)
     git_info = _git_status_summary(repo_dir)
@@ -885,13 +880,18 @@ def verify_decision_record(
         if publish_memory_root is not None:
             mem_root = publish_memory_root.expanduser().resolve()
             proj_name = _validate_project_name(project)
-            meta, _, _ = parse_frontmatter(text)
+            meta = _parse_simple_frontmatter(text)
             rec_entity = (meta.get("entity") or entity or "").strip()
 
-            # Cross-entity containment firewall
+            # Cross-entity containment check against optional project hub frontmatter
             if proj_name.lower() != "general":
-                hub_meta = read_project_hub_meta(mem_root, proj_name)
-                hub_entity = str(hub_meta.get("entity") or "").strip() if hub_meta.get("exists") else ""
+                hub_file = mem_root / "Projects" / proj_name / f"{proj_name}.md"
+                hub_entity = ""
+                if hub_file.is_file():
+                    try:
+                        hub_entity = _parse_simple_frontmatter(hub_file.read_text(encoding="utf-8")).get("entity", "")
+                    except OSError:
+                        hub_entity = ""
                 if hub_entity and rec_entity and rec_entity != hub_entity:
                     return {
                         **rep,
@@ -925,28 +925,8 @@ def verify_decision_record(
             dest_file = _ensure_within(dest_dir, _allocate_unique_file(dest_dir, file_slug, ".md", content=text))
             dest_file.write_text(text, encoding="utf-8")
 
-            # Fail-closed FTS5 discoverability check: never graduate an invisible 0-chunk record
-            chunks = parse_markdown_file(mem_root, dest_file)
-            if not chunks:
-                try:
-                    dest_file.unlink()
-                except OSError:
-                    pass
-                return {
-                    **rep,
-                    "status": "FTS5_ZERO_CHUNKS_BLOCKED",
-                    "exit_code": 1,
-                    "indexed_chunks": 0,
-                    "error": (
-                        "FTS5_ZERO_CHUNKS_BLOCKED: Decision Record produced 0 FTS5 chunks and would be invisible "
-                        "to homunculus_memory(action='recall'). Add a structured heading such as "
-                        "'### `PS-YYYYMMDD` [active] [TRADE-OFF] — <Title>' and re-run --verify --publish-to-memory."
-                    ),
-                }
-
             published_path = str(dest_file)
             rep["published_path"] = published_path
-            rep["indexed_chunks"] = len(chunks)
 
         if run_dir is not None:
             state_path = run_dir.expanduser().resolve() / "run_state.json"
@@ -1083,9 +1063,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.verify:
         pub_root = None
         if args.publish_to_memory:
-            pub_root = Path(args.memory_root) if args.memory_root else resolve_memory_root(Path(args.repo) if args.repo else None)
+            pub_root = Path(args.memory_root) if args.memory_root else None
             if pub_root is None:
-                print(json.dumps({"status": "error", "error": "--publish-to-memory requires a resolvable --memory-root"}))
+                print(json.dumps({"status": "error", "error": "--publish-to-memory requires an explicit --memory-root"}))
                 return 2
         try:
             res = verify_decision_record(

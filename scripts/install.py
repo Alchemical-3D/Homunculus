@@ -27,7 +27,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from homunculus import PACKAGE_NAME, __version__
-from homunculus.config import MANIFEST_FILENAME, PACK_SKILLS, parse_packs, resolve_memory_root
+from homunculus.config import MANIFEST_FILENAME, PACK_SKILLS, parse_packs
 from homunculus.proc_utils import run_git
 from homunculus.shell import ensure_utf8_stdio, looks_like_windows_path
 
@@ -37,6 +37,12 @@ _LEGACY_HOMUNCULUS_SYMLINK_NAMES: frozenset[str] = frozenset(
     {
         "co-engineering-partner.md",
         "homunculus.md",
+        "project-memory",
+        "session-handoff",
+        "subagent-orchestrator",
+        "doc-and-card-studio",
+        "teach-me",
+        "author-voice-cadence",
         *(skill.lower() for skills in PACK_SKILLS.values() for skill in skills),
     }
 )
@@ -50,7 +56,69 @@ def _default_plugin_dir(client: str, *, home: Path | None = None) -> Path:
         return base_home / ".claude" / "plugins" / PACKAGE_NAME
     if client == "cursor":
         return base_home / ".cursor" / PACKAGE_NAME
+    if client == "pi":
+        return base_home / ".pi" / "agent" / PACKAGE_NAME
     return base_home / ".local" / "share" / PACKAGE_NAME
+
+
+def _pi_settings_path(dest: Path) -> Path | None:
+    """Return Pi agent settings.json when dest lives inside a Pi agent directory."""
+    parent = dest.parent
+    if (parent.name == "agent" and parent.parent.name == ".pi") or (parent / "settings.json").is_file():
+        return parent / "settings.json"
+    return None
+
+
+def _sync_pi_settings_package(dest: Path, *, add: bool) -> bool:
+    """Idempotently register or unregister `dest` in Pi's settings.json `packages` array."""
+    settings_path = _pi_settings_path(dest)
+    if settings_path is None:
+        return False
+    dest_str = str(dest.resolve(strict=False))
+    data: dict[str, Any] = {}
+    if settings_path.is_file():
+        try:
+            loaded = json.loads(settings_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                data = loaded
+        except (OSError, json.JSONDecodeError):
+            return False
+    elif not add:
+        return False
+
+    raw_pkgs = data.get("packages")
+    pkgs: list[Any] = list(raw_pkgs) if isinstance(raw_pkgs, list) else []
+
+    def _matches_dest(entry: Any) -> bool:
+        raw = entry.get("source") if isinstance(entry, dict) else entry
+        if not isinstance(raw, str) or not raw.strip():
+            return False
+        try:
+            return str(Path(raw).expanduser().resolve(strict=False)) == dest_str
+        except OSError:
+            return raw.strip() == dest_str
+
+    changed = False
+    if add:
+        if not any(_matches_dest(e) for e in pkgs):
+            pkgs.append(dest_str)
+            data["packages"] = pkgs
+            changed = True
+    else:
+        filtered = [e for e in pkgs if not _matches_dest(e)]
+        if len(filtered) != len(pkgs):
+            if filtered:
+                data["packages"] = filtered
+            else:
+                data.pop("packages", None)
+            changed = True
+
+    if changed:
+        settings_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = settings_path.parent / f".settings.json.tmp.{os.getpid()}"
+        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(settings_path)
+    return changed
 
 
 def _probe_repo_git(repo_root: Path) -> dict[str, Any]:
@@ -152,6 +220,10 @@ def _forbidden_container_dirs(home: Path) -> set[Path]:
         home / ".claude",
         home / ".claude" / "plugins",
         home / ".cursor",
+        home / ".pi",
+        home / ".pi" / "agent",
+        home / ".pi" / "agent" / "extensions",
+        home / ".pi" / "agent" / "skills",
         home / ".local",
         home / ".local" / "share",
     }
@@ -223,13 +295,7 @@ def _validate_target_dir(dest: Path, *, action: str) -> None:
     if (dest_res / ".git").exists():
         raise ValueError(f"[SAFETY BLOCK] Refusing to {action} a Git repository directory: {dest_res}")
 
-    try:
-        active_mem = resolve_memory_root()
-    except OSError:
-        active_mem = None
-    if _looks_like_memory_vault(dest_res) or (
-        active_mem is not None and (dest_res == active_mem or _is_same_or_within(active_mem, dest_res))
-    ):
+    if _looks_like_memory_vault(dest_res):
         raise ValueError(f"[SAFETY BLOCK] Refusing to {action} a user memory vault directory: {dest_res}")
 
     if action == "uninstall":
@@ -661,24 +727,61 @@ def install_homunculus(
         # 1. Copy homunculus Python package.
         _copy_tree_clean(REPO_ROOT / "homunculus", stage_dir / "homunculus")
 
-        # 2. Render plugin manifests & hooks (structurally JSON-escaped for all OS paths).
+        # 2. Render client manifests/adapters.
         plugin_src = REPO_ROOT / "plugin"
-        replacements = {
-            "{{HOMUNCULUS_INSTALLED_ROOT}}": str(dest),
-            "{{PYTHON_BIN}}": py_bin,
-            "{{HOOK_COMMAND}}": _format_hook_command(py_bin, dest, client=client),
-        }
         shutil.copy2(plugin_src / "plugin.json", stage_dir / "plugin.json")
-        hooks_tpl = (
-            plugin_src / "claude_hooks.json.template"
-            if client == "claude"
-            else plugin_src / "hooks.json.template"
-        )
-        (stage_dir / "hooks.json").write_text(_render_json_template(hooks_tpl, replacements), encoding="utf-8")
-        (stage_dir / "mcp_config.json").write_text(
-            _render_json_template(plugin_src / "mcp_config.json.template", replacements),
-            encoding="utf-8",
-        )
+        if client == "pi":
+            pi_src = REPO_ROOT / "clients" / "pi"
+            if not pi_src.is_dir():
+                raise ValueError(f"[SAFETY BLOCK] Pi client source directory missing: {pi_src}")
+            ext_dst = stage_dir / "extension"
+            ext_dst.mkdir(parents=True, exist_ok=True)
+            ts_files = sorted(p for p in pi_src.glob("*.ts") if p.is_file() and not p.is_symlink())
+            if not any(p.name == "index.ts" for p in ts_files):
+                raise ValueError(f"[SAFETY BLOCK] Pi client entrypoint missing: {pi_src / 'index.ts'}")
+            for ts_file in ts_files:
+                shutil.copy2(ts_file, ext_dst / ts_file.name)
+            pkg_json = {
+                "name": "homunculus-pi",
+                "version": __version__,
+                "private": True,
+                "type": "module",
+                "pi": {
+                    "extensions": ["./extension/index.ts"],
+                    "skills": ["./skills"],
+                },
+                "peerDependencies": {
+                    "@earendil-works/pi-coding-agent": "*",
+                    "@earendil-works/pi-tui": "*",
+                    "typebox": "*",
+                },
+            }
+            (stage_dir / "package.json").write_text(json.dumps(pkg_json, indent=2) + "\n", encoding="utf-8")
+            rt_cfg = {
+                "version": __version__,
+                "installed_root": str(dest),
+                "repo_root": str(REPO_ROOT),
+                "python_bin": py_bin,
+                "packs": packs,
+                "dev_mode": dev_mode,
+            }
+            (stage_dir / "runtime-config.json").write_text(json.dumps(rt_cfg, indent=2) + "\n", encoding="utf-8")
+        else:
+            replacements = {
+                "{{HOMUNCULUS_INSTALLED_ROOT}}": str(dest),
+                "{{PYTHON_BIN}}": py_bin,
+                "{{HOOK_COMMAND}}": _format_hook_command(py_bin, dest, client=client),
+            }
+            hooks_tpl = (
+                plugin_src / "claude_hooks.json.template"
+                if client == "claude"
+                else plugin_src / "hooks.json.template"
+            )
+            (stage_dir / "hooks.json").write_text(_render_json_template(hooks_tpl, replacements), encoding="utf-8")
+            (stage_dir / "mcp_config.json").write_text(
+                _render_json_template(plugin_src / "mcp_config.json.template", replacements),
+                encoding="utf-8",
+            )
 
         # 3. Copy lean always-on rule (AGENTS.md for Antigravity native auto-injection + client adapters).
         rule_text = (plugin_src / "rules" / "AGENTS.md").read_text(encoding="utf-8")
@@ -730,6 +833,8 @@ def install_homunculus(
                 and (git_info["git_sha"] is None or prev_sha == git_info["git_sha"])
             ):
                 _rmtree_safe(stage_dir)
+                if client == "pi":
+                    _sync_pi_settings_package(dest, add=True)
                 plan["skipped_unchanged"] = True
                 return plan
 
@@ -797,6 +902,8 @@ def install_homunculus(
             _lock_readonly_recursive(dest)
 
         # 8. Client global & optional workspace rule exports (non-destructive on user files).
+        if client == "pi":
+            _sync_pi_settings_package(dest, add=True)
         if claude_rules_dir is not None:
             _export_rule_non_destructive(
                 claude_rules_dir / "homunculus.md",
@@ -870,6 +977,11 @@ def uninstall_homunculus(client: str, target_dir: Path | None = None, dry_run: b
     removed_adapters: list[str] = []
     if not dry_run and existed:
         _rmtree_safe(dest)
+        if client == "pi":
+            if _sync_pi_settings_package(dest, add=False):
+                sp = _pi_settings_path(dest)
+                if sp is not None:
+                    removed_adapters.append(f"{sp} (packages entry)")
         for ep in managed_exports:
             try:
                 if not ep.is_symlink() and ep.is_file() and _is_homunculus_managed_rule_file(ep):
@@ -896,7 +1008,7 @@ def inspect_installs(
     git_info = _probe_repo_git(repo_root)
     installed: list[dict[str, Any]] = []
 
-    for client in ("antigravity", "claude", "cursor", "generic"):
+    for client in ("antigravity", "claude", "cursor", "generic", "pi"):
         dst = _default_plugin_dir(client, home=home)
         if not _is_homunculus_owned_dir(dst):
             continue
@@ -1004,14 +1116,14 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Install, inspect, upgrade, or uninstall Homunculus.")
     p.add_argument(
         "--client",
-        choices=("antigravity", "claude", "cursor", "generic"),
+        choices=("antigravity", "claude", "cursor", "generic", "pi"),
         default="antigravity",
         help="Target AI client plugin/config layout (default: antigravity)",
     )
     p.add_argument(
         "--packs",
         default="core",
-        help="Comma-separated packs to install: core,studio,hardware,learning,voice or all (default: core)",
+        help="Comma-separated packs to install: core,studio,hardware or all (default: core)",
     )
     p.add_argument("--target", type=Path, default=None, help="Explicit install directory override")
     p.add_argument("--workspace", type=Path, default=None, help="Optional workspace for Cursor .mdc / Claude .claude/rules / generic AGENTS.md export")

@@ -81,8 +81,8 @@ Maintain `<run_dir>/ledger.md` from Phase 1 onward. Never silently fix out-of-sc
 
 ---
 
-## 5. Graduated Decision Record Header (`FTS5-Indexed`)
-When writing `decision_record.md` for `--verify --publish-to-memory`, include frontmatter (`project`, `entity`, `compartment`, `vrf_receipt: "UNVERIFIED"`) and a structured `###` heading so `homunculus_memory` indexes it natively under FTS5 + archetype gravity:
+## 5. Verified Decision Record Header
+When writing `decision_record.md` for `--verify`, include frontmatter (`project`, `entity`, `compartment`, `vrf_receipt: "UNVERIFIED"`) and a structured `###` heading:
 ```markdown
 ### `PS-YYYYMMDD` [active] [TRADE-OFF] — <Concise Problem Title>
 - **Chosen:** `S1` (`SBX-...`, `VRF-...`) | **Regressions:** `0`
@@ -101,19 +101,18 @@ Emit at **Gate 1**, **Gate 2**, and **Gate 3** as live Markdown (never wrap in `
 ▸ **REGRESSION / FOUNDATION CHECK**: <`0 regressions` | `[REGRESSION ALERT — REQUIRES EXPRESS USER PERMISSION]`>
 ▸ **EMPIRICAL RECEIPTS**: <`SBX-...` / `VRF-...` / masking audit status>
 ▸ **ROAD SO FAR**: Cracks: <n> · Dead ends: <n> · Surprises: <n>
-▸ **HARVEST (GATE 3)**: Graduate `Decisions/<Project>/<slug>.md` + <lesson/task proposals>
 ▸ **DECISION NEEDED**: <exact concise question for the user>
 
-`┗━━ 🔒 SCRATCH: problem_solve/<Project>/ → 🧠 LIVE: Projects/<Project>/Decisions/ ━━ [GATE <1|2|3>] ━━┛`
+`┗━━ 🔒 SCRATCH: problem_solve/<Project>/ ━━ [GATE <1|2|3>] ━━┛`
 
 ---
 
 ## 7. Optional Local-Sidecar Offload Map (`Non-Gating`)
-Use opportunistically **only** when a local read/review sidecar (e.g., Apprentice) is already online in the session; fall back transparently to native tools otherwise:
+Use opportunistically **only** when a local read/review sidecar is already online in the session; fall back transparently to native tools otherwise:
 
 | Phase | Optional Sidecar Acceleration | Native Standalone Fallback |
 | :--- | :--- | :--- |
-| **Phase 1 — Area Inspection** | `apprentice_read(tasks=[<= 2 sync])` / 0-GPU `extract` on `>= 4 KB` files | `read_file` / `subagent-orchestrator` |
-| **Phase 3 — Failure Triage** | 0-GPU `sieve` on `> 4 KB` sandbox `stderr.log` / `stdout.log` | Targeted `read_file` slices |
-| **Phase 4 — Sibling Sweep** | 0-GPU `extract` / batched local reads across sibling files | `rg` / `read_file` |
-| **Phase 5 — Hardening Review** | `apprentice_review(focus="gpu", async_job=True)` alongside CoW sandbox | `homunculus_sandbox` + `homunculus_audit` + manual diff review |
+| **Phase 1 — Area Inspection** | Batched local reads / 0-GPU `extract` on `>= 4 KB` files | Native `read` / `rg` |
+| **Phase 3 — Failure Triage** | 0-GPU `sieve` on `> 4 KB` sandbox `stderr.log` / `stdout.log` | Targeted `read` slices |
+| **Phase 4 — Sibling Sweep** | 0-GPU `extract` / batched local reads across sibling files | `rg` / `read` |
+| **Phase 5 — Hardening Review** | Local GPU diff review alongside CoW sandbox | `homunculus_sandbox` + `homunculus_audit` + manual diff review |

@@ -181,7 +181,7 @@ def is_blocked_credential_filename(name: str) -> bool:
 def read_handoff_body_file(
     raw_path: str | Path,
     *,
-    context: str = "homunculus_memory",
+    context: str = "homunculus",
     max_bytes: int = MAX_HANDOFF_BODY_BYTES,
 ) -> str:
     """Safely read a UTF-8 handoff body file (<= 512 KB), blocking credential paths including symlink targets."""

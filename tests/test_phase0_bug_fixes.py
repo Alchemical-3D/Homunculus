@@ -143,7 +143,7 @@ class TestPhase0McpFramingAndSecurity(unittest.TestCase):
             release.wait(timeout=5.0)
             return {"jsonrpc": "2.0", "id": msg.get("id"), "result": {}}
 
-        req = b'{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"homunculus_memory","arguments":{}}}\n'
+        req = b'{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"homunculus_sandbox","arguments":{"mode":"status"}}}\n'
         stdout = io.BytesIO()
         t0 = time.monotonic()
         with mock.patch.object(mcp_stdio, "handle_jsonrpc_message", side_effect=slow_handle):
@@ -153,23 +153,20 @@ class TestPhase0McpFramingAndSecurity(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertLess(elapsed, 2.0, msg=f"serve_stdio hung waiting on slow worker thread ({elapsed:.2f}s)")
 
-    def test_b7_handoff_body_file_blocks_symlinks_credentials_and_size_on_mcp_and_cli(self) -> None:
-        from homunculus import __main__ as cli_main
-        from homunculus.mcp_stdio import read_handoff_body_file
+    def test_b7_handoff_body_file_blocks_symlinks_credentials_and_size(self) -> None:
+        from homunculus.text_utils import read_handoff_body_file
 
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             secret_env = root / ".env"
             secret_env.write_text("API_KEY=secret123\n", encoding="utf-8")
 
-            # Direct credential filenames blocked (including newly added patterns).
             for bad_name in (".env", "id_rsa", "id_ecdsa", "id_dsa", "client_secret_app.json", "token.json", ".netrc"):
                 fp = root / bad_name
                 fp.write_text("secret", encoding="utf-8")
                 with self.assertRaises(ValueError, msg=f"Should block {bad_name}"):
                     read_handoff_body_file(fp)
 
-            # Symlink disguised as benign.md pointing to .env MUST be blocked after resolve().
             link_md = root / "benign.md"
             try:
                 os.symlink(secret_env, link_md)
@@ -178,28 +175,10 @@ class TestPhase0McpFramingAndSecurity(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read_handoff_body_file(link_md)
 
-            # Oversized file (> 512 KiB) MUST be blocked.
             big_md = root / "big.md"
             big_md.write_bytes(b"a" * (512 * 1024 + 10))
             with self.assertRaises(ValueError):
                 read_handoff_body_file(big_md)
-
-            # CLI `memory --memory-root ... handoff --body-file` enforces the exact same guard.
-            mem_root = root / "memory"
-            mem_root.mkdir()
-            with self.assertRaises(ValueError):
-                cli_main.main(
-                    [
-                        "memory",
-                        "--memory-root",
-                        str(mem_root),
-                        "handoff",
-                        "--project",
-                        "Demo",
-                        "--body-file",
-                        str(link_md),
-                    ]
-                )
 
 
 class TestPhase0CliParityAndInstallers(unittest.TestCase):
@@ -220,28 +199,6 @@ class TestPhase0CliParityAndInstallers(unittest.TestCase):
             with mock.patch("sys.stdout", new_callable=io.StringIO):
                 rc = cli_main.main(["audit", "portability", "--repo", str(bad_repo)])
             self.assertEqual(rc, 1, msg="CLI audit portability returned 0 on a known portability violation!")
-
-            # Parity check: promote-principle --archetype accepts NOTE (matching MCP schema).
-            mem_root = bad_repo / "memory"
-            mem_root.mkdir()
-            with mock.patch("sys.stdout", new_callable=io.StringIO):
-                rc_note = cli_main.main(
-                    [
-                        "memory",
-                        "--memory-root",
-                        str(mem_root),
-                        "promote-principle",
-                        "--title",
-                        "Test Note Principle",
-                        "--context",
-                        "CLI parity verification",
-                        "--rule",
-                        "Verified CLI NOTE archetype parity.",
-                        "--archetype",
-                        "NOTE",
-                    ]
-                )
-            self.assertEqual(rc_note, 0)
 
     def test_b9_install_wrappers_preserve_recorded_python_bin_and_no_stale_version(self) -> None:
         sh_text = (REPO_ROOT / "install.sh").read_text(encoding="utf-8")
@@ -310,47 +267,6 @@ class TestPhase0EnginesAndPackScripts(unittest.TestCase):
         self.assertEqual(res["status"], "failed")
         self.assertEqual(res["exit_code"], 124)
         self.assertIn("timed out", res["stderr"])
-
-    def test_b12_fts_index_commits_mtime_update_on_unchanged_sha(self) -> None:
-        from homunculus.memory.fts_index import MemoryIndex
-
-        with tempfile.TemporaryDirectory() as td:
-            mem_root = Path(td)
-            proj = mem_root / "Projects" / "Demo"
-            proj.mkdir(parents=True)
-            note = proj / "Demo.md"
-            note.write_text("# Demo\n\nSome content.\n", encoding="utf-8")
-
-            idx1 = MemoryIndex(mem_root)
-            idx1.sync()
-            row1 = idx1.conn.execute("SELECT mtime_ns FROM files WHERE rel_path = ?", ("Projects/Demo/Demo.md",)).fetchone()
-            idx1.close()
-            self.assertIsNotNone(row1)
-            old_mtime = int(row1[0])
-
-            # Bump mtime without altering bytes.
-            new_mtime = old_mtime + 5_000_000_000
-            os.utime(note, ns=(new_mtime, new_mtime))
-
-            idx2 = MemoryIndex(mem_root)
-            stats2 = idx2.sync()
-            idx2.close()
-            self.assertEqual(stats2["updated"], 0)
-            self.assertEqual(stats2["unchanged"], 1)
-
-            # Re-open DB: updated mtime_ns MUST have been committed!
-            idx3 = MemoryIndex(mem_root)
-            row3 = idx3.conn.execute("SELECT mtime_ns FROM files WHERE rel_path = ?", ("Projects/Demo/Demo.md",)).fetchone()
-            idx3.close()
-            self.assertIsNotNone(row3)
-            self.assertGreater(int(row3[0]), old_mtime)
-
-    def test_b13_tree_git_head_sha_handles_timeout(self) -> None:
-        from homunculus.memory import tree
-
-        with mock.patch("homunculus.proc_utils.subprocess.run", side_effect=subprocess.TimeoutExpired(cmd=["git"], timeout=3)):
-            sha = tree._git_head_sha(REPO_ROOT)
-        self.assertEqual(sha, "untracked")
 
     def test_b14_boundary_check_symlink_escape_catches_windows_backslashes(self) -> None:
         from homunculus.safety.scanner import check_symlink_escape

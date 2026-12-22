@@ -141,7 +141,7 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
         self.assertFalse(looks_like_windows_path("/usr/bin/python3"))
 
         # Relative Windows script & path invocations keep backslashes intact on all OSes.
-        ps_toks = split_shell_tokens(r".\install.ps1 -Client antigravity -Packs core,voice")
+        ps_toks = split_shell_tokens(r".\install.ps1 -Client antigravity -Packs core,studio")
         self.assertEqual(ps_toks[0], r".\install.ps1")
         rel_win_toks = split_shell_tokens(r"del plugins\homunculus\plugin.json", windows_paths=True)
         self.assertEqual(rel_win_toks, ["del", r"plugins\homunculus\plugin.json"])
@@ -163,7 +163,7 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
 
     def test_core_guard_windows_and_powershell_red_team(self) -> None:
         install_dir = self.tmp_path / "plugins" / "homunculus"
-        install_homunculus("antigravity", ["core", "learning"], target_dir=install_dir)
+        install_homunculus("antigravity", ["core", "studio"], target_dir=install_dir)
         inst_str = str(install_dir)
         inst_escaped = inst_str.replace("\\", "\\\\")
 
@@ -220,8 +220,8 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
             (f"{REPO_ROOT}/install.sh --upgrade --target {inst_str}", str(self.tmp_path)),
             (f"{REPO_ROOT}/install.ps1 -Upgrade -TargetDir {inst_str}", str(self.tmp_path)),
             (f"powershell.exe -NoProfile -ExecutionPolicy Bypass -File {REPO_ROOT}/install.ps1 -Upgrade", str(self.tmp_path)),
-            (f"pwsh.exe -File {REPO_ROOT}/install.ps1 -Client antigravity -Packs core,voice", str(self.tmp_path)),
-            (f"py -3 -B {install_dir}/skills/teach-me/scripts/teach_brief.py --list", str(self.tmp_path)),
+            (f"pwsh.exe -File {REPO_ROOT}/install.ps1 -Client antigravity -Packs core,studio", str(self.tmp_path)),
+            (f"py -3 -B {install_dir}/skills/visual-studio/scripts/render_diagram.py --list-palettes", str(self.tmp_path)),
             (f"Get-Content {inst_str}/plugin.json", str(self.tmp_path)),
             (f"type {inst_str}/plugin.json", str(self.tmp_path)),
         ]
@@ -273,7 +273,7 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
         with mock.patch("scripts.install.time.sleep", return_value=None):
             with mock.patch.object(Path, "rename", failing_stage_rename):
                 with self.assertRaises(PermissionError):
-                    install_homunculus("antigravity", ["core", "voice"], target_dir=dest)
+                    install_homunculus("antigravity", ["core", "studio"], target_dir=dest)
 
         # Original install must still be intact and readable after rollback!
         self.assertTrue((dest / "plugin.json").is_file())
@@ -421,7 +421,7 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
         mem_dir = self.tmp_path / "memory"
         mem_dir.mkdir(parents=True)
         state_dir = self.tmp_path / "hook_state"
-        install_homunculus("antigravity", ["core", "learning", "studio"], target_dir=install_dir)
+        install_homunculus("antigravity", ["core", "studio"], target_dir=install_dir)
 
         hook_script = str(install_dir / "homunculus" / "hook.py")
         clean_env = {
@@ -462,7 +462,7 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
             ("run_command", {"CommandLine": "python3 -B ./scratch/repro.py"}, {}),
             ("run_command", {"CommandLine": "rm -rf ./temp_build"}, {}),
             ("edit_file", {"Path": "notes.md"}, {}),
-            ("run_command", {"CommandLine": f"python3 -B {install_dir}/skills/teach-me/scripts/teach_brief.py --out ./brief.md"}, {}),
+            ("run_command", {"CommandLine": f"python3 -B {install_dir}/skills/visual-studio/scripts/render_diagram.py --list-palettes"}, {}),
             ("edit_file", {"Path": str(mem_dir / "Projects" / "Demo.md")}, {}),
         ]
         for tname, targs, extra in allow_cases:
@@ -506,10 +506,10 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
 
     def test_get_runtime_status_reloads_manifest_from_installed_root_env(self) -> None:
         install_dir = self.tmp_path / "plugins" / "homunculus"
-        install_homunculus("antigravity", ["core", "voice"], target_dir=install_dir)
+        install_homunculus("antigravity", ["core", "studio"], target_dir=install_dir)
         with mock.patch.dict(os.environ, {"HOMUNCULUS_INSTALLED_ROOT": str(install_dir)}):
             st = get_runtime_status(cwd=REPO_ROOT)
-        self.assertEqual(st["packs"], ["core", "voice"])
+        self.assertEqual(st["packs"], ["core", "studio"])
         self.assertEqual(st["core_guard"], "ON")
 
 

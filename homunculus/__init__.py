@@ -1,4 +1,4 @@
-"""Homunculus — Portable AI Co-Engineering, Dynamic Memory & Verification Framework."""
+"""Homunculus — Portable AI Engineer & Maker Co-Engineering, Verification & Safety Framework."""
 
 PACKAGE_NAME = "homunculus"
-__version__ = "1.1.2"
+__version__ = "2.0.0"
