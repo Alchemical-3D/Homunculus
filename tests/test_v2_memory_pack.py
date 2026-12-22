@@ -1085,6 +1085,61 @@ console.log("PI_BOUND_MEMORY_ROOT_ISOLATED_OK");
             self.assertEqual(list(decoy_v1_vault.rglob("*")), [])
             # Confirm v2 vault received the note
             self.assertEqual(len(list((v2_vault / "projects" / "iso_proj" / "memories").glob("*.md"))), 1)
+
+            # Verify self-bootstrapping skills/memory/scripts/memory_admin.py works from 0444 install
+            # with ZERO PYTHONPATH and ZERO HOMUNCULUS_MEMORY_ROOT, beating ancestor v1 .homunculus.json!
+            admin_script = pi_bound / "skills" / "memory" / "scripts" / "memory_admin.py"
+            self.assertTrue(admin_script.is_file())
+            bare_env = {
+                "PATH": os.environ.get("PATH", ""),
+                "HOME": os.environ.get("HOME", ""),
+            }
+            admin_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(admin_script),
+                    "init-project",
+                    "pestle_demo",
+                    "--entity",
+                    "lab",
+                    "--compartment",
+                    "private",
+                    "--repo-path",
+                    str(child_repo),
+                ],
+                cwd=str(child_repo),
+                env=bare_env,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=False,
+            )
+            self.assertEqual(admin_proc.returncode, 0, msg=f"stdout={admin_proc.stdout}\nstderr={admin_proc.stderr}")
+            self.assertTrue((v2_vault / "projects" / "pestle_demo" / "_project.md").is_file())
+            self.assertEqual(list(decoy_v1_vault.rglob("*")), [])
+
+            # Verify CoreGuard allows ~/-expanded memory_admin.py invocation and blocks runtime-targeting args
+            cg_js = f"""
+import assert from "node:assert/strict";
+import {{ evaluateCoreGuard }} from "{(pi_bound / 'extension' / 'guard.ts').as_posix()}";
+
+process.env.HOME = {json.dumps(str(self.tmp_path.resolve()))};
+const root = {json.dumps(str(pi_bound.resolve()))};
+const ws = {json.dumps(str(child_repo.resolve()))};
+const okCmd = `python3 -B ~/pi_bound/skills/memory/scripts/memory_admin.py init-project pestle --entity lab --repo-path ${{ws}}`;
+assert.equal(evaluateCoreGuard("bash", {{ command: okCmd }}, root, false, ws), null, "False block on tilde skill script!");
+const badCmd = `python3 -B ~/pi_bound/skills/memory/scripts/memory_admin.py init-project evil --entity lab --memory-root ${{root}}/pwn`;
+const blk = evaluateCoreGuard("bash", {{ command: badCmd }}, root, false, ws);
+assert.ok(blk && blk.includes("HOMUNCULUS_CORE_GUARD"), "Bypass on runtime-targeting memory-root!");
+console.log("MEMORY_ADMIN_AND_COREGUARD_OK");
+"""
+            cg_file = self.tmp_path / "mem_admin_cg.mjs"
+            cg_file.write_text(cg_js, encoding="utf-8")
+            cg_proc = subprocess.run([node_bin, str(cg_file)], capture_output=True, text=True, timeout=15, check=False)
+            self.assertEqual(cg_proc.returncode, 0, msg=f"stdout={cg_proc.stdout}\nstderr={cg_proc.stderr}")
+            self.assertIn("MEMORY_ADMIN_AND_COREGUARD_OK", cg_proc.stdout)
         finally:
             uninstall_homunculus("pi", target_dir=pi_bound)
 

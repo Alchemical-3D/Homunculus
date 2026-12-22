@@ -10,7 +10,7 @@ const SHELL_TOOLS = new Set(["bash", "powershell"]);
 const SHELL_MUTATION_RE =
   /(?:>>?|<<|\b(?:rm|mv|cp|chmod|chown|touch|tee|sed\s+-i|perl\s+-i|dd|truncate|mkdir|rmdir|ln|unlink|git\s+(?:checkout|reset|clean|apply|rm))\b)/i;
 const INLINE_OR_SCRIPT_EXEC_RE =
-  /\b(?:python3?(?:\.\d+)?|node|ruby|perl|pwsh|powershell|bash|sh)\s+(?:-[a-zA-Z]*[ce]|--eval|\S+\.(?:py|js|mjs|ts|sh|ps1|rb|pl)\b)/i;
+  /\b(?:python3?(?:\.\d+)?|node|ruby|perl|pwsh|powershell|bash|sh)\s+(?:-[a-zA-Z0-9]+\s+)*(?:-[a-zA-Z]*[ce]|--eval|["']?\S+\.(?:py|js|mjs|ts|sh|ps1|rb|pl)["']?(?:\s|$))/i;
 
 function safeRealpath(p: string): string {
   const abs = path.resolve(p);
@@ -67,11 +67,12 @@ function isInstalledSkillScriptCmd(cmd: string, installedRoot: string, cwd: stri
   const normRoot = safeRealpath(installedRoot).replace(/\\/g, "/").replace(/\/+$/, "");
   let scriptIdx = -1;
   for (let i = 1; i < tokens.length; i++) {
-    const cleaned = tokens[i].replace(/^["']|["']$/g, "").replace(/\\/g, "/");
+    const cleaned = tokens[i].replace(/^["']|["']$/g, "");
     if (cleaned.startsWith("-")) continue;
-    const resolved = path.isAbsolute(cleaned)
-      ? safeRealpath(cleaned).replace(/\\/g, "/")
-      : safeRealpath(path.resolve(cwd, cleaned)).replace(/\\/g, "/");
+    const expanded = expandHomeVars(cleaned, cwd).replace(/\\/g, "/");
+    const resolved = path.isAbsolute(expanded)
+      ? safeRealpath(expanded).replace(/\\/g, "/")
+      : safeRealpath(path.resolve(cwd, expanded)).replace(/\\/g, "/");
     if (resolved.startsWith(`${normRoot}/skills/`) && /\/scripts\/[A-Za-z0-9_.-]+\.py$/.test(resolved)) {
       scriptIdx = i;
       break;

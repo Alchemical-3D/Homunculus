@@ -538,12 +538,55 @@ export function registerMemoryPack(
   });
 
   pi.registerCommand("memory", {
-    description: "Memory vault admin status, audit, or rebuild-index (CLI-only admin commands)",
+    description: "Memory admin & onboarding: status | audit | rebuild-index | init-project | onboard",
     handler: async (args, ctx) => {
       const cwd = ctx.cwd || initialCwd;
-      const sub = (args || "").trim().toLowerCase() || "status";
+      const rawArgs = (args || "").trim();
+      const tokens = (rawArgs.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((t) =>
+        t.replace(/^["']|["']$/g, ""),
+      );
+      const sub = (tokens[0] || "status").toLowerCase();
+      const rest = tokens.slice(1);
+
+      if (sub === "onboard") {
+        const proj = rest[0] || "";
+        const targetRepo = rest[1] ? resolvePath(rest[1], cwd) : cwd;
+        const extraNote = rest.slice(2).join(" ").trim();
+        const adminScript = path.join(worker.config.installedRoot, "skills", "memory", "scripts", "memory_admin.py");
+        pi.sendUserMessage(
+          `Onboard ${proj ? `project \`${proj}\`` : "a new project"} at repo \`${targetRepo}\`${extraNote ? ` (${extraNote})` : ""} into Homunculus Memory:\n` +
+          "1. Confirm the project key, `entity`, and `compartment` (`private` | `public` | `cleanroom`) with the user first—never guess entity boundaries.\n" +
+          `2. Once confirmed, initialize \`_project.md\` by running: \`python3 -B "${adminScript}" init-project <project> --entity <entity> --compartment <compartment> --repo-path "${targetRepo}"\`.\n` +
+          "3. Inspect the repo's load-bearing foundations (README, configs/manifests, build/test setup, git HEAD).\n" +
+          "4. Preview 2-5 high-surprisal initial memories (`invariant`/`decision`/`trap`) via `homunculus_memory(action=\"remember\", ..., dry_run=true)` plus a baseline `handoff`, and ask for one-shot confirmation before writing.",
+        );
+        return;
+      }
+
+      if (sub === "init-project") {
+        if (rest.length === 0) {
+          ctx.ui.notify(
+            "Usage: /memory init-project <project> --entity <ent> [--compartment private|public|cleanroom] [--repo-path <path>]",
+            "info",
+          );
+          return;
+        }
+        const cliArgs = ["init-project", ...rest];
+        if (!rest.includes("--repo-path")) {
+          cliArgs.push("--repo-path", cwd);
+        }
+        const res = await runMemoryAdminCli(worker, cliArgs, cwd);
+        if (res.code !== 0) {
+          ctx.ui.notify(`init-project failed: ${(res.stderr || res.stdout).trim() || "unknown error"}`, "error");
+          return;
+        }
+        activeProject = rest[0];
+        ctx.ui.notify(res.stdout.trim().slice(0, 1200) || `Initialized project ${rest[0]}`, "info");
+        return;
+      }
+
       if (!["status", "audit", "rebuild-index"].includes(sub)) {
-        ctx.ui.notify("Usage: /memory [status | audit | rebuild-index]", "info");
+        ctx.ui.notify("Usage: /memory [status | audit | rebuild-index | init-project ... | onboard <project> [path]]", "info");
         return;
       }
       const cliArgs = sub === "status" ? ["status", "--cwd", cwd, "--json"] : [sub];
