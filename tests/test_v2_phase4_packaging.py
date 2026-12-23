@@ -127,7 +127,6 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
             REPO_ROOT / "scripts" / "install.py",
             REPO_ROOT / "install.sh",
             REPO_ROOT / "install.ps1",
-            REPO_ROOT / "HOMUNCULUS_START_HERE.md",
             REPO_ROOT / "HOMUNCULUS_UPDATE.md",
             REPO_ROOT / "README.md",
             REPO_ROOT / "plugin" / "rules" / "AGENTS.md",

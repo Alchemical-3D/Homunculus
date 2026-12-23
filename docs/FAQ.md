@@ -1,119 +1,56 @@
-<div align="center">
+# ❓ Homunculus FAQ (`r2.0.0`)
 
-# ❓ Homunculus FAQ
-
-**Direct Answers on What Homunculus Does, Obsidian, Nomic Embeddings, Pairing With Apprentice, CoreGuard, Privacy & Troubleshooting**
-
-[**🏠 Main Landing Page**](../README.md) &nbsp;•&nbsp; [**🚀 Quick-Start Guide**](Quick_Start_and_Setup_Guide.md) &nbsp;•&nbsp; [**🧠 Memory & Obsidian**](Memory_and_Obsidian_Guide.md) &nbsp;•&nbsp; [**🧩 Workflows & Packs**](Workflows_and_Skill_Packs_Guide.md) &nbsp;•&nbsp; [**🧭 Commands & Reference**](Commands_and_Reference_Guide.md) &nbsp;•&nbsp; [**🔄 Update Guide**](../HOMUNCULUS_UPDATE.md)
-
-</div>
+**Direct Answers on Verification, Sandboxing, Obsidian Memory, Nomic Embeddings, CoreGuard & Privacy**
 
 ---
 
-## Quick Jump
-1. [What Homunculus Does](#1-what-homunculus-does)
-2. [Memory, Obsidian & Nomic Embeddings](#2-memory-obsidian--nomic-embeddings)
-3. [Pairing With Apprentice & Other Plugins](#3-pairing-with-apprentice--other-plugins)
-4. [CoreGuard, Privacy & Entity Isolation](#4-coreguard-privacy--entity-isolation)
-5. [Updates & Troubleshooting](#5-updates--troubleshooting)
-
----
-
-## 1. What Homunculus Does
+## 1. General & Setup
 
 ### Q1.1: What does Homunculus do in one sentence?
-**Homunculus gives your AI coding or engineering assistant persistent writable Markdown memory, deterministic fact-checking (`VRF` receipts), secret/PII boundary scanning, and Copy-on-Write sandboxing—all in pure Python `3.10+` stdlib with zero cloud lock-in.**
+Homunculus gives coding agents **cryptographic claim verification (`VRF-<12hex>`)**, **isolated `bwrap+cow` sandboxing (`0` host mutations)**, **secret/entity boundary auditing**, and an **Obsidian-native v2 Markdown memory vault**—all in pure Python `3.10+` stdlib with zero external telemetry.
 
-### Q1.2: Do I need a GPU, Docker, or `pip install` to use it?
-**No.** Homunculus uses Python `3.10+`'s built-in standard library (`sqlite3`, `ast`, `json`, `urllib`, `unittest`) with **zero `pip` installs, zero virtual environments, and `0 GB` of VRAM**. Even the optional Nomic Embed v1.5 service runs cleanly on CPU (`~200 MB` RAM, `0 VRAM`).
+### Q1.2: Do I need a GPU, Docker, or `pip install`?
+No. Homunculus runs on pure Python `3.10+` stdlib with zero pip dependencies and `0 VRAM`. On Linux, `bwrap` (`bubblewrap`) enables fast `bwrap+cow` sandboxing (with an isolated directory-copy fallback where unavailable).
 
-### Q1.3: Which AI editors and operating systems work with Homunculus?
-Homunculus runs on **Windows, macOS, and Linux** and ships native installers for **Antigravity**, **Claude Code**, **Cursor**, and **generic MCP / `AGENTS.md`** clients via `scripts/install.py` (`install.sh` / `install.ps1`).
-
----
-
-## 2. Memory, Obsidian & Nomic Embeddings
-
-### Q2.1: Do I have to use [Obsidian](https://obsidian.md)?
-**No.** Homunculus supports both **`headless`** (plain Git-backed Markdown) and **`obsidian`** modes. [Obsidian](https://obsidian.md) is an independent application and completely optional—opening `<memory_root>/` in Obsidian simply gives you a visual neural graph and convenient note editor over the exact same Markdown files.
-
-### Q2.2: What is the real difference between Pure FTS5 and FTS5 + Nomic Embed v1.5?
-- **Pure [SQLite FTS5](https://www.sqlite.org/fts5.html) (default)**: Instant `< 10 ms` keyword, filename, and lesson-ID search with zero background services. If you search for `LL-07`, `homunculus_verify`, or `M3x8`, FTS5 nails it every time.
-- **FTS5 + Local CPU Embeddings (opt-in)**: Connects to any local OpenAI-compatible `/v1/embeddings` server (such as [`llama.cpp`](https://github.com/ggml-org/llama.cpp), [LM Studio](https://lmstudio.ai), or [Ollama](https://ollama.com)) running an open-weights model from [Hugging Face](https://huggingface.co)—we test with [Nomic AI](https://www.nomic.ai)'s [`nomic-embed-text-v1.5-GGUF`](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF) (`Apache-2.0`, `0 VRAM` CPU). Meaning-based Reciprocal Rank Fusion (RRF) means asking *"Why did the X-axis stall on direction change?"* still finds a 3-month-old lesson titled *"Linear rail burr causes carriage hang under belt tension"*.
-- **Automatic fallback**: If the local CPU embedding endpoint is stopped or unreachable, Homunculus tests the single query first and drops silently back to Pure FTS5 with zero hangs.
-
-### Q2.3: What happens if a memory becomes outdated or starts steering the AI wrong?
-**Archive or edit it immediately.** `<memory_root>/` is `100%` writable—there are zero read-only locks on your notes. Either ask your AI to run `homunculus_memory(action="set_status", status="archived")` (which drops default recall weight to `0.0x`), or open the Markdown file in Obsidian/your editor and change or delete it directly. `.cache/memory_fts.db` re-indexes your edit automatically in `< 5 ms`.
-
-### Q2.4: Should I commit `.cache/memory_fts.db` to Git or sync it in Obsidian Sync?
-**No.** `.cache/memory_fts.db` is a disposable local cache containing the SQLite FTS5 index and cached vector blobs. Keep `.cache/` ignored—Homunculus rebuilds it automatically on any machine from your plain Markdown files.
-
-### Q2.5: Is session handoff automatic, or do I trigger it myself?
-**It is intentionally manual today** via the dedicated **`session-handoff`** core skill—there is no background hook that auto-writes handoffs when a chat closes. When you are ready to wrap up a session or milestone, ask your AI to create a handoff; it authors a context-rich, deep-linked Markdown file under `<memory_root>/Handoffs/<Project>/YYYY-MM-DD_HHMM_<slug>.md` (Git-tracked with your vault, excluded from FTS5/Nomic recall), verifies it with `homunculus_verify`, and updates the hub pointer. On your next chat, `kickstart` hydrates the newest file (or an earlier fork), reconciles interim Git and embedded-memory drift, and prompts a concise **Restart Q&A** to clear up conflicts, open `[TBD]`s, and direction before making assumptions.
-
-### Q2.6: When should I use `scratch/working_ledger.md` before `/compact`?
-**For marathon multi-compaction sessions only.** Normal and single-compaction chats do not need it — native client compaction plus a manual end-of-session `session-handoff` already covers them with zero extra token burn. If a single thread spans `2–3+` compactions and you want exact `file#L` anchors, dead-ends, or receipts preserved across summaries, ask your AI right before `/compact` to write a flat `<= 3 KB` `<artifact_dir>/scratch/working_ledger.md`, and Homunculus will automatically point the AI to read it once after compaction (strictly when modified since the prior compaction).
+### Q1.3: Which AI harness does `r2.0.0` target?
+`r2.0.0` is **Pi-first** (`clients/pi/`). Additional harnesses will track `v2` after Pi is stamped `100%`. Standalone `stdio` MCP (`uvx homunculus-mcp`) and the `python3 -B -m homunculus` CLI work anywhere Python `3.10+` is installed.
 
 ---
 
-## 3. Pairing With Apprentice & Other Plugins
+## 2. Memory, Obsidian & Embeddings
 
-### Q3.1: Do I need Apprentice to use Homunculus (or vice versa)?
-**No—both are `100%` standalone.** Neither plugin depends on the other.
+### Q2.1: Do I have to use Obsidian?
+No. Your v2 memory vault (`projects/<p>/_project.md`, `memories/`, `handoffs/`) is plain Markdown and YAML frontmatter. It works identically with any text editor or Git workflow, and opens natively in [Obsidian](https://obsidian.md) if you want a visual `[[wikilink]]` graph.
 
-### Q3.2: What happens if I run Homunculus and Apprentice together?
-They complement each other with **zero hook, rule, or MCP name collisions** (`homunculus-guard` + `homunculus` MCP vs. `apprentice` hook + `apprentice_sidecar` MCP):
-- **🧬 Homunculus** handles **project memory, session handoffs, claim/math verification, secret/PII firewalls, and CoW sandboxing**.
-- **⚙️ Apprentice** handles **cloud quota reduction, fast `0-GPU` code extraction, local GPU diff reviews, and starter file drafting**.
-- Because Homunculus's optional Nomic embedding service runs on **CPU (`0 VRAM`)**, it leaves `100%` of your graphics card VRAM open for Apprentice's local GPU model.
+### Q2.2: Pure SQLite FTS5 vs. optional CPU Nomic embeddings?
+- **Pure SQLite FTS5 (default):** Zero extra software, `< 10 ms` queries, great for exact file paths, identifiers, and error codes.
+- **FTS5 + CPU Nomic (opt-in):** Uses a local `/v1/embeddings` endpoint (e.g. `nomic-embed-text-v1.5` `Q8_0` on CPU with `-ngl 0`, `~200 MB` RAM, `0 MB` GPU VRAM) combined with FTS5 via Reciprocal Rank Fusion for conceptual queries. Falls back cleanly to pure FTS5 if the server is offline.
 
----
+### Q2.3: Should I commit `.cache/memory_fts.db` to Git?
+No. `.cache/memory_fts.db` is a disposable local index. Add `.cache/` to `.gitignore` and rebuild anytime with `python3 -B -m homunculus memory rebuild-index`.
 
-## 4. CoreGuard, Privacy & Entity Isolation
-
-### Q4.1: Why is the installed Homunculus runtime locked read-only (`0444`), while memory is writable?
-That is **Engine vs. Data Separation**:
-- Locking the *installed runtime copy* (`~/.gemini/config/plugins/homunculus`) read-only with `PreToolUse` CoreGuard stops an AI agent from accidentally mutating its own safety hooks, verifier logic, or rules mid-task.
-- Leaving your Git checkout and `<memory_root>/` **`100%` writable** guarantees you always own your notes and can edit, reorganize, or archive memories freely without lock ceremonies.
-
-### Q4.2: Can I safely keep multiple companies or private clients in one Obsidian vault?
-**Yes.** Every project hub declares an `entity:` and `compartment:` (`private`, `public`, `cleanroom`). SQL recall queries strictly isolate to `(active_entity, 'shared')`, so Client A's lessons never surface during Client B's sessions, while `homunculus_audit` blocks private keywords and secrets from crossing into public commits.
-
-### Q4.3: Does Homunculus send any data to external servers?
-**No.** Everything runs strictly locally—pure Python stdlib, local SQLite FTS5, and (only if you opt in) a loopback `127.0.0.1` embedding endpoint. Zero telemetry, zero cloud sync, zero external network calls.
+### Q2.4: How does `unpinned_active_count` prevent wasted tool calls?
+When Turn-1 `kickstart` hydrates `projects/<p>/_project.md` and the latest handoff, it reports `unpinned_active_count`. If that count is `0`, there are no unpinned active memories to search, so the agent skips redundant Turn-1 `recall` calls automatically.
 
 ---
 
-## 5. Updates & Troubleshooting
+## 3. CoreGuard, Privacy & Telemetry
 
-### Q5.1: How do I update Homunculus safely without losing my memory or packs?
-Open a fresh chat and ask your AI to follow **[🔄 HOMUNCULUS_UPDATE.md](../HOMUNCULUS_UPDATE.md)**. It runs a 4-wave, compaction-safe workflow (`--inspect`, rollback anchor, `--sync-installed --dry-run`, live sync, and offline test verification) that automatically preserves each client's `--packs` and never touches `<memory_root>/`.
+### Q3.1: Why is the installed Homunculus runtime locked read-only (`0444`)?
+**CoreGuard** prevents a coding agent from modifying its own installed rules, hooks, or verifier mid-session. Your writable memory vault (`<memory_root>/`) is **never** locked read-only. To update the runtime, edit or pull the source repo and run `scripts/install.py --upgrade`.
 
-### Q5.2: Common Status Messages & Fixes
+### Q3.2: Does Homunculus send any data to external servers?
+**No.** Homunculus has zero external telemetry, zero analytics, and zero cloud sync. All verification, sandboxing, auditing, and FTS5 indexing run `100%` locally (with optional loopback-only requests to `HOMUNCULUS_EMBED_URL` if you enable local embeddings).
 
-| Status / Message | Meaning | Recommended Action |
-| :--- | :--- | :--- |
-| `HOMUNCULUS=READY (v1.1.2) \| Memory: ... (FTS5)` | Active with Pure SQLite FTS5 (`0` external services). | Normal default state—ready to use immediately. |
-| `HOMUNCULUS=READY (v1.1.2) \| Memory: ... (FTS5+embed)` | Active with SQLite FTS5 + local Nomic hybrid RRF search. | Normal hybrid state; falls back to FTS5 automatically if the CPU service stops. |
-| `[CoreGuard BLOCK] Read-only installed runtime` | An agent tried to edit installed plugin files or chain a shell command onto `install.py`. | Run upgrades strictly as a **single, unchained** `scripts/install.py` command (see [`HOMUNCULUS_UPDATE.md`](../HOMUNCULUS_UPDATE.md)). |
-| `[FAIL] Python 3.10+ required` | System `python3` is older than `3.10` or hit a Windows Store stub. | Install Python `3.10+` or pass `--python /path/to/python3` (`-PythonBin` on Windows). |
-| `homunculus_verify: unbacked claims` | A technical doc has a number, math expression, or `#L` citation not found in its verified sources. | Point `--sources` at the authoritative CAD/config/code file, fix the typo, or mark genuinely unknown values inline as `[TBD: <missing_variable>]`. |
+### Q3.3: Can I isolate multiple clients or private repos in one vault?
+Yes. Tag each project's `_project.md` and notes with `entity:` and `compartment:` (`private`, `public`, `cleanroom`). Both `homunculus_memory` and `homunculus_audit` enforce those boundaries locally.
 
 ---
 
-<div align="center">
+## 4. Updates & Troubleshooting
 
-**Still have a question?** Ask in the [**Alchemical-3D Discord**](https://discord.gg/aE49DW2xXe) or open an issue on the [**GitHub Issue Tracker**](https://github.com/Alchemical-3D/Homunculus/issues).
+### Q4.1: How do I upgrade safely without touching my memory vault?
+Run `python3 -B scripts/install.py --client pi --packs <your_packs> --memory-root <path> --upgrade` (or `--sync-installed`), then confirm `--inspect` reports `in_sync=True`. See [HOMUNCULUS_UPDATE.md](../HOMUNCULUS_UPDATE.md).
 
-</div>
-
-***
-
-> ☕ **Support Open-Source Development on Ko-fi**
->
-> Homunculus is free and open-source with zero cost to entry. If it has saved you hours of re-explaining or caught a subtle bug before shipping, consider [leaving a tip on Ko-fi](https://ko-fi.com/alchemical3d)!
->
-> [![Ko-Fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/alchemical3d)
-
-***
-*Documentation prepared with AI editorial assistance • Engineered & maintained by [Alchemical-3D](https://github.com/Alchemical-3D).*
+### Q4.2: `homunculus_verify` fails on a doc I edited — why?
+`homunculus_verify` fails closed when a relative link is broken, a `[CALC]` expression disagrees with its inputs, or a cited `#L` line range / JSON key-suffix metric does not match the live workspace source. Fix the drift or mark genuine unknowns as `[TBD: <var>]` and re-run.

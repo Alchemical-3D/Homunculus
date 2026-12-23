@@ -15,7 +15,6 @@ INIT_PY = REPO / "homunculus" / "__init__.py"
 TARGETS = [
     REPO / "README.md",
     REPO / "ARCHITECTURE.md",
-    REPO / "HOMUNCULUS_START_HERE.md",
     REPO / "HOMUNCULUS_UPDATE.md",
     REPO / "docs" / "FAQ.md",
     REPO / "docs" / "Quick_Start_and_Setup_Guide.md",
@@ -41,6 +40,8 @@ REMOVED_MONOLITH_TOKENS = (
 )
 
 SUPERSEDED_TOKENS = [
+    "r1.1.2",
+    "v1.1.2",
     "r1.1.1",
     "v1.1.1",
     "r1.1.0",
@@ -49,6 +50,8 @@ SUPERSEDED_TOKENS = [
     "r1.0.0",
     "v1.0.1",
     "v1.0.0",
+    "HOMUNCULUS_START_HERE.md",
+    "`133` unit tests",
     "6 Core workflows",
     "6 always-ready Core",
     "7 Core workflows",
@@ -122,10 +125,6 @@ def main() -> int:
         if pinned_clone_flag not in clone_doc.read_text(encoding="utf-8"):
             hits.append(f"MISSING pinned release clone {pinned_clone_flag!r} in {clone_doc.relative_to(REPO)}")
 
-    start_here = REPO / "HOMUNCULUS_START_HERE.md"
-    if start_here.exists() and "Phase 0" not in start_here.read_text(encoding="utf-8"):
-        hits.append("MISSING 'Phase 0' release-acquisition guard in HOMUNCULUS_START_HERE.md")
-
     for path in TARGETS:
         if not path.exists():
             hits.append(f"MISSING: {path.relative_to(REPO)}")
@@ -137,6 +136,8 @@ def main() -> int:
         for dead_tok in REMOVED_MONOLITH_TOKENS:
             if dead_tok in text:
                 hits.append(f"REMOVED MODULE/ASSET REF {dead_tok!r} in {path.relative_to(REPO)}")
+        if re.search(r"\bapprentice\b", text, re.IGNORECASE):
+            hits.append(f"STANDALONE ISOLATION VIOLATION: {path.relative_to(REPO)} references 'Apprentice'")
 
     # Always-on rule contract: plugin/rules/AGENTS.md (<= 3,500 B, zero frontmatter, zero sibling-plugin refs)
     agents_md = REPO / "plugin" / "rules" / "AGENTS.md"
@@ -160,7 +161,7 @@ def main() -> int:
     install_ps1 = REPO / "install.ps1"
     if install_ps1.is_file():
         ps1_txt = install_ps1.read_text(encoding="utf-8")
-        for old_v in ("r1.1.1", "r1.1.0", "r1.0.1", "r1.0.0"):
+        for old_v in ("r1.1.2", "r1.1.1", "r1.1.0", "r1.0.1", "r1.0.0"):
             if old_v in ps1_txt:
                 hits.append(f"STALE VERSION {old_v!r} in install.ps1")
     changelog = REPO / "CHANGELOG.md"
@@ -168,6 +169,8 @@ def main() -> int:
         cl_txt = changelog.read_text(encoding="utf-8")
         if f"## `{release_tag}`" not in cl_txt:
             hits.append(f"MISSING release heading '## `{release_tag}`' in CHANGELOG.md")
+        if re.search(r"\bapprentice\b", cl_txt, re.IGNORECASE):
+            hits.append("STANDALONE ISOLATION VIOLATION: CHANGELOG.md references 'Apprentice'")
 
     # Live unittest discovery count parity in README.md (when README states an explicit count)
     if str(REPO) not in sys.path:
@@ -198,7 +201,7 @@ def main() -> int:
         except Exception as exc:  # pragma: no cover - defensive import guard
             hits.append(f"COMMAND PARITY IMPORT ERROR: {exc}")
         else:
-            for tool_def in get_tool_definitions():
+            for tool_def in get_tool_definitions(include_memory=True):
                 tname = str(tool_def.get("name") or "")
                 if tname and tname not in guide_txt:
                     hits.append(f"UNDOCUMENTED MCP TOOL {tname!r} in docs/Commands_and_Reference_Guide.md")

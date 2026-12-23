@@ -177,17 +177,17 @@
     <rect x="1328.0" y="658.0" width="304.0" height="166.0" rx="8" fill="#30303B" stroke="#808080" stroke-width="1.7" filter="url(#card-shadow)"/>
     <rect x="1328.0" y="658.0" width="304.0" height="34" rx="8" fill="#808080"/>
     <rect x="1328.0" y="684.0" width="304.0" height="8" fill="#808080"/>
-    <text x="1342.0" y="680.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">Pairs With Apprentice</text>
+    <text x="1342.0" y="680.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">Standalone &amp; Isolated</text>
     <rect x="1522.0" y="665.0" width="98.0" height="20" rx="10" fill="#141417" stroke="#808080" stroke-width="1"/>
     <text x="1571.0" y="679.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">STANDALONE</text>
     <text x="1342" y="716.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• 100% independent plugins</text>
     <text x="1342" y="736.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Zero hook/rule collisions</text>
     <text x="1342" y="756.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Homunculus = Memory</text>
     <text x="1342" y="776.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Homunculus = Truth/Safety</text>
-    <text x="1342" y="796.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Apprentice = Quota/GPU</text>
+    <text x="1342" y="796.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Zero Plugin Collisions</text>
   </g>
   <g id="footer">
-    <text x="32" y="866" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r1.1.2 — Engine-vs-Data Architecture</text>
+    <text x="32" y="866" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r2.0.0 — Engine-vs-Data Architecture</text>
     <text x="1648" y="866" text-anchor="end" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">github.com/Alchemical-3D/Homunculus</text>
   </g>
 </svg>
