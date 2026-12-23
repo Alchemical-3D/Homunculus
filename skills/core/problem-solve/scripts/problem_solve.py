@@ -43,23 +43,38 @@ def _bootstrap_homunculus_path() -> Path:
 HOMUNCULUS_ROOT = _bootstrap_homunculus_path()
 
 from homunculus.claims.verify import verify_target  # noqa: E402
+from homunculus.config import detect_vault_layout, resolve_configured_memory_root  # noqa: E402
+from homunculus.fs_io import is_symlink_or_junction  # noqa: E402
 from homunculus.proc_utils import run_git  # noqa: E402
 from homunculus.sandbox.runner import run_dry_run, sandbox_status  # noqa: E402
+from homunculus.text_utils import decode_file_text, parse_frontmatter_full, yaml_quote  # noqa: E402
+
+
+_V2_ENTITY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
 def _parse_simple_frontmatter(text: str) -> dict[str, str]:
-    """Minimal stdlib YAML-frontmatter key:value extractor (decoupled from any memory engine)."""
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
-        return {}
-    meta: dict[str, str] = {}
-    for line in lines[1:]:
-        if line.strip() == "---":
-            break
-        if ":" in line:
-            k, v = line.split(":", 1)
-            meta[k.strip().lower()] = v.strip().strip("\"'")
-    return meta
+    """Flat lowercase YAML-frontmatter key:value extractor backed by `homunculus.text_utils`."""
+    fields, _body, _line = parse_frontmatter_full(text)
+    return {k.lower(): str(v) for k, v in fields.items()}
+
+
+def _parse_yaml_files_field(raw_val: Any) -> list[str]:
+    """Extract file paths from a flat-folded or inline-bracket YAML `files:` field."""
+    s = str(raw_val or "").strip()
+    if not s:
+        return []
+    if s.startswith("[") and s.endswith("]"):
+        return [p.strip().strip("\"'") for p in s[1:-1].split(",") if p.strip()]
+    items = re.findall(r'(?:^|\s)-\s+(?:"([^"]+)"|\'([^\']+)\'|([^\s]+))', s)
+    return [a or b or c for a, b, c in items if (a or b or c)]
+
+
+def _sanitize_v2_entity(raw_entity: str) -> str:
+    clean = re.sub(r"[^A-Za-z0-9._-]+", "_", (raw_entity or "").strip()).strip("._-")
+    if clean and _V2_ENTITY_RE.match(clean):
+        return clean
+    return "default"
 
 
 VALID_PHASES: tuple[str, ...] = (
@@ -223,53 +238,16 @@ def _locate_project_hub(memory_root: Path | None, project: str) -> tuple[Path | 
     """Locate project hub metadata across v2 (`projects/<p>/_project.md`) and v1 (`Projects/<p>/<p>.md`)."""
     if memory_root is None or not project or project.lower() == "general":
         return None, "none"
-    v2_hub = memory_root / "projects" / project / "_project.md"
-    if v2_hub.is_file():
-        return v2_hub, "v2"
-    v1_hub = memory_root / "Projects" / project / f"{project}.md"
-    if v1_hub.is_file():
-        return v1_hub, "v1"
-    return None, "none"
-
-
-def _parse_v2_memory_note_brief(md_path: Path) -> dict[str, Any] | None:
-    """Parse minimal YAML frontmatter + first body summary from a v2 atomic memory note."""
-    try:
-        raw = md_path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return None
-    lines = raw.splitlines()
-    if not lines or lines[0].strip() != "---":
-        return None
-    meta: dict[str, str] = {}
-    files: list[str] = []
-    in_files = False
-    body_start = 0
-    for idx, line in enumerate(lines[1:], start=1):
-        s = line.strip()
-        if s == "---":
-            body_start = idx + 1
-            break
-        if in_files and line.startswith((" ", "\t")) and s.startswith("- "):
-            files.append(s[2:].strip().strip("\"'"))
-            continue
-        in_files = False
-        if ":" in line:
-            k, v = line.split(":", 1)
-            kl = k.strip().lower()
-            vs = v.strip()
-            if kl == "files":
-                if vs.startswith("[") and vs.endswith("]"):
-                    files = [p.strip().strip("\"'") for p in vs[1:-1].split(",") if p.strip()]
-                elif not vs:
-                    in_files = True
-            else:
-                meta[kl] = vs.strip("\"'")
-    if body_start == 0:
-        return None
-    body_lines = [ln.strip() for ln in lines[body_start:] if ln.strip()]
-    summary = " ".join(body_lines)[:240]
-    return {"meta": meta, "files": files, "summary": summary}
+    layout = detect_vault_layout(memory_root, project=project)
+    if layout == "v2":
+        v2_hub = memory_root / "projects" / project / "_project.md"
+        if v2_hub.is_file() and not is_symlink_or_junction(v2_hub):
+            return v2_hub, "v2"
+    if layout == "v1":
+        v1_hub = memory_root / "Projects" / project / f"{project}.md"
+        if v1_hub.is_file() and not is_symlink_or_junction(v1_hub):
+            return v1_hub, "v1"
+    return None, layout
 
 
 def _extract_subsystem_invariants(memory_root: Path | None, project: str) -> list[dict[str, str]]:
@@ -277,24 +255,32 @@ def _extract_subsystem_invariants(memory_root: Path | None, project: str) -> lis
         return []
 
     rows: list[dict[str, str]] = []
+    layout = detect_vault_layout(memory_root, project=project)
 
-    # 1. Homunculus v2 vault: pinned notes under `projects/<project>/memories/*.md`
+    # 1. Homunculus v2 vault: pinned notes under `projects/<project>/memories/*.md` (symlink-safe)
     v2_mem_dir = memory_root / "projects" / project / "memories"
-    if v2_mem_dir.is_dir():
+    if layout == "v2" and v2_mem_dir.is_dir() and not is_symlink_or_junction(v2_mem_dir):
         v2_entries: list[tuple[int, dict[str, str]]] = []
         for md_path in sorted(v2_mem_dir.glob("*.md")):
-            parsed = _parse_v2_memory_note_brief(md_path)
-            if not parsed:
+            if is_symlink_or_junction(md_path):
                 continue
-            meta = parsed["meta"]
+            try:
+                raw_text = decode_file_text(md_path.read_bytes())
+            except OSError:
+                continue
+            fields, body, _line = parse_frontmatter_full(raw_text)
+            if not fields:
+                continue
+            meta = {k.lower(): str(v) for k, v in fields.items()}
             if meta.get("status", "").lower() != "pinned":
                 continue
             ntype = meta.get("type", "").lower()
             nid = meta.get("id", md_path.stem)
             title = meta.get("title", md_path.stem)
-            files = parsed["files"]
+            files = _parse_yaml_files_field(fields.get("files"))
+            summary = " ".join(ln.strip() for ln in body.splitlines() if ln.strip())[:240]
             subsystem = ", ".join(f"`{f}`" for f in files[:3]) if files else title
-            must_keep = f"{title}: {parsed['summary']}" if parsed["summary"] else title
+            must_keep = f"{title}: {summary}" if summary else title
             prio = 0 if ntype == "invariant" else 1
             v2_entries.append(
                 (
@@ -313,7 +299,7 @@ def _extract_subsystem_invariants(memory_root: Path | None, project: str) -> lis
 
     # 2. Legacy v1 vault: `<!-- SUBSYSTEM-INVARIANTS:START -->` table in `<Project>_Lessons_Learned.md`
     ll_path = memory_root / "Projects" / project / f"{project}_Lessons_Learned.md"
-    if ll_path.is_file():
+    if layout != "v2" and ll_path.is_file() and not is_symlink_or_junction(ll_path):
         text = ll_path.read_text(encoding="utf-8", errors="replace")
         start_tag = "<!-- SUBSYSTEM-INVARIANTS:START -->"
         end_tag = "<!-- SUBSYSTEM-INVARIANTS:END -->"
@@ -1009,14 +995,8 @@ def verify_decision_record(
                         ),
                     }
 
-            is_v2_vault = (
-                hub_layout == "v2"
-                or (
-                    proj_name.lower() == "general"
-                    and (mem_root / "global").is_dir()
-                    and not (mem_root / "Projects").is_dir()
-                )
-            )
+            vault_layout = detect_vault_layout(mem_root, project=proj_name if proj_name.lower() != "general" else None)
+            is_v2_vault = hub_layout == "v2" or vault_layout == "v2"
 
             date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             file_slug = _slugify(slug or tgt.stem)
@@ -1031,7 +1011,7 @@ def verify_decision_record(
                     v2_compartment = "private"
                 else:
                     dest_dir = _ensure_within(mem_root, mem_root / "projects" / proj_name / "memories")
-                    v2_entity = hub_entity or rec_entity or "default"
+                    v2_entity = _sanitize_v2_entity(hub_entity or rec_entity or "default")
                     v2_compartment = (
                         hub_meta.get("compartment")
                         or meta.get("compartment")
@@ -1041,11 +1021,8 @@ def verify_decision_record(
                         v2_compartment = "private"
 
                 # Strip source frontmatter and wrap in schema-valid v2 atomic memory note frontmatter
-                body_text = text
-                if text.startswith("---"):
-                    fm_match = re.match(r"\A---\s*\n.*?\n---\s*\n?", text, flags=re.DOTALL)
-                    if fm_match:
-                        body_text = text[fm_match.end():].strip()
+                _parsed_fm, raw_body, _body_line = parse_frontmatter_full(text)
+                body_text = raw_body.strip() if _parsed_fm else text.strip()
                 title_val = meta.get("title", "").strip()
                 if not title_val:
                     for bln in body_text.splitlines():
@@ -1058,8 +1035,9 @@ def verify_decision_record(
                 if receipt and receipt not in body_text:
                     body_text = f"{body_text}\n\nVerification Receipt: `{receipt}`"
                 now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-                note_id = f"MEM-{hashlib.sha256((proj_name + '|' + title_val + '|' + receipt).encode('utf-8')).hexdigest()[:8]}"
-                safe_title = title_val.replace("\\", "\\\\").replace('"', '\\"')
+                id_seed = f"{proj_name}|{title_val}|{receipt}|{body_text}"
+                note_id = f"MEM-{hashlib.sha256(id_seed.encode('utf-8')).hexdigest()[:8]}"
+                safe_title = yaml_quote(title_val)
                 publish_text = (
                     "---\n"
                     f"id: {note_id}\n"
@@ -1158,12 +1136,23 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.context_seed:
+        repo_arg = Path(args.repo) if args.repo else None
+        mem_arg: Path | None = None
+        if args.memory_root:
+            mem_arg = Path(args.memory_root)
+        else:
+            cand_mem = resolve_configured_memory_root(
+                runtime_root=HOMUNCULUS_ROOT,
+                start_dir=repo_arg,
+            )
+            if cand_mem is not None and not is_symlink_or_junction(cand_mem) and cand_mem.is_dir():
+                mem_arg = cand_mem
         try:
             res = context_seed(
                 project=args.project,
                 problem=args.problem,
-                repo_dir=Path(args.repo) if args.repo else None,
-                memory_root=Path(args.memory_root) if args.memory_root else None,
+                repo_dir=repo_arg,
+                memory_root=mem_arg,
                 ps_root_override=args.ps_root or None,
                 serial=args.serial,
             )

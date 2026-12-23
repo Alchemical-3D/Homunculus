@@ -15,7 +15,7 @@ rabbit holes.
 === DEVELOPER & AI NAVIGATION MAP ===
   Owning Module : `hardware-cad-inspector` (`skills/packs/hardware/hardware-cad-inspector/SKILL.md`)
   Callers       : `hardware-cad-inspector` skill CLI, `tests/test_v2_phase5_pack_runtime.py`
-  Callees       : `homunculus.text_utils` (`parse_frontmatter`), `homunculus.config` (`load_install_manifest`)
+  Callees       : `homunculus.text_utils` (`parse_frontmatter`), `homunculus.config` (`resolve_configured_memory_root`, `detect_vault_layout`)
   CLI Flags     : --vault, --memory-root, --project, --repo, --all, --check-cache, --sync-manifest, --force-rescan
   Symbol Index  (jump directly via read_file StartLine/EndLine):
     - def normalize_part_stem (#L115-L124)           | def _vec_dot (#L127-L128)
@@ -52,45 +52,18 @@ _HOM_ROOT = next(
 for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from homunculus.config import detect_vault_layout, resolve_configured_memory_root  # noqa: E402
 from homunculus.text_utils import parse_frontmatter  # noqa: E402
-
-
-def _resolve_default_vault() -> str:
-    """Resolve active memory root from env or installed runtime config, falling back to ./memory."""
-    env_mem = os.environ.get("HOMUNCULUS_MEMORY_ROOT", "").strip()
-    if env_mem:
-        return str(Path(env_mem).expanduser())
-    candidates: List[Path] = []
-    inst_env = os.environ.get("HOMUNCULUS_INSTALLED_ROOT", "").strip()
-    if inst_env:
-        inst_p = Path(inst_env).expanduser()
-        candidates.extend([inst_p / "runtime-config.json", inst_p / ".homunculus-manifest.json"])
-    candidates.extend([_HOM_ROOT / "runtime-config.json", _HOM_ROOT / ".homunculus-manifest.json"])
-    for cfg_path in candidates:
-        if not cfg_path.is_file():
-            continue
-        try:
-            data = json.loads(cfg_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        if isinstance(data, dict):
-            raw_root = data.get("memory_root")
-            if isinstance(raw_root, str) and raw_root.strip():
-                return str(Path(raw_root).expanduser())
-    return "./memory"
-
-
-def _is_v2_vault_dir(vault: str, note_stem: Optional[str] = None) -> bool:
-    """Return True when `vault` uses Homunculus v2 lowercase `projects/<proj>/_project.md` layout."""
-    if note_stem and os.path.isfile(os.path.join(vault, "projects", note_stem, "_project.md")):
-        return True
-    v2_projects = os.path.join(vault, "projects")
-    v1_projects = os.path.join(vault, "Projects")
-    return os.path.isdir(v2_projects) and not os.path.isdir(v1_projects)
 
 
 DEFAULT_VAULT = "./memory"
 DEFAULT_REPOS_ROOT = "."
+
+
+def _resolve_default_vault() -> str:
+    """Resolve active memory root via core config precedence, falling back to ./memory."""
+    cfg_root = resolve_configured_memory_root(runtime_root=_HOM_ROOT)
+    return str(cfg_root) if cfg_root is not None else DEFAULT_VAULT
 
 VERTEX_PT_RE = re.compile(r"#(\d+)\s*=\s*VERTEX_POINT\s*\(\s*'[^']*'\s*,\s*#(\d+)\s*\)")
 CARTESIAN_PT_RE = re.compile(
@@ -845,13 +818,19 @@ def resolve_projects(
     vault: str, target_project: Optional[str]
 ) -> List[Tuple[str, str, str]]:
     """Return list of (project_name, note_stem, repo_path) from v2 `projects/<p>/_project.md` or v1 `Projects/<P>/<P>.md`."""
+    try:
+        vault_entries = set(os.listdir(vault))
+    except OSError:
+        vault_entries = set()
     v2_projects_dir = os.path.join(vault, "projects")
     v1_projects_dir = os.path.join(vault, "Projects")
+    has_v2_dir = "projects" in vault_entries and os.path.isdir(v2_projects_dir)
+    has_v1_dir = "Projects" in vault_entries and os.path.isdir(v1_projects_dir)
     results: List[Tuple[str, str, str]] = []
     candidate_dossiers: List[Tuple[str, str]] = []
     seen_stems: set[str] = set()
 
-    if os.path.isdir(v2_projects_dir):
+    if has_v2_dir:
         for entry in sorted(os.listdir(v2_projects_dir)):
             entry_path = os.path.join(v2_projects_dir, entry)
             if os.path.isdir(entry_path) and not entry.startswith("."):
@@ -860,7 +839,7 @@ def resolve_projects(
                     candidate_dossiers.append((entry, hub_md))
                     seen_stems.add(entry.lower())
 
-    if os.path.isdir(v1_projects_dir):
+    if has_v1_dir:
         for entry in sorted(os.listdir(v1_projects_dir)):
             entry_path = os.path.join(v1_projects_dir, entry)
             if os.path.isdir(entry_path) and not entry.startswith("."):
@@ -908,7 +887,7 @@ def resolve_projects(
 
         results.append((proj, note_stem, local_path))
 
-    has_projects_dir = os.path.isdir(v2_projects_dir) or os.path.isdir(v1_projects_dir)
+    has_projects_dir = has_v2_dir or has_v1_dir
     if not results and target_project:
         cand_dirs = [
             os.path.abspath(target_project),
@@ -979,13 +958,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Force full STEP/STL geometric re-parse even when inventory_sha256 cache is valid",
     )
     args = parser.parse_args(argv)
-    vault_has_projects = os.path.isdir(os.path.join(args.vault, "projects")) or os.path.isdir(
-        os.path.join(args.vault, "Projects")
-    )
+    vault_has_projects = detect_vault_layout(args.vault) != "none"
     if args.vault == DEFAULT_VAULT and not vault_has_projects:
         for cand_name in ("memory-v2", "memory"):
             cand_mem = os.path.join(str(_HOM_ROOT.parent), cand_name)
-            if os.path.isdir(os.path.join(cand_mem, "projects")) or os.path.isdir(os.path.join(cand_mem, "Projects")):
+            if detect_vault_layout(cand_mem) != "none":
                 if not args.repo:
                     args.vault = cand_mem
                     break
@@ -998,9 +975,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     args.vault = cand_mem
                     break
 
-    vault_has_projects = os.path.isdir(os.path.join(args.vault, "projects")) or os.path.isdir(
-        os.path.join(args.vault, "Projects")
-    )
+    vault_has_projects = detect_vault_layout(args.vault) != "none"
     if args.repo and os.path.isdir(os.path.abspath(args.repo)):
         abs_repo = os.path.abspath(args.repo)
         matched_proj = [
@@ -1027,7 +1002,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     for proj, note_stem, local_path in targets:
         fast_scan = scan_repo_hardware(local_path, mtime_only=True)
         has_hw = bool(fast_scan["steps"] or fast_scan["stls"] or fast_scan["cfgs"])
-        is_v2_layout = _is_v2_vault_dir(args.vault, note_stem)
+        is_v2_layout = detect_vault_layout(args.vault, project=note_stem) == "v2"
         if is_v2_layout:
             proj_subdir = os.path.join(args.vault, "projects", note_stem)
             hub_dossier_path = os.path.join(proj_subdir, "_project.md")

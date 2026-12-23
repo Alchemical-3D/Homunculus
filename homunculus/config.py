@@ -204,3 +204,101 @@ def resolve_workspace_config(
         "workspace_root": str(base_dir),
         "config": cfg,
     }
+
+
+def resolve_configured_memory_root(
+    explicit: str | Path | None = None,
+    *,
+    runtime_root: str | Path | None = None,
+    start_dir: Path | None = None,
+    check_workspace_config: bool = True,
+) -> Path | None:
+    """Resolve configured memory vault path without dereferencing symlinks (caller enforces symlink policy).
+
+    Precedence: explicit arg -> HOMUNCULUS_MEMORY_ROOT -> installed runtime-config.json /
+    .homunculus-manifest.json -> workspace .homunculus.json (`memory.root` or `memory_root`).
+    """
+    if explicit is not None and str(explicit).strip():
+        raw = Path(str(explicit)).expanduser()
+        if not raw.is_absolute():
+            base = safe_cwd(fallback=Path.home()) or Path.home()
+            raw = base / raw
+        return raw
+
+    env_root = (os.environ.get("HOMUNCULUS_MEMORY_ROOT") or "").strip()
+    if env_root:
+        raw = Path(env_root).expanduser()
+        if not raw.is_absolute():
+            base = safe_cwd(fallback=Path.home()) or Path.home()
+            raw = base / raw
+        return raw
+
+    rt_dirs: list[Path] = []
+    installed_env = (os.environ.get("HOMUNCULUS_INSTALLED_ROOT") or "").strip()
+    if installed_env:
+        rt_dirs.append(Path(installed_env).expanduser())
+    rt_dirs.append(Path(runtime_root).expanduser() if runtime_root else resolve_runtime_root())
+
+    for fname in ("runtime-config.json", MANIFEST_FILENAME):
+        for rt_dir in rt_dirs:
+            cfg_file = rt_dir / fname
+            if not cfg_file.is_file():
+                continue
+            try:
+                data = json.loads(cfg_file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if isinstance(data, dict):
+                raw_rt = data.get("memory_root")
+                if isinstance(raw_rt, str) and raw_rt.strip():
+                    return Path(raw_rt.strip()).expanduser()
+
+    if check_workspace_config:
+        cfg, cfg_path = load_config(start_dir)
+        if isinstance(cfg, dict):
+            mem_section = cfg.get("memory")
+            raw_cfg = None
+            if isinstance(mem_section, dict) and isinstance(mem_section.get("root"), str):
+                raw_cfg = mem_section["root"].strip()
+            elif isinstance(cfg.get("memory_root"), str):
+                raw_cfg = cfg["memory_root"].strip()
+            if raw_cfg:
+                p = Path(raw_cfg).expanduser()
+                if not p.is_absolute() and cfg_path is not None:
+                    p = cfg_path.parent / p
+                return p
+
+    return None
+
+
+def detect_vault_layout(vault_root: str | Path, project: str | None = None) -> str:
+    """Detect Homunculus vault layout (`'v2'`, `'v1'`, or `'none'`) safely on case-insensitive OSes."""
+    root = Path(vault_root).expanduser()
+    try:
+        entries = set(os.listdir(root))
+    except OSError:
+        return "none"
+
+    has_v2_dir = "projects" in entries and (root / "projects").is_dir()
+    has_v1_dir = "Projects" in entries and (root / "Projects").is_dir()
+
+    if project:
+        if has_v2_dir and (root / "projects" / project / "_project.md").is_file():
+            return "v2"
+        if has_v1_dir and (root / "Projects" / project / f"{project}.md").is_file():
+            return "v1"
+
+    if has_v2_dir:
+        if not has_v1_dir or "global" in entries or ".cache" in entries:
+            return "v2"
+        try:
+            for sub in os.listdir(root / "projects"):
+                if (root / "projects" / sub / "_project.md").is_file():
+                    return "v2"
+        except OSError:
+            pass
+    if has_v1_dir:
+        return "v1"
+    if "global" in entries and (root / "global").is_dir():
+        return "v2"
+    return "none"

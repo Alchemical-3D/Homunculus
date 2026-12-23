@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from homunculus.config import resolve_workspace_config
+from homunculus.config import resolve_configured_memory_root
 from homunculus.text_utils import parse_frontmatter_full
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
@@ -27,54 +26,11 @@ BLUEPRINTS_DIR = VAULT_TEMPLATES_DIR / "Diagram_Blueprints"
 
 def resolve_active_memory_root(explicit_memory_root: Optional[str] = None) -> Optional[Path]:
     """Resolve optional active <memory_root> so <memory_root>/Templates/ palettes & blueprints are discovered."""
-    if explicit_memory_root:
-        cand = Path(explicit_memory_root).expanduser().resolve()
-        return cand if cand.is_dir() else None
-    env_mem = os.environ.get("HOMUNCULUS_MEMORY_ROOT", "").strip()
-    if env_mem:
-        cand = Path(env_mem).expanduser().resolve()
+    configured = resolve_configured_memory_root(explicit_memory_root, runtime_root=HOM_ROOT)
+    if configured is not None:
+        cand = configured.resolve()
         if cand.is_dir():
             return cand
-    # Check installed runtime config / manifest (`runtime-config.json` / `.homunculus-manifest.json`)
-    rt_candidates: List[Path] = []
-    inst_env = os.environ.get("HOMUNCULUS_INSTALLED_ROOT", "").strip()
-    if inst_env:
-        inst_p = Path(inst_env).expanduser()
-        rt_candidates.extend([inst_p / "runtime-config.json", inst_p / ".homunculus-manifest.json"])
-    rt_candidates.extend([HOM_ROOT / "runtime-config.json", HOM_ROOT / ".homunculus-manifest.json"])
-    for cfg_file in rt_candidates:
-        if not cfg_file.is_file():
-            continue
-        try:
-            data = json.loads(cfg_file.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        if isinstance(data, dict):
-            raw_root = data.get("memory_root")
-            if isinstance(raw_root, str) and raw_root.strip():
-                cand = Path(raw_root).expanduser().resolve()
-                if cand.is_dir():
-                    return cand
-    try:
-        ws = resolve_workspace_config(homunculus_root=HOM_ROOT)
-        cfg = ws.get("config") if isinstance(ws, dict) else {}
-        raw_cfg = None
-        if isinstance(cfg, dict):
-            mem_sec = cfg.get("memory")
-            if isinstance(mem_sec, dict) and isinstance(mem_sec.get("root"), str):
-                raw_cfg = mem_sec["root"].strip()
-            elif isinstance(cfg.get("memory_root"), str):
-                raw_cfg = cfg["memory_root"].strip()
-        if raw_cfg:
-            cand = Path(raw_cfg).expanduser()
-            if not cand.is_absolute() and ws.get("workspace_root"):
-                cand = Path(str(ws["workspace_root"])) / cand
-            cand = cand.resolve()
-            if cand.is_dir():
-                return cand
-    except Exception:
-        pass
-    # Also check sibling ../memory-v2 or ../memory relative to HOM_ROOT if running inside a workstation layout
     for sibling_name in ("memory-v2", "memory"):
         sibling_mem = (HOM_ROOT.parent / sibling_name).resolve()
         if sibling_mem.is_dir():

@@ -452,6 +452,9 @@ class SourceIndex:
                 self.lesson_ids.add(id_low)
                 self.designators.add(normalize_designator(mid.group(1)))
             cur_lid = "Quarantine" if "quarantine" in lfp.lower() else "header"
+            m_fm_mem = re.search(r"^id:\s*['\"]?(MEM-[0-9A-Fa-f]{6,})['\"]?\b", ltxt[:512], re.MULTILINE)
+            if m_fm_mem:
+                cur_lid = m_fm_mem.group(1)
             cur_t5 = False
             for l_ln in ltxt.splitlines():
                 s_ll = l_ln.strip()

@@ -419,7 +419,7 @@ def _is_v2_vault_memory_note(fp: str) -> bool:
             try:
                 with open(abs_fp, "rb") as fh:
                     head = fh.read(512).decode("utf-8", errors="ignore")
-                if re.search(r"^id:\s*MEM-[0-9a-fA-F]{6,}\b", head, re.MULTILINE):
+                if re.search(r"^id:\s*['\"]?MEM-[0-9a-fA-F]{6,}['\"]?\b", head, re.MULTILINE):
                     return True
             except OSError:
                 return False

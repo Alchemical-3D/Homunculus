@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -763,6 +764,78 @@ class TestProblemSolveSkill(unittest.TestCase):
         self.assertEqual(aud["problem_count"], 0, msg=aud)
         self.assertEqual(aud["unlisted_files"], [], msg=aud)
         self.assertEqual(aud["note_count"], 4)
+
+        # Edge cases: UTF-8 BOM pinned note is read, symlinked memory file is skipped, and same-title distinct decisions get distinct IDs
+        bom_note = v2_vault / "projects" / "V2Demo" / "memories" / "2026-12-23_bom-inv.md"
+        bom_note.write_bytes(
+            b"\xef\xbb\xbf---\nid: MEM-11223344\ntitle: \"BOM invariant\"\ntype: invariant\nstatus: pinned\n"
+            b"entity: Alchemical3D\ncompartment: public\nfiles:\n  - \"homunculus/claims/index.py\"\n---\n\n"
+            b"BOM notes must parse cleanly.\n"
+        )
+        outside = self.tmp / "outside_secret.md"
+        outside.write_text(
+            "---\nid: MEM-99999999\ntitle: \"Escaped\"\ntype: invariant\nstatus: pinned\n---\nSecret.\n",
+            encoding="utf-8",
+        )
+        sym_note = v2_vault / "projects" / "V2Demo" / "memories" / "2026-12-23_sym.md"
+        os.symlink(outside, sym_note)
+        try:
+            inv_after = PS._extract_subsystem_invariants(v2_vault, "V2Demo")
+            inv_ids = [r.get("id") for r in inv_after]
+            self.assertIn("MEM-11223344", inv_ids)
+            self.assertNotIn("MEM-99999999", inv_ids)
+        finally:
+            sym_note.unlink()
+
+        # Distinct body with identical title + source receipt must NOT trigger duplicate_id in audit_vault
+        good_dec2 = run_dir / "decision_record_v2.md"
+        good_dec2.write_text(
+            '---\nproject: V2Demo\nentity: Alchemical3D\ncompartment: public\nvrf_receipt: "UNVERIFIED"\n---\n'
+            "### Worker Pool Timeout Fix\n- Keeps latency under `12 ms` via bounded queue drain.\n",
+            encoding="utf-8",
+        )
+        rep_ok2 = PS.verify_decision_record(
+            good_dec2,
+            [str(src)],
+            run_dir=run_dir,
+            publish_memory_root=v2_vault,
+            project="V2Demo",
+            slug="worker_pool_timeout",
+        )
+        self.assertEqual(rep_ok2["status"], "ok", msg=rep_ok2)
+        self.assertNotEqual(rep_ok2["published_path"], rep_ok["published_path"])
+        aud2 = audit_vault(v2_vault)
+        self.assertEqual(aud2["problem_count"], 0, msg=aud2)
+        self.assertEqual(aud2["note_count"], 6)
+
+        # CLI --context-seed without --memory-root auto-resolves HOMUNCULUS_MEMORY_ROOT (M3)
+        cli_script = REPO_ROOT / "skills" / "core" / "problem-solve" / "scripts" / "problem_solve.py"
+        cli_env = dict(os.environ)
+        cli_env["HOMUNCULUS_MEMORY_ROOT"] = str(v2_vault)
+        p_auto = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(cli_script),
+                "--context-seed",
+                "--project",
+                "V2Demo",
+                "--problem",
+                "Auto vault resolution check",
+                "--json",
+            ],
+            cwd=str(repo_dir),
+            env=cli_env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        d_auto = json.loads(p_auto.stdout)
+        self.assertEqual(d_auto["entity"], "Alchemical3D")
+        self.assertGreaterEqual(d_auto["invariants_count"], 3)
+        self.assertFalse((repo_dir / ".problem_solve_quarantine").exists())
+        self.assertEqual(Path(d_auto["run_dir"]).parent.parent, v2_vault.parent / "problem_solve")
 
 
 if __name__ == "__main__":

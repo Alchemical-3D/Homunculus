@@ -298,12 +298,24 @@ class TestHomunculusV2ClaimsRedTeam(unittest.TestCase):
                     "net_savings_pct": 93.7,
                     "wtok5x_billed_delta_pct": -31.6,
                     "median_standard_s": 0.01,
+                    "elapsed_s": 1.25,
                     "elapsed_ms": 5.72,
+                    "duration_mins": 5,
+                    "delay_micros": 250,
                     "latencies_ms": [11.5, 24.0],
                     "wall_mm": 12.5,
                     "rail_vdc": 24,
                     "tokens_in": 500,
                     "tier_s": 3,
+                    "stage_s": 4,
+                    "option_s": 2,
+                    "score_min": 80,
+                    "rows_db": 50,
+                    "users_us": 500,
+                    "wavelength_nm": 450,
+                    "power_factor_pf": 0.95,
+                    "score_ml": 88,
+                    "requests_lb": 20,
                     "enabled_pct": True,
                 },
                 indent=2,
@@ -316,18 +328,27 @@ class TestHomunculusV2ClaimsRedTeam(unittest.TestCase):
         good_doc.write_text(
             "# Project Alpha Metrics\n\n"
             "- Net savings: `93.7%` (billed delta `-31.6%`, magnitude `31.6%`).\n"
-            "- Median runtime: `0.01 s`; stage latency `5.72 ms` (p95 `24.0 ms`).\n"
-            "- Enclosure wall `12.5 mm` on `24 V` rail.\n",
+            "- Median runtime: `0.01 s`, total elapsed `1.25 s`, duration `5 min`, delay `250 us`.\n"
+            "- Stage latency `5.72 ms` (p95 `24.0 ms`); enclosure wall `12.5 mm` on `24 V` rail.\n",
             encoding="utf-8",
         )
         res_ok = verify_target(good_doc, [metrics], repo_root=repo, no_cache=True)
         self.assertEqual(res_ok["status"], "ok", msg=res_ok)
         self.assertRegex(res_ok["receipt"], r"^VRF-[0-9a-f]{12}$")
 
-        # Negative 1: ambiguous `_in` (`tokens_in`), tier label (`tier_s`), and JSON bool (`enabled_pct: true`) MUST fail closed
+        # Negative 1: ambiguous suffixes (`_in`, `_min`, `_db`, `_us`, `_nm`, `_pf`, `_ml`, `_lb`, non-time `_s`, bool) MUST fail closed
         for label, bad_line in (
             ("tokens_in_inches", "Length is `500 inches`."),
             ("tier_s_seconds", "Duration is `3 s`."),
+            ("stage_s_seconds", "Duration is `4 s`."),
+            ("option_s_seconds", "Duration is `2 s`."),
+            ("score_min_minutes", "Timeout is `80 min`."),
+            ("rows_db_decibels", "Gain is `50 dB`."),
+            ("users_us_micros", "Delay is `500 us`."),
+            ("wavelength_nm_torque", "Torque is `450 Nm`."),
+            ("power_factor_pf", "Capacitance is `0.95 pF`."),
+            ("score_ml_volume", "Volume is `88 mL`."),
+            ("requests_lb_mass", "Mass is `20 lb`."),
             ("bool_pct", "Enabled share is `1%`."),
         ):
             bad_doc = repo / f"bad_{label}.md"
@@ -380,25 +401,36 @@ class TestHomunculusV2ClaimsRedTeam(unittest.TestCase):
             "Unverified note mentioning `99 V`.\n",
             encoding="utf-8",
         )
+        # Quoted `id: "MEM-..."` in global/ must also be quarantined as non-authoritative while indexing its ID
+        (vault / "global" / "2026-12-22_global_trap.md").write_text(
+            '---\nid: "MEM-beef5678"\ntitle: "Global Trap"\ntype: trap\nstatus: active\n'
+            "entity: shared\ncompartment: private\n---\n"
+            "Do not use `77 V` without a schematic.\n",
+            encoding="utf-8",
+        )
 
-        # Authoritative `_hardware.md` + indexed `MEM-dead1234` ID pass cleanly
+        # Authoritative `_hardware.md` + indexed `MEM-dead1234` and quoted `MEM-beef5678` IDs pass cleanly
         good_doc = self.tmp_path / "good_v2.md"
         good_doc.write_text(
             "# DemoProj Summary\n\n"
-            "Primary supply rail is `24 V` (see `MEM-dead1234`).\n",
+            "Primary supply rail is `24 V` (see `MEM-dead1234` and `MEM-beef5678`).\n",
             encoding="utf-8",
         )
-        res_ok = verify_target(good_doc, [proj_dir], repo_root=self.tmp_path, no_cache=True)
+        res_ok = verify_target(good_doc, [proj_dir, vault / "global"], repo_root=self.tmp_path, no_cache=True)
         self.assertEqual(res_ok["status"], "ok", msg=res_ok)
         self.assertRegex(res_ok["receipt"], r"^VRF-[0-9a-f]{12}$")
 
-        # Non-authoritative v2 memory prose (`48 V`) and handoff prose (`99 V`) MUST fail closed
-        for label, bad_val in (("memory_prose", "48 V"), ("handoff_prose", "99 V")):
+        # Non-authoritative v2 memory prose (`48 V`), handoff prose (`99 V`), and quoted global note (`77 V`) MUST fail closed
+        for label, bad_val in (("memory_prose", "48 V"), ("handoff_prose", "99 V"), ("global_quoted", "77 V")):
             bad_doc = self.tmp_path / f"bad_{label}.md"
             bad_doc.write_text(f"# DemoProj\n\nRail is `{bad_val}`.\n", encoding="utf-8")
-            res_bad = verify_target(bad_doc, [proj_dir], repo_root=self.tmp_path, no_cache=True)
+            res_bad = verify_target(bad_doc, [proj_dir, vault / "global"], repo_root=self.tmp_path, no_cache=True)
             self.assertEqual(res_bad["status"], "failed", msg=(label, res_bad))
             self.assertEqual(res_bad["receipt"], "")
+            if label == "memory_prose":
+                raw_rep = verify_target_inprocess(str(bad_doc), [str(proj_dir)], use_cache=False)
+                hints = [str(u.get("nonauth_source", "")) for u in raw_rep.get("unbacked_claims", [])]
+                self.assertTrue(any("MEM-dead1234" in h for h in hints), msg=raw_rep)
 
 
 if __name__ == "__main__":

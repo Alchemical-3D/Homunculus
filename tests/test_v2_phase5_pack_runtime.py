@@ -350,6 +350,33 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
         self.assertEqual(Path(out_lines[0]).resolve(), v2_vault.resolve())
         self.assertEqual(out_lines[1], "True")
 
+        # 5. Case-exact `detect_vault_layout()` and non-dereferencing `resolve_configured_memory_root()` (M2/m1/LOCK-07)
+        from homunculus.config import detect_vault_layout, resolve_configured_memory_root
+
+        self.assertEqual(detect_vault_layout(v2_vault), "v2")
+        self.assertEqual(detect_vault_layout(v2_vault, project="V2_HW_Repo"), "v2")
+        self.assertEqual(detect_vault_layout(self.vault), "none")
+        v1_vault = self.tmp_path / "legacy_v1_vault"
+        (v1_vault / "Projects" / "DemoV1").mkdir(parents=True)
+        (v1_vault / "Projects" / "DemoV1" / "DemoV1.md").write_text("---\nproject: DemoV1\n---\n", encoding="utf-8")
+        self.assertEqual(detect_vault_layout(v1_vault), "v1")
+        self.assertEqual(detect_vault_layout(v1_vault, project="DemoV1"), "v1")
+        # Even if OS reports both `projects` and `Projects` as existing dirs (Windows/macOS case-insensitive FS),
+        # `detect_vault_layout` uses case-exact `os.listdir` and stays `'v2'`.
+        empty_v2 = self.tmp_path / "empty_v2_vault"
+        (empty_v2 / "projects").mkdir(parents=True)
+        (empty_v2 / "global").mkdir(parents=True)
+        self.assertEqual(detect_vault_layout(empty_v2), "v2")
+
+        sym_vault = self.tmp_path / "sym_vault_link"
+        os.symlink(v2_vault, sym_vault)
+        try:
+            resolved_cfg = resolve_configured_memory_root(sym_vault)
+            self.assertIsNotNone(resolved_cfg)
+            self.assertTrue(resolved_cfg.is_symlink())
+        finally:
+            sym_vault.unlink()
+
 
 if __name__ == "__main__":
     unittest.main()

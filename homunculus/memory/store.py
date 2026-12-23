@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from homunculus.config import load_config, resolve_runtime_root, safe_cwd
+from homunculus.config import resolve_configured_memory_root
 from homunculus.fs_io import atomic_write_text, is_symlink_or_junction, is_within
 from homunculus.safety.policy import UNIVERSAL_SECRET_PATTERNS
 from homunculus.safety.scanner import redact_snippet
@@ -147,65 +147,15 @@ def validate_note_status(status: str) -> str:
     return raw
 
 
-def _read_runtime_config_memory_root() -> str | None:
-    installed_env = os.environ.get("HOMUNCULUS_INSTALLED_ROOT")
-    candidates = []
-    if installed_env:
-        candidates.append(Path(installed_env).expanduser() / "runtime-config.json")
-    candidates.append(resolve_runtime_root() / "runtime-config.json")
-    for cfg_file in candidates:
-        if not cfg_file.is_file():
-            continue
-        try:
-            data = json.loads(cfg_file.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        if isinstance(data, dict):
-            raw = data.get("memory_root")
-            if isinstance(raw, str) and raw.strip():
-                return raw.strip()
-    return None
-
-
 def resolve_memory_root(
     memory_root: str | Path | None = None,
     *,
     start_dir: Path | None = None,
 ) -> Path:
     """Resolve the Obsidian memory vault root without ever guessing a live user vault."""
-    if memory_root is not None and str(memory_root).strip():
-        raw = Path(str(memory_root)).expanduser()
-        if not raw.is_absolute():
-            base = safe_cwd(fallback=Path.home()) or Path.home()
-            raw = base / raw
+    raw = resolve_configured_memory_root(memory_root, start_dir=start_dir)
+    if raw is not None:
         return _assert_non_symlink_root(raw)
-
-    env_root = (os.environ.get("HOMUNCULUS_MEMORY_ROOT") or "").strip()
-    if env_root:
-        raw = Path(env_root).expanduser()
-        if not raw.is_absolute():
-            base = safe_cwd(fallback=Path.home()) or Path.home()
-            raw = base / raw
-        return _assert_non_symlink_root(raw)
-
-    rt_root = _read_runtime_config_memory_root()
-    if rt_root:
-        return _assert_non_symlink_root(Path(rt_root).expanduser())
-
-    cfg, cfg_path = load_config(start_dir)
-    if isinstance(cfg, dict):
-        mem_section = cfg.get("memory")
-        raw_cfg = None
-        if isinstance(mem_section, dict) and isinstance(mem_section.get("root"), str):
-            raw_cfg = mem_section["root"].strip()
-        elif isinstance(cfg.get("memory_root"), str):
-            raw_cfg = cfg["memory_root"].strip()
-        if raw_cfg:
-            p = Path(raw_cfg).expanduser()
-            if not p.is_absolute() and cfg_path is not None:
-                p = cfg_path.parent / p
-            return _assert_non_symlink_root(p)
-
     raise ValueError(
         "Memory vault not configured. Set HOMUNCULUS_MEMORY_ROOT, add `memory.root` to .homunculus.json, "
         "or initialize a vault via `python3 -m homunculus memory init <dir>`."
