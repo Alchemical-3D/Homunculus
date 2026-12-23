@@ -124,7 +124,7 @@ class BoundaryPolicy:
             if resolved == self.legacy_private_root or self.legacy_private_root in resolved.parents:
                 return "engineering"
 
-        if (resolved / "HOMUNCULUS_START_HERE.md").is_file():
+        if (resolved / "HOMUNCULUS_UPDATE.md").is_file() and (resolved / "plugin" / "plugin.json").is_file():
             return "homunculus"
         return self.default_compartment
 

@@ -51,6 +51,7 @@ SUPERSEDED_TOKENS = [
     "v1.0.1",
     "v1.0.0",
     "HOMUNCULUS_START_HERE.md",
+    "memory_fts.db",
     "`133` unit tests",
     "6 Core workflows",
     "6 always-ready Core",

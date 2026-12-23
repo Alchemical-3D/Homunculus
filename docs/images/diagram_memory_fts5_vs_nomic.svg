@@ -146,12 +146,12 @@
     <rect x="862.0" y="508.0" width="768.0" height="134.0" rx="8" fill="#282830" stroke="#FF3985" stroke-width="1.7" filter="url(#card-shadow)"/>
     <rect x="862.0" y="508.0" width="768.0" height="34" rx="8" fill="#FF3985"/>
     <rect x="862.0" y="534.0" width="768.0" height="8" fill="#FF3985"/>
-    <text x="876.0" y="530.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">Reciprocal Rank Fusion (RRF) + 3-State Gravity</text>
+    <text x="876.0" y="530.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">Reciprocal Rank Fusion (RRF) + 4-State Lifecycle</text>
     <rect x="1504.8" y="515.0" width="113.2" height="20" rx="10" fill="#141417" stroke="#FF3985" stroke-width="1"/>
     <text x="1561.4" y="529.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">BEST OF BOTH</text>
     <text x="876" y="566.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Merges exact FTS5 rank + semantic Nomic rank into one unified shortlist</text>
     <text x="876" y="587.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Applies engineering gravity: pinned (1.5x) • TRAP (1.25x) • DEAD-END (1.15x) • archived (0x)</text>
-    <text x="876" y="609.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Caches vectors in disposable .cache/memory_fts.db — only embeds new/edited chunks</text>
+    <text x="876" y="609.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Caches vectors in disposable .cache/index.db — only embeds new/edited chunks</text>
   </g>
   <line x1="1246.0" y1="642" x2="1246.0" y2="668" stroke="#FF3985" stroke-width="2.4" marker-end="url(#arrow-pink)"/>  <g>
     <rect x="862.0" y="672.0" width="768.0" height="114.0" rx="8" fill="#192B22" stroke="#2ECC71" stroke-width="1.7" filter="url(#card-shadow)"/>

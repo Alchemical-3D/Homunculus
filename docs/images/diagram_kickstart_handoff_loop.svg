@@ -54,7 +54,7 @@
     <text x="280.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">OPEN CHAT</text>
     <text x="62" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Calls session-handoff</text>
     <text x="72" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">kickstart (newest or fork)</text>
-    <text x="62" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Loads dated Handoffs/ .md</text>
+    <text x="62" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Loads dated handoffs/ .md</text>
     <text x="72" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">&amp; flags interim Git/memory</text>
     <text x="62" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Full pinned_index manifest</text>
     <text x="72" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">(zero silent invariant drops)</text>
@@ -67,7 +67,7 @@
     <text x="384.0" y="170.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">2. Pre-Edit Preflight</text>
     <rect x="550.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#FFB800" stroke-width="1"/>
     <text x="602.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">TRAP RADAR</text>
-    <text x="384" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Runs action=&quot;preflight&quot;</text>
+    <text x="384" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Runs recall(file_path=...)</text>
     <text x="394" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">on target_file first</text>
     <text x="384" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Flags file-bound [TRAP] &amp;</text>
     <text x="394" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">[DEAD-END] warnings</text>
@@ -114,7 +114,7 @@
     <text x="1568.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">MANUAL BATON</text>
     <text x="1350" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• User-triggered handoff</text>
     <text x="1360" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">via session-handoff skill</text>
-    <text x="1350" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Saves dated Handoffs/ .md</text>
+    <text x="1350" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Saves dated handoffs/ .md</text>
     <text x="1360" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">with #L links &amp; memory IDs</text>
     <text x="1350" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Verifies via VRF receipt</text>
     <text x="1360" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">(excluded from FTS5 recall)</text>

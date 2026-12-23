@@ -39,69 +39,69 @@
   <!-- Divider -->
   <line x1="32" y1="108" x2="1248" y2="108" stroke="#2D2D3A" stroke-width="1.2"/>
 
-  <!-- ================= PILLAR 1: ANTI-HALLUCINATION & PROOF ================= -->
+  <!-- ================= PILLAR 1: PROACTIVE MEMORY ================= -->
   <g filter="url(#cardShadow)">
-    <rect x="32" y="130" width="596" height="196" rx="16" fill="#1B2623" stroke="#2ECC71" stroke-width="1.8"/>
-    <rect x="32" y="130" width="596" height="42" rx="16" fill="#152E24"/>
-    <rect x="32" y="156" width="596" height="16" fill="#152E24"/>
-    <circle cx="54" cy="151" r="5.5" fill="#2ECC71"/>
-    <text x="69" y="156" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#86E3B0" letter-spacing="0.8">1. STOP HALLUCINATIONS</text>
-    <rect x="492" y="138" width="120" height="24" rx="12" fill="#10211A" stroke="#2ECC71" stroke-width="1.2"/>
-    <text x="552" y="154" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11.5" font-weight="700" fill="#2ECC71">VRF-&lt;12hex&gt;</text>
+    <rect x="32" y="130" width="596" height="196" rx="16" fill="#1B2230" stroke="#4DA3FF" stroke-width="1.8"/>
+    <rect x="32" y="130" width="596" height="42" rx="16" fill="#15243A"/>
+    <rect x="32" y="156" width="596" height="16" fill="#15243A"/>
+    <circle cx="54" cy="151" r="5.5" fill="#4DA3FF"/>
+    <text x="69" y="156" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#8CC4FF" letter-spacing="0.8">1. PROACTIVE MEMORY (OBSIDIAN V2)</text>
+    <rect x="478" y="138" width="134" height="24" rx="12" fill="#101A28" stroke="#4DA3FF" stroke-width="1.2"/>
+    <text x="545" y="154" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11.5" font-weight="700" fill="#4DA3FF">NOMIC + FTS5</text>
   </g>
-  <text x="54" y="200" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="18.5" font-weight="700" fill="#FFFFFF">Cryptographic Claim Verification</text>
-  <text x="54" y="226" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#D4E8DC">• Proves specs, [CALC] math, #L citations &amp; JSON key-suffix metrics</text>
-  <text x="54" y="249" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#A8C4B6">• Blocks silent guesswork — forces [TBD: ...] when evidence is missing</text>
-  <rect x="54" y="270" width="552" height="38" rx="9" fill="#121F1A" stroke="#285942" stroke-width="1.1"/>
-  <text x="330" y="294" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="700" fill="#86E3B0">homunculus_verify  •  0 unbacked claims  •  VRF receipts</text>
+  <text x="54" y="200" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="18.5" font-weight="700" fill="#FFFFFF">Real-Time Vector Reconsolidation</text>
+  <text x="54" y="226" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#D4DCE8">• Primary 0 VRAM CPU Nomic vectors + automatic FTS5 fallback</text>
+  <text x="54" y="249" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#B4C4D8">• Up-front conflict gating (&gt;=0.80 / &gt;=0.86) stops stale poison</text>
+  <rect x="54" y="270" width="552" height="38" rx="9" fill="#121A26" stroke="#2D4A6E" stroke-width="1.1"/>
+  <text x="330" y="294" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="700" fill="#8CC4FF">kickstart • recall • remember • update • handoff  (entity walls)</text>
 
-  <!-- ================= PILLAR 2: ISOLATED SANDBOX & SAFETY ================= -->
+  <!-- ================= PILLAR 2: EMPIRICAL PROBLEM SOLVING ================= -->
   <g filter="url(#cardShadow)">
-    <rect x="652" y="130" width="596" height="196" rx="16" fill="#251C25" stroke="#FF3985" stroke-width="1.8"/>
-    <rect x="652" y="130" width="596" height="42" rx="16" fill="#321828"/>
-    <rect x="652" y="156" width="596" height="16" fill="#321828"/>
-    <circle cx="674" cy="151" r="5.5" fill="#FF3985"/>
-    <text x="689" y="156" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#FF85B6" letter-spacing="0.8">2. ISOLATED SANDBOX &amp; SAFETY</text>
-    <rect x="1112" y="138" width="120" height="24" rx="12" fill="#21121B" stroke="#FF3985" stroke-width="1.2"/>
-    <text x="1172" y="154" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11.5" font-weight="700" fill="#FF3985">0 HOST EDITS</text>
+    <rect x="652" y="130" width="596" height="196" rx="16" fill="#25221B" stroke="#F2C258" stroke-width="1.8"/>
+    <rect x="652" y="130" width="596" height="42" rx="16" fill="#302A1A"/>
+    <rect x="652" y="156" width="596" height="16" fill="#302A1A"/>
+    <circle cx="674" cy="151" r="5.5" fill="#F2C258"/>
+    <text x="689" y="156" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#F7D788" letter-spacing="0.8">2. EMPIRICAL PROBLEM SOLVING</text>
+    <rect x="1098" y="138" width="134" height="24" rx="12" fill="#211D12" stroke="#F2C258" stroke-width="1.2"/>
+    <text x="1165" y="154" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11.5" font-weight="700" fill="#F2C258">6 PHASES • 3 GATES</text>
   </g>
-  <text x="674" y="200" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="18.5" font-weight="700" fill="#FFFFFF">bwrap+cow Dry-Runs &amp; Secret Firewall</text>
-  <text x="674" y="226" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#E8D4DF">• Tests scripts &amp; suites in Copy-on-Write isolation (0 host mutations)</text>
-  <text x="674" y="249" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#CCA8BA">• Pre-commit/pre-push secret, PII &amp; multi-entity compartment scanning</text>
-  <rect x="674" y="270" width="552" height="38" rx="9" fill="#1C131A" stroke="#6E2849" stroke-width="1.1"/>
-  <text x="950" y="294" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="700" fill="#FF85B6">homunculus_sandbox  •  homunculus_audit  •  CoreGuard 0444</text>
+  <text x="674" y="200" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="18.5" font-weight="700" fill="#FFFFFF">Origin-Only Fixes Without Regressions</text>
+  <text x="674" y="226" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#EAE2CE">• Designs &gt;=3 structural angles &amp; tests them in parallel CoW sandboxes</text>
+  <text x="674" y="249" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#CFC4A8">• Cross-cut synthesis + hardening re-test + diff-audit masking gate</text>
+  <rect x="674" y="270" width="552" height="38" rx="9" fill="#1C1912" stroke="#6B5624" stroke-width="1.1"/>
+  <text x="950" y="294" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="700" fill="#F7D788">problem-solve  •  0 silent regressions  •  verified decision_record</text>
 
-  <!-- ================= PILLAR 3: OBSIDIAN-NATIVE MEMORY ================= -->
+  <!-- ================= PILLAR 3: STOP HALLUCINATIONS ================= -->
   <g filter="url(#cardShadow)">
-    <rect x="32" y="348" width="596" height="196" rx="16" fill="#1B2230" stroke="#4DA3FF" stroke-width="1.8"/>
-    <rect x="32" y="348" width="596" height="42" rx="16" fill="#15243A"/>
-    <rect x="32" y="374" width="596" height="16" fill="#15243A"/>
-    <circle cx="54" cy="369" r="5.5" fill="#4DA3FF"/>
-    <text x="69" y="374" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#8CC4FF" letter-spacing="0.8">3. OBSIDIAN-NATIVE MEMORY (V2)</text>
-    <rect x="492" y="356" width="120" height="24" rx="12" fill="#101A28" stroke="#4DA3FF" stroke-width="1.2"/>
-    <text x="552" y="372" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11.5" font-weight="700" fill="#4DA3FF">&lt; 10 ms FTS5</text>
+    <rect x="32" y="348" width="596" height="196" rx="16" fill="#1B2623" stroke="#2ECC71" stroke-width="1.8"/>
+    <rect x="32" y="348" width="596" height="42" rx="16" fill="#152E24"/>
+    <rect x="32" y="374" width="596" height="16" fill="#152E24"/>
+    <circle cx="54" cy="369" r="5.5" fill="#2ECC71"/>
+    <text x="69" y="374" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#86E3B0" letter-spacing="0.8">3. STOP HALLUCINATIONS</text>
+    <rect x="492" y="356" width="120" height="24" rx="12" fill="#10211A" stroke="#2ECC71" stroke-width="1.2"/>
+    <text x="552" y="372" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11.5" font-weight="700" fill="#2ECC71">VRF-&lt;12hex&gt;</text>
   </g>
-  <text x="54" y="418" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="18.5" font-weight="700" fill="#FFFFFF">Plain Markdown Vault You Own</text>
-  <text x="54" y="444" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#D4DCE8">• projects/&lt;p&gt;/_project.md, memories/ &amp; handoffs/ — Git-backed</text>
-  <text x="54" y="467" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#B4C4D8">• Local SQLite FTS5 + optional 0 VRAM CPU Nomic hybrid recall</text>
-  <rect x="54" y="488" width="552" height="38" rx="9" fill="#121A26" stroke="#2D4A6E" stroke-width="1.1"/>
-  <text x="330" y="512" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="700" fill="#8CC4FF">Surprisal-gated curation  •  Obsidian [[wikilinks]]  •  Zero lock-in</text>
+  <text x="54" y="418" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="18.5" font-weight="700" fill="#FFFFFF">Cryptographic Claim Verification</text>
+  <text x="54" y="444" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#D4E8DC">• Proves specs, [CALC] math, #L citations &amp; JSON key-suffix metrics</text>
+  <text x="54" y="467" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#A8C4B6">• Blocks silent guesswork — forces [TBD: ...] when evidence is missing</text>
+  <rect x="54" y="488" width="552" height="38" rx="9" fill="#121F1A" stroke="#285942" stroke-width="1.1"/>
+  <text x="330" y="512" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="700" fill="#86E3B0">homunculus_verify  •  0 unbacked claims  •  VRF receipts</text>
 
-  <!-- ================= PILLAR 4: SESSION CONTINUITY ================= -->
+  <!-- ================= PILLAR 4: ISOLATED SANDBOX & SAFETY ================= -->
   <g filter="url(#cardShadow)">
-    <rect x="652" y="348" width="596" height="196" rx="16" fill="#25221B" stroke="#F2C258" stroke-width="1.8"/>
-    <rect x="652" y="348" width="596" height="42" rx="16" fill="#302A1A"/>
-    <rect x="652" y="374" width="596" height="16" fill="#302A1A"/>
-    <circle cx="674" cy="369" r="5.5" fill="#F2C258"/>
-    <text x="689" y="374" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#F7D788" letter-spacing="0.8">4. SESSION CONTINUITY &amp; HANDOFFS</text>
-    <rect x="1112" y="356" width="120" height="24" rx="12" fill="#211D12" stroke="#F2C258" stroke-width="1.2"/>
-    <text x="1172" y="372" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11.5" font-weight="700" fill="#F2C258">GIT-DRIFT</text>
+    <rect x="652" y="348" width="596" height="196" rx="16" fill="#251C25" stroke="#FF3985" stroke-width="1.8"/>
+    <rect x="652" y="348" width="596" height="42" rx="16" fill="#321828"/>
+    <rect x="652" y="374" width="596" height="16" fill="#321828"/>
+    <circle cx="674" cy="369" r="5.5" fill="#FF3985"/>
+    <text x="689" y="374" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#FF85B6" letter-spacing="0.8">4. ISOLATED SANDBOX &amp; SAFETY</text>
+    <rect x="1112" y="356" width="120" height="24" rx="12" fill="#21121B" stroke="#FF3985" stroke-width="1.2"/>
+    <text x="1172" y="372" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11.5" font-weight="700" fill="#FF3985">0 HOST EDITS</text>
   </g>
-  <text x="674" y="418" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="18.5" font-weight="700" fill="#FFFFFF">Resume Fresh Chats With Verified State</text>
-  <text x="674" y="444" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#EAE2CE">• Turn-1 kickstart loads pinned invariants, latest handoff &amp; git drift</text>
-  <text x="674" y="467" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#CFC4A8">• unpinned_active_count skips redundant recall when vault is clean</text>
-  <rect x="674" y="488" width="552" height="38" rx="9" fill="#1C1912" stroke="#6B5624" stroke-width="1.1"/>
-  <text x="950" y="512" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="700" fill="#F7D788">kickstart  →  recall  →  remember  →  handoff  •  5 Core + 3 Packs</text>
+  <text x="674" y="418" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="18.5" font-weight="700" fill="#FFFFFF">bwrap+cow Dry-Runs &amp; Secret Firewall</text>
+  <text x="674" y="444" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#E8D4DF">• Tests scripts &amp; suites in Copy-on-Write isolation (0 host mutations)</text>
+  <text x="674" y="467" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" fill="#CCA8BA">• Pre-commit/pre-push secret, PII &amp; multi-entity compartment scanning</text>
+  <rect x="674" y="488" width="552" height="38" rx="9" fill="#1C131A" stroke="#6E2849" stroke-width="1.1"/>
+  <text x="950" y="512" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="700" fill="#FF85B6">homunculus_sandbox  •  homunculus_audit  •  CoreGuard 0444</text>
 
   <!-- Bottom Ecosystem Footer Strip -->
   <rect x="32" y="564" width="1216" height="52" rx="12" fill="#1A1A22" stroke="#30303E" stroke-width="1.2"/>

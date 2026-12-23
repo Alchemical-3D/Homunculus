@@ -1,26 +1,27 @@
 # 🧠 Homunculus Memory & Obsidian Vault Guide (`r2.0.0`)
 
-**Obsidian-Native v2 Markdown Vault, SQLite FTS5 + Optional CPU Nomic Hybrid Recall & Git-Drift Session Handoffs**
+**Proactive Obsidian-Native v2 Markdown Vault · Primary `0 VRAM` CPU Nomic Embeddings + Automatic SQLite FTS5 Fallback**
 
 ---
 
 ## 1. v2 Vault Layout (Plain Markdown You Own)
 
-Homunculus stores all project memory in a writable, Git-friendly Markdown directory (`<memory_root>/`). Opening it in [Obsidian](https://obsidian.md) gives you a live `[[wikilink]]` knowledge graph with zero vendor lock-in:
+Homunculus stores all project and workstation memory in a writable, Git-friendly Markdown directory (`<memory_root>/`). Opening it in [Obsidian](https://obsidian.md) gives you a live `[[wikilink]]` knowledge graph with zero vendor lock-in:
 
 ```text
 <memory_root>/
+├── global/                      # Cross-project workstation/OS notes (project="_global", entity: shared)
 ├── projects/
 │   └── <project>/
-│       ├── _project.md          # Pinned invariants, goals, constraints & entity tag
-│       ├── memories/            # Atomic engineering lessons & decisions (YAML frontmatter)
+│       ├── _project.md          # Pinned invariants, repo_path, entity & compartment boundary
+│       ├── memories/            # Atomic notes (trap, decision, invariant, pattern)
 │       └── handoffs/            # Dated session handoff briefs (git HEAD + open work)
 └── .cache/
-    └── memory_fts.db            # Disposable local SQLite FTS5 + embedding cache (gitignore this)
+    └── index.db                 # Disposable local Nomic vector + SQLite FTS5 index (gitignore this)
 ```
 
 - **Writable by you, never locked by CoreGuard:** Edit notes directly in Obsidian or any text editor.
-- **Disposable cache:** `.cache/memory_fts.db` is rebuilt automatically from Markdown at any time via `python3 -B -m homunculus memory rebuild-index`. Never commit `.cache/` to Git.
+- **Disposable cache:** `.cache/index.db` stores packed `float32` Nomic vectors and SQLite FTS5 tables, rebuilt cleanly from Markdown at any time via `python3 -B -m homunculus memory rebuild-index`. Never commit `.cache/` to Git.
 - **Entity & compartment isolation:** Frontmatter `entity:` and `compartment:` (`private`, `public`, `cleanroom`) prevent cross-client memory bleed.
 
 ---
@@ -31,56 +32,57 @@ When the `memory` pack is installed (`--packs core,memory`), Homunculus exposes 
 
 | Action | When It Runs | What It Does |
 | :--- | :--- | :--- |
-| **`kickstart`** | Turn 1 of a session | Hydrates `projects/<p>/_project.md` pinned invariants, the latest `handoffs/` brief, git drift since the last handoff, and `unpinned_active_count`. |
-| **`recall`** | On demand during work | Searches `memories/` via SQLite FTS5 (+ optional Nomic RRF hybrid). Skipped automatically on Turn 1 when `unpinned_active_count` is `0`. |
-| **`remember`** | Saving a durable lesson | Writes a surprisal-gated atomic Markdown memory note into `projects/<p>/memories/` with frontmatter metadata and `[[wikilinks]]`. |
-| **`update`** | Changing status or revising | Updates an existing memory note's content or gravity state (`pinned`, `active`, `archived`). |
-| **`handoff`** | End of a session | Writes a dated, verified handoff brief into `projects/<p>/handoffs/` capturing git HEAD, completed work, and next steps. |
+| **`kickstart`** | Turn 1 of a session | Hydrates `projects/<p>/_project.md` pinned invariants, latest `handoffs/` brief, live git drift, `unpinned_active_count`, and `stale_handoff_refs` (superseded notes that must never be revived). |
+| **`recall`** | On demand / before risky edits | Searches `memories/` + `global/` via primary Nomic + FTS5 RRF (`fts5_fallback` when offline). Passing `file_path` automatically boosts file-linked traps. Skipped on Turn 1 when `unpinned_active_count` is `0`. |
+| **`remember`** | Saving a durable lesson | Runs up-front Nomic reconsolidation (`dry_run=True` preview) before writing an atomic `trap`, `decision`, `invariant`, or `pattern` into `projects/<p>/memories/`. |
+| **`update`** | Evolving or retiring a note | Edits body/files/tags in place or updates YAML `status` (`pinned`, `active`, `superseded`, `archived`). |
+| **`handoff`** | End of a session | Writes a dated, verified handoff brief into `projects/<p>/handoffs/` capturing live `HEAD` SHA, dirty tree, and next steps. |
 
 ---
 
-## 3. Surprisal-Gated Curation & 3-State Gravity
+## 3. Proactive Real-Time Reconsolidation & 4 Note Statuses
 
-Not every chat detail belongs in long-term memory. Homunculus keeps vaults lean using two mechanisms:
+Instead of passively dumping write-behind logs until a vault grows stale and contradictory, Homunculus challenges every new memory **up front across Nomic vectors**:
 
-1. **Surprisal-Gated Curation:** Store only durable, non-obvious invariants, root causes, and architectural decisions—never raw command logs or transient scratch text.
-2. **3-State Gravity:**
-   - **`pinned`:** Always surfaced in Turn-1 `kickstart` (`_project.md` and pinned invariants).
-   - **`active`:** Indexed and retrieved on demand by `recall`. When `unpinned_active_count` is `0`, the agent skips redundant Turn-1 `recall` calls.
-   - **`archived`:** Preserved in Markdown for history, excluded from default active recall so stale notes cannot steer current sessions.
+- **`>= 0.80` (Advisory):** Surfaces close matches so you can evolve the existing rule in place via `update(id="MEM-...")`.
+- **`>= 0.86` (Conflict Gate):** Automatically blocks duplicate or conflicting writes until you either pass `supersedes="MEM-..."` (atomically marking the old note `status: superseded` + `superseded_by`) or `force_new=True` when genuinely distinct.
+
+Every note carries one of `4` YAML frontmatter statuses:
+- **`pinned`:** Always surfaced in Turn-1 `kickstart`.
+- **`active`:** Indexed and retrieved on demand by `recall`.
+- **`superseded`:** Atomically retired by a newer note (`superseded_by`); flagged in `stale_handoff_refs` so old rules are never revived.
+- **`archived`:** Preserved in Markdown history, excluded from default active recall.
 
 ---
 
-## 4. Pure SQLite FTS5 vs. Optional CPU Nomic Hybrid Recall
+## 4. Primary `0 VRAM` CPU Nomic Embeddings + Automatic FTS5 Fallback
 
-| Mode | Dependencies | Latency & Footprint | Best For |
-| :--- | :--- | :--- | :--- |
-| **Pure SQLite FTS5** *(default)* | None (Python stdlib) | `< 10 ms` query · `0 MB` extra RAM · `0 VRAM` | Exact symbols, file paths, error codes, and fast zero-setup recall. |
-| **FTS5 + Local Embeddings** *(opt-in)* | Local `/v1/embeddings` server (e.g. `nomic-embed-text-v1.5` Q8_0 on CPU `-ngl 0`) | `~200 MB` system RAM · `0 MB` GPU VRAM | Conceptual queries where wording differs from the original note (Reciprocal Rank Fusion). |
+Nomic embeddings are **enabled by default** (`EmbedConfig.enabled = True`, pointing at `http://127.0.0.1:8085/v1/embeddings` with `text-embedding-nomic-embed-text-v1.5`):
 
-### Enabling Optional CPU Nomic Embeddings
+| Mode | Footprint | Behavior |
+| :--- | :--- | :--- |
+| **Primary: Local CPU Nomic + FTS5 RRF** *(default when server is up)* | `~200 MB` system RAM · `0 MB` GPU VRAM (`-ngl 0`) | Powers hybrid Nomic + FTS5 Reciprocal Rank Fusion recall and live `>= 0.80` / `>= 0.86` doc-to-doc reconsolidation. |
+| **Fallback: Pure SQLite FTS5 (`fts5_fallback`)** *(automatic when offline)* | `0` extra software · `0 MB` extra RAM · `< 10 ms` | Activates automatically with zero errors if the local embedding server is offline or `HOMUNCULUS_EMBED_ENABLED=0`. |
 
-1. Run a local OpenAI-compatible `/v1/embeddings` server (for example `llama-server` with `nomic-embed-text-v1.5` `Q8_0` GGUF and `-ngl 0` so it uses `0` GPU VRAM).
-2. Configure the endpoint via `HOMUNCULUS_EMBED_URL` (e.g. `http://127.0.0.1:8082/v1/embeddings`) and `HOMUNCULUS_EMBED_MODEL`.
-3. Rebuild the local index:
+### Running Local CPU Nomic & Rebuilding `.cache/index.db`
+
+Start your local OpenAI-compatible `/v1/embeddings` server on port `8085` (e.g. `llama-server` with `nomic-embed-text-v1.5` `Q8_0` GGUF and `-ngl 0`), or override `HOMUNCULUS_EMBED_URL` / `HOMUNCULUS_EMBED_MODEL`, then rebuild the disposable index:
 
 ```bash
 python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2
 ```
-
-If the local embedding server is offline, Homunculus falls back transparently to pure SQLite FTS5 with zero errors.
 
 ---
 
 ## 5. CLI Maintenance Commands
 
 ```bash
-# Inspect vault status, project counts, and index health
+# Inspect vault status, project counts, and Nomic vs. FTS5 fallback health
 python3 -B -m homunculus memory status --memory-root ~/Engineering/memory-v2
 
-# Audit vault frontmatter, broken links, and entity boundaries
+# Audit vault frontmatter, broken links, secrets, and entity boundaries
 python3 -B -m homunculus memory audit --memory-root ~/Engineering/memory-v2
 
-# Force a clean rebuild of .cache/memory_fts.db from Markdown
+# Force a clean rebuild of .cache/index.db from Markdown
 python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2
 ```

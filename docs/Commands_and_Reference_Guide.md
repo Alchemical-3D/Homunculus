@@ -34,9 +34,9 @@ Deterministically verifies Markdown docs, BOMs, specs, and reports against works
 | `action` | Purpose |
 | :--- | :--- |
 | **`kickstart`** | Turn-1 hydration: loads `projects/<p>/_project.md`, latest `handoffs/` brief, git drift, and `unpinned_active_count`. |
-| **`recall`** | Queries `projects/<p>/memories/` using SQLite FTS5 (+ optional local Nomic RRF hybrid search). |
-| **`remember`** | Writes a surprisal-gated Markdown memory note into `projects/<p>/memories/`. |
-| **`update`** | Modifies an existing memory note or transitions its gravity (`pinned` / `active` / `archived`). |
+| **`recall`** | Queries `projects/<p>/memories/` + `global/` via primary Nomic + FTS5 RRF (`fts5_fallback` offline); `file_path` boosts linked traps. |
+| **`remember`** | Challenges candidates via Nomic reconsolidation (`>= 0.80` advisory / `>= 0.86` conflict gate) before writing to `projects/<p>/memories/`. |
+| **`update`** | Modifies an existing memory note or transitions its YAML status (`pinned` / `active` / `superseded` / `archived`). |
 | **`handoff`** | Saves a dated, verified session handoff brief into `projects/<p>/handoffs/`. |
 
 ---
@@ -61,7 +61,7 @@ Deterministically verifies Markdown docs, BOMs, specs, and reports against works
 | **`memory init`** | Initializes a new writable v2 `<memory_root>/` directory. |
 | **`memory init-project`** | Creates `projects/<project>/_project.md`, `memories/`, and `handoffs/`. |
 | **`memory audit`** | Audits vault frontmatter, links, and entity/compartment isolation. |
-| **`memory rebuild-index`** | Rebuilds the disposable `.cache/memory_fts.db` FTS5 (+ optional embedding) index from Markdown. |
+| **`memory rebuild-index`** | Rebuilds the disposable `.cache/index.db` Nomic vector + SQLite FTS5 index from Markdown. |
 | **`memory status`** | Prints vault path, project counts, active/pinned counts, and index health. |
 
 ---
@@ -106,8 +106,9 @@ All flags supported by `python3 -B scripts/install.py` (and wrappers `install.sh
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
 | **`HOMUNCULUS_MEMORY_ROOT`** | From install config | Overrides the active writable v2 `<memory_root>/` path. |
-| **`HOMUNCULUS_EMBED_URL`** | *(unset — pure FTS5)* | Optional local OpenAI-compatible `/v1/embeddings` endpoint (e.g. CPU Nomic). |
-| **`HOMUNCULUS_EMBED_MODEL`** | `nomic-embed-text-v1.5` | Model identifier sent to `HOMUNCULUS_EMBED_URL`. |
+| **`HOMUNCULUS_EMBED_ENABLED`** | `true` | Enables primary local Nomic embeddings (`0`/`false` forces `fts5_fallback`). |
+| **`HOMUNCULUS_EMBED_URL`** | `http://127.0.0.1:8085/v1/embeddings` | Local OpenAI-compatible `/v1/embeddings` endpoint (CPU Nomic primary). |
+| **`HOMUNCULUS_EMBED_MODEL`** | `text-embedding-nomic-embed-text-v1.5` | Model identifier sent to `HOMUNCULUS_EMBED_URL`. |
 | **`HOMUNCULUS_PACKS`** | From install manifest | Comma-separated active pack list (enables `homunculus_memory` when `memory` is present). |
 
 Homunculus emits **zero external telemetry** and makes **zero outbound network calls** (only optional loopback calls to `HOMUNCULUS_EMBED_URL` when explicitly configured).

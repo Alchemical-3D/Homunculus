@@ -22,12 +22,12 @@ No. Homunculus runs on pure Python `3.10+` stdlib with zero pip dependencies and
 ### Q2.1: Do I have to use Obsidian?
 No. Your v2 memory vault (`projects/<p>/_project.md`, `memories/`, `handoffs/`) is plain Markdown and YAML frontmatter. It works identically with any text editor or Git workflow, and opens natively in [Obsidian](https://obsidian.md) if you want a visual `[[wikilink]]` graph.
 
-### Q2.2: Pure SQLite FTS5 vs. optional CPU Nomic embeddings?
-- **Pure SQLite FTS5 (default):** Zero extra software, `< 10 ms` queries, great for exact file paths, identifiers, and error codes.
-- **FTS5 + CPU Nomic (opt-in):** Uses a local `/v1/embeddings` endpoint (e.g. `nomic-embed-text-v1.5` `Q8_0` on CPU with `-ngl 0`, `~200 MB` RAM, `0 MB` GPU VRAM) combined with FTS5 via Reciprocal Rank Fusion for conceptual queries. Falls back cleanly to pure FTS5 if the server is offline.
+### Q2.2: How do Nomic embeddings and SQLite FTS5 work together?
+- **Primary: Local `0 VRAM` CPU Nomic + FTS5 RRF (`enabled = True`):** Connects to `http://127.0.0.1:8085/v1/embeddings` (`text-embedding-nomic-embed-text-v1.5`, `~200 MB` RAM, `0 MB` GPU VRAM on `-ngl 0`) for hybrid recall and live up-front reconsolidation (`>= 0.80` advisory / `>= 0.86` conflict gate).
+- **Automatic Fallback: Pure SQLite FTS5 (`fts5_fallback`):** If the local embedding server is offline or `HOMUNCULUS_EMBED_ENABLED=0`, Homunculus falls back cleanly to `< 10 ms` pure SQLite FTS5 with zero errors.
 
-### Q2.3: Should I commit `.cache/memory_fts.db` to Git?
-No. `.cache/memory_fts.db` is a disposable local index. Add `.cache/` to `.gitignore` and rebuild anytime with `python3 -B -m homunculus memory rebuild-index`.
+### Q2.3: Should I commit `.cache/index.db` to Git?
+No. `.cache/index.db` is a disposable local Nomic vector + SQLite FTS5 index. Add `.cache/` to `.gitignore` and rebuild anytime with `python3 -B -m homunculus memory rebuild-index`.
 
 ### Q2.4: How does `unpinned_active_count` prevent wasted tool calls?
 When Turn-1 `kickstart` hydrates `projects/<p>/_project.md` and the latest handoff, it reports `unpinned_active_count`. If that count is `0`, there are no unpinned active memories to search, so the agent skips redundant Turn-1 `recall` calls automatically.

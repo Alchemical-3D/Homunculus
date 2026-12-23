@@ -71,7 +71,7 @@
     <rect x="696.0" y="173.0" width="124.0" height="20" rx="10" fill="#141417" stroke="#38BDF8" stroke-width="1"/>
     <text x="758.0" y="187.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.0" font-weight="bold" fill="#FFFFFF">SESSION BOUNDS</text>
     <text x="462" y="224.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• When: Turn-1 resume/fork &amp; manual wrap-up</text>
-    <text x="462" y="247.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Does: Dated Handoffs/ .md + VRF check</text>
+    <text x="462" y="247.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Does: Dated handoffs/ .md + VRF check</text>
     <text x="462" y="270.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">• Impact: Tracks interim Git/memory drift on</text>
     <text x="472" y="293.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.1" fill="#F5F5F7">stale projects without clogging FTS5</text>
   </g>

@@ -18,7 +18,7 @@ Homunculus enforces deterministic local verification (`VRF-<12hex>`), Copy-on-Wr
 | :--- | :--- | :--- | :--- |
 | **1. Core Runtime** | Installed client dir (e.g. `~/.pi/agent/homunculus`) | **Read-only (`0444`, CoreGuard)** | Python engine, Pi extension (`clients/pi/`), rules (`AGENTS.md`), and skill packs. Upgraded only via `scripts/install.py`. |
 | **2. User Memory Vault** | `<memory_root>/` (`projects/<p>/_project.md`, `memories/`, `handoffs/`) | **100% Writable (Git & Obsidian)** | Plain Markdown engineering state, invariants, atomic lessons, and dated session handoffs. |
-| **3. Disposable Cache** | `<memory_root>/.cache/memory_fts.db` | **Disposable / Gitignored** | Local SQLite FTS5 (+ optional CPU Nomic embedding) index rebuilt from Markdown via `memory rebuild-index`. |
+| **3. Disposable Cache** | `<memory_root>/.cache/index.db` | **Disposable / Gitignored** | Local packed float32 Nomic vector + SQLite FTS5 index rebuilt from Markdown via `memory rebuild-index`. |
 
 ---
 

@@ -94,13 +94,15 @@ python3 -B -m homunculus memory init-project my-project --memory-root ~/Engineer
 python3 -B -m homunculus memory status --memory-root ~/Engineering/memory-v2
 ```
 
-See [Memory & Obsidian Vault Guide](Memory_and_Obsidian_Guide.md) for the full v2 directory structure (`projects/<p>/_project.md`, `memories/`, `handoffs/`), surprisal-gated curation, and optional `0 VRAM` CPU Nomic embeddings.
+See [Memory & Obsidian Vault Guide](Memory_and_Obsidian_Guide.md) for the full v2 directory structure (`projects/<p>/_project.md`, `memories/`, `handoffs/`, `global/`), real-time reconsolidation, and primary CPU Nomic + `fts5_fallback` behavior.
 
 ---
 
-## 5. Optional `0 VRAM` CPU Nomic Embeddings
+## 5. Local `0 VRAM` CPU Nomic Embeddings (Primary) & FTS5 Fallback
 
-Out of the box, Homunculus uses **pure SQLite FTS5** (`< 10 ms`, zero extra software). If you want semantic hybrid recall (FTS5 + dense vectors via Reciprocal Rank Fusion), point `HOMUNCULUS_EMBED_URL` at any local OpenAI-compatible `/v1/embeddings` endpoint (for example, `nomic-embed-text-v1.5` running on CPU with `-ngl 0` at `~200 MB` RAM and `0 MB` GPU VRAM), then rebuild the local index:
+Homunculus enables local Nomic embeddings **by default** (`http://127.0.0.1:8085/v1/embeddings`, model `text-embedding-nomic-embed-text-v1.5`) for primary hybrid Nomic + FTS5 RRF recall and up-front reconsolidation (`~200 MB` system RAM, `0 MB` GPU VRAM on CPU `-ngl 0`). If the local embedding server is offline (or `HOMUNCULUS_EMBED_ENABLED=0`), Homunculus falls back automatically to pure SQLite FTS5 (`fts5_fallback`) with zero errors.
+
+Override the endpoint with `HOMUNCULUS_EMBED_URL` / `HOMUNCULUS_EMBED_MODEL` if needed, and rebuild `.cache/index.db` anytime:
 
 ```bash
 python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2

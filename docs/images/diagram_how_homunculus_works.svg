@@ -71,7 +71,7 @@
     <text x="1559.6" y="185.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">100% WRITABLE</text>
     <text x="862" y="222.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Plain human-editable Markdown backed by Git (Headless or Obsidian Vault mode)</text>
     <text x="862" y="243.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Zero read-only locks on memory — edit, reorganize, or archive stale notes anytime</text>
-    <text x="862" y="265.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Disposable .cache/memory_fts.db re-indexes automatically in &lt; 5 ms on next recall</text>
+    <text x="862" y="265.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Disposable .cache/index.db re-indexes automatically in &lt; 5 ms on next recall</text>
   </g>
   <line x1="320" y1="300" x2="320" y2="352" stroke="#FF3985" stroke-width="2.4" marker-end="url(#arrow-pink)"/>  <line x1="840" y1="300" x2="840" y2="352" stroke="#C90448" stroke-width="2.4" marker-end="url(#arrow-crimson)"/>  <line x1="1360" y1="300" x2="1360" y2="352" stroke="#2ECC71" stroke-width="2.4" marker-end="url(#arrow-green)"/>  <g>
     <rect x="32" y="356" width="1616" height="206" rx="10" fill="#18181D" stroke="#C90448" stroke-width="1.6"/>
@@ -86,8 +86,8 @@
     <text x="62.0" y="420.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">homunculus_memory</text>
     <rect x="436.8" y="405.0" width="113.2" height="20" rx="10" fill="#141417" stroke="#2ECC71" stroke-width="1"/>
     <text x="493.4" y="419.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">FTS5 + NOMIC</text>
-    <text x="62" y="456.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Turn-1 kickstart (dated Handoffs/) &amp; preflight radar</text>
-    <text x="62" y="477.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• 3-state gravity: pinned (1.5x), active, archived (0x)</text>
+    <text x="62" y="456.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Turn-1 kickstart (dated handoffs/) &amp; preflight radar</text>
+    <text x="62" y="477.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• 4-state lifecycle: pinned, active, superseded, archived</text>
     <text x="62" y="499.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Opt-in 0-VRAM CPU Nomic Embed v1.5 RRF search</text>
     <text x="62" y="520.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Strict SQL entity isolation + shared Principles shelf</text>
   </g>
