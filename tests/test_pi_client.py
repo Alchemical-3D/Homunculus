@@ -175,7 +175,24 @@ class TestHomunculusV2PiClient(unittest.TestCase):
         probe_js = f"""
 import assert from "node:assert/strict";
 import {{ evaluateCoreGuard }} from "{(self.pi_target / 'extension' / 'guard.ts').as_posix()}";
-import {{ HomunculusWorker }} from "{(self.pi_target / 'extension' / 'worker.ts').as_posix()}";
+import {{ HomunculusSessionStats, HomunculusWorker }} from "{(self.pi_target / 'extension' / 'worker.ts').as_posix()}";
+
+// 0. SessionStats pure in-memory zero-phone-home telemetry rollup
+const stats = new HomunculusSessionStats();
+stats.recordVerify(true, 0);
+stats.recordVerify(false, 2);
+stats.recordAudit(3);
+stats.recordMemory("recall", 4);
+stats.recordSandbox();
+stats.recordCoreGuardBlock();
+stats.recordCompactAnchor();
+const sum = stats.formatSummary();
+assert.ok(sum.includes("2 verify (2 caught)"), sum);
+assert.ok(sum.includes("1 audit (3 findings)"), sum);
+assert.ok(sum.includes("1 memory (4 recall hits)"), sum);
+assert.ok(sum.includes("1 sandbox"), sum);
+assert.ok(sum.includes("1 guard blocks"), sum);
+assert.ok(sum.includes("1 anchors"), sum);
 
 const root = {json.dumps(str(self.pi_target.resolve()))};
 const rootParent = {json.dumps(str(self.pi_target.parent.resolve()))};
@@ -257,6 +274,94 @@ console.log("PI_REDTEAM_AND_WORKER_OK");
         )
         self.assertEqual(proc.returncode, 0, msg=f"stdout={proc.stdout}\nstderr={proc.stderr}")
         self.assertIn("PI_REDTEAM_AND_WORKER_OK", proc.stdout)
+
+    def test_pi_kickstart_preflight_redteam_and_uninitialized_handling(self) -> None:
+        node_bin = shutil.which("node")
+        if not node_bin:
+            self.skipTest("node not installed")
+        ver_proc = subprocess.run([node_bin, "-v"], capture_output=True, text=True, timeout=5, check=False)
+        if int(ver_proc.stdout.strip().lstrip("v").split(".")[0] or "0") < 22:
+            self.skipTest("Node >=22 required")
+
+        install_homunculus("pi", ["core", "memory"], target_dir=self.pi_target)
+        vault = self.tmp_path / "vault"
+        repo_a = self.tmp_path / "repo_a"
+        repo_other = self.tmp_path / "repo_other"
+        repo_a.mkdir()
+        repo_other.mkdir()
+        (vault / "projects" / "proj_a" / "memories").mkdir(parents=True)
+        (vault / "projects" / "proj_secret_entity" / "memories").mkdir(parents=True)
+        (vault / "projects" / "proj_a" / "_project.md").write_text(
+            f'---\nproject: proj_a\nentity: alpha\ncompartment: public\nrepo_path: "{repo_a.resolve().as_posix()}"\n---\n',
+            encoding="utf-8",
+        )
+        (vault / "projects" / "proj_secret_entity" / "_project.md").write_text(
+            '---\nproject: proj_secret_entity\nentity: beta\ncompartment: private\nrepo_path: "/nonexistent/beta"\n---\n',
+            encoding="utf-8",
+        )
+        # Symlink attack targets
+        sym_vault = self.tmp_path / "sym_vault"
+        os.symlink(vault, sym_vault)
+        sym_proj = vault / "projects" / "sym_proj"
+        os.symlink(vault / "projects" / "proj_a", sym_proj)
+
+        probe_js = f"""
+import assert from "node:assert/strict";
+import module from "node:module";
+import {{ pathToFileURL }} from "node:url";
+
+// Stub Pi peer deps so pure preflight logic runs standalone in CI without Pi installed
+module.registerHooks({{
+  resolve(specifier, context, nextResolve) {{
+    if (specifier === "@earendil-works/pi-tui" || specifier === "typebox" || specifier === "@earendil-works/pi-coding-agent") {{
+      return {{ url: "data:text/javascript,export const Text=class{{}}; export const Type=new Proxy({{}},{{get:()=>()=>({{}})}});", shortCircuit: true }};
+    }}
+    return nextResolve(specifier, context);
+  }},
+}});
+
+const {{ resolveKickstartPreflight }} = await import(pathToFileURL({json.dumps(str((self.pi_target / 'extension' / 'memory.ts').resolve()))}).href);
+const vault = {json.dumps(str(vault.resolve()))};
+const symVault = {json.dumps(str(sym_vault))};
+const repoA = {json.dumps(str(repo_a.resolve()))};
+const repoOther = {json.dumps(str(repo_other.resolve()))};
+
+// 1. Omitted project on initialized repo -> auto-infers exact repo match and forwards
+const rMatch = resolveKickstartPreflight(repoA, undefined, vault);
+assert.equal(rMatch.kind, "forward");
+assert.equal(rMatch.project, "proj_a");
+
+// 2. Omitted project on uninitialized repo -> clean non-error uninitialized with ZERO cross-entity leakage
+const rUninit = resolveKickstartPreflight(repoOther, undefined, vault);
+assert.equal(rUninit.kind, "uninitialized");
+assert.equal(rUninit.payload.status, "uninitialized");
+assert.ok(!JSON.stringify(rUninit.payload).includes("proj_secret_entity"));
+assert.ok(!JSON.stringify(rUninit.payload).includes("proj_a"));
+
+// 3. Named nonexistent project on uninitialized repo -> clean non-error uninitialized
+const rNamed = resolveKickstartPreflight(repoOther, "some_new_repo", vault);
+assert.equal(rNamed.kind, "uninitialized");
+assert.equal(rNamed.payload.project, "some_new_repo");
+
+// 4. Typo on initialized repo -> guides to THIS repo's exact matched project (no cross-entity leak)
+const rTypo = resolveKickstartPreflight(repoA, "proj_typo", vault);
+assert.equal(rTypo.kind, "uninitialized");
+assert.equal(rTypo.payload.matched_repo_project, "proj_a");
+
+// 5. Red-Team fail-closed: traversal, invalid chars, 'global', symlink project dir, symlink vault root -> MUST forward to Python fail-closed validator!
+for (const bad of ["../etc", "a/b", "global", "sym_proj", "bad name!"]) {{
+  const rBad = resolveKickstartPreflight(repoOther, bad, vault);
+  assert.equal(rBad.kind, "forward", `Expected fail-closed forward for ${{bad}}`);
+}}
+const rSymVault = resolveKickstartPreflight(repoOther, "some_proj", undefined, symVault);
+assert.equal(rSymVault.kind, "forward", "Symlink vault root MUST forward for fail-closed rejection");
+console.log("PI_KICKSTART_PREFLIGHT_REDTEAM_OK");
+"""
+        pf = self.tmp_path / "kickstart_preflight_probe.mjs"
+        pf.write_text(probe_js, encoding="utf-8")
+        proc = subprocess.run([node_bin, str(pf)], capture_output=True, text=True, timeout=20, check=False)
+        self.assertEqual(proc.returncode, 0, msg=f"stdout={proc.stdout}\nstderr={proc.stderr}")
+        self.assertIn("PI_KICKSTART_PREFLIGHT_REDTEAM_OK", proc.stdout)
 
 
 if __name__ == "__main__":

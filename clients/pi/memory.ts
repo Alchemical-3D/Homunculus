@@ -17,7 +17,7 @@ import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import type { HomunculusWorker } from "./worker.ts";
+import type { HomunculusSessionStats, HomunculusTelemetry, HomunculusWorker } from "./worker.ts";
 
 const DEFAULT_EMBED_URL = "http://127.0.0.1:8085/v1/embeddings";
 const DEFAULT_EMBED_MODEL = "text-embedding-nomic-embed-text-v1.5";
@@ -113,6 +113,107 @@ function matchProjectByRepoPath(cwd: string, boundMemoryRoot?: string): string |
     return null;
   }
   return null;
+}
+
+const SAFE_PROJECT_KEY_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+function isSafeNonSymlinkProjectDir(vaultRoot: string, project: string): boolean {
+  try {
+    const pDir = path.join(vaultRoot, "projects", project);
+    if (!fs.existsSync(pDir)) return true;
+    const st = fs.lstatSync(pDir);
+    if (st.isSymbolicLink() || !st.isDirectory()) return false;
+    const meta = path.join(pDir, "_project.md");
+    if (fs.existsSync(meta) && fs.lstatSync(meta).isSymbolicLink()) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function resolveKickstartPreflight(
+  cwd: string,
+  requestedProject: string | undefined,
+  boundMemoryRoot?: string,
+  explicitMemoryRoot?: string,
+): { kind: "forward"; project: string } | { kind: "uninitialized"; payload: Record<string, unknown> } {
+  const vaultRoot = explicitMemoryRoot
+    ? resolvePath(explicitMemoryRoot, cwd)
+    : resolveConfiguredVaultRoot(cwd, boundMemoryRoot);
+  const raw = (requestedProject || "").trim();
+
+  // Fail-closed: symlink vault root MUST go to Python worker for strict rejection.
+  if (vaultRoot) {
+    try {
+      if (fs.existsSync(vaultRoot) && fs.lstatSync(vaultRoot).isSymbolicLink()) {
+        return { kind: "forward", project: raw };
+      }
+    } catch {
+      return { kind: "forward", project: raw };
+    }
+  }
+
+  const matched = matchProjectByRepoPath(cwd, vaultRoot || boundMemoryRoot);
+
+  if (!raw) {
+    if (matched) return { kind: "forward", project: matched };
+    return {
+      kind: "uninitialized",
+      payload: {
+        status: "uninitialized",
+        project: null,
+        pinned_count: 0,
+        unpinned_active_count: 0,
+        message: "No Homunculus project initialized for this repository; proceed normally without retrying kickstart.",
+      },
+    };
+  }
+
+  // Fail-closed: invalid chars, traversal, 'global', or symlinks MUST go to Python worker for strict rejection.
+  if (raw === "global" || !SAFE_PROJECT_KEY_RE.test(raw)) {
+    return { kind: "forward", project: raw };
+  }
+  if (!vaultRoot) {
+    return {
+      kind: "uninitialized",
+      payload: {
+        status: "uninitialized",
+        project: raw,
+        pinned_count: 0,
+        unpinned_active_count: 0,
+        message: "No Homunculus vault configured; proceed normally without retrying kickstart.",
+      },
+    };
+  }
+  if (!isSafeNonSymlinkProjectDir(vaultRoot, raw)) {
+    return { kind: "forward", project: raw };
+  }
+  if (projectExistsInVault(vaultRoot, raw)) {
+    return { kind: "forward", project: raw };
+  }
+  if (matched && matched !== raw) {
+    return {
+      kind: "uninitialized",
+      payload: {
+        status: "uninitialized",
+        project: raw,
+        matched_repo_project: matched,
+        pinned_count: 0,
+        unpinned_active_count: 0,
+        message: `Project '${raw}' is not initialized, but this repository matches '${matched}'. Call kickstart with project='${matched}'.`,
+      },
+    };
+  }
+  return {
+    kind: "uninitialized",
+    payload: {
+      status: "uninitialized",
+      project: raw,
+      pinned_count: 0,
+      unpinned_active_count: 0,
+      message: `Project '${raw}' is not initialized in vault; proceed normally without retrying kickstart.`,
+    },
+  };
 }
 
 function projectExistsInVault(vaultRoot: string | null, project: string): boolean {
@@ -335,16 +436,16 @@ const memorySchema = Type.Object({
     Type.Literal("update"),
     Type.Literal("handoff"),
   ]),
-  project: Type.Optional(Type.String({ description: "Project key (or 'global' for shared notes)" })),
-  repo_path: Type.Optional(Type.String({ description: "Optional git repo directory for kickstart/handoff" })),
-  query: Type.Optional(Type.String({ description: "Search query for recall or optional kickstart recall" })),
-  entity: Type.Optional(Type.String({ description: "Entity boundary filter for recall" })),
-  file_path: Type.Optional(Type.String({ description: "Target file path for preflight overlap boost in recall" })),
-  include_archived: Type.Optional(Type.Boolean({ description: "Include superseded/archived notes in recall" })),
-  limit: Type.Optional(Type.Number({ description: "Maximum results returned by recall (1-30)" })),
-  char_budget: Type.Optional(Type.Number({ description: "Total character budget for fence-safe recall" })),
-  title: Type.Optional(Type.String({ description: "Concise title for remember or handoff" })),
-  body: Type.Optional(Type.String({ description: "Markdown body for remember or update" })),
+  project: Type.Optional(Type.String({ description: "Project key or 'global'" })),
+  repo_path: Type.Optional(Type.String({ description: "Git repo dir" })),
+  query: Type.Optional(Type.String({ description: "Search query" })),
+  entity: Type.Optional(Type.String({ description: "Entity filter" })),
+  file_path: Type.Optional(Type.String({ description: "File path boost" })),
+  include_archived: Type.Optional(Type.Boolean()),
+  limit: Type.Optional(Type.Number({ description: "Max hits (1-30)" })),
+  char_budget: Type.Optional(Type.Number()),
+  title: Type.Optional(Type.String()),
+  body: Type.Optional(Type.String()),
   type: Type.Optional(Type.Union([
     Type.Literal("trap"),
     Type.Literal("decision"),
@@ -357,16 +458,16 @@ const memorySchema = Type.Object({
     Type.Literal("superseded"),
     Type.Literal("archived"),
   ])),
-  files: Type.Optional(Type.Array(Type.String(), { description: "Linked workspace file paths" })),
-  tags: Type.Optional(Type.Array(Type.String(), { description: "Concise note tags" })),
-  supersedes: Type.Optional(Type.String({ description: "Prior MEM-<8hex> ID superseded by remember" })),
-  force_new: Type.Optional(Type.Boolean({ description: "Bypass >=0.86 conflict gate to keep both notes" })),
-  dry_run: Type.Optional(Type.Boolean({ description: "Preview Nomic reconsolidation matches without writing" })),
-  id: Type.Optional(Type.String({ description: "Target MEM-<8hex> ID for update" })),
-  summary: Type.Optional(Type.String({ description: "Checkpoint summary for handoff" })),
-  next_steps: Type.Optional(Type.Array(Type.String(), { description: "Concrete next steps for handoff" })),
-  vrf_receipt: Type.Optional(Type.String({ description: "Optional VRF-<12hex> receipt for handoff" })),
-  memory_root: Type.Optional(Type.String({ description: "Optional explicit vault directory override" })),
+  files: Type.Optional(Type.Array(Type.String())),
+  tags: Type.Optional(Type.Array(Type.String())),
+  supersedes: Type.Optional(Type.String({ description: "Prior MEM-ID" })),
+  force_new: Type.Optional(Type.Boolean()),
+  dry_run: Type.Optional(Type.Boolean()),
+  id: Type.Optional(Type.String({ description: "MEM-ID for update" })),
+  summary: Type.Optional(Type.String({ description: "Handoff summary" })),
+  next_steps: Type.Optional(Type.Array(Type.String())),
+  vrf_receipt: Type.Optional(Type.String()),
+  memory_root: Type.Optional(Type.String({ description: "Vault dir override" })),
 });
 
 export function registerMemoryPack(
@@ -374,17 +475,17 @@ export function registerMemoryPack(
   worker: HomunculusWorker,
   initialCwd: string,
   onBackendDetected: (backend: "Nomic" | "FTS5", ctx?: ExtensionContext) => void,
+  stats?: HomunculusSessionStats,
 ): void {
   let activeProject: string | null = null;
-  let pendingCompactAnchor: string | null = null;
+  let pendingCompactAnchor: { content: string; pinnedCount: number; elapsedMs: number } | null = null;
 
   const memoryTool: ToolDefinition<typeof memorySchema, any> = {
     name: "homunculus_memory",
     label: "homunculus_memory",
     description:
-      "Obsidian-native atomic Markdown memory with Nomic+FTS5 hybrid recall, " +
-      "file_path preflight boost, surprisal-gated remember, update, and git-drift handoffs.",
-    promptSnippet: "Memory: kickstart, hybrid recall (+file_path), remember (dry_run/supersedes), update, handoff",
+      "Project memory vault: call kickstart once on resume (invariants+handoff+git drift); recall for targeted lookups; remember/update/handoff.",
+    promptSnippet: "Memory: kickstart (1x on resume), recall (targeted), remember, update, handoff",
     parameters: memorySchema,
     renderResult(result, options, theme, context) {
       const badge = (result.details as { badge?: string } | undefined)?.badge;
@@ -400,7 +501,34 @@ export function registerMemoryPack(
     async execute(_id, params, signal, _onUpdate, ctx) {
       const cwd = ctx?.cwd || initialCwd;
       const args: Record<string, unknown> = { action: params.action };
-      if (params.project) {
+      const t0 = performance.now();
+
+      if (params.action === "kickstart") {
+        const pre = resolveKickstartPreflight(
+          params.repo_path ? resolvePath(params.repo_path, cwd) : cwd,
+          params.project,
+          worker.config.memoryRoot,
+          params.memory_root,
+        );
+        if (pre.kind === "uninitialized") {
+          const elapsedMs = Math.round((performance.now() - t0) * 100) / 100;
+          stats?.recordMemory("kickstart", 0);
+          const telemetry: HomunculusTelemetry = {
+            tool: "homunculus_memory",
+            action: "kickstart",
+            ok: true,
+            elapsed_ms: elapsedMs,
+            pinned_count: 0,
+          };
+          return {
+            content: [{ type: "text", text: JSON.stringify(pre.payload) }],
+            details: { badge: "memory(kickstart) · uninitialized", telemetry },
+            isError: false,
+          };
+        }
+        args.project = pre.project;
+        activeProject = pre.project;
+      } else if (params.project) {
         args.project = params.project;
         activeProject = params.project;
       }
@@ -417,9 +545,31 @@ export function registerMemoryPack(
       }
 
       const res = await worker.callTool("homunculus_memory", args, signal);
+      const elapsedMs = Math.round((performance.now() - t0) * 100) / 100;
+      const d = res.data;
+      const hits = typeof d?.count === "number" ? d.count : 0;
+      const pinned = typeof d?.pinned_count === "number" ? d.pinned_count : undefined;
+      const searchMode = typeof d?.search_mode === "string"
+        ? d.search_mode
+        : (typeof d?.retrieval_mode === "string" ? d.retrieval_mode : undefined);
+      const driftObj = (d?.git_drift && typeof d.git_drift === "object")
+        ? (d.git_drift as Record<string, unknown>)
+        : null;
+      const driftDetected = typeof driftObj?.drift_detected === "boolean" ? driftObj.drift_detected : undefined;
+      stats?.recordMemory(params.action, hits);
+      const telemetry: HomunculusTelemetry = {
+        tool: "homunculus_memory",
+        action: params.action,
+        ok: !res.isError,
+        elapsed_ms: elapsedMs,
+        ...(params.action === "recall" ? { memory_hits: hits } : {}),
+        ...(searchMode ? { search_mode: searchMode } : {}),
+        ...(pinned !== undefined ? { pinned_count: pinned } : {}),
+        ...(driftDetected !== undefined ? { drift_detected: driftDetected } : {}),
+      };
       return {
         content: [{ type: "text", text: res.text }],
-        details: { badge: formatMemoryBadge(params.action, res.data, res.isError) },
+        details: { badge: formatMemoryBadge(params.action, res.data, res.isError), telemetry },
         isError: res.isError,
       };
     },
@@ -439,6 +589,7 @@ export function registerMemoryPack(
     pendingCompactAnchor = null;
     if (!hasConfiguredVault(cwd, worker.config.memoryRoot)) return;
     const project = activeProject || inferActiveProject(cwd, worker.config.memoryRoot);
+    const t0 = performance.now();
     try {
       const res = await worker.callTool(
         "homunculus_memory",
@@ -447,7 +598,14 @@ export function registerMemoryPack(
         4000,
       );
       if (!res.isError && res.data) {
-        pendingCompactAnchor = buildCompactionAnchor(res.data);
+        const pinnedCount = typeof res.data.pinned_count === "number"
+          ? res.data.pinned_count
+          : (Array.isArray(res.data.pinned_invariants) ? res.data.pinned_invariants.length : 0);
+        pendingCompactAnchor = {
+          content: buildCompactionAnchor(res.data),
+          pinnedCount,
+          elapsedMs: Math.round((performance.now() - t0) * 100) / 100,
+        };
         if (ctx?.hasUI) {
           ctx.ui.notify(
             `Homunculus Memory (${project}): pinned invariants & handoff anchor queued for post-compact context. ` +
@@ -463,14 +621,23 @@ export function registerMemoryPack(
 
   pi.on("session_compact", () => {
     if (!pendingCompactAnchor) return;
-    const content = pendingCompactAnchor;
+    const anchor = pendingCompactAnchor;
     pendingCompactAnchor = null;
     try {
+      stats?.recordCompactAnchor();
       pi.sendMessage(
         {
           customType: "homunculus-memory-anchor",
-          content,
+          content: anchor.content,
           display: true,
+          details: {
+            telemetry: {
+              tool: "compact_anchor",
+              ok: true,
+              elapsed_ms: anchor.elapsedMs,
+              pinned_count: anchor.pinnedCount,
+            } satisfies HomunculusTelemetry,
+          },
         },
         { triggerTurn: false },
       );

@@ -290,12 +290,26 @@ class TestHomunculusV2MemoryPack(unittest.TestCase):
         ks = kickstart_project(self.vault, project="demo", repo_path=str(repo), embed_cfg=self.offline_cfg)
         pinned_ids = [p["id"] for p in ks["pinned_invariants"]]
         self.assertEqual(pinned_ids, [m2["id"]])
+        self.assertEqual(ks["unpinned_active_count"], 0)
         stale = {s["id"]: s for s in ks["stale_handoff_refs"]}
         self.assertIn(m1["id"], stale)
         self.assertEqual(stale[m1["id"]]["status"], "superseded")
         self.assertEqual(stale[m1["id"]]["superseded_by"], m2["id"])
         self.assertIn(m_arch["id"], stale)
         self.assertEqual(stale[m_arch["id"]]["status"], "archived")
+
+        remember_memory(
+            self.vault,
+            project="demo",
+            title="Active non-pinned pattern",
+            body="Use explicit flush on telemetry streams.",
+            note_type="pattern",
+            status="active",
+            embed_cfg=self.offline_cfg,
+        )
+        ks2 = kickstart_project(self.vault, project="demo", repo_path=str(repo), embed_cfg=self.offline_cfg)
+        self.assertEqual(ks2["pinned_count"], 1)
+        self.assertEqual(ks2["unpinned_active_count"], 1)
 
     # ------------------------------------------------------------------
     # Lock #4: Selective Per-Note Vector Caching

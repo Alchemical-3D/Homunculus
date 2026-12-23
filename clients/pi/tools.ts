@@ -8,7 +8,9 @@ import * as path from "node:path";
 import type { ExtensionAPI, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import type { HomunculusWorker } from "./worker.ts";
+import type { HomunculusSessionStats, HomunculusTelemetry, HomunculusWorker } from "./worker.ts";
+export type { HomunculusTelemetry } from "./worker.ts";
+export { HomunculusSessionStats } from "./worker.ts";
 
 function resolvePath(raw: string, cwd: string): string {
   const trimmed = raw.trim();
@@ -60,9 +62,9 @@ function formatSandboxBadge(mode: string, data: Record<string, unknown> | null, 
 }
 
 const verifySchema = Type.Object({
-  target: Type.String({ description: "Path to target Markdown document to verify" }),
-  sources: Type.Array(Type.String(), { minItems: 1, description: "Authoritative source files or directories" }),
-  repo_root: Type.Optional(Type.String({ description: "Optional repository root for relative anchors" })),
+  target: Type.String({ description: "Authored/modified Markdown doc path" }),
+  sources: Type.Array(Type.String(), { minItems: 1, description: "Authoritative source paths" }),
+  repo_root: Type.Optional(Type.String({ description: "Repo root for relative anchors" })),
   no_cache: Type.Optional(Type.Boolean()),
   fail_on_tbd: Type.Optional(Type.Boolean()),
   strict_provenance: Type.Optional(Type.Boolean()),
@@ -80,24 +82,29 @@ const auditModeUnion = Type.Union([
 
 const auditSchema = Type.Object({
   mode: auditModeUnion,
-  repo: Type.Optional(Type.String({ description: "Target repository path (defaults to current working directory)" })),
-  paths: Type.Optional(Type.Array(Type.String(), { description: "Explicit paths for mode='boundary_paths'" })),
-  safety_config: Type.Optional(Type.String({ description: "Optional safety config JSON path" })),
+  repo: Type.Optional(Type.String({ description: "Repo path (default cwd)" })),
+  paths: Type.Optional(Type.Array(Type.String(), { description: "Paths for boundary_paths" })),
+  safety_config: Type.Optional(Type.String({ description: "Safety config JSON path" })),
 });
 
 const sandboxSchema = Type.Object({
   mode: Type.Union([Type.Literal("status"), Type.Literal("dry_run")]),
-  target_dir: Type.Optional(Type.String({ description: "Workspace directory to clone into CoW sandbox (for dry_run)" })),
-  command: Type.Optional(Type.Array(Type.String(), { description: "Command argv array to execute inside sandbox" })),
-  timeout_s: Type.Optional(Type.Number({ description: "Timeout in seconds (default 120)" })),
+  target_dir: Type.Optional(Type.String({ description: "Workspace dir for dry_run" })),
+  command: Type.Optional(Type.Array(Type.String(), { description: "Command argv for dry_run" })),
+  timeout_s: Type.Optional(Type.Number({ description: "Timeout s (default 120)" })),
 });
 
-export function registerHomunculusTools(pi: ExtensionAPI, worker: HomunculusWorker, initialCwd: string): void {
+export function registerHomunculusTools(
+  pi: ExtensionAPI,
+  worker: HomunculusWorker,
+  initialCwd: string,
+  stats?: HomunculusSessionStats,
+): void {
   const verifyTool: ToolDefinition<typeof verifySchema, any> = {
     name: "homunculus_verify",
     label: "homunculus_verify",
-    description: "Deterministic claim, dimensional math, and citation verifier producing a cryptographic VRF-<12hex> receipt.",
-    promptSnippet: "Verify doc claims/math against sources -> VRF-<12hex> receipt",
+    description: "Verify authored/modified Markdown docs/BOMs/specs against sources -> VRF-<12hex> (not code files).",
+    promptSnippet: "Verify authored Markdown docs/specs against sources -> VRF-<12hex>",
     parameters: verifySchema,
     renderResult(result, options, theme, context) {
       const badge = (result.details as { badge?: string } | undefined)?.badge;
@@ -121,10 +128,26 @@ export function registerHomunculusTools(pi: ExtensionAPI, worker: HomunculusWork
         write_repo_manifest: Boolean(params.write_repo_manifest),
       };
       if (params.repo_root) args.repo_root = resolvePath(params.repo_root, cwd);
+      const t0 = performance.now();
       const res = await worker.callTool("homunculus_verify", args, signal);
+      const elapsedMs = Math.round((performance.now() - t0) * 100) / 100;
+      const d = res.data;
+      const ok = Boolean(d && d.status === "ok" && d.exit_code === 0 && !res.isError);
+      const unbacked = typeof d?.unbacked_count === "number" ? d.unbacked_count : 0;
+      const tbd = typeof d?.tbd_count === "number" ? d.tbd_count : 0;
+      const receipt = ok && typeof d?.receipt === "string" ? d.receipt : undefined;
+      stats?.recordVerify(ok, unbacked);
+      const telemetry: HomunculusTelemetry = {
+        tool: "homunculus_verify",
+        ok,
+        elapsed_ms: elapsedMs,
+        unbacked_count: unbacked,
+        tbd_count: tbd,
+        ...(receipt ? { receipt } : {}),
+      };
       return {
         content: [{ type: "text", text: res.text }],
-        details: { badge: formatVerifyBadge(res.data, res.isError) },
+        details: { badge: formatVerifyBadge(res.data, res.isError), telemetry },
         isError: res.isError,
       };
     },
@@ -133,8 +156,8 @@ export function registerHomunculusTools(pi: ExtensionAPI, worker: HomunculusWork
   const auditTool: ToolDefinition<typeof auditSchema, any> = {
     name: "homunculus_audit",
     label: "homunculus_audit",
-    description: "Run secret/data-boundary scan, portability check, VRF staleness check, or repo docs audit.",
-    promptSnippet: "Audit secrets, portability, VRF staleness, or repo docs",
+    description: "Run secret/boundary, portability, VRF staleness, or repo docs audit.",
+    promptSnippet: "Audit secrets, portability, VRF staleness, or docs",
     parameters: auditSchema,
     renderResult(result, options, theme, context) {
       const badge = (result.details as { badge?: string } | undefined)?.badge;
@@ -156,10 +179,26 @@ export function registerHomunculusTools(pi: ExtensionAPI, worker: HomunculusWork
         args.repo = resolvePath(params.repo || cwd, cwd);
       }
       if (params.safety_config) args.safety_config = resolvePath(params.safety_config, cwd);
+      const t0 = performance.now();
       const res = await worker.callTool("homunculus_audit", args, signal);
+      const elapsedMs = Math.round((performance.now() - t0) * 100) / 100;
+      const d = res.data;
+      const findingsCount = typeof d?.total_count === "number"
+        ? d.total_count
+        : (Array.isArray(d?.findings) ? d.findings.length
+          : (Array.isArray(d?.violations) ? d.violations.length : 0));
+      const ok = !res.isError && Boolean(d && (d.passed === true || d.exit_code === 0 || (d.status === "ok" && findingsCount === 0)));
+      stats?.recordAudit(findingsCount);
+      const telemetry: HomunculusTelemetry = {
+        tool: "homunculus_audit",
+        action: params.mode,
+        ok,
+        elapsed_ms: elapsedMs,
+        findings_count: findingsCount,
+      };
       return {
         content: [{ type: "text", text: res.text }],
-        details: { badge: formatAuditBadge(params.mode, res.data, res.isError) },
+        details: { badge: formatAuditBadge(params.mode, res.data, res.isError), telemetry },
         isError: res.isError,
       };
     },
@@ -168,8 +207,8 @@ export function registerHomunculusTools(pi: ExtensionAPI, worker: HomunculusWork
   const sandboxTool: ToolDefinition<typeof sandboxSchema, any> = {
     name: "homunculus_sandbox",
     label: "homunculus_sandbox",
-    description: "Cross-OS Copy-on-Write sandbox status and isolated dry-run execution.",
-    promptSnippet: "Check CoW sandbox status or run isolated dry-run command",
+    description: "Cross-OS CoW sandbox status or isolated dry-run.",
+    promptSnippet: "CoW sandbox status or isolated dry-run",
     parameters: sandboxSchema,
     renderResult(result, options, theme, context) {
       const badge = (result.details as { badge?: string } | undefined)?.badge;
@@ -189,10 +228,21 @@ export function registerHomunculusTools(pi: ExtensionAPI, worker: HomunculusWork
       if (params.command) args.command = params.command;
       if (typeof params.timeout_s === "number") args.timeout_s = params.timeout_s;
       const timeoutMs = typeof params.timeout_s === "number" ? Math.max(15, params.timeout_s + 15) * 1000 : 135_000;
+      const t0 = performance.now();
       const res = await worker.callTool("homunculus_sandbox", args, signal, timeoutMs);
+      const elapsedMs = Math.round((performance.now() - t0) * 100) / 100;
+      const exitCode = typeof res.data?.exit_code === "number" ? res.data.exit_code : (res.isError ? 1 : 0);
+      stats?.recordSandbox();
+      const telemetry: HomunculusTelemetry = {
+        tool: "homunculus_sandbox",
+        action: params.mode,
+        ok: !res.isError && exitCode === 0,
+        elapsed_ms: elapsedMs,
+        exit_code: exitCode,
+      };
       return {
         content: [{ type: "text", text: res.text }],
-        details: { badge: formatSandboxBadge(params.mode, res.data, res.isError) },
+        details: { badge: formatSandboxBadge(params.mode, res.data, res.isError), telemetry },
         isError: res.isError,
       };
     },

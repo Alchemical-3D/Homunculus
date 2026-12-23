@@ -17,6 +17,78 @@ export interface HomunculusRuntimeConfig {
   memoryRoot?: string;
 }
 
+export interface HomunculusTelemetry {
+  tool: "homunculus_verify" | "homunculus_audit" | "homunculus_sandbox" | "homunculus_memory" | "coreguard" | "compact_anchor";
+  action?: string;
+  ok: boolean;
+  elapsed_ms: number;
+  receipt?: string;
+  unbacked_count?: number;
+  tbd_count?: number;
+  findings_count?: number;
+  exit_code?: number;
+  memory_hits?: number;
+  search_mode?: string;
+  pinned_count?: number;
+  drift_detected?: boolean;
+}
+
+export class HomunculusSessionStats {
+  verifyCalls = 0;
+  verifyPassed = 0;
+  verifyCaught = 0;
+  auditCalls = 0;
+  auditFindings = 0;
+  sandboxCalls = 0;
+  memoryCalls = 0;
+  memoryRecalls = 0;
+  memoryHits = 0;
+  coreGuardBlocks = 0;
+  compactAnchors = 0;
+
+  recordVerify(ok: boolean, unbackedCount: number): void {
+    this.verifyCalls += 1;
+    if (ok) this.verifyPassed += 1;
+    else this.verifyCaught += Math.max(1, unbackedCount);
+  }
+
+  recordAudit(findingsCount: number): void {
+    this.auditCalls += 1;
+    this.auditFindings += Math.max(0, findingsCount);
+  }
+
+  recordSandbox(): void {
+    this.sandboxCalls += 1;
+  }
+
+  recordMemory(action: string, hits: number): void {
+    this.memoryCalls += 1;
+    if (action === "recall") {
+      this.memoryRecalls += 1;
+      this.memoryHits += Math.max(0, hits);
+    }
+  }
+
+  recordCoreGuardBlock(): void {
+    this.coreGuardBlocks += 1;
+  }
+
+  recordCompactAnchor(): void {
+    this.compactAnchors += 1;
+  }
+
+  formatSummary(): string {
+    return (
+      `${this.verifyCalls} verify (${this.verifyCaught} caught) · ` +
+      `${this.auditCalls} audit (${this.auditFindings} findings) · ` +
+      `${this.memoryCalls} memory (${this.memoryHits} recall hits) · ` +
+      `${this.sandboxCalls} sandbox · ` +
+      `${this.coreGuardBlocks} guard blocks · ` +
+      `${this.compactAnchors} anchors`
+    );
+  }
+}
+
 interface PendingCall {
   resolve: (value: Record<string, unknown>) => void;
   reject: (err: Error) => void;

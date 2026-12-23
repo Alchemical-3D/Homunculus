@@ -4,7 +4,7 @@
 
 **Stop AI Hallucinations, Fresh-Chat Amnesia & Secret Leaks — Writable Obsidian Memory, Deterministic Proof & CoW Sandboxing**
 
-Give your AI assistant persistent Markdown memory you actually own (`< 10 ms` SQLite FTS5 + optional `0 VRAM` CPU Nomic RRF), deterministic anti-hallucination verification (`VRF-<12hex>` proofs against live files), secret/PII firewalls, Copy-on-Write sandboxing, and verified session handoffs — pure Python `3.10+` stdlib, zero `pip` dependencies, zero telemetry.
+Give your AI assistant persistent Markdown memory you actually own (`< 10 ms` SQLite FTS5 + optional `0 VRAM` CPU Nomic RRF), deterministic anti-hallucination verification (`VRF-<12hex>` proofs against live files), secret/PII firewalls, Copy-on-Write sandboxing, and verified session handoffs — pure Python `3.10+` stdlib, zero `pip` dependencies, zero external telemetry (zero phone-home).
 
 [![Release](https://img.shields.io/badge/Release-r1.1.2%20Public%20Beta-FF3985.svg?labelColor=1E1E24)](https://github.com/Alchemical-3D/Homunculus/releases/latest)
 [![PyPI](https://img.shields.io/pypi/v/homunculus-mcp?color=FF3985&labelColor=1E1E24)](https://pypi.org/project/homunculus-mcp/)
@@ -158,7 +158,7 @@ Whether you maintain 3D printer CAD assemblies, [Klipper](https://www.klipper3d.
 
 ## 📦 How to Get Homunculus & Join the Community
 
-Free and open-source under **Apache License 2.0** ([`LICENSE`](LICENSE))—zero subscriptions, zero telemetry, and full personal and commercial rights.
+Free and open-source under **Apache License 2.0** ([`LICENSE`](LICENSE))—zero subscriptions, zero external telemetry (zero phone-home), and full personal and commercial rights.
 
 > [!NOTE]
 > **Public Beta (`Release r1.1.2`)**

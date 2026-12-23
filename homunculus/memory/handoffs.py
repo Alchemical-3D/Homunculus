@@ -375,7 +375,11 @@ def kickstart_project(
 
     # Lock #3: surface ONLY live `pinned` notes (never superseded or archived).
     pinned_notes: list[dict[str, Any]] = []
+    unpinned_active_count = 0
     for note in sorted(all_notes.values(), key=lambda r: (r["project"] != meta.project, r["updated"]), reverse=False):
+        if note["status"] == "active":
+            unpinned_active_count += 1
+            continue
         if note["status"] != "pinned":
             continue
         p_body, p_trunc = truncate_fence_safe(note["body"], 800)
@@ -417,6 +421,7 @@ def kickstart_project(
         "stale_handoff_refs": stale_handoff_refs,
         "git_drift": git_drift,
         "pinned_count": len(pinned_notes),
+        "unpinned_active_count": unpinned_active_count,
         "pinned_invariants": pinned_notes,
         "query_recall": query_recall,
         "generated_at": utc_now_iso(),

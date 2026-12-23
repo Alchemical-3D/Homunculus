@@ -15,7 +15,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { evaluateCoreGuard } from "./guard.ts";
 import { registerMemoryPack } from "./memory.ts";
 import { registerHomunculusTools } from "./tools.ts";
-import { HomunculusWorker, resolvePackageRoot } from "./worker.ts";
+import { HomunculusSessionStats, HomunculusWorker, resolvePackageRoot } from "./worker.ts";
 
 export { evaluateCoreGuard, isPathWithin } from "./guard.ts";
 
@@ -36,6 +36,7 @@ export default function homunculusPiExtension(pi: ExtensionAPI): void {
   const worker = new HomunculusWorker(undefined, packageRoot);
   const agentsRules = loadAgentsRules(packageRoot);
   const hasMemoryPack = worker.config.packs.includes("memory");
+  const stats = new HomunculusSessionStats();
   let memoryBackend: "Nomic" | "FTS5" = "FTS5";
 
   const setStatus = (ctx: ExtensionContext | undefined) => {
@@ -46,13 +47,13 @@ export default function homunculusPiExtension(pi: ExtensionAPI): void {
     ctx.ui.setStatus("homunculus", `Homunculus v${worker.config.version} · ${packsLabel} · ${guardLabel}${suffix}`);
   };
 
-  registerHomunculusTools(pi, worker, process.cwd());
+  registerHomunculusTools(pi, worker, process.cwd(), stats);
 
   if (hasMemoryPack) {
     registerMemoryPack(pi, worker, process.cwd(), (backend, ctx) => {
       memoryBackend = backend;
       setStatus(ctx);
-    });
+    }, stats);
   }
 
   pi.on("session_start", (_event, ctx) => {
@@ -78,6 +79,7 @@ export default function homunculusPiExtension(pi: ExtensionAPI): void {
       ctx?.cwd || process.cwd(),
     );
     if (reason) {
+      stats.recordCoreGuardBlock();
       return { block: true, reason };
     }
   });
@@ -105,6 +107,7 @@ export default function homunculusPiExtension(pi: ExtensionAPI): void {
       if (hasMemoryPack) {
         lines.push(`Memory Backend: ${memoryBackend}`);
       }
+      lines.push(`Session: ${stats.formatSummary()}`);
       ctx.ui.notify(lines.join("\n"), "info");
     },
   });
