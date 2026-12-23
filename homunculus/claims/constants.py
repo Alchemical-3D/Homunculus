@@ -163,6 +163,201 @@ UNIT_DIMENSIONS: Dict[str, str] = {
 
 SORTED_UNIT_PATTERNS = sorted(UNIT_ALIASES.keys(), key=len, reverse=True)
 
+JSON_KEY_UNIT_SUFFIXES: Tuple[Tuple[str, str], ...] = tuple(
+    sorted(
+        (
+            # Ratio / Percentage
+            ("_percentage", "%"),
+            ("_percent", "%"),
+            ("_pct", "%"),
+            # Time
+            ("_milliseconds", "ms"),
+            ("_millisecond", "ms"),
+            ("_millis", "ms"),
+            ("_ms", "ms"),
+            ("_microseconds", "us"),
+            ("_microsecond", "us"),
+            ("_micros", "us"),
+            ("_us", "us"),
+            ("_nanoseconds", "ns"),
+            ("_nanosecond", "ns"),
+            ("_ns", "ns"),
+            ("_seconds", "s"),
+            ("_second", "s"),
+            ("_secs", "s"),
+            ("_sec", "s"),
+            ("_s", "s"),
+            ("_minutes", "min"),
+            ("_minute", "min"),
+            ("_mins", "min"),
+            ("_min", "min"),
+            ("_hours", "hr"),
+            ("_hour", "hr"),
+            ("_hrs", "hr"),
+            ("_hr", "hr"),
+            # Length / Area / Volume / Flow
+            ("_micrometers", "um"),
+            ("_micrometer", "um"),
+            ("_microns", "um"),
+            ("_micron", "um"),
+            ("_um", "um"),
+            ("_millimeters", "mm"),
+            ("_millimeter", "mm"),
+            ("_mm", "mm"),
+            ("_centimeters", "cm"),
+            ("_centimeter", "cm"),
+            ("_cm", "cm"),
+            ("_kilometers", "km"),
+            ("_kilometer", "km"),
+            ("_km", "km"),
+            ("_pixels", "px"),
+            ("_pixel", "px"),
+            ("_px", "px"),
+            ("_mm2", "mm2"),
+            ("_cm2", "cm2"),
+            ("_cm3", "cm3"),
+            ("_mm3", "mm3"),
+            ("_ml", "ml"),
+            ("_lpm", "l/min"),
+            ("_scfm", "scfm"),
+            ("_cfm", "cfm"),
+            # Mass / Torque / Pressure / Thermal / Angle
+            ("_milligrams", "mg"),
+            ("_mg", "mg"),
+            ("_kilograms", "kg"),
+            ("_kg", "kg"),
+            ("_ounces", "oz"),
+            ("_oz", "oz"),
+            ("_pounds", "lb"),
+            ("_lbs", "lb"),
+            ("_lb", "lb"),
+            ("_nm", "nm"),
+            ("_kpa", "kpa"),
+            ("_mpa", "mpa"),
+            ("_gpa", "gpa"),
+            ("_mbar", "mbar"),
+            ("_bar", "bar"),
+            ("_psi", "psi"),
+            ("_pa", "pa"),
+            ("_celsius", "degc"),
+            ("_degc", "degc"),
+            ("_fahrenheit", "degf"),
+            ("_degf", "degf"),
+            ("_degrees", "deg"),
+            ("_deg", "deg"),
+            # Electrical / RF
+            ("_millivolts", "mv"),
+            ("_mv", "mv"),
+            ("_kv", "kv"),
+            ("_volts", "v"),
+            ("_volt", "v"),
+            ("_vdc", "v"),
+            ("_vac", "v"),
+            ("_milliamps", "ma"),
+            ("_ma", "ma"),
+            ("_ua", "ua"),
+            ("_amperes", "a"),
+            ("_amps", "a"),
+            ("_amp", "a"),
+            ("_watts", "w"),
+            ("_watt", "w"),
+            ("_mw", "mw"),
+            ("_kw", "kw"),
+            ("_wh", "wh"),
+            ("_mah", "mah"),
+            ("_ah", "ah"),
+            ("_megohm", "megohm"),
+            ("_kohms", "kohm"),
+            ("_kohm", "kohm"),
+            ("_mohm", "mohm"),
+            ("_ohms", "ohm"),
+            ("_ohm", "ohm"),
+            ("_pf", "pf"),
+            ("_nf", "nf"),
+            ("_uf", "uf"),
+            ("_uh", "uh"),
+            ("_mh", "mh"),
+            ("_ghz", "ghz"),
+            ("_mhz", "mhz"),
+            ("_khz", "khz"),
+            ("_hz", "hz"),
+            ("_dbm", "dbm"),
+            ("_dbi", "dbi"),
+            ("_db", "db"),
+            ("_awg", "awg"),
+            # Speed / Data / Count
+            ("_rpm", "rpm"),
+            ("_gbps", "gbps"),
+            ("_mbps", "mbps"),
+            ("_kbps", "kbps"),
+            ("_bps", "bps"),
+            ("_kb", "kb"),
+            ("_mb", "mb"),
+            ("_gb", "gb"),
+            ("_words", "words"),
+        ),
+        key=lambda item: len(item[0]),
+        reverse=True,
+    )
+)
+
+JSON_EXACT_UNIT_KEYS: Dict[str, str] = {
+    "percent": "%",
+    "percentage": "%",
+    "milliseconds": "ms",
+    "microseconds": "us",
+    "nanoseconds": "ns",
+    "seconds": "s",
+    "minutes": "min",
+    "hours": "hr",
+    "millimeters": "mm",
+    "centimeters": "cm",
+    "pixels": "px",
+    "kilograms": "kg",
+    "volts": "v",
+    "amps": "a",
+    "watts": "w",
+    "ohms": "ohm",
+    "hertz": "hz",
+    "rpm": "rpm",
+}
+
+_JSON_S_EXCLUDED_PREFIX_TOKENS: Set[str] = {
+    "tier",
+    "size",
+    "class",
+    "bucket",
+    "grade",
+    "group",
+    "type",
+    "level",
+    "rank",
+    "mode",
+    "plan",
+    "sku",
+    "part",
+    "model",
+    "version",
+    "rev",
+}
+
+
+def json_key_to_canonical_unit(raw_key: str) -> Optional[str]:
+    """Map an unambiguous unit-bearing JSON key name to its canonical unit, or None."""
+    key = (raw_key or "").strip().lower().replace("-", "_")
+    if not key:
+        return None
+    if key in JSON_EXACT_UNIT_KEYS:
+        return JSON_EXACT_UNIT_KEYS[key]
+    for suffix, canon_unit in JSON_KEY_UNIT_SUFFIXES:
+        if key.endswith(suffix) and len(key) > len(suffix):
+            if suffix == "_s":
+                last_tok = key[:-2].rsplit("_", 1)[-1]
+                if last_tok in _JSON_S_EXCLUDED_PREFIX_TOKENS:
+                    return None
+            return canon_unit
+    return None
+
 UNIT_REGEX_STR = "|".join(re.escape(u) for u in SORTED_UNIT_PATTERNS)
 
 AMBIGUOUS_LOWER_SPACED_UNITS = {"a", "in", "l", "n", "v", "w", "d"}

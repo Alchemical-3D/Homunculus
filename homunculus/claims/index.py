@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import struct
@@ -37,6 +38,7 @@ from homunculus.claims.constants import (
     canonicalize_entity_token,
     canonicalize_unit,
     is_markdown_path,
+    json_key_to_canonical_unit,
     normalize_counted_noun,
     normalize_designator,
     normalize_fastener,
@@ -396,8 +398,10 @@ class SourceIndex:
                     if p_first not in GENERIC_ENTITY_PREFIXES and p_first not in GENERIC_NON_ENTITY_SEGMENTS:
                         prefix_to_projects.setdefault(p_first, set()).add(info.entity)
             self._index_text(text, info.entity, is_markdown=info.is_markdown)
+            if fp.lower().endswith(".json"):
+                self._index_json_key_units(text, info.entity)
 
-        # Index LL-* / ADR-* / PB-* IDs ONLY + Non-Authoritative Hint Index across excluded lesson/playbook files (plus sibling project lessons/quarantine)
+        # Index LL-* / ADR-* / PB-* / PRIN-* / MEM-* IDs ONLY + Non-Authoritative Hint Index across excluded lesson/memory files (plus sibling project lessons/memories/quarantine)
         cand_lesson_files: Set[str] = set(self.excluded_lessons)
         scan_parent_dirs: Set[str] = set(self.source_dirs)
         for sf_p in list(source_files) + list(self.excluded_lessons):
@@ -414,6 +418,18 @@ class SourceIndex:
                     for fn_cand in os.listdir(sub_d):
                         if fn_cand.lower().endswith(".md"):
                             cand_lesson_files.add(os.path.join(sub_d, fn_cand))
+            # Check v2 vault `projects/<Project>/memories/*.md` and sibling `<memory_root>/global/*.md`
+            if os.path.isfile(os.path.join(sd, "_project.md")):
+                v2_mem_d = os.path.join(sd, "memories")
+                if os.path.isdir(v2_mem_d):
+                    for fn_cand in os.listdir(v2_mem_d):
+                        if fn_cand.lower().endswith(".md"):
+                            cand_lesson_files.add(os.path.join(v2_mem_d, fn_cand))
+                v2_global_d = os.path.join(os.path.dirname(os.path.dirname(sd)), "global")
+                if os.path.basename(os.path.dirname(sd)).lower() == "projects" and os.path.isdir(v2_global_d):
+                    for fn_cand in os.listdir(v2_global_d):
+                        if fn_cand.lower().endswith(".md"):
+                            cand_lesson_files.add(os.path.join(v2_global_d, fn_cand))
             # Check sibling `<memory_root>/Principles/` when `sd` is `Projects/<Project>`
             mem_cand_p = os.path.dirname(os.path.dirname(sd))
             prin_d = os.path.join(mem_cand_p, "Principles")
@@ -431,7 +447,7 @@ class SourceIndex:
             except OSError:
                 continue
             lbname = os.path.basename(lfp)
-            for mid in re.finditer(r"\b((?:LL|ADR|PB|PRIN)-(?:[A-Z0-9]+-)?\d+)\b", ltxt):
+            for mid in re.finditer(r"\b((?:LL|ADR|PB|PRIN)-(?:[A-Z0-9]+-)?\d+|MEM-[0-9A-Fa-f]{6,})\b", ltxt):
                 id_low = mid.group(1).lower()
                 self.lesson_ids.add(id_low)
                 self.designators.add(normalize_designator(mid.group(1)))
@@ -772,6 +788,52 @@ class SourceIndex:
             except ValueError:
                 pass
 
+    def _index_json_key_units(self, text: str, entity: str) -> None:
+        """Index unit-bearing numeric JSON keys (e.g. `net_savings_pct`, `median_standard_s`, `elapsed_ms`) into `num_units`."""
+        try:
+            payload = json.loads(text)
+        except (json.JSONDecodeError, RecursionError, ValueError):
+            return
+        ent_units = self.entity_num_units.setdefault(entity, set())
+        stack: List[object] = [payload]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    if isinstance(v, dict):
+                        stack.append(v)
+                        continue
+                    cu = json_key_to_canonical_unit(k) if isinstance(k, str) else None
+                    if isinstance(v, list):
+                        if cu:
+                            for item in v:
+                                if isinstance(item, (int, float)) and not isinstance(item, bool):
+                                    fval = float(item)
+                                    if math.isfinite(fval):
+                                        rval = round(fval, 6)
+                                        self.num_units.add((rval, cu))
+                                        ent_units.add((rval, cu))
+                                        if rval < 0:
+                                            self.num_units.add((abs(rval), cu))
+                                            ent_units.add((abs(rval), cu))
+                        for item in v:
+                            if isinstance(item, (dict, list)):
+                                stack.append(item)
+                        continue
+                    if cu and isinstance(v, (int, float)) and not isinstance(v, bool):
+                        fval = float(v)
+                        if math.isfinite(fval):
+                            rval = round(fval, 6)
+                            self.num_units.add((rval, cu))
+                            ent_units.add((rval, cu))
+                            if rval < 0:
+                                self.num_units.add((abs(rval), cu))
+                                ent_units.add((abs(rval), cu))
+            elif isinstance(node, list):
+                for item in node:
+                    if isinstance(item, (dict, list)):
+                        stack.append(item)
+
     def has_num_unit(self, val: float, cu: str, entities: Optional[Union[str, Set[str]]] = None, entity: Optional[str] = None) -> Tuple[bool, Optional[str]]:
         rval = round(val, 6)
         pair = (rval, cu)
@@ -1091,6 +1153,17 @@ def _compute_source_index_cache_inputs(
                     for fn_cand in os.listdir(sub_d):
                         if fn_cand.lower().endswith(".md"):
                             cand_lesson_files.add(os.path.abspath(os.path.join(sub_d, fn_cand)))
+            if os.path.isfile(os.path.join(sd, "_project.md")):
+                v2_mem_d = os.path.join(sd, "memories")
+                if os.path.isdir(v2_mem_d):
+                    for fn_cand in os.listdir(v2_mem_d):
+                        if fn_cand.lower().endswith(".md"):
+                            cand_lesson_files.add(os.path.abspath(os.path.join(v2_mem_d, fn_cand)))
+                v2_global_d = os.path.join(os.path.dirname(os.path.dirname(sd)), "global")
+                if os.path.basename(os.path.dirname(sd)).lower() == "projects" and os.path.isdir(v2_global_d):
+                    for fn_cand in os.listdir(v2_global_d):
+                        if fn_cand.lower().endswith(".md"):
+                            cand_lesson_files.add(os.path.abspath(os.path.join(v2_global_d, fn_cand)))
             mem_cand_p = os.path.dirname(os.path.dirname(sd))
             prin_d = os.path.join(mem_cand_p, "Principles")
             if os.path.basename(os.path.dirname(sd)).lower() == "projects" and os.path.isdir(prin_d):

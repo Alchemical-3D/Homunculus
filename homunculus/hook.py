@@ -2,7 +2,7 @@
 
 Hot-path PreToolUse CoreGuard and warm PreInvocation run directly in `homunculus/hook_fastpath.py`
 and `homunculus/hook_state.py` with zero heavy imports; this module owns cold SessionStart,
-compaction transcript scanning, working_ledger recovery, and Turn-1 weekly/handoff notices.
+compaction transcript scanning, working_ledger recovery, and Turn-1 session banners.
 """
 
 from __future__ import annotations

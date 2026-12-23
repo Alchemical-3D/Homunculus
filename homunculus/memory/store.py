@@ -764,7 +764,7 @@ def find_unlisted_markdown(vault_root: Path) -> list[str]:
             parts = rel.split("/")
             if len(parts) == 2 and parts[0] == "global":
                 continue
-            if len(parts) == 3 and parts[0] == "projects" and parts[2] == "_project.md":
+            if len(parts) == 3 and parts[0] == "projects" and parts[2] in ("_project.md", "_hardware.md"):
                 continue
             if len(parts) == 4 and parts[0] == "projects" and parts[2] in ("memories", "handoffs"):
                 continue

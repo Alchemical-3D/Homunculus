@@ -402,8 +402,32 @@ def _is_non_authoritative_md_source(fp: str) -> bool:
     except OSError:
         return False
 
+def _is_v2_vault_memory_note(fp: str) -> bool:
+    """Return True if `fp` is a non-authoritative v2 vault memory or handoff note."""
+    if os.path.splitext(fp)[1].lower() != ".md":
+        return False
+    abs_fp = os.path.abspath(fp)
+    parent = os.path.dirname(abs_fp)
+    parent_low = os.path.basename(parent).lower()
+    if parent_low in ("memories", "handoffs"):
+        proj_dir = os.path.dirname(parent)
+        if os.path.isfile(os.path.join(proj_dir, "_project.md")):
+            return True
+    elif parent_low == "global":
+        vault_root = os.path.dirname(parent)
+        if os.path.isdir(os.path.join(vault_root, "projects")) and os.path.isfile(abs_fp):
+            try:
+                with open(abs_fp, "rb") as fh:
+                    head = fh.read(512).decode("utf-8", errors="ignore")
+                if re.search(r"^id:\s*MEM-[0-9a-fA-F]{6,}\b", head, re.MULTILINE):
+                    return True
+            except OSError:
+                return False
+    return False
+
+
 def _is_lessons_learned_source(fp: str) -> bool:
-    """Return True if the file is a Lessons Learned ledger (`*_Lessons_*.md`), `Host_Runtime/`, `Pages/`, `Quarantine/`, or `study_briefs/`."""
+    """Return True if the file is a Lessons Learned ledger (`*_Lessons_*.md`), v2 vault memory/handoff note, `Host_Runtime/`, `Pages/`, `Quarantine/`, or `study_briefs/`."""
     bname_low = os.path.basename(fp).lower()
     parts_low = [seg.lower() for seg in os.path.abspath(fp).split(os.sep)]
     if (
@@ -414,6 +438,8 @@ def _is_lessons_learned_source(fp: str) -> bool:
         or "host_runtime" in parts_low
         or "pages" in parts_low
     ):
+        return True
+    if _is_v2_vault_memory_note(fp):
         return True
     if (
         bname_low.endswith("_lessons_learned.md")
@@ -439,16 +465,20 @@ _BLOCKED_PROVENANCE_SEGMENTS: frozenset[str] = frozenset(
 )
 
 def _is_memory_projects_dir(sd: str) -> bool:
-    """Return True when `sd` is `<memory_root>/Projects/<Project>` rather than a user repo under `~/Projects`."""
+    """Return True when `sd` is `<memory_root>/Projects/<Project>` or v2 `<memory_root>/projects/<Project>` rather than a user repo under `~/Projects`."""
     abs_sd = os.path.abspath(sd)
     parent = os.path.dirname(abs_sd)
     if os.path.basename(parent).lower() != "projects":
         return False
     mem_root = os.path.dirname(parent)
     return (
-        os.path.isdir(os.path.join(mem_root, "Directory"))
-        and os.path.isdir(os.path.join(mem_root, "Tasks"))
-    ) or os.path.isfile(os.path.join(abs_sd, f"{os.path.basename(abs_sd)}_Lessons_Learned.md"))
+        os.path.isfile(os.path.join(abs_sd, "_project.md"))
+        or (
+            os.path.isdir(os.path.join(mem_root, "Directory"))
+            and os.path.isdir(os.path.join(mem_root, "Tasks"))
+        )
+        or os.path.isfile(os.path.join(abs_sd, f"{os.path.basename(abs_sd)}_Lessons_Learned.md"))
+    )
 
 def is_allowed_provenance_fs_candidate(
     cand_path: str,
@@ -524,7 +554,7 @@ def collect_source_files(
             if "addon_staging" in rp_parts_low:
                 raise ValueError(
                     f"ADDON_STAGING_SOURCE_REJECTED: Source file '{p}' resides inside an unpromoted addon_staging/ "
-                    f"directory and cannot be used as authoritative ground truth until promoted via memory_gateway.py."
+                    f"directory and cannot be used as authoritative ground truth until promoted into the vault."
                 )
             if target_rp and (
                 rp == target_rp
@@ -559,7 +589,7 @@ def collect_source_files(
             if "addon_staging" in rp_dir_parts_low:
                 raise ValueError(
                     f"ADDON_STAGING_SOURCE_REJECTED: Source directory '{p}' resides inside an unpromoted addon_staging/ "
-                    f"directory and cannot be used as authoritative ground truth until promoted via memory_gateway.py."
+                    f"directory and cannot be used as authoritative ground truth until promoted into the vault."
                 )
             for root, dirs, files in os.walk(p):
                 kept_dirs = []

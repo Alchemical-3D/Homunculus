@@ -288,6 +288,118 @@ class TestHomunculusV2ClaimsRedTeam(unittest.TestCase):
         self.assertEqual(bad_payload["receipt"], "")
         self.assertFalse(bad_payload["registry"]["recorded"])
 
+    def test_vrf07_json_key_suffix_units_and_entity_isolation(self) -> None:
+        repo = self.tmp_path / "project_alpha"
+        repo.mkdir(parents=True)
+        metrics = repo / "metrics.json"
+        metrics.write_text(
+            json.dumps(
+                {
+                    "net_savings_pct": 93.7,
+                    "wtok5x_billed_delta_pct": -31.6,
+                    "median_standard_s": 0.01,
+                    "elapsed_ms": 5.72,
+                    "latencies_ms": [11.5, 24.0],
+                    "wall_mm": 12.5,
+                    "rail_vdc": 24,
+                    "tokens_in": 500,
+                    "tier_s": 3,
+                    "enabled_pct": True,
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+
+        # Positive: explicit unit-bearing JSON key suffixes verify dimensioned claims cleanly
+        good_doc = repo / "report.md"
+        good_doc.write_text(
+            "# Project Alpha Metrics\n\n"
+            "- Net savings: `93.7%` (billed delta `-31.6%`, magnitude `31.6%`).\n"
+            "- Median runtime: `0.01 s`; stage latency `5.72 ms` (p95 `24.0 ms`).\n"
+            "- Enclosure wall `12.5 mm` on `24 V` rail.\n",
+            encoding="utf-8",
+        )
+        res_ok = verify_target(good_doc, [metrics], repo_root=repo, no_cache=True)
+        self.assertEqual(res_ok["status"], "ok", msg=res_ok)
+        self.assertRegex(res_ok["receipt"], r"^VRF-[0-9a-f]{12}$")
+
+        # Negative 1: ambiguous `_in` (`tokens_in`), tier label (`tier_s`), and JSON bool (`enabled_pct: true`) MUST fail closed
+        for label, bad_line in (
+            ("tokens_in_inches", "Length is `500 inches`."),
+            ("tier_s_seconds", "Duration is `3 s`."),
+            ("bool_pct", "Enabled share is `1%`."),
+        ):
+            bad_doc = repo / f"bad_{label}.md"
+            bad_doc.write_text(f"# Project Alpha\n\n{bad_line}\n", encoding="utf-8")
+            res_bad = verify_target(bad_doc, [metrics], repo_root=repo, no_cache=True)
+            self.assertEqual(res_bad["status"], "failed", msg=(label, res_bad))
+            self.assertGreaterEqual(res_bad["unbacked_count"], 1, msg=(label, res_bad))
+            self.assertEqual(res_bad["receipt"], "", msg=(label, res_bad))
+
+        # Negative 2: cross-entity isolation MUST still block JSON key-suffix borrowing across distinct projects
+        repo_b = self.tmp_path / "project_beta"
+        repo_b.mkdir(parents=True)
+        beta_metrics = repo_b / "beta_metrics.json"
+        beta_metrics.write_text(json.dumps({"delta_pct": 42.5}), encoding="utf-8")
+        cross_doc = repo / "cross.md"
+        cross_doc.write_text(
+            "# Project Alpha\n\n"
+            "Project Alpha achieved `42.5%` reduction.\n",
+            encoding="utf-8",
+        )
+        res_cross = verify_target(cross_doc, [metrics, beta_metrics], repo_root=repo, no_cache=True)
+        self.assertEqual(res_cross["status"], "failed", msg=res_cross)
+        self.assertEqual(res_cross["receipt"], "")
+        types = [str(u.get("type", "")) for u in res_cross["unbacked_claims"]]
+        self.assertTrue(any("CROSS_ENTITY_BORROWING" in t for t in types), msg=res_cross)
+
+    def test_vrf08_v2_memory_vault_provenance_and_mem_id_indexing(self) -> None:
+        vault = self.tmp_path / "memory_v2"
+        proj_dir = vault / "projects" / "DemoProj"
+        (proj_dir / "memories").mkdir(parents=True)
+        (proj_dir / "handoffs").mkdir(parents=True)
+        (vault / "global").mkdir(parents=True)
+        (proj_dir / "_project.md").write_text(
+            "---\nproject: DemoProj\nentity: DemoEnt\ncompartment: public\n---\n# DemoProj\n",
+            encoding="utf-8",
+        )
+        (proj_dir / "_hardware.md").write_text(
+            "---\ntype: hardware-manifest\nproject: DemoProj\nentity: DemoEnt\n---\n"
+            "# Hardware Manifest\n- Supply rail: `24 V`\n",
+            encoding="utf-8",
+        )
+        (proj_dir / "memories" / "2026-12-22_trap.md").write_text(
+            "---\nid: MEM-dead1234\ntitle: \"Supply Trap\"\ntype: trap\nstatus: pinned\n"
+            "entity: DemoEnt\ncompartment: public\n---\n"
+            "Do not assume `48 V` rail without primary spec.\n",
+            encoding="utf-8",
+        )
+        (proj_dir / "handoffs" / "2026-12-22_handoff.md").write_text(
+            "---\nproject: DemoProj\nentity: DemoEnt\n---\n"
+            "Unverified note mentioning `99 V`.\n",
+            encoding="utf-8",
+        )
+
+        # Authoritative `_hardware.md` + indexed `MEM-dead1234` ID pass cleanly
+        good_doc = self.tmp_path / "good_v2.md"
+        good_doc.write_text(
+            "# DemoProj Summary\n\n"
+            "Primary supply rail is `24 V` (see `MEM-dead1234`).\n",
+            encoding="utf-8",
+        )
+        res_ok = verify_target(good_doc, [proj_dir], repo_root=self.tmp_path, no_cache=True)
+        self.assertEqual(res_ok["status"], "ok", msg=res_ok)
+        self.assertRegex(res_ok["receipt"], r"^VRF-[0-9a-f]{12}$")
+
+        # Non-authoritative v2 memory prose (`48 V`) and handoff prose (`99 V`) MUST fail closed
+        for label, bad_val in (("memory_prose", "48 V"), ("handoff_prose", "99 V")):
+            bad_doc = self.tmp_path / f"bad_{label}.md"
+            bad_doc.write_text(f"# DemoProj\n\nRail is `{bad_val}`.\n", encoding="utf-8")
+            res_bad = verify_target(bad_doc, [proj_dir], repo_root=self.tmp_path, no_cache=True)
+            self.assertEqual(res_bad["status"], "failed", msg=(label, res_bad))
+            self.assertEqual(res_bad["receipt"], "")
+
 
 if __name__ == "__main__":
     unittest.main()

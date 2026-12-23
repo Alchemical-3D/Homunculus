@@ -8,7 +8,7 @@ description: Obsidian-native atomic Markdown engineering memory with Nomic+FTS5 
 Use `homunculus_memory` (`kickstart`, `recall`, `remember`, `update`, `handoff`) plus `scripts/memory_admin.py` (in this skill dir) to manage project and workstation memory end-to-end.
 
 ## 1. Kickstart, Preflight Recall & Workstation Notes (`global`)
-- **Start of work (`kickstart`):** Call `homunculus_memory(action="kickstart", project="<proj>")` (omit `repo_path` unless overriding `_project.md`) to get the project's canonical `repo_path`, latest handoff, live git drift, and live `pinned` invariants. Treat `stale_handoff_refs` as retired—never revive superseded notes.
+- **Start of work (`kickstart`):** Call `homunculus_memory(action="kickstart", project="<proj>")` (omit `repo_path` unless overriding `_project.md`) to get the project's canonical `repo_path`, latest handoff, live git drift, live `pinned` invariants, and `unpinned_active_count` (count of unpinned active notes available via `recall`). Treat `stale_handoff_refs` as retired—never revive superseded notes.
 - **Before risky edits (`recall` + `file_path`):** Pass `file_path="<target_file>"` to boost linked notes automatically (preflight + hybrid Nomic/FTS5 RRF in one call).
 - **Workstation / Non-Project Notes:** For OS, workstation, toolchain, or cross-project lessons (or outside any initialized project), use `project="global"` (`entity: shared`). Unscoped `recall` returns `global/` only; project `recall` searches both the project and `global/`. Never cross-link private entities.
 

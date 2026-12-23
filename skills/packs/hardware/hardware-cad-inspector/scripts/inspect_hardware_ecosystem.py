@@ -14,8 +14,8 @@ rabbit holes.
 
 === DEVELOPER & AI NAVIGATION MAP ===
   Owning Module : `hardware-cad-inspector` (`skills/packs/hardware/hardware-cad-inspector/SKILL.md`)
-  Callers       : `subagent-orchestrator`, `teach-me`, `tests/test_v2_phase5_pack_runtime.py`
-  Callees       : `homunculus._compat_paths` (`parse_frontmatter`), `homunculus._compat_gateway` (`upsert_hardware_manifest`)
+  Callers       : `hardware-cad-inspector` skill CLI, `tests/test_v2_phase5_pack_runtime.py`
+  Callees       : `homunculus.text_utils` (`parse_frontmatter`), `homunculus.config` (`load_install_manifest`)
   CLI Flags     : --vault, --memory-root, --project, --repo, --all, --check-cache, --sync-manifest, --force-rescan
   Symbol Index  (jump directly via read_file StartLine/EndLine):
     - def normalize_part_stem (#L115-L124)           | def _vec_dot (#L127-L128)
@@ -53,6 +53,41 @@ for _p in (str(_SCRIPT_DIR), str(_HOM_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 from homunculus.text_utils import parse_frontmatter  # noqa: E402
+
+
+def _resolve_default_vault() -> str:
+    """Resolve active memory root from env or installed runtime config, falling back to ./memory."""
+    env_mem = os.environ.get("HOMUNCULUS_MEMORY_ROOT", "").strip()
+    if env_mem:
+        return str(Path(env_mem).expanduser())
+    candidates: List[Path] = []
+    inst_env = os.environ.get("HOMUNCULUS_INSTALLED_ROOT", "").strip()
+    if inst_env:
+        inst_p = Path(inst_env).expanduser()
+        candidates.extend([inst_p / "runtime-config.json", inst_p / ".homunculus-manifest.json"])
+    candidates.extend([_HOM_ROOT / "runtime-config.json", _HOM_ROOT / ".homunculus-manifest.json"])
+    for cfg_path in candidates:
+        if not cfg_path.is_file():
+            continue
+        try:
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(data, dict):
+            raw_root = data.get("memory_root")
+            if isinstance(raw_root, str) and raw_root.strip():
+                return str(Path(raw_root).expanduser())
+    return "./memory"
+
+
+def _is_v2_vault_dir(vault: str, note_stem: Optional[str] = None) -> bool:
+    """Return True when `vault` uses Homunculus v2 lowercase `projects/<proj>/_project.md` layout."""
+    if note_stem and os.path.isfile(os.path.join(vault, "projects", note_stem, "_project.md")):
+        return True
+    v2_projects = os.path.join(vault, "projects")
+    v1_projects = os.path.join(vault, "Projects")
+    return os.path.isdir(v2_projects) and not os.path.isdir(v1_projects)
+
 
 DEFAULT_VAULT = "./memory"
 DEFAULT_REPOS_ROOT = "."
@@ -617,6 +652,8 @@ def render_manifest_markdown(
     scan: Dict[str, object],
     existing_meta: Optional[Dict[str, str]] = None,
     existing_text: Optional[str] = None,
+    *,
+    is_v2: bool = False,
 ) -> str:
     steps: List[Dict[str, object]] = scan["steps"]  # type: ignore
     stls: List[Dict[str, object]] = scan["stls"]  # type: ignore
@@ -628,7 +665,7 @@ def render_manifest_markdown(
     compartment_val = meta.get("compartment", "private")
     telemetry_domain_val = meta.get("telemetry_domain", "hardware")
     mode_val = meta.get("mode", "obsidian")
-    rel_or_abs_repo = meta.get("local_path", str(scan["repo_path"]))
+    rel_or_abs_repo = meta.get("repo_path") or meta.get("local_path") or str(scan["repo_path"])
 
     drift_count = sum(
         1 for s in stls if str(s.get("step_sync", "")).startswith("DRIFT")
@@ -736,20 +773,26 @@ def render_manifest_markdown(
             "",
         ]
 
-    nav_line = (
-        f"Linked Parent Note: [`{parent_note_stem}`]({parent_note_stem}.md) | "
-        "Hub: [`README.md`](../../README.md)"
-    )
+    if is_v2:
+        nav_line = f"Linked Project Hub: [`_project.md`](_project.md)"
+        repo_path_fm = f'repo_path: "{rel_or_abs_repo}"'
+    else:
+        nav_line = (
+            f"Linked Parent Note: [`{parent_note_stem}`]({parent_note_stem}.md) | "
+            "Hub: [`README.md`](../../README.md)"
+        )
+        repo_path_fm = f'local_path: "{rel_or_abs_repo}"'
 
     lines = [
         "---",
+        'type: "hardware-manifest"',
         f'project: "{project_name}"',
         f'parent_note: "{parent_note_stem}"',
         f'entity: "{entity_val}"',
         f'compartment: "{compartment_val}"',
         f'telemetry_domain: "{telemetry_domain_val}"',
         f'mode: "{mode_val}"',
-        f'local_path: "{rel_or_abs_repo}"',
+        repo_path_fm,
         f'last_cad_sync: "{now_date}"',
         f'last_synced: "{now_date}"',
         f'latest_disk_mtime: "{scan["latest_iso"]}"',
@@ -765,7 +808,7 @@ def render_manifest_markdown(
         nav_line,
         "",
         "> [!NOTE]",
-        "> **Auto-Generated Deterministic Telemetry**: This manifest is maintained by `inspect_hardware_ecosystem.py` for zero-token subagent lookups. Compare `latest_disk_mtime` against disk before relying on cached geometry after CAD exports.",
+        "> **Auto-Generated Deterministic Telemetry**: This manifest is maintained by `inspect_hardware_ecosystem.py` for one-pass hardware lookups. Compare `latest_disk_mtime` against disk before relying on cached geometry after CAD exports.",
         "",
         "## 1. Summary & Parity Overview",
         f"- **Repository Path:** `{rel_or_abs_repo}`",
@@ -801,26 +844,41 @@ def render_manifest_markdown(
 def resolve_projects(
     vault: str, target_project: Optional[str]
 ) -> List[Tuple[str, str, str]]:
-    """Return list of (project_name, note_stem, local_path) from Obsidian Projects/<Project>/<Project>.md (or Projects/*.md)."""
-    projects_dir = os.path.join(vault, "Projects")
+    """Return list of (project_name, note_stem, repo_path) from v2 `projects/<p>/_project.md` or v1 `Projects/<P>/<P>.md`."""
+    v2_projects_dir = os.path.join(vault, "projects")
+    v1_projects_dir = os.path.join(vault, "Projects")
     results: List[Tuple[str, str, str]] = []
     candidate_dossiers: List[Tuple[str, str]] = []
-    if os.path.isdir(projects_dir):
-        for entry in sorted(os.listdir(projects_dir)):
-            entry_path = os.path.join(projects_dir, entry)
+    seen_stems: set[str] = set()
+
+    if os.path.isdir(v2_projects_dir):
+        for entry in sorted(os.listdir(v2_projects_dir)):
+            entry_path = os.path.join(v2_projects_dir, entry)
             if os.path.isdir(entry_path) and not entry.startswith("."):
-                hub_md = os.path.join(entry_path, f"{entry}.md")
+                hub_md = os.path.join(entry_path, "_project.md")
                 if os.path.isfile(hub_md):
                     candidate_dossiers.append((entry, hub_md))
+                    seen_stems.add(entry.lower())
+
+    if os.path.isdir(v1_projects_dir):
+        for entry in sorted(os.listdir(v1_projects_dir)):
+            entry_path = os.path.join(v1_projects_dir, entry)
+            if os.path.isdir(entry_path) and not entry.startswith("."):
+                hub_md = os.path.join(entry_path, f"{entry}.md")
+                if os.path.isfile(hub_md) and entry.lower() not in seen_stems:
+                    candidate_dossiers.append((entry, hub_md))
+                    seen_stems.add(entry.lower())
             elif entry.endswith(".md") and not entry.endswith("_Hardware.md"):
                 note_stem = os.path.splitext(entry)[0]
-                candidate_dossiers.append((note_stem, entry_path))
+                if note_stem.lower() not in seen_stems:
+                    candidate_dossiers.append((note_stem, entry_path))
+                    seen_stems.add(note_stem.lower())
 
     for note_stem, full in candidate_dossiers:
         with open(full, "r", encoding="utf-8") as f:
             meta = parse_frontmatter(f.read())
         proj = meta.get("project", note_stem)
-        local_path = meta.get("local_path", "")
+        local_path = meta.get("repo_path") or meta.get("local_path") or ""
         aliases = [
             a.strip().lower()
             for a in meta.get("aliases", "").strip("[]").split(",")
@@ -850,6 +908,7 @@ def resolve_projects(
 
         results.append((proj, note_stem, local_path))
 
+    has_projects_dir = os.path.isdir(v2_projects_dir) or os.path.isdir(v1_projects_dir)
     if not results and target_project:
         cand_dirs = [
             os.path.abspath(target_project),
@@ -861,7 +920,7 @@ def resolve_projects(
                 r_name = os.path.basename(os.path.abspath(cd))
                 results.append((r_name, r_name, os.path.abspath(cd)))
                 break
-    elif not results and not target_project and not os.path.isdir(projects_dir):
+    elif not results and not target_project and not has_projects_dir:
         cwd_abs = os.path.abspath(os.getcwd())
         r_name = os.path.basename(cwd_abs) or "Standalone_Repo"
         results.append((r_name, r_name, cwd_abs))
@@ -876,6 +935,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 _stream.reconfigure(encoding="utf-8", errors="replace")
             except (OSError, ValueError, AttributeError):
                 pass
+    default_vault = _resolve_default_vault()
     parser = argparse.ArgumentParser(
         description="Inspect STEP/STL outer CAD envelopes, Klipper firmware, and sync Project Memory Hardware Manifests."
     )
@@ -883,8 +943,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--vault",
         "--memory-root",
         dest="vault",
-        default=DEFAULT_VAULT,
-        help=f"Path to project memory root or Obsidian vault (default: {DEFAULT_VAULT})",
+        default=default_vault,
+        help=f"Path to project memory root or Obsidian vault (default: {default_vault})",
     )
     parser.add_argument(
         "--project",
@@ -911,7 +971,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument(
         "--sync-manifest",
         action="store_true",
-        help="Write/update Projects/<Project>/<Project>_Hardware.md in the memory root",
+        help="Write/update v2 projects/<Project>/_hardware.md (or v1 Projects/<Project>/<Project>_Hardware.md) in the memory root",
     )
     parser.add_argument(
         "--force-rescan",
@@ -919,12 +979,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Force full STEP/STL geometric re-parse even when inventory_sha256 cache is valid",
     )
     args = parser.parse_args(argv)
-    if args.vault == DEFAULT_VAULT and not os.path.isdir(os.path.join(args.vault, "Projects")):
-        cand_mem = os.path.join(str(_HOM_ROOT.parent), "memory")
-        if os.path.isdir(os.path.join(cand_mem, "Projects")):
-            if not args.repo:
-                args.vault = cand_mem
-            else:
+    vault_has_projects = os.path.isdir(os.path.join(args.vault, "projects")) or os.path.isdir(
+        os.path.join(args.vault, "Projects")
+    )
+    if args.vault == DEFAULT_VAULT and not vault_has_projects:
+        for cand_name in ("memory-v2", "memory"):
+            cand_mem = os.path.join(str(_HOM_ROOT.parent), cand_name)
+            if os.path.isdir(os.path.join(cand_mem, "projects")) or os.path.isdir(os.path.join(cand_mem, "Projects")):
+                if not args.repo:
+                    args.vault = cand_mem
+                    break
                 abs_r = os.path.abspath(args.repo)
                 matched = [
                     t for t in resolve_projects(cand_mem, args.project or abs_r)
@@ -932,13 +996,17 @@ def main(argv: Optional[List[str]] = None) -> int:
                 ]
                 if matched:
                     args.vault = cand_mem
+                    break
 
+    vault_has_projects = os.path.isdir(os.path.join(args.vault, "projects")) or os.path.isdir(
+        os.path.join(args.vault, "Projects")
+    )
     if args.repo and os.path.isdir(os.path.abspath(args.repo)):
         abs_repo = os.path.abspath(args.repo)
         matched_proj = [
             t for t in resolve_projects(args.vault, args.project or abs_repo)
             if os.path.abspath(t[2]) == abs_repo
-        ] if os.path.isdir(os.path.join(args.vault, "Projects")) else []
+        ] if vault_has_projects else []
         if matched_proj:
             targets = matched_proj
         else:
@@ -959,10 +1027,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     for proj, note_stem, local_path in targets:
         fast_scan = scan_repo_hardware(local_path, mtime_only=True)
         has_hw = bool(fast_scan["steps"] or fast_scan["stls"] or fast_scan["cfgs"])
-        manifest_name = f"{note_stem}_Hardware.md"
-        proj_subdir = os.path.join(args.vault, "Projects", note_stem)
-        hub_dossier_path = os.path.join(proj_subdir, f"{note_stem}.md")
-        manifest_path = os.path.join(proj_subdir, manifest_name)
+        is_v2_layout = _is_v2_vault_dir(args.vault, note_stem)
+        if is_v2_layout:
+            proj_subdir = os.path.join(args.vault, "projects", note_stem)
+            hub_dossier_path = os.path.join(proj_subdir, "_project.md")
+            manifest_path = os.path.join(proj_subdir, "_hardware.md")
+        else:
+            proj_subdir = os.path.join(args.vault, "Projects", note_stem)
+            hub_dossier_path = os.path.join(proj_subdir, f"{note_stem}.md")
+            manifest_path = os.path.join(proj_subdir, f"{note_stem}_Hardware.md")
         cached_mtime_str = "none"
         cached_inv_sha = ""
         m_meta: Dict[str, str] = {}
@@ -1051,9 +1124,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.sync_manifest:
             full_scan = scan_repo_hardware(local_path, mtime_only=False)
             md_content = render_manifest_markdown(
-                proj, note_stem, full_scan, existing_meta=m_meta, existing_text=existing_hw_text
+                proj,
+                note_stem,
+                full_scan,
+                existing_meta=m_meta,
+                existing_text=existing_hw_text,
+                is_v2=is_v2_layout,
             )
-            out_path = Path(args.vault).expanduser().resolve() / "Projects" / note_stem / f"{note_stem}_Hardware.md"
+            out_path = Path(manifest_path).expanduser().resolve()
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_text(md_content, encoding="utf-8")
             manifest_path = str(out_path)
@@ -1065,7 +1143,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             else:
                 full_scan = scan_repo_hardware(local_path, mtime_only=False)
                 raw_out = render_manifest_markdown(
-                    proj, note_stem, full_scan, existing_meta=m_meta, existing_text=existing_hw_text
+                    proj,
+                    note_stem,
+                    full_scan,
+                    existing_meta=m_meta,
+                    existing_text=existing_hw_text,
+                    is_v2=is_v2_layout,
                 )
             if raw_out.startswith("---\n"):
                 parts = raw_out.split("\n---\n", 1)

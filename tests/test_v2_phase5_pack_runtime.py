@@ -261,6 +261,95 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
         )
         self.assertEqual(p_good.returncode, 0, msg=f"stdout={p_good.stdout}\nstderr={p_good.stderr}")
 
+    def test_v2_vault_hardware_cad_inspector_and_diagram_palettes(self) -> None:
+        from homunculus.memory.recall import audit_vault
+        from homunculus.memory.store import init_project, init_vault
+
+        v2_vault = self.tmp_path / "memory-v2"
+        hw_repo = self.ws_dir / "V2_HW_Repo"
+        (hw_repo / "Firmware").mkdir(parents=True)
+        (hw_repo / "Firmware" / "Pneuma_Control.cfg").write_text(
+            "[fan_generic pump_cool]\npin: PA8\nshutdown_speed: 1\n",
+            encoding="utf-8",
+        )
+        init_vault(v2_vault)
+        init_project(v2_vault, "V2_HW_Repo", entity="Alchemical3D", compartment="public", repo_path=str(hw_repo))
+
+        cad = self.install_dir / "skills" / "hardware-cad-inspector" / "scripts" / "inspect_hardware_ecosystem.py"
+        # 1. Resolve project strictly from v2 `_project.md` (`repo_path:`) and sync `_hardware.md`
+        p_sync = subprocess.run(
+            [sys.executable, "-B", str(cad), "--memory-root", str(v2_vault), "--project", "V2_HW_Repo", "--sync-manifest"],
+            cwd=str(self.ws_dir),
+            env=self._clean_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        self.assertEqual(p_sync.returncode, 0, msg=f"stderr={p_sync.stderr}\nstdout={p_sync.stdout}")
+        hw_manifest = v2_vault / "projects" / "V2_HW_Repo" / "_hardware.md"
+        self.assertTrue(hw_manifest.is_file(), msg=p_sync.stdout)
+        self.assertFalse((v2_vault / "Projects").exists())
+        hw_txt = hw_manifest.read_text(encoding="utf-8")
+        self.assertIn('type: "hardware-manifest"', hw_txt)
+        self.assertIn("repo_path:", hw_txt)
+        self.assertIn("`PA8`", hw_txt)
+
+        # 2. v2 vault audit stays 100% clean with `_hardware.md` present
+        aud = audit_vault(v2_vault)
+        self.assertEqual(aud["problem_count"], 0, msg=aud)
+        self.assertEqual(aud["unlisted_files"], [], msg=aud)
+
+        # 3. `--check-cache` confirms CACHE_VALID on v2 `_hardware.md`
+        p_chk = subprocess.run(
+            [sys.executable, "-B", str(cad), "--memory-root", str(v2_vault), "--project", "V2_HW_Repo", "--check-cache"],
+            cwd=str(self.ws_dir),
+            env=self._clean_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        self.assertEqual(p_chk.returncode, 0, msg=f"stderr={p_chk.stderr}\nstdout={p_chk.stdout}")
+        self.assertIn("CACHE_VALID", p_chk.stdout)
+
+        # 4. `diagram_palettes.resolve_active_memory_root()` honors `.homunculus.json` `memory.root` & `HOMUNCULUS_MEMORY_ROOT`
+        pal_dir = self.install_dir / "skills" / "visual-studio" / "scripts"
+        (v2_vault / "templates" / "color_palettes").mkdir(parents=True)
+        (v2_vault / "templates" / "color_palettes" / "custom_v2.md").write_text(
+            "# Custom V2 Palette\n\n```json palette_tokens\n"
+            "{\"palette_id\": \"custom_v2\", \"canvas_bg\": \"#111111\"}\n```\n",
+            encoding="utf-8",
+        )
+        probe_env = self._clean_env()
+        probe_env["HOMUNCULUS_MEMORY_ROOT"] = str(v2_vault)
+        p_pal = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-c",
+                (
+                    f"import sys; sys.path.insert(0, {str(pal_dir)!r}); sys.path.insert(0, {str(self.install_dir)!r}); "
+                    "import diagram_palettes as dp; "
+                    "print(dp.resolve_active_memory_root()); "
+                    "print('custom_v2' in dp.discover_palettes())"
+                ),
+            ],
+            cwd=str(self.ws_dir),
+            env=probe_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        self.assertEqual(p_pal.returncode, 0, msg=f"stderr={p_pal.stderr}\nstdout={p_pal.stdout}")
+        out_lines = [ln.strip() for ln in p_pal.stdout.splitlines() if ln.strip()]
+        self.assertEqual(Path(out_lines[0]).resolve(), v2_vault.resolve())
+        self.assertEqual(out_lines[1], "True")
+
 
 if __name__ == "__main__":
     unittest.main()

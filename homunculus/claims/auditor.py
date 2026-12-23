@@ -1193,7 +1193,7 @@ def verify_target_inprocess(
     *,
     use_cache: bool = True,
 ) -> Dict[str, object]:
-    """In-process fast-path (`Pairing B`) for `teach_brief.py` and parent orchestrators (skips duplicate process startup)."""
+    """In-process fast-path for MCP/Python callers (skips duplicate process startup)."""
     if not os.path.isfile(target_path):
         raise FileNotFoundError(f"[EXTRACTION BLOCKED — ABORTED] Target file not found: {target_path}")
     with acquire_file_lock(target_path, shared=True, direct_target=True):
@@ -1232,7 +1232,7 @@ def verify_multiple_targets_inprocess(
     sources: List[str],
     entity: str = "",
 ) -> Dict[str, Dict[str, object]]:
-    """Shared-`SourceIndex` batch verifier (`Pairing B`) across multiple target files (~4.2x faster than per-file subprocesses)."""
+    """Shared-`SourceIndex` batch verifier across multiple target files (~4.2x faster than per-file subprocesses)."""
     if not target_paths:
         return {}
     all_source_files, excluded_circular, excluded_lessons = collect_source_files(

@@ -35,17 +35,50 @@ def resolve_active_memory_root(explicit_memory_root: Optional[str] = None) -> Op
         cand = Path(env_mem).expanduser().resolve()
         if cand.is_dir():
             return cand
+    # Check installed runtime config / manifest (`runtime-config.json` / `.homunculus-manifest.json`)
+    rt_candidates: List[Path] = []
+    inst_env = os.environ.get("HOMUNCULUS_INSTALLED_ROOT", "").strip()
+    if inst_env:
+        inst_p = Path(inst_env).expanduser()
+        rt_candidates.extend([inst_p / "runtime-config.json", inst_p / ".homunculus-manifest.json"])
+    rt_candidates.extend([HOM_ROOT / "runtime-config.json", HOM_ROOT / ".homunculus-manifest.json"])
+    for cfg_file in rt_candidates:
+        if not cfg_file.is_file():
+            continue
+        try:
+            data = json.loads(cfg_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(data, dict):
+            raw_root = data.get("memory_root")
+            if isinstance(raw_root, str) and raw_root.strip():
+                cand = Path(raw_root).expanduser().resolve()
+                if cand.is_dir():
+                    return cand
     try:
-        cfg = resolve_workspace_config(homunculus_root=HOM_ROOT)
-        cand = Path(cfg["memory_root"]).resolve()
-        if cand.is_dir():
-            return cand
+        ws = resolve_workspace_config(homunculus_root=HOM_ROOT)
+        cfg = ws.get("config") if isinstance(ws, dict) else {}
+        raw_cfg = None
+        if isinstance(cfg, dict):
+            mem_sec = cfg.get("memory")
+            if isinstance(mem_sec, dict) and isinstance(mem_sec.get("root"), str):
+                raw_cfg = mem_sec["root"].strip()
+            elif isinstance(cfg.get("memory_root"), str):
+                raw_cfg = cfg["memory_root"].strip()
+        if raw_cfg:
+            cand = Path(raw_cfg).expanduser()
+            if not cand.is_absolute() and ws.get("workspace_root"):
+                cand = Path(str(ws["workspace_root"])) / cand
+            cand = cand.resolve()
+            if cand.is_dir():
+                return cand
     except Exception:
         pass
-    # Also check sibling ../memory relative to HOM_ROOT if running inside a workstation layout
-    sibling_mem = (HOM_ROOT.parent / "memory").resolve()
-    if sibling_mem.is_dir():
-        return sibling_mem
+    # Also check sibling ../memory-v2 or ../memory relative to HOM_ROOT if running inside a workstation layout
+    for sibling_name in ("memory-v2", "memory"):
+        sibling_mem = (HOM_ROOT.parent / sibling_name).resolve()
+        if sibling_mem.is_dir():
+            return sibling_mem
     return None
 
 PALETTE_BLOCK_RE = re.compile(
@@ -209,6 +242,8 @@ def discover_palettes(
         for cand_dir in (
             active_mem / "Templates" / "Color_Palettes",
             active_mem / "Templates",
+            active_mem / "templates" / "color_palettes",
+            active_mem / "templates",
         ):
             if cand_dir.is_dir() and cand_dir not in search_dirs:
                 search_dirs.append(cand_dir)
@@ -249,6 +284,8 @@ def discover_blueprints(
         for cand_dir in (
             active_mem / "Templates" / "Diagram_Blueprints",
             active_mem / "Templates",
+            active_mem / "templates" / "diagram_blueprints",
+            active_mem / "templates",
         ):
             if cand_dir.is_dir() and cand_dir not in search_dirs:
                 search_dirs.append(cand_dir)

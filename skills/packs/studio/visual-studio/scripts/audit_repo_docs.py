@@ -32,10 +32,9 @@ Checks:
      `Assembly_Guide.md`, `LICENSE.md`).
 
 === DEVELOPER & AI NAVIGATION MAP ===
-  Owning Module : `doc-and-card-studio` (`skills/doc-and-card-studio/SKILL.md`)
-  Callers       : `sandbox_runner.py` (`_audit_arm_deliverables`), `pre-commit-gate` (Stage Y), `test_core_skills.py`
-  Callees       : `homunculus_paths.py` (`ensure_directory_fresh`), `format_image.py` (`_inspect_png_stdlib`, `is_already_formatted`)
-  Contract      : `scripts/script_contracts.json` [`audit_repo_docs.py`]
+  Owning Module : `visual-studio` (`skills/packs/studio/visual-studio/SKILL.md`)
+  Callers       : `homunculus.safety.audit` (`mode="repo_docs"`), `pre-commit-gate`, `tests/test_v2_phase5_pack_runtime.py`
+  Callees       : `format_image.py` (`_inspect_png_stdlib`, `is_already_formatted`), lazy optional `PIL`
   CLI Flags     : target, --files, --repo-type, --repo-root, --repo, --fail-on-tbd, --skip-image-check, --brand-config, --no-brand-config
   Symbol Index  (jump directly via read_file StartLine/EndLine):
     - def _open_image_lazy (#L69-L74)                | def load_brand_config (#L77-L136)

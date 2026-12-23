@@ -20,10 +20,9 @@ Applies and verifies the canonical Homunculus documentation image style:
     dual-image cards (--combine), and empirical verification (--inspect).
 
 === DEVELOPER & AI NAVIGATION MAP ===
-  Owning Module : `doc-and-card-studio` (`skills/doc-and-card-studio/SKILL.md`)
-  Callers       : `audit_repo_docs.py` (imports PNG helpers), `render_diagram.py` (`--github-card`), `test_core_skills.py`
-  Callees       : `homunculus_paths.py` (`ensure_directory_fresh`), lazy optional `PIL`/`numpy` with stdlib PNG fallback
-  Contract      : `scripts/script_contracts.json` [`format_image.py`]
+  Owning Module : `visual-studio` (`skills/packs/studio/visual-studio/SKILL.md`)
+  Callers       : `audit_repo_docs.py` (imports PNG helpers), `render_diagram.py` (`--github-card`), `tests/test_v2_phase5_pack_runtime.py`
+  Callees       : lazy optional `PIL`/`numpy` with stdlib PNG fallback
   CLI Flags     : inputs, -o, --output, --combine, --no-divider, --inspect, --bg-color, --no-whiten-bg, --inner-padding, --force-inner-padding, --card-size, --margin, --radius, --border-width, --border-color, --force
   Symbol Index  (jump directly via read_file StartLine/EndLine):
     - def _load_imaging_libs (#L56-L73)              | def _inspect_png_stdlib (#L76-L88)

@@ -660,6 +660,110 @@ class TestProblemSolveSkill(unittest.TestCase):
         self.assertTrue(d_vrf["receipt"].startswith("VRF-"))
         self.assertTrue(Path(d_vrf["published_path"]).is_file())
 
+    def test_v2_vault_context_seed_invariants_and_decision_graduation(self) -> None:
+        from homunculus.memory.recall import audit_vault
+        from homunculus.memory.store import init_project, init_vault, write_memory_note
+
+        v2_vault = self.tmp / "memory-v2"
+        repo_dir = self.tmp / "v2_demo_repo"
+        repo_dir.mkdir(parents=True)
+        init_vault(v2_vault)
+        init_project(v2_vault, "V2Demo", entity="Alchemical3D", compartment="public", repo_path=str(repo_dir))
+
+        inv_note = write_memory_note(
+            v2_vault,
+            project="V2Demo",
+            title="Stdlib only runtime",
+            body="Core runtime must stay 100% Python stdlib with zero pip dependencies.",
+            note_type="invariant",
+            status="pinned",
+            files=["homunculus/config.py"],
+        )
+        trap_note = write_memory_note(
+            v2_vault,
+            project="V2Demo",
+            title="Symlink escape guard",
+            body="Never follow symlinks outside vault root.",
+            note_type="trap",
+            status="pinned",
+            files=["homunculus/memory/store.py"],
+        )
+        write_memory_note(
+            v2_vault,
+            project="V2Demo",
+            title="Unpinned active note",
+            body="Not pinned, so context_seed invariants must not include it.",
+            note_type="decision",
+            status="active",
+        )
+
+        seeded = PS.context_seed(
+            project="V2Demo",
+            problem="Timeout in worker pool",
+            memory_root=v2_vault,
+            serial=True,
+        )
+        self.assertEqual(seeded["status"], "ok")
+        self.assertEqual(seeded["entity"], "Alchemical3D")
+        self.assertEqual(seeded["compartment"], "public")
+        self.assertEqual(seeded["invariants_count"], 2)
+        # Invariants precede traps; active notes are excluded
+        self.assertEqual(seeded["invariants"][0]["id"], inv_note.id)
+        self.assertEqual(seeded["invariants"][1]["id"], trap_note.id)
+        self.assertIn("`homunculus/config.py`", seeded["invariants"][0]["subsystem"])
+
+        run_dir = Path(seeded["run_dir"])
+        state = json.loads((run_dir / "run_state.json").read_text(encoding="utf-8"))
+        self.assertEqual(Path(state["repo_dir"]).resolve(), repo_dir.resolve())
+        q_readme = (run_dir.parent.parent / "README.md").read_text(encoding="utf-8")
+        self.assertIn('homunculus_memory(action="remember")', q_readme)
+        self.assertNotIn('homunculus_memory(action="add")', q_readme)
+
+        # Cross-entity graduation into v2 vault MUST fail closed against `_project.md`
+        src = self.tmp / "v2_spec.md"
+        src.write_text("# Spec\n- Budget: `12 ms`\n", encoding="utf-8")
+        bad_dec = run_dir / "bad_entity_decision.md"
+        bad_dec.write_text(
+            '---\nproject: V2Demo\nentity: ForeignCorp\ncompartment: public\nvrf_receipt: "UNVERIFIED"\n---\n'
+            "### Foreign Decision\n- Keeps latency under `12 ms`.\n",
+            encoding="utf-8",
+        )
+        rep_blk = PS.verify_decision_record(
+            bad_dec,
+            [str(src)],
+            publish_memory_root=v2_vault,
+            project="V2Demo",
+        )
+        self.assertEqual(rep_blk["status"], "CROSS_ENTITY_GRADUATION_BLOCKED", msg=rep_blk)
+
+        # Valid graduation writes a schema-valid v2 atomic memory note passing `audit_vault()` with 0 problems
+        good_dec = run_dir / "decision_record.md"
+        good_dec.write_text(
+            '---\nproject: V2Demo\nentity: Alchemical3D\ncompartment: public\nvrf_receipt: "UNVERIFIED"\n---\n'
+            "### Worker Pool Timeout Fix\n- Keeps latency under `12 ms`.\n",
+            encoding="utf-8",
+        )
+        rep_ok = PS.verify_decision_record(
+            good_dec,
+            [str(src)],
+            run_dir=run_dir,
+            publish_memory_root=v2_vault,
+            project="V2Demo",
+            slug="worker_pool_timeout",
+        )
+        self.assertEqual(rep_ok["status"], "ok", msg=rep_ok)
+        pub_path = Path(rep_ok["published_path"])
+        self.assertTrue(pub_path.is_file())
+        self.assertEqual(pub_path.parent, v2_vault / "projects" / "V2Demo" / "memories")
+        pub_txt = pub_path.read_text(encoding="utf-8")
+        self.assertIn(rep_ok["receipt"], pub_txt)
+        self.assertIn("type: decision", pub_txt)
+
+        aud = audit_vault(v2_vault)
+        self.assertEqual(aud["problem_count"], 0, msg=aud)
+        self.assertEqual(aud["unlisted_files"], [], msg=aud)
+        self.assertEqual(aud["note_count"], 4)
+
 
 if __name__ == "__main__":
     unittest.main()

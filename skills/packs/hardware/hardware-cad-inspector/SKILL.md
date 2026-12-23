@@ -30,9 +30,12 @@ Before running `inspect_hardware_ecosystem.py` on a hardware or hybrid repositor
 Execute `inspect_hardware_ecosystem.py` once per repository and consume the stdout summary table directly:
 
 ```bash
-# Read-only stdout summary
+# Read-only stdout summary (by repo path or initialized v2 memory project)
 python3 <HOMUNCULUS_ROOT>/skills/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py \
   --repo /path/to/repo
+# Or resolve repo_path automatically from the bound memory vault:
+python3 <HOMUNCULUS_ROOT>/skills/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py \
+  --project <Project>
 ```
 
 ### Step 2 — Enforce the One-Pass CAD Stop Gate (`0` Follow-Up CAD Loops)
