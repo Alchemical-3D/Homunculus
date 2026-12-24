@@ -659,6 +659,19 @@ def scan_vault_notes(vault_root: Path) -> tuple[list[MemoryNote], list[dict[str,
             issues.append({"path": "global", "issue": "symlink_blocked"})
         elif global_dir.is_dir():
             for entry in sorted(global_dir.iterdir()):
+                if is_symlink_or_junction(entry):
+                    issues.append({"path": f"global/{entry.name}", "issue": "symlink_blocked"})
+                    continue
+                if entry.is_dir():
+                    if entry.name.startswith("."):
+                        continue
+                    for sub_entry in sorted(entry.iterdir()):
+                        if is_symlink_or_junction(sub_entry):
+                            issues.append({"path": f"global/{entry.name}/{sub_entry.name}", "issue": "symlink_blocked"})
+                            continue
+                        if sub_entry.is_file() and sub_entry.suffix.lower() == ".md":
+                            _collect(sub_entry, GLOBAL_PROJECT_KEY, SHARED_ENTITY)
+                    continue
                 if entry.suffix.lower() != ".md":
                     continue
                 _collect(entry, GLOBAL_PROJECT_KEY, SHARED_ENTITY)
@@ -704,7 +717,11 @@ def find_unlisted_markdown(vault_root: Path) -> list[str]:
     for dirpath, dirnames, filenames in os.walk(str(root), followlinks=False):
         cur = Path(dirpath)
         dirnames[:] = sorted(
-            d for d in dirnames if d not in (".cache", ".git", ".obsidian") and not is_symlink_or_junction(cur / d)
+            d
+            for d in dirnames
+            if d not in (".cache", ".git", ".obsidian")
+            and not (cur == root and d == "Templates")
+            and not is_symlink_or_junction(cur / d)
         )
         for fn in sorted(filenames):
             if not fn.lower().endswith(".md"):
@@ -712,7 +729,7 @@ def find_unlisted_markdown(vault_root: Path) -> list[str]:
             fp = cur / fn
             rel = fp.relative_to(root).as_posix()
             parts = rel.split("/")
-            if len(parts) == 2 and parts[0] == "global":
+            if len(parts) in (2, 3) and parts[0] == "global":
                 continue
             if len(parts) == 3 and parts[0] == "projects" and parts[2] in ("_project.md", "_hardware.md"):
                 continue

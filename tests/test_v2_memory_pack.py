@@ -1278,6 +1278,48 @@ console.log("COREGUARD_REDIRECT_REDTEAM_OK");
             self.assertEqual(proc.returncode, 0, msg=f"stdout={proc.stdout}\nstderr={proc.stderr}")
             self.assertIn("COREGUARD_REDIRECT_REDTEAM_OK", proc.stdout)
 
+    def test_templates_exempt_and_global_one_level_subfolders(self) -> None:
+        from homunculus.memory.recall import audit_vault, recall_memories
+        from homunculus.memory.store import init_vault, scan_vault_notes, write_memory_note
+
+        vault = self.tmp_path / "vault_templates_subfolders"
+        init_vault(vault)
+
+        # Templates/ files are unindexed reference assets (e.g. visual-studio palettes) and must not fail audit.
+        pal_dir = vault / "Templates" / "Color_Palettes"
+        pal_dir.mkdir(parents=True, exist_ok=True)
+        (pal_dir / "Brand_Palette.md").write_text("# Palette\n- Accent: `#FF3985`\n", encoding="utf-8")
+
+        # Write a global note and organize it into a 1-level category subfolder.
+        written = write_memory_note(
+            vault,
+            project="global",
+            title="Workstation Vulkan invariant",
+            body="Always set LLAMA_KV_ROWS_DISABLE=1 on unified-KV Qwen4 builds.",
+            note_type="invariant",
+            status="active",
+            tags=["vulkan", "workstation"],
+        )
+        cat_dir = vault / "global" / "Workstation"
+        cat_dir.mkdir(parents=True, exist_ok=True)
+        moved = cat_dir / written.abs_path.name
+        written.abs_path.rename(moved)
+
+        notes, issues = scan_vault_notes(vault)
+        self.assertEqual(issues, [])
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0].id, written.id)
+        self.assertEqual(notes[0].rel_path, f"global/Workstation/{written.abs_path.name}")
+
+        audit = audit_vault(vault)
+        self.assertEqual(audit["exit_code"], 0, msg=f"Unexpected audit issues: {audit}")
+        self.assertEqual(audit["unlisted_files"], [])
+        self.assertEqual(audit["note_count"], 1)
+
+        rec = recall_memories(vault, query="LLAMA_KV_ROWS_DISABLE Vulkan", limit=3)
+        self.assertEqual(rec["count"], 1)
+        self.assertEqual(rec["results"][0]["id"], written.id)
+
 
 if __name__ == "__main__":
     unittest.main()
