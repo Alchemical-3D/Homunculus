@@ -14,6 +14,7 @@ Every Homunculus `r2.0.0` install includes `5` core skills under `skills/core/`:
 | **`engineering-sandbox`** | Runs risky commands, parsers, and test suites inside `bwrap+cow` isolation (`0` live host mutations) via `homunculus_sandbox`. |
 | **`pre-commit-gate`** | Batched pre-commit and pre-push checklist: boundary audit, portability scan, VRF freshness, and clean Git hygiene. |
 | **`problem-solve`** | Multi-phase empirical root-cause problem solving with isolated CoW sandboxing for complex regressions. |
+| **`prompt-forge`** | Interactive multi-phase prompt launchpad for high-precision Monolithic prompts and long-horizon Prompt-Kits with regression loops, context protection, and lazy-loaded engineering/maker overlays. |
 | **`skill-architect`** | Authoring and non-destructive hygiene auditing for custom skills without trigger collisions or prompt bloat. |
 
 ---

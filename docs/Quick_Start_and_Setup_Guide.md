@@ -63,7 +63,7 @@ uvx homunculus-mcp
 
 | Pack | Included Skills | When to Enable |
 | :--- | :--- | :--- |
-| **`core`** *(always on)* | `claim-verification`, `engineering-sandbox`, `pre-commit-gate`, `problem-solve`, `skill-architect` | Every installation — verification, sandboxing, and safety gates. |
+| **`core`** *(always on)* | `claim-verification`, `engineering-sandbox`, `pre-commit-gate`, `problem-solve`, `prompt-forge`, `skill-architect` | Every installation — verification, sandboxing, prompt authoring, and safety gates. |
 | **`memory`** | `memory` (`homunculus_memory` tool + v2 Obsidian vault) | Persistent cross-session project memory, FTS5/Nomic recall, and git-drift handoffs. |
 | **`studio`** | `visual-studio` (`render_diagram.py`, `format_image.py`, `audit_repo_docs.py`) | Engineering SVG diagrams, image cards, and repository doc linting. |
 | **`hardware`** | `hardware-cad-inspector` (`inspect_hardware_ecosystem.py`) | STEP/STL outer envelopes, mesh parity, and MCU `.cfg` pinout telemetry. |

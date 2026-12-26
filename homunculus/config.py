@@ -20,6 +20,7 @@ PACK_SKILLS: dict[str, tuple[str, ...]] = {
         "pre-commit-gate",
         "engineering-sandbox",
         "problem-solve",
+        "prompt-forge",
         "skill-architect",
     ),
     "memory": (

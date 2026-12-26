@@ -51,6 +51,7 @@ class TestHomunculusV2PiClient(unittest.TestCase):
                 "pre-commit-gate",
                 "engineering-sandbox",
                 "problem-solve",
+                "prompt-forge",
                 "skill-architect",
                 "memory",
                 "visual-studio",
@@ -88,6 +89,9 @@ class TestHomunculusV2PiClient(unittest.TestCase):
         self.assertTrue((self.pi_target / "runtime-config.json").is_file())
         self.assertTrue((self.pi_target / "plugin.json").is_file())
         self.assertTrue((self.pi_target / ".homunculus-manifest.json").is_file())
+        self.assertTrue((self.pi_target / "skills" / "prompt-forge" / "SKILL.md").is_file())
+        self.assertTrue((self.pi_target / "skills" / "prompt-forge" / "templates" / "base" / "monolithic.md").is_file())
+        self.assertTrue((self.pi_target / "skills" / "prompt-forge" / "templates" / "base" / "prompt_kit.md").is_file())
         self.assertTrue((self.pi_target / "rules" / "AGENTS.md").is_file())
         self.assertTrue((self.pi_target / "extension" / "index.ts").is_file())
         self.assertTrue((self.pi_target / "extension" / "guard.ts").is_file())
