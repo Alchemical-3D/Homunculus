@@ -233,8 +233,8 @@ class TestHomunculusV2Phase3(unittest.TestCase):
             self.assertGreaterEqual(len(mains[0].args.args), 1, msg=f"main() must accept argv in {script_path}")
 
     def test_stale_unlinked_cwd_resilience_across_verify_memory_and_repo_docs(self) -> None:
-        if sys.platform == "win32" and sys.version_info < (3, 11):
-            self.skipTest("Windows forbids unlinked CWD and CPython 3.10 ntpath.realpath unconditionally calls os.getcwd()")
+        if sys.platform == "win32" and sys.version_info < (3, 13):
+            self.skipTest("Windows forbids unlinked CWD and CPython <3.13 ntpath.realpath unconditionally calls os.getcwd()")
         # 2B: Unlinked/missing process CWD must never crash verify, config discovery, memory hint lookup, or repo_docs
         ws = self.tmp_path / "ws"
         repo = ws / "subproj"

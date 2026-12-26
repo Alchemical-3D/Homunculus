@@ -672,7 +672,7 @@ class TestHomunculusV2MemoryPack(unittest.TestCase):
             if sys.platform == "win32":
                 stale_setup = (
                     ""
-                    if sys.version_info < (3, 11)
+                    if sys.version_info < (3, 13)
                     else "import unittest.mock as _m; _m.patch('os.getcwd', side_effect=FileNotFoundError('unlinked cwd')).start(); "
                 )
             else:
