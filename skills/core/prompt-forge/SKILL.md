@@ -36,6 +36,7 @@ Interactive prompt-writing engine grounded in Homunculus's Truth, Accuracy, and 
   1. Surface new load-bearing dependencies, safety/physical constraints, or contradictions, **or**
   2. Skip a load-bearing Round 1 question (e.g., repo path, target hardware, or target model) that leaves basic unresolved placeholders resolvable in 1 quick turn—especially in **Monolithic Mode**.
   If Round 1 provides sufficient clarity, skip straight to Phase 2—never ask filler follow-ups.
+- **Scope-vs-Mode Escalation Check *(Monolithic Only)*:** If Phase 1 answers reveal multi-session, multi-artifact scope inside Monolithic Mode, pause with a 1-line nudge offering to promote to a **Prompt-Kit** or narrow the Monolithic prompt to the first milestone deliverable.
 
 ### Phase 2 — Lazy-Load Templates, Compile & Silent Audit
 - **Bounded Discovery & Conflict Verification:** Keep local repo probes and external standard lookups focused (**target ≤5–6 targeted calls total**; leave deep implementation reading and full datasheet extraction to `Slice 0` / execution, and keep `/tmp` free of scratch downloads).
