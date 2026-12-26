@@ -4,6 +4,28 @@ All notable releases of **Homunculus** are documented here with a structured **U
 
 ---
 
+## `r2.1.0` — `2026-12-25` *(Core `prompt-forge` Interactive Prompt Launchpad, Memory `Templates/` Support & `v2` Diagram Parity)*
+
+| Upgrade Impact | Value |
+| :--- | :--- |
+| **Plugin Re-Sync Required** | **Yes** (`python3 -B scripts/install.py --sync-installed` installs `skills/core/prompt-forge/` and updates `.homunculus-manifest.json`) |
+| **Memory Migration Required** | **No** |
+| **Embedding Re-Index Required** | **No** |
+| **Breaking Changes** | **None** — additive core skill (`6` Core skills + `3` optional packs) and non-breaking memory vault `Templates/` & `global/` subfolder support. |
+| **Migration Notes** | Existing `<memory_root>/` vaults, `.homunculus.json`, and `homunculus_safety.json` remain untouched. Optionally add custom prompt templates under `<memory_root>/Templates/Prompts/` to override or extend shipped `prompt-forge` templates. |
+
+### Added & Hardened
+- **Interactive Prompt Authoring Core Skill (`skills/core/prompt-forge/`)**:
+  - Shipped lean, portable core skill (`SKILL.md` + `8` lazy-loaded templates under `templates/base/` and `templates/domains/`) registered in `PACK_SKILLS["core"]`.
+  - Supports **Monolithic Mode** (short/mid-horizon) and **4-file Prompt-Kit Mode** (`SPEC.md`, `RUNBOOK.md`, `STATE_LEDGER.md`, `VERIFY_RUBRIC.md`) with a **Phase 0 Mode Gate**, conditional context-driven **Round-2** follow-ups, **Monolithic scope-vs-mode escalation**, clean-milestone context compression nudges, suggestive/context-driven refinement loops, and `6` composable engineering/maker domain overlays (`coding`, `hardware_cad`, `firmware`, `documentation`, `research`, `ai_dev`).
+  - Kept `prompt_kit.md` under `4 KB` (`3,836 B`) with zero bare placeholders so harnesses read templates verbatim in a single pass.
+- **Memory Vault `Templates/` & `global/` Subfolder Support (`homunculus/memory/`)**:
+  - Exempted `<memory_root>/Templates/` from strict lesson-frontmatter audit checks and added 1-level `global/` subfolder indexing (`afdc298`).
+- **Documentation, VRF & `v2` Diagram Parity (`README.md`, `docs/`, `docs/images/*.svg`)**:
+  - Refreshed all `6` published SVG diagrams to match the `v2` `6`-Core + `3`-Pack architecture, updated `Commands_and_Reference_Guide.md` and `Workflows_and_Skill_Packs_Guide.md` for `/prompt-forge`, re-verified stale VRF receipts, and confirmed `125` passing offline unit tests.
+
+---
+
 ## `r2.0.0` — `2026-12-23` *(Pi-First `v2` Architecture, Obsidian-Native v2 Memory & Documentation Rebuild)*
 
 | Upgrade Impact | Value |

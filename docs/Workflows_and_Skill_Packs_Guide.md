@@ -1,12 +1,12 @@
-# 🧩 Workflows, Skill Packs & Data Safety Guide (`r2.0.0`)
+# 🧩 Workflows, Skill Packs & Data Safety Guide (`r2.1.0`)
 
-**`5` Core Workflows, `3` Optional Skill Packs & Multi-Compartment Boundary Enforcement**
+**`6` Core Workflows, `3` Optional Skill Packs & Multi-Compartment Boundary Enforcement**
 
 ---
 
 ## 1. Core Workflows (`--packs core` — Always Included)
 
-Every Homunculus `r2.0.0` install includes `5` core skills under `skills/core/`:
+Every Homunculus `r2.1.0` install includes `6` core skills under `skills/core/`:
 
 | Skill | Purpose |
 | :--- | :--- |

@@ -62,7 +62,7 @@
     <rect x="32" y="260" width="788" height="650" rx="10" fill="#24242C" stroke="#808080" stroke-width="1.6"/>
     <rect x="32" y="260" width="788" height="30" rx="10" fill="#808080"/>
     <rect x="32" y="280" width="788" height="10" fill="#808080"/>
-    <text x="50" y="280" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#FFFFFF">MODE A — PURE SQLITE FTS5 ONLY (DEFAULT • ZERO EXTRA SERVICES • 0 MB EXTRA RAM)</text>
+    <text x="50" y="280" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#FFFFFF">MODE A — PURE SQLITE FTS5 (OFFLINE FALLBACK • ZERO EXTRA SERVICES • 0 MB EXTRA RAM)</text>
   </g>
   <g>
     <rect x="50.0" y="306.0" width="752.0" height="126.0" rx="8" fill="#282830" stroke="#808080" stroke-width="1.7" filter="url(#card-shadow)"/>
@@ -116,7 +116,7 @@
     <rect x="844" y="260" width="804" height="650" rx="10" fill="#24242C" stroke="#FF3985" stroke-width="1.6"/>
     <rect x="844" y="260" width="804" height="30" rx="10" fill="#FF3985"/>
     <rect x="844" y="280" width="804" height="10" fill="#FF3985"/>
-    <text x="862" y="280" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#FFFFFF">MODE B — FTS5 + NOMIC EMBED v1.5 HYBRID RRF (OPT-IN • 0 VRAM CPU SERVICE)</text>
+    <text x="862" y="280" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#FFFFFF">MODE B — FTS5 + NOMIC EMBED v1.5 HYBRID RRF (PRIMARY • 0 VRAM CPU SERVICE)</text>
   </g>
   <g>
     <rect x="862.0" y="306.0" width="374.0" height="152.0" rx="8" fill="#192B22" stroke="#2ECC71" stroke-width="1.7" filter="url(#card-shadow)"/>
@@ -173,7 +173,7 @@
     <text x="876" y="858.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Tests the single query first — if the local Nomic service is stopped, drops silently to Pure FTS5</text>
   </g>
   <g id="footer">
-    <text x="32" y="946" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r2.0.0 — SQLite FTS5 vs. Optional Local Embeddings (e.g. Nomic Embed v1.5 by Nomic AI)</text>
+    <text x="32" y="946" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r2.1.0 — SQLite FTS5 vs. Local Embeddings (Nomic Embed v1.5)</text>
     <text x="1648" y="946" text-anchor="end" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">github.com/Alchemical-3D/Homunculus</text>
   </g>
 </svg>

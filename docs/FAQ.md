@@ -1,4 +1,4 @@
-# ❓ Homunculus FAQ (`r2.0.0`)
+# ❓ Homunculus FAQ (`r2.1.0`)
 
 **Direct Answers on Verification, Sandboxing, Obsidian Memory, Nomic Embeddings, CoreGuard & Privacy**
 
@@ -12,8 +12,8 @@ Homunculus gives coding agents **cryptographic claim verification (`VRF-<12hex>`
 ### Q1.2: Do I need a GPU, Docker, or `pip install`?
 No. Homunculus runs on pure Python `3.10+` stdlib with zero pip dependencies and `0 VRAM`. On Linux, `bwrap` (`bubblewrap`) enables fast `bwrap+cow` sandboxing (with an isolated directory-copy fallback where unavailable).
 
-### Q1.3: Which AI harness does `r2.0.0` target?
-`r2.0.0` is **Pi-first** (`clients/pi/`). Additional harnesses will track `v2` after Pi is stamped `100%`. Standalone `stdio` MCP (`uvx homunculus-mcp`) and the `python3 -B -m homunculus` CLI work anywhere Python `3.10+` is installed.
+### Q1.3: Which AI harness does `r2.1.0` target?
+`r2.1.0` is **Pi-first** (`clients/pi/`). Additional harnesses will track `v2` after Pi is stamped `100%`. Standalone `stdio` MCP (`uvx homunculus-mcp`) and the `python3 -B -m homunculus` CLI work anywhere Python `3.10+` is installed.
 
 ---
 

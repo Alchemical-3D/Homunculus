@@ -1,4 +1,4 @@
-# 🧠 Homunculus Memory & Obsidian Vault Guide (`r2.0.0`)
+# 🧠 Homunculus Memory & Obsidian Vault Guide (`r2.1.0`)
 
 **Proactive Obsidian-Native v2 Markdown Vault · Primary `0 VRAM` CPU Nomic Embeddings + Automatic SQLite FTS5 Fallback**
 

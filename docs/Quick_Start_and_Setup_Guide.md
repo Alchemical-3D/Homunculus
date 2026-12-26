@@ -1,9 +1,9 @@
-# 🚀 Homunculus Quick-Start & Setup Guide (`r2.0.0`)
+# 🚀 Homunculus Quick-Start & Setup Guide (`r2.1.0`)
 
-**Pi-First `r2.0.0` Installation, Modular Skill Packs, Writable Memory Vault & Optional CPU Nomic Embeddings**
+**Pi-First `r2.1.0` Installation, Modular Skill Packs, Writable Memory Vault & Optional CPU Nomic Embeddings**
 
 > [!NOTE]
-> **Pi-First Release (`r2.0.0`):** Homunculus `v2` ships first for **Pi** (`clients/pi/`). Additional harnesses will track `v2` after Pi is stamped `100%`.
+> **Pi-First Release (`r2.1.0`):** Homunculus `v2` ships first for **Pi** (`clients/pi/`). Additional harnesses will track `v2` after Pi is stamped `100%`.
 
 ---
 
@@ -16,13 +16,13 @@
 
 ---
 
-## 2. Official Release Install (Pi-First `r2.0.0`)
+## 2. Official Release Install (Pi-First `r2.1.0`)
 
-Always install from an official release tag (`r2.0.0`) rather than unpinned development branches:
+Always install from an official release tag (`r2.1.0`) rather than unpinned development branches:
 
 ```bash
-# 1. Clone the official r2.0.0 release tag
-git clone --branch r2.0.0 --depth 1 https://github.com/Alchemical-3D/Homunculus.git ~/Homunculus
+# 1. Clone the official r2.1.0 release tag
+git clone --branch r2.1.0 --depth 1 https://github.com/Alchemical-3D/Homunculus.git ~/Homunculus
 
 # 2. Preview changes first (0 disk mutations)
 python3 -B ~/Homunculus/scripts/install.py \

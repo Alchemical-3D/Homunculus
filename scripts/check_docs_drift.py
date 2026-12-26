@@ -40,6 +40,12 @@ REMOVED_MONOLITH_TOKENS = (
 )
 
 SUPERSEDED_TOKENS = [
+    "r2.0.0",
+    "v2.0.0",
+    "`124` unit tests",
+    "124/124 Tests",
+    "`5` Core workflows",
+    "`5` core skills",
     "r1.1.2",
     "v1.1.2",
     "r1.1.1",

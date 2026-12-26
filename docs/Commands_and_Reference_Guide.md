@@ -1,4 +1,4 @@
-# 🧭 Homunculus Commands, Tools & Reference Guide (`r2.0.0`)
+# 🧭 Homunculus Commands, Tools & Reference Guide (`r2.1.0`)
 
 **Complete Surface Reference for MCP Tools, CLI Subcommands, Installer Flags & Pack Scripts**
 
@@ -45,7 +45,7 @@ Deterministically verifies Markdown docs, BOMs, specs, and reports against works
 
 | Subcommand | Description |
 | :--- | :--- |
-| **`version`** | Prints the installed Homunculus version (`2.0.0`). |
+| **`version`** | Prints the installed Homunculus version (`2.1.0`). |
 | **`status`** | Reports runtime health, CoreGuard read-only state, installed packs, and memory vault status. |
 | **`hook`** | Runs the fast-path lifecycle guard (`homunculus/hook_fastpath.py` + `homunculus/hook.py`). |
 | **`mcp`** | Starts the `stdio` JSON-RPC MCP server (`homunculus/mcp_stdio.py`). |
@@ -72,7 +72,7 @@ All flags supported by `python3 -B scripts/install.py` (and wrappers `install.sh
 
 | Flag | Description |
 | :--- | :--- |
-| **`--client`** | Target harness (`pi`, `antigravity`, `claude`, `cursor`, `generic`). `r2.0.0` is Pi-first. |
+| **`--client`** | Target harness (`pi`, `antigravity`, `claude`, `cursor`, `generic`). `r2.1.0` is Pi-first. |
 | **`--packs`** | Comma-separated skill packs to install (`core`, `memory`, `studio`, `hardware`). |
 | **`--target`** | Override the default client installation directory. |
 | **`--memory-root`** | Path to your writable v2 Markdown memory vault. |
@@ -90,7 +90,20 @@ All flags supported by `python3 -B scripts/install.py` (and wrappers `install.sh
 
 ---
 
-## 4. Pack Utility Scripts (`homunculus/packs/`)
+## 4. Core Skills (`skills/core/` — Always Included)
+
+| Skill / Trigger | Purpose |
+| :--- | :--- |
+| **`claim-verification`** | Deterministic doc/spec verification (`homunculus_verify`, `VRF-<12hex>`). |
+| **`engineering-sandbox`** | Copy-on-Write dry-runs (`homunculus_sandbox`, `0` host mutations). |
+| **`pre-commit-gate`** | Batched pre-commit/pre-push safety, portability, and VRF freshness checklist. |
+| **`problem-solve`** (`/problem-solve`) | 6-phase, 3-gate empirical root-cause debugging in parallel CoW sandboxes. |
+| **`prompt-forge`** (`/prompt-forge`) | Interactive multi-phase prompt launchpad (Monolithic + 4-file Prompt-Kit) with lazy-loaded engineering/maker overlays. |
+| **`skill-architect`** | Delta-only skill builder and non-destructive hygiene auditor. |
+
+---
+
+## 5. Pack Utility Scripts (`homunculus/packs/`)
 
 | Script | Pack / Skill | Purpose |
 | :--- | :--- | :--- |
@@ -101,13 +114,13 @@ All flags supported by `python3 -B scripts/install.py` (and wrappers `install.sh
 
 ---
 
-## 5. Configuration & Environment Variables
+## 6. Configuration & Environment Variables
 
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
 | **`HOMUNCULUS_MEMORY_ROOT`** | From install config | Overrides the active writable v2 `<memory_root>/` path. |
 | **`HOMUNCULUS_EMBED_ENABLED`** | `true` | Enables primary local Nomic embeddings (`0`/`false` forces `fts5_fallback`). |
-| **`HOMUNCULUS_EMBED_URL`** | `http://127.0.0.1:8085/v1/embeddings` | Local OpenAI-compatible `/v1/embeddings` endpoint (CPU Nomic primary). |
+| **`HOMUNCULUS_EMBED_URL`** | `http://127.0.0.1:8085/v1/embeddings` | Local OpenAI-compatible embeddings endpoint (CPU Nomic primary). |
 | **`HOMUNCULUS_EMBED_MODEL`** | `text-embedding-nomic-embed-text-v1.5` | Model identifier sent to `HOMUNCULUS_EMBED_URL`. |
 | **`HOMUNCULUS_PACKS`** | From install manifest | Comma-separated active pack list (enables `homunculus_memory` when `memory` is present). |
 

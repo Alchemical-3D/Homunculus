@@ -52,7 +52,7 @@
     <text x="62.0" y="170.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">1. Turn-1 Kickstart</text>
     <rect x="228.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#FF3985" stroke-width="1"/>
     <text x="280.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">OPEN CHAT</text>
-    <text x="62" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Calls session-handoff</text>
+    <text x="62" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Calls homunculus_memory</text>
     <text x="72" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">kickstart (newest or fork)</text>
     <text x="62" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Loads dated handoffs/ .md</text>
     <text x="72" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">&amp; flags interim Git/memory</text>
@@ -98,7 +98,7 @@
     <rect x="1194.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#2ECC71" stroke-width="1"/>
     <text x="1246.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">LIVE MEMORY</text>
     <text x="1028" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Save verified lessons via</text>
-    <text x="1038" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">action=&quot;add&quot; (TRAP/WIN)</text>
+    <text x="1038" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">action=&quot;remember&quot; (TRAP/WIN)</text>
     <text x="1028" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Archive outdated notes</text>
     <text x="1038" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">(0.0x recall weight)</text>
     <text x="1028" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Or edit directly in Obsidian</text>
@@ -113,7 +113,7 @@
     <rect x="1516.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#C90448" stroke-width="1"/>
     <text x="1568.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">MANUAL BATON</text>
     <text x="1350" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• User-triggered handoff</text>
-    <text x="1360" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">via session-handoff skill</text>
+    <text x="1360" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">via memory pack handoff</text>
     <text x="1350" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Saves dated handoffs/ .md</text>
     <text x="1360" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">with #L links &amp; memory IDs</text>
     <text x="1350" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Verifies via VRF receipt</text>
@@ -158,7 +158,7 @@
     <text x="866" y="752.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Jump between projects freely — each Hub carries its own isolated entity &amp; live AUTO-TREE</text>
   </g>
   <g id="footer">
-    <text x="32" y="846" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r2.0.0 — Session Kickstart, Preflight &amp; Handoff Loop</text>
+    <text x="32" y="846" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r2.1.0 — Session Kickstart, Preflight &amp; Handoff Loop</text>
     <text x="1648" y="846" text-anchor="end" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">github.com/Alchemical-3D/Homunculus</text>
   </g>
 </svg>
