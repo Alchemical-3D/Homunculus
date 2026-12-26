@@ -55,7 +55,7 @@ class TestHomunculusV2Phase7InstallSafety(unittest.TestCase):
             REPO_ROOT,
             REPO_ROOT / "homunculus",
             home_dir / ".gemini" / "config" / "plugins",
-            home_dir / ".claude" / "plugins",
+            home_dir / ".pi" / "agent",
         ):
             with self.assertRaisesRegex(ValueError, "SAFETY BLOCK", msg=f"Should block uninstall on {dangerous}"):
                 uninstall_homunculus("antigravity", target_dir=dangerous, dry_run=True)

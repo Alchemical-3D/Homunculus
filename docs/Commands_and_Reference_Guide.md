@@ -72,8 +72,8 @@ All flags supported by `python3 -B scripts/install.py` (and wrappers `install.sh
 
 | Flag | Description |
 | :--- | :--- |
-| **`--client`** | Target harness (`pi`, `antigravity`, `claude`, `cursor`, `generic`). `r2.1.0` is Pi-first. |
-| **`--packs`** | Comma-separated skill packs to install (`core`, `memory`, `studio`, `hardware`). |
+| **`--client`** | Target harness (`pi` [default, Tier-1], `antigravity`, `cursor`, `generic`). |
+| **`--packs`** | Comma-separated skill packs to install (`core`, `memory`, `studio`, `hardware`, or `all`). |
 | **`--target`** | Override the default client installation directory. |
 | **`--memory-root`** | Path to your writable v2 Markdown memory vault. |
 | **`--workspace`** | Optional workspace path to wire into client configuration. |
@@ -81,11 +81,11 @@ All flags supported by `python3 -B scripts/install.py` (and wrappers `install.sh
 | **`--dev`** | Development mode install (editable/source-linked behavior where supported). |
 | **`--upgrade`** | Upgrade an existing client install in place while preserving your memory vault. |
 | **`--uninstall`** | Cleanly remove the installed Homunculus runtime (never touches `<memory_root>/`). |
-| **`--inspect`** | Read-only inventory of installed clients, versions, packs, `read_only`, and `in_sync` state. |
+| **`--inspect`** | Read-only inventory of installed clients, versions, `installed_packs`, `installed_memory_root`, `installed_read_only`, and `in_sync` state. |
 | **`--sync-installed`** | Re-sync all detected client installs to the current checkout, preserving each client's packs. |
 | **`--clean-legacy-symlinks`** | Removes stale legacy v0/v1 symlinks during migration. |
 | **`--dry-run`** | Preview every planned filesystem action with `0` disk mutations. |
-| **`--check`** | Verify an existing installation matches the repo checkout (non-zero exit on drift). |
+| **`--check`** | Verify Python `3.10+` version and Homunculus repo package readiness only (use `--inspect` to verify install sync). |
 | **`--json`** | Emit machine-readable JSON output for automation and verification scripts. |
 
 ---
@@ -124,4 +124,4 @@ All flags supported by `python3 -B scripts/install.py` (and wrappers `install.sh
 | **`HOMUNCULUS_EMBED_MODEL`** | `text-embedding-nomic-embed-text-v1.5` | Model identifier sent to `HOMUNCULUS_EMBED_URL`. |
 | **`HOMUNCULUS_PACKS`** | From install manifest | Comma-separated active pack list (enables `homunculus_memory` when `memory` is present). |
 
-Homunculus emits **zero external telemetry** and makes **zero outbound network calls** (only optional loopback calls to `HOMUNCULUS_EMBED_URL` when explicitly configured).
+Homunculus emits **zero external telemetry** and makes **zero outbound network calls** (only local loopback calls to `HOMUNCULUS_EMBED_URL` unless `HOMUNCULUS_EMBED_ENABLED=0`).

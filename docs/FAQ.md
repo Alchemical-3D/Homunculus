@@ -12,8 +12,8 @@ Homunculus gives coding agents **cryptographic claim verification (`VRF-<12hex>`
 ### Q1.2: Do I need a GPU, Docker, or `pip install`?
 No. Homunculus runs on pure Python `3.10+` stdlib with zero pip dependencies and `0 VRAM`. On Linux, `bwrap` (`bubblewrap`) enables fast `bwrap+cow` sandboxing (with an isolated directory-copy fallback where unavailable).
 
-### Q1.3: Which AI harness does `r2.1.0` target?
-`r2.1.0` is **Pi-first** (`clients/pi/`). Additional harnesses will track `v2` after Pi is stamped `100%`. Standalone `stdio` MCP (`uvx homunculus-mcp`) and the `python3 -B -m homunculus` CLI work anywhere Python `3.10+` is installed.
+### Q1.3: Which AI harnesses does `r2.1.0` support?
+`r2.1.0` is **Pi-first** (`clients/pi/`, default `--client pi`) and also provides installer layouts for `antigravity`, `cursor`, and `generic` (`MCP` + hooks + `AGENTS.md`). Standalone `stdio` MCP (`uvx homunculus-mcp`) and the `python3 -B -m homunculus` CLI work anywhere Python `3.10+` is installed.
 
 ---
 
@@ -40,7 +40,7 @@ When Turn-1 `kickstart` hydrates `projects/<p>/_project.md` and the latest hando
 **CoreGuard** prevents a coding agent from modifying its own installed rules, hooks, or verifier mid-session. Your writable memory vault (`<memory_root>/`) is **never** locked read-only. To update the runtime, edit or pull the source repo and run `scripts/install.py --upgrade`.
 
 ### Q3.2: Does Homunculus send any data to external servers?
-**No.** Homunculus has zero external telemetry, zero analytics, and zero cloud sync. All verification, sandboxing, auditing, and FTS5 indexing run `100%` locally (with optional loopback-only requests to `HOMUNCULUS_EMBED_URL` if you enable local embeddings).
+**No.** Homunculus has zero external telemetry, zero analytics, and zero cloud sync. All verification, sandboxing, auditing, and FTS5 indexing run `100%` locally (with local loopback-only requests to `HOMUNCULUS_EMBED_URL` unless `HOMUNCULUS_EMBED_ENABLED=0`).
 
 ### Q3.3: Can I isolate multiple clients or private repos in one vault?
 Yes. Tag each project's `_project.md` and notes with `entity:` and `compartment:` (`private`, `public`, `cleanroom`). Both `homunculus_memory` and `homunculus_audit` enforce those boundaries locally.

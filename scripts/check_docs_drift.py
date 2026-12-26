@@ -42,6 +42,8 @@ REMOVED_MONOLITH_TOKENS = (
 SUPERSEDED_TOKENS = [
     "r2.0.0",
     "v2.0.0",
+    "`125` unit tests",
+    "125/125 Tests",
     "`124` unit tests",
     "124/124 Tests",
     "`5` Core workflows",
@@ -82,6 +84,14 @@ SUPERSEDED_TOKENS = [
     "7 SKILLS",
     "Seven Core Workflows",
     "verifiable-accuracy.md",
+    "3.3 KB",
+    "AUTO-TREE",
+    "pinned_index",
+    "DEAD-END",
+    "LL-07",
+    "PB-02",
+    "fts_index",
+    "core,voice",
 ]
 
 
@@ -163,6 +173,19 @@ def main() -> int:
         if re.search(r"\bapprentice\b", agents_txt, re.IGNORECASE):
             hits.append("STANDALONE ISOLATION VIOLATION: plugin/rules/AGENTS.md references 'Apprentice'")
 
+    # Ensure stale CI pack flags never return and supported --client allowlist stays locked
+    for guard_file in (
+        REPO / "install.sh",
+        REPO / "install.ps1",
+        REPO / "pyproject.toml",
+        REPO / "scripts" / "install.py",
+        REPO / ".github" / "workflows" / "ci.yml",
+    ):
+        if guard_file.is_file():
+            gtxt = guard_file.read_text(encoding="utf-8")
+            if "core,voice" in gtxt:
+                hits.append(f"STALE PACK FLAG 'core,voice' in {guard_file.relative_to(REPO)}")
+
     # Unreferenced legacy PNG asset must remain removed
     if (REPO / "docs" / "images" / "homunculus_hero_card.png").exists():
         hits.append("ORPHAN ASSET: docs/images/homunculus_hero_card.png must remain removed (SVG is canonical)")
@@ -237,6 +260,14 @@ def main() -> int:
                                                 f"UNDOCUMENTED CLI 'memory {m_name}' in docs/Commands_and_Reference_Guide.md"
                                             )
             for opt_act in build_install_parser()._actions:
+                if "--client" in opt_act.option_strings:
+                    expected_clients = ("pi", "antigravity", "cursor", "generic")
+                    if tuple(opt_act.choices or ()) != expected_clients:
+                        hits.append(
+                            f"CLIENT ALLOWLIST DRIFT: scripts/install.py --client choices={opt_act.choices!r} != {expected_clients!r}"
+                        )
+                    if opt_act.default != "pi":
+                        hits.append(f"CLIENT DEFAULT DRIFT: scripts/install.py --client default={opt_act.default!r} != 'pi'")
                 for opt in opt_act.option_strings:
                     if opt.startswith("--") and opt != "--help" and opt not in guide_txt:
                         hits.append(f"UNDOCUMENTED INSTALLER FLAG {opt!r} in docs/Commands_and_Reference_Guide.md")

@@ -388,7 +388,7 @@ def resolve_installed_root() -> tuple[Path | None, bool]:
 
 
 def is_antigravity_payload(payload: dict[str, Any]) -> bool:
-    """Detect Antigravity CLI/IDE hook JSON schema vs Claude Code schema."""
+    """Detect Antigravity CLI/IDE hook JSON schema vs generic snake_case hook schema."""
     return any(k in payload for k in ("hookEventName", "toolCall", "conversationId", "invocationNum", "workspacePaths"))
 
 
@@ -652,7 +652,7 @@ def format_session_start_banner(cwd: Path | None = None) -> str:
 
 
 def format_pre_tool_use_response(payload: dict[str, Any], *, is_agy: bool) -> tuple[int, dict[str, Any] | None]:
-    """Run CoreGuard PreToolUse evaluation and format Antigravity vs Claude Code response."""
+    """Run CoreGuard PreToolUse evaluation and format Antigravity vs generic hook response."""
     result = evaluate_pre_tool_use(payload)
     if result["decision"] == "block":
         if is_agy:

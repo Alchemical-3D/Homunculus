@@ -14,7 +14,7 @@
 </div>
 
 > [!NOTE]
-> **Pi-Only Support (`r2.1.0`):** Official `v2` harness support is currently limited to **Pi** (`clients/pi/`). Additional harnesses are coming soon—until official support lands, the core Python engine (`homunculus/`) and `stdio` MCP server are harness-agnostic, so you can ask your own AI to port the thin client adapter for you.
+> **Pi-First (`r2.1.0`):** **Pi** (`clients/pi/`) is the primary Tier-1 native harness and default `--client pi` target. Installer layouts for `antigravity`, `cursor`, and `generic` (`MCP` + hooks + `AGENTS.md`) are also supported via `--client`, and the core Python engine (`homunculus/`) and `stdio` MCP server remain harness-agnostic.
 
 ---
 
@@ -46,7 +46,8 @@ git clone --branch r2.1.0 --depth 1 https://github.com/Alchemical-3D/Homunculus.
 python3 -B ~/Homunculus/scripts/install.py --client pi --packs core,memory --memory-root ~/Engineering/memory-v2
 
 # 3. Verify installation health (read-only runtime + writable memory vault)
-python3 -B -m homunculus status
+python3 -B ~/Homunculus/scripts/install.py --inspect
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus status
 ```
 
 - **Zero pip dependencies:** Runs strictly on Python `3.10+` stdlib.
@@ -68,7 +69,7 @@ Homunculus is benchmarked independently in **[Alchemical-Benchmarks](https://git
 | **Memory Recall & Isolation** | Primary `0 VRAM` CPU Nomic + FTS5 RRF (`fts5_fallback` offline) · strict `entity:` firewall | [`packs/homunculus_nomic`](https://github.com/Alchemical-3D/Alchemical-Benchmarks/tree/main/packs/homunculus_nomic) |
 | **Quota Footprint (Honest Trade-Off)** | **Near-neutral** — Homunculus buys **Truth & Continuity**, not token compression | [`packs/pi_e2e`](https://github.com/Alchemical-3D/Alchemical-Benchmarks/tree/main/packs/pi_e2e) |
 
-Verified locally (`125` unit tests via `python3 -B -m unittest discover -s tests`) running inside `bwrap+cow` isolation.
+Verified locally (`126` unit tests via `python3 -B -m unittest discover -s tests`) running inside `bwrap+cow` isolation.
 
 ---
 

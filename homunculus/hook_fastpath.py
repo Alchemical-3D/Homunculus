@@ -1,12 +1,12 @@
-"""Zero-heavy-import hook fast-path entrypoint for Antigravity & Claude Code.
+"""Zero-heavy-import hook fast-path entrypoint for Antigravity & generic MCP harnesses.
 
-Invoked directly by installed `hooks.json` and `claude_hooks.json`:
+Invoked directly by installed `hooks.json`:
 - `PreToolUse` (CoreGuard allow/block): handled directly via `homunculus.hook_state`
   without importing `homunculus.hook`, `memory`, `claims`, `safety`, `sandbox`, `sqlite3`,
   `ast`, `urllib`, `subprocess`, or `tempfile`.
 - `SessionStart` (Antigravity defer) & warm `PreInvocation` (turn 2+ with no transcript growth
   or banner change): handled directly without importing `homunculus.hook`.
-- Cold `SessionStart` (Claude) / Turn-1 `PreInvocation` / compaction scan: lazily imports
+- Cold `SessionStart` / Turn-1 `PreInvocation` / compaction scan: lazily imports
   `homunculus.hook.handle_cold_hook_payload`.
 """
 
@@ -97,7 +97,7 @@ def handle_fastpath_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any
                     if prev.get("banner") == banner:
                         return 0, {}
 
-    # 4. Cold path (Claude SessionStart, fresh Turn-1 PreInvocation, or transcript growth/compaction).
+    # 4. Cold path (generic SessionStart, fresh Turn-1 PreInvocation, or transcript growth/compaction).
     from homunculus.hook import handle_cold_hook_payload
 
     return handle_cold_hook_payload(payload)

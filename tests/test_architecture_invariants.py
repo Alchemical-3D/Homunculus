@@ -351,7 +351,7 @@ class TestArchitectureInvariants(unittest.TestCase):
                     {"HOMUNCULUS_HOOK_STATE_DIR": str(state_dir)},
                 ),
                 (
-                    "pretooluse_claude_block",
+                    "pretooluse_generic_block",
                     {
                         "hook_event_name": "PreToolUse",
                         "tool_name": "Edit",

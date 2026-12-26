@@ -72,7 +72,6 @@ ADHOC_CAD_SNOOP_RE = re.compile(
     re.IGNORECASE,
 )
 
-DEFAULT_CLAUDE_PROJECTS_ROOT = os.path.expanduser("~/.claude/projects")
 _HOMUNCULUS_INFRA_PY_STEMS: frozenset[str] = frozenset(
     {"inspect_hardware_ecosystem", "sandbox_runner", "homunculus_paths", "memory_gateway", "build_adapters"}
 )
@@ -164,11 +163,6 @@ def resolve_transcript_path(raw_path_or_id: str) -> Optional[str]:
                 cand_f = os.path.join(b_root, cleaned, ".system_generated", "logs", fname)
                 if os.path.isfile(cand_f) and os.path.getsize(cand_f) > 0:
                     return cand_f
-        if os.path.isdir(DEFAULT_CLAUDE_PROJECTS_ROOT):
-            for dirpath, _, filenames in os.walk(DEFAULT_CLAUDE_PROJECTS_ROOT):
-                for fn in filenames:
-                    if fn in (f"{cleaned}.jsonl", f"{cleaned}.json"):
-                        return os.path.join(dirpath, fn)
     return None
 
 
@@ -203,7 +197,7 @@ def parse_transcript_telemetry(
     repo_root: str = "",
     compare_sources: Optional[List[str]] = None,
 ) -> Dict[str, object]:
-    """Parse an Antigravity, Claude Code, or generic JSON/JSONL subagent transcript into token, turn, and tool-call metrics."""
+    """Parse an Antigravity or generic JSON/JSONL subagent transcript into token, turn, and tool-call metrics."""
     planner_turns = 0
     input_tokens = 0
     cache_read_tokens = 0

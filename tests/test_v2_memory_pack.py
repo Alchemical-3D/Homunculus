@@ -1320,6 +1320,29 @@ console.log("COREGUARD_REDIRECT_REDTEAM_OK");
         self.assertEqual(rec["count"], 1)
         self.assertEqual(rec["results"][0]["id"], written.id)
 
+    def test_case_insensitive_project_collision_and_legacy_memory_dir_hint(self) -> None:
+        from homunculus.memory.store import resolve_memory_root
+
+        vault = self.tmp_path / "case_vault"
+        init_vault(vault)
+        init_project(vault, "MyProject", entity="TestEnt", compartment="private")
+        with self.assertRaisesRegex(ValueError, "collides case-insensitively"):
+            init_project(vault, "myproject", entity="TestEnt", compartment="private")
+
+        ws = self.tmp_path / "legacy_cfg_ws"
+        ws.mkdir()
+        (ws / ".homunculus.json").write_text(json.dumps({"memory_dir": "old/memory"}), encoding="utf-8")
+        old_env = os.environ.pop("HOMUNCULUS_MEMORY_ROOT", None)
+        old_rt = os.environ.pop("HOMUNCULUS_INSTALLED_ROOT", None)
+        try:
+            with self.assertRaisesRegex(ValueError, "legacy v1 key `memory_dir`"):
+                resolve_memory_root(start_dir=ws)
+        finally:
+            if old_env is not None:
+                os.environ["HOMUNCULUS_MEMORY_ROOT"] = old_env
+            if old_rt is not None:
+                os.environ["HOMUNCULUS_INSTALLED_ROOT"] = old_rt
+
 
 if __name__ == "__main__":
     unittest.main()

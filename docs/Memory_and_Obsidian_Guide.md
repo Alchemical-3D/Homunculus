@@ -10,7 +10,8 @@ Homunculus stores all project and workstation memory in a writable, Git-friendly
 
 ```text
 <memory_root>/
-├── global/                      # Cross-project workstation/OS notes (project="_global", entity: shared)
+├── global/                      # Cross-project notes (project="_global", entity: shared; 1-level global/<category>/ supported)
+├── Templates/                   # Optional user/Obsidian templates (exempt from unlisted-file audit)
 ├── projects/
 │   └── <project>/
 │       ├── _project.md          # Pinned invariants, repo_path, entity & compartment boundary
@@ -66,10 +67,10 @@ Nomic embeddings are **enabled by default** (`EmbedConfig.enabled = True`, point
 
 ### Running Local CPU Nomic & Rebuilding `.cache/index.db`
 
-Start your local OpenAI-compatible `/v1/embeddings` server on port `8085` (e.g. `llama-server` with `nomic-embed-text-v1.5` `Q8_0` GGUF and `-ngl 0`), or override `HOMUNCULUS_EMBED_URL` / `HOMUNCULUS_EMBED_MODEL`, then rebuild the disposable index:
+Start your local OpenAI-compatible embeddings endpoint at `http://127.0.0.1:8085/v1/embeddings` (e.g. `llama-server` with `nomic-embed-text-v1.5` `Q8_0` GGUF and `-ngl 0`), or override `HOMUNCULUS_EMBED_URL` / `HOMUNCULUS_EMBED_MODEL`, then rebuild the disposable index:
 
 ```bash
-python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2
 ```
 
 ---
@@ -78,11 +79,11 @@ python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory
 
 ```bash
 # Inspect vault status, project counts, and Nomic vs. FTS5 fallback health
-python3 -B -m homunculus memory status --memory-root ~/Engineering/memory-v2
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory status --memory-root ~/Engineering/memory-v2
 
 # Audit vault frontmatter, broken links, secrets, and entity boundaries
-python3 -B -m homunculus memory audit --memory-root ~/Engineering/memory-v2
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory audit --memory-root ~/Engineering/memory-v2
 
 # Force a clean rebuild of .cache/index.db from Markdown
-python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2
 ```

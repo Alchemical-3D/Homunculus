@@ -6,10 +6,11 @@ Homunculus Windows PowerShell Installer Shim (Portable Pure Python 3.10+ Stdlib)
 Resolves a real Python 3.10+ interpreter (skipping Microsoft Store stubs) and delegates to scripts/install.py.
 #>
 param(
-    [ValidateSet("antigravity", "claude", "cursor", "generic", "pi")]
-    [string]$Client = "antigravity",
+    [ValidateSet("pi", "antigravity", "cursor", "generic")]
+    [string]$Client = "pi",
     [string[]]$Packs = @("core"),
     [string]$TargetDir = "",
+    [string]$MemoryRoot = "",
     [string]$Workspace = "",
     [string]$PythonBin = "",
     [switch]$Dev,
@@ -68,6 +69,7 @@ if (-not $PreserveRecorded) {
     $ArgsList += @("--python", $PyExe)
 }
 if ($TargetDir) { $ArgsList += @("--target", $TargetDir) }
+if ($MemoryRoot) { $ArgsList += @("--memory-root", $MemoryRoot) }
 if ($Workspace) { $ArgsList += @("--workspace", $Workspace) }
 if ($Dev) { $ArgsList += "--dev" }
 if ($Upgrade) { $ArgsList += "--upgrade" }

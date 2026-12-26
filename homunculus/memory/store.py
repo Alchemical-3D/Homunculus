@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from homunculus.config import resolve_configured_memory_root
+from homunculus.config import load_config, resolve_configured_memory_root
 from homunculus.fs_io import atomic_write_text, is_symlink_or_junction, is_within
 from homunculus.safety.policy import UNIVERSAL_SECRET_PATTERNS
 from homunculus.safety.scanner import redact_snippet
@@ -156,9 +156,16 @@ def resolve_memory_root(
     raw = resolve_configured_memory_root(memory_root, start_dir=start_dir)
     if raw is not None:
         return _assert_non_symlink_root(raw)
+    legacy_hint = ""
+    cfg, cfg_path = load_config(start_dir)
+    if isinstance(cfg, dict) and isinstance(cfg.get("memory_dir"), str) and cfg["memory_dir"].strip():
+        loc = str(cfg_path) if cfg_path is not None else ".homunculus.json"
+        legacy_hint = (
+            f" Detected legacy v1 key `memory_dir` in {loc}; v2 requires `memory.root` (or `memory_root`)."
+        )
     raise ValueError(
         "Memory vault not configured. Set HOMUNCULUS_MEMORY_ROOT, add `memory.root` to .homunculus.json, "
-        "or initialize a vault via `python3 -m homunculus memory init <dir>`."
+        f"or initialize a vault via `python3 -m homunculus memory init <dir>`.{legacy_hint}"
     )
 
 
@@ -469,7 +476,15 @@ def init_project(
     root = _assert_non_symlink_root(Path(str(vault_root)).expanduser())
     init_vault(root)
 
-    proj_dir = ensure_safe_vault_path(root, root / "projects" / proj)
+    projects_root = ensure_safe_vault_path(root, root / "projects")
+    if projects_root.is_dir():
+        for existing in projects_root.iterdir():
+            if existing.name.lower() == proj.lower() and existing.name != proj:
+                raise ValueError(
+                    f"[SAFETY BLOCK] Project name {proj!r} collides case-insensitively with existing project "
+                    f"{existing.name!r} (unsafe on macOS/Windows filesystems)."
+                )
+    proj_dir = ensure_safe_vault_path(root, projects_root / proj)
     proj_dir.mkdir(parents=True, exist_ok=True)
     for sub in ("memories", "handoffs"):
         sub_dir = ensure_safe_vault_path(root, proj_dir / sub)

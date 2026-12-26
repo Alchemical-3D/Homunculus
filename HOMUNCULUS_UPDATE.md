@@ -21,7 +21,7 @@ git rev-parse HEAD
 python3 -B scripts/install.py --inspect
 ```
 
-Verify `installed_packs`, `memory_root`, `read_only`, and `in_sync` from the output.
+Verify `installed_packs`, `installed_memory_root`, `installed_read_only`, and `in_sync` from the output.
 
 ---
 
@@ -38,7 +38,7 @@ git checkout r2.1.0
 
 ## Step 3 — Dry-Run Preview & Atomic Upgrade
 
-Always preview with `--dry-run` first, then run `--upgrade` (or `--sync-installed` to refresh all detected installs while preserving each client's packs):
+Always preview with `--dry-run` first, then run `--upgrade` (for `pi`, `antigravity`, `cursor`, or `generic`) or `--sync-installed` to refresh all detected installs while preserving each client's packs and bound `memory_root` (a `[WARN]` is printed if any client has the `memory` pack enabled without a bound `memory_root`):
 
 ```bash
 # Preview (0 disk mutations)
@@ -62,18 +62,18 @@ If you updated pre-push hooks in your repos, ensure `templates/hooks/pre-push.sh
 
 ## Step 4 — Offline Verification Gate
 
-Confirm the upgraded install is in sync and healthy:
+Confirm the upgraded install is in sync and healthy (set `PYTHONPATH` to your installed target dir from Step 1, e.g. `~/.pi/agent/homunculus` or `~/.gemini/config/plugins/homunculus`, so Python checks the installed runtime rather than the source checkout):
 
 ```bash
 python3 -B scripts/install.py --inspect
-python3 -B -m homunculus status
-python3 -B -m homunculus memory status --memory-root ~/Engineering/memory-v2
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus status
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory status --memory-root ~/Engineering/memory-v2
 ```
 
-Confirm `--inspect` reports `read_only=True` and `in_sync=True`. If your memory index schema changed, rebuild the disposable local cache:
+Confirm `--inspect` reports `installed_read_only=True`, `installed_memory_root`, and `in_sync=True`. If your memory index schema changed, rebuild the disposable local cache:
 
 ```bash
-python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2
 ```
 
 ---

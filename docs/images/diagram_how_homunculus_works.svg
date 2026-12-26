@@ -60,7 +60,7 @@
     <text x="778.4" y="185.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">DROP-IN</text>
     <text x="62" y="222.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Pi-first native extension + generic stdio MCP &amp; CLI</text>
     <text x="62" y="243.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Pure Python 3.10+ stdlib — zero pip installs, zero venvs, zero cloud services</text>
-    <text x="62" y="265.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Ships a lean 3.3 KB rule (AGENTS.md); chat naturally while tools verify &amp; remember</text>
+    <text x="62" y="265.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Ships a lean 2.8 KB rule (AGENTS.md); chat naturally while tools verify &amp; remember</text>
   </g>
   <g>
     <rect x="848.0" y="164.0" width="784.0" height="122.0" rx="8" fill="#282830" stroke="#C90448" stroke-width="1.7" filter="url(#card-shadow)"/>
@@ -88,8 +88,8 @@
     <text x="493.4" y="419.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">FTS5 + NOMIC</text>
     <text x="62" y="456.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Turn-1 kickstart (dated handoffs/) &amp; preflight radar</text>
     <text x="62" y="477.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• 4-state lifecycle: pinned, active, superseded, archived</text>
-    <text x="62" y="499.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Opt-in 0-VRAM CPU Nomic Embed v1.5 RRF search</text>
-    <text x="62" y="520.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Strict SQL entity isolation + shared Principles shelf</text>
+    <text x="62" y="499.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Primary 0-VRAM CPU Nomic Embed v1.5 + FTS5 fallback</text>
+    <text x="62" y="520.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Strict entity/compartment walls + shared global/ shelf</text>
   </g>
   <g>
     <rect x="582.0" y="398.0" width="516.0" height="148.0" rx="8" fill="#282830" stroke="#FF3985" stroke-width="1.7" filter="url(#card-shadow)"/>
@@ -100,7 +100,7 @@
     <text x="1029.4" y="419.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">VRF RECEIPTS</text>
     <text x="596" y="456.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Proves every number, unit &amp; [CALC] math expression</text>
     <text x="596" y="477.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Verifies #L code citations against live source files</text>
-    <text x="596" y="499.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Blocks silent guessing — enforces explicit [TBD] tags</text>
+    <text x="596" y="499.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Blocks silent guessing — enforces [TBD: ...] tags</text>
     <text x="596" y="520.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Issues cryptographic VRF-&lt;12hex&gt; audit receipts</text>
   </g>
   <g>
@@ -180,11 +180,11 @@
     <text x="1342.0" y="680.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#FFFFFF">Standalone &amp; Isolated</text>
     <rect x="1522.0" y="665.0" width="98.0" height="20" rx="10" fill="#141417" stroke="#808080" stroke-width="1"/>
     <text x="1571.0" y="679.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">STANDALONE</text>
-    <text x="1342" y="716.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• 100% independent plugins</text>
-    <text x="1342" y="736.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Zero hook/rule collisions</text>
-    <text x="1342" y="756.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Homunculus = Memory</text>
-    <text x="1342" y="776.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Homunculus = Truth/Safety</text>
-    <text x="1342" y="796.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Zero Plugin Collisions</text>
+    <text x="1342" y="716.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• 100% independent plugin</text>
+    <text x="1342" y="736.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Zero hook or rule collisions</text>
+    <text x="1342" y="756.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Memory, truth &amp; safety engine</text>
+    <text x="1342" y="776.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Read-only 0444 CoreGuard</text>
+    <text x="1342" y="796.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Zero external telemetry</text>
   </g>
   <g id="footer">
     <text x="32" y="866" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r2.1.0 — Engine-vs-Data Architecture</text>

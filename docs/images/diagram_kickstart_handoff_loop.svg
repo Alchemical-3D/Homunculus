@@ -53,11 +53,11 @@
     <rect x="228.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#FF3985" stroke-width="1"/>
     <text x="280.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">OPEN CHAT</text>
     <text x="62" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Calls homunculus_memory</text>
-    <text x="72" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">kickstart (newest or fork)</text>
+    <text x="72" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">kickstart(project=...)</text>
     <text x="62" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Loads dated handoffs/ .md</text>
-    <text x="72" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">&amp; flags interim Git/memory</text>
-    <text x="62" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Full pinned_index manifest</text>
-    <text x="72" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">(zero silent invariant drops)</text>
+    <text x="72" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">&amp; live Git drift summary</text>
+    <text x="62" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Loads pinned_invariants &amp;</text>
+    <text x="72" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">unpinned_active_count</text>
     <text x="62" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Zero re-explaining needed!</text>
   </g>
   <line x1="346.0" y1="281.0" x2="367.0" y2="281.0" stroke="#FF3985" stroke-width="2.6" marker-end="url(#arrow-pink)"/>  <g>
@@ -69,8 +69,8 @@
     <text x="602.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">TRAP RADAR</text>
     <text x="384" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Runs recall(file_path=...)</text>
     <text x="394" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">on target_file first</text>
-    <text x="384" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Flags file-bound [TRAP] &amp;</text>
-    <text x="394" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">[DEAD-END] warnings</text>
+    <text x="384" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Boosts file-bound trap &amp;</text>
+    <text x="394" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">invariant notes before edit</text>
     <text x="384" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Surfaces Chesterton&#x27;s Fence</text>
     <text x="394" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">invariants before editing</text>
     <text x="384" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Stops repeating old bugs!</text>
@@ -98,9 +98,9 @@
     <rect x="1194.0" y="155.0" width="104.0" height="20" rx="10" fill="#141417" stroke="#2ECC71" stroke-width="1"/>
     <text x="1246.0" y="169.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">LIVE MEMORY</text>
     <text x="1028" y="206.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Save verified lessons via</text>
-    <text x="1038" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">action=&quot;remember&quot; (TRAP/WIN)</text>
-    <text x="1028" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Archive outdated notes</text>
-    <text x="1038" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">(0.0x recall weight)</text>
+    <text x="1038" y="230.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">remember (trap/decision/rule)</text>
+    <text x="1028" y="255.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Supersede outdated notes</text>
+    <text x="1038" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">(atomic status: superseded)</text>
     <text x="1028" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Or edit directly in Obsidian</text>
     <text x="1038" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">— FTS5 syncs in &lt; 5 ms</text>
     <text x="1028" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Zero context poisoning!</text>
@@ -118,7 +118,7 @@
     <text x="1360" y="279.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">with #L links &amp; memory IDs</text>
     <text x="1350" y="304.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Verifies via VRF receipt</text>
     <text x="1360" y="328.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">(excluded from FTS5 recall)</text>
-    <text x="1350" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Forkable anytime later!</text>
+    <text x="1350" y="353.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Flags stale_handoff_refs!</text>
   </g>
   <g id="return-loop">
     <path d="M 1484.0 418 L 1484.0 488 L 196.0 488 L 196.0 424" fill="none" stroke="#2ECC71" stroke-width="3" stroke-dasharray="10,6" marker-end="url(#arrow-green)"/>
@@ -151,11 +151,11 @@
     <text x="866.0" y="608.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">With Homunculus Kickstart, Preflight &amp; Handoff</text>
     <rect x="1461.2" y="593.0" width="158.8" height="20" rx="10" fill="#141417" stroke="#2ECC71" stroke-width="1"/>
     <text x="1540.6" y="607.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">COMPOUNDING MEMORY</text>
-    <text x="866" y="644.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Open a fresh chat anytime — kickstart loads the newest (or forked) dated handoff &amp; drift</text>
+    <text x="866" y="644.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Open a fresh chat anytime — kickstart loads latest handoff, pinned rules &amp; git drift</text>
     <text x="866" y="671.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Preflight warns about file-specific traps BEFORE a single line of code or CAD doc changes</text>
-    <text x="866" y="698.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Every solved bug or hardware lesson becomes a permanent [TRAP] guardrail for future chats</text>
-    <text x="866" y="725.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Outdated decisions archive in 1 edit (0.0x weight) so memory stays sharp, never stale</text>
-    <text x="866" y="752.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Jump between projects freely — each Hub carries its own isolated entity &amp; live AUTO-TREE</text>
+    <text x="866" y="698.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Every solved bug or hardware lesson becomes a permanent trap guardrail for future chats</text>
+    <text x="866" y="725.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Outdated rules supersede atomically (status: superseded) so memory never turns stale</text>
+    <text x="866" y="752.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.4" fill="#F5F5F7">• Jump between projects freely — each _project.md isolates its own entity &amp; compartment</text>
   </g>
   <g id="footer">
     <text x="32" y="846" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r2.1.0 — Session Kickstart, Preflight &amp; Handoff Loop</text>

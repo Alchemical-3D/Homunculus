@@ -42,12 +42,6 @@ def resolve_subagent_transcript_path(raw_path_or_id: str) -> Optional[str]:
                 cand_f = os.path.join(b_root, cleaned, ".system_generated", "logs", fname)
                 if os.path.isfile(cand_f) and os.path.getsize(cand_f) > 0:
                     return os.path.realpath(cand_f)
-        claude_root = os.path.expanduser("~/.claude/projects")
-        if os.path.isdir(claude_root):
-            for dirpath, _, filenames in os.walk(claude_root):
-                for fn in filenames:
-                    if fn in (f"{cleaned}.jsonl", f"{cleaned}.json"):
-                        return os.path.realpath(os.path.join(dirpath, fn))
     return None
 
 def attest_subagent_transcript(transcript_path: str, target_text: str) -> List[str]:
@@ -100,7 +94,7 @@ def attest_subagent_transcript(transcript_path: str, target_text: str) -> List[s
                             targs = {}
                     pending_tool_calls.append((tname, targs))
             elif rtype == "assistant" and isinstance(rec.get("message"), dict):
-                # Client-agnostic support for Claude Code JSONL transcripts
+                # Client-agnostic support for generic assistant JSONL transcripts
                 for blk in rec["message"].get("content", []) or []:
                     if isinstance(blk, dict) and blk.get("type") == "tool_use":
                         raw_tname = str(blk.get("name") or "")

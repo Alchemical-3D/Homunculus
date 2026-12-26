@@ -76,24 +76,11 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
         self.assertEqual(ag_obj["homunculus-guard"]["PreInvocation"][0]["command"], ag_cmd)
         self.assertEqual(ag_obj["homunculus-guard"]["PreToolUse"][0]["hooks"][0]["command"], ag_cmd)
 
-        # Claude Code on Windows: Git Bash forward-slash command, valid JSON.
-        cl_dest = r"C:\Users\engineer\.claude\plugins\homunculus"
-        cl_cmd = _format_hook_command(win_py, cl_dest, client="claude", is_windows=True)
-        self.assertEqual(
-            cl_cmd,
-            '"C:/Program Files (x86)/Python312/python.exe" -B "C:/Users/engineer/.claude/plugins/homunculus/homunculus/hook_fastpath.py"',
-        )
-        cl_rendered = _render_json_template(
-            plugin_src / "claude_hooks.json.template",
-            {
-                "{{HOMUNCULUS_INSTALLED_ROOT}}": cl_dest,
-                "{{PYTHON_BIN}}": win_py,
-                "{{HOOK_COMMAND}}": cl_cmd,
-            },
-        )
-        cl_obj = json.loads(cl_rendered)
-        self.assertEqual(cl_obj["hooks"]["SessionStart"][0]["hooks"][0]["command"], cl_cmd)
-        self.assertEqual(cl_obj["hooks"]["PreToolUse"][0]["hooks"][0]["command"], cl_cmd)
+        # Windows PowerShell installer shim parity: supports -MemoryRoot and defaults to -Client pi.
+        ps1_txt = (REPO_ROOT / "install.ps1").read_text(encoding="utf-8")
+        self.assertIn('[string]$Client = "pi"', ps1_txt)
+        self.assertIn('[string]$MemoryRoot = ""', ps1_txt)
+        self.assertIn('"--memory-root", $MemoryRoot', ps1_txt)
 
         # mcp_config.json preserves exact native Windows paths cleanly through JSON round-trip.
         mcp_rendered = _render_json_template(

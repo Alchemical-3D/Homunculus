@@ -63,7 +63,7 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
                 env[win_key] = os.environ[win_key]
         return env
 
-    def test_studio_hardware_and_voice_scripts_from_readonly_installed_plugin(self) -> None:
+    def test_studio_and_hardware_scripts_from_readonly_installed_plugin(self) -> None:
         # 1. visual-studio render_diagram.py finds shipped templates/diagrams/ palettes & blueprints.
         rd = self.install_dir / "skills" / "visual-studio" / "scripts" / "render_diagram.py"
         self.assertTrue((self.install_dir / "templates" / "diagrams" / "Diagram_Palettes.json").is_file())

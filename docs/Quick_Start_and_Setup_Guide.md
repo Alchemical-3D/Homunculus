@@ -42,10 +42,19 @@ python3 -B ~/Homunculus/scripts/install.py \
 
 ```bash
 python3 -B ~/Homunculus/scripts/install.py --inspect
-python3 -B -m homunculus status
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus status
 ```
 
-Confirm `--inspect` reports `read_only=True` and `in_sync=True` for your Pi install.
+Confirm `--inspect` reports `installed_read_only=True`, your expected `installed_memory_root`, and `in_sync=True` for your install.
+
+### Other Supported Harnesses & Windows PowerShell
+
+- **Antigravity / Cursor / Generic:** Replace `--client pi` with `--client antigravity`, `--client cursor --workspace /path/to/repo`, or `--client generic --workspace /path/to/repo` (and point `PYTHONPATH` to the installed target shown by `--inspect`).
+- **Windows PowerShell:** Use the native shim (skips Microsoft Store Python stubs and defaults to `-Client pi`):
+  ```powershell
+  .\install.ps1 -Client pi -Packs core,memory -MemoryRoot "$HOME\Engineering\memory-v2" -DryRun
+  .\install.ps1 -Client pi -Packs core,memory -MemoryRoot "$HOME\Engineering\memory-v2"
+  ```
 
 ### Standalone MCP Server via PyPI (Optional)
 
@@ -84,14 +93,16 @@ python3 -B ~/Homunculus/scripts/install.py \
 Your memory vault is plain Markdown you own (and can open directly in [Obsidian](https://obsidian.md) or back up in Git). It is **never** locked read-only.
 
 ```bash
-# Initialize vault root
-python3 -B -m homunculus memory init --memory-root ~/Engineering/memory-v2
+# Initialize vault root (positional vault directory)
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory init ~/Engineering/memory-v2
 
-# Register a project inside the vault
-python3 -B -m homunculus memory init-project my-project --memory-root ~/Engineering/memory-v2
+# Register a project inside the vault (--entity is required for boundary isolation)
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory init-project my-project \
+  --entity personal \
+  --memory-root ~/Engineering/memory-v2
 
 # Check vault health and index status
-python3 -B -m homunculus memory status --memory-root ~/Engineering/memory-v2
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory status --memory-root ~/Engineering/memory-v2
 ```
 
 See [Memory & Obsidian Vault Guide](Memory_and_Obsidian_Guide.md) for the full v2 directory structure (`projects/<p>/_project.md`, `memories/`, `handoffs/`, `global/`), real-time reconsolidation, and primary CPU Nomic + `fts5_fallback` behavior.
@@ -105,7 +116,7 @@ Homunculus enables local Nomic embeddings **by default** (`http://127.0.0.1:8085
 Override the endpoint with `HOMUNCULUS_EMBED_URL` / `HOMUNCULUS_EMBED_MODEL` if needed, and rebuild `.cache/index.db` anytime:
 
 ```bash
-python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2
 ```
 
 ---

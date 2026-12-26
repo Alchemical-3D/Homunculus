@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Self-bootstrapping CLI wrapper for Homunculus Memory Pack admin commands.
 
-Allows agents and users inside any harness (Pi, Antigravity, Claude, Cursor, Codex)
+Allows agents and users inside any supported harness (Pi, Antigravity, Cursor, Generic)
 to run `init`, `init-project`, `status`, `audit`, and `rebuild-index` without manual
 PYTHONPATH setup while honoring the installed runtime's bound `memory_root`.
 """

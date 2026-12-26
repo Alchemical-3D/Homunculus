@@ -41,7 +41,7 @@
   <g id="banner">
     <rect x="24" y="18" width="1632" height="86" rx="10" fill="url(#banner-grad)" stroke="#FF3985" stroke-width="1.6" filter="url(#card-shadow)"/>
     <text x="48" y="54" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="22.5" font-weight="bold" fill="#FFFFFF">MEMORY SYSTEM — PURE FTS5 KEYWORDS VS. FTS5 + NOMIC EMBED v1.5</text>
-    <text x="48" y="83" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="14" fill="#FF3985">Zero-Setup Exact Recall Out of the Box • Add Optional 0-VRAM CPU Nomic for Meaning-Based Hybrid Search</text>
+    <text x="48" y="83" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="14" fill="#FF3985">Primary 0-VRAM CPU Nomic + FTS5 Hybrid RRF • Automatic Pure SQLite FTS5 Fallback When Offline</text>
     <rect x="1416" y="39" width="220" height="36" rx="18" fill="#141417" stroke="#FF3985" stroke-width="1.5"/>
     <text x="1526.0" y="62" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="12.5" font-weight="bold" fill="#FFFFFF">HYBRID RRF MEMORY</text>
   </g>
@@ -56,7 +56,7 @@
     <line x1="816" y1="196" x2="862" y2="196" stroke="#808080" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-slate)"/>
     <rect x="870" y="172" width="762" height="48" rx="8" fill="#282830" stroke="#FFB800" stroke-width="1.4"/>
     <text x="886" y="192" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="11" fill="#FFB800">SAVED LESSON ON DISK (WRITTEN 3 MONTHS AGO WITH DIFFERENT WORDS):</text>
-    <text x="886" y="211" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#FFFFFF">"LL-07 [TRAP]: Linear rail burr causes carriage hang under belt tension"</text>
+    <text x="886" y="211" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#FFFFFF">&quot;MEM-a1b2c3d4 [trap]: Linear rail burr causes carriage hang under belt tension&quot;</text>
   </g>
   <g>
     <rect x="32" y="260" width="788" height="650" rx="10" fill="#24242C" stroke="#808080" stroke-width="1.6"/>
@@ -72,7 +72,7 @@
     <rect x="684.4" y="313.0" width="105.6" height="20" rx="10" fill="#141417" stroke="#808080" stroke-width="1"/>
     <text x="737.2" y="327.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">&lt; 10 MS CPU</text>
     <text x="64" y="364.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Splits your question into stemmed words (Porter + Unicode61 tokenizer)</text>
-    <text x="64" y="385.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Scores exact word matches with BM25 column weights (Title 2.5x, Files 2.0x, Scope 1.5x)</text>
+    <text x="64" y="385.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Scores exact word matches with BM25 weights (Title 4.0, Files 2.5, Tags 2.0, Body 1.0)</text>
     <text x="64" y="407.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Requires zero background servers, zero models, and zero extra disk space</text>
   </g>
   <g>
@@ -98,8 +98,8 @@
     <text x="64.0" y="644.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#141417">What Hits vs. What Misses Without Nomic</text>
     <rect x="676.8" y="629.0" width="113.2" height="20" rx="10" fill="#141417" stroke="#FFB800" stroke-width="1"/>
     <text x="733.4" y="643.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">KEYWORD ONLY</text>
-    <text x="64" y="680.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">✓ Exact lesson IDs (LL-07, PB-02), filenames, part specs &amp; error codes -&gt; INSTANT HIT</text>
-    <text x="64" y="701.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">✓ Pinned Subsystem Invariants &amp; Decision Profile -&gt; ALWAYS SURFACED (1.5x gravity)</text>
+    <text x="64" y="680.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">✓ Exact memory IDs (MEM-...), filenames, part specs &amp; error codes -&gt; INSTANT HIT</text>
+    <text x="64" y="701.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">✓ Pinned Project &amp; Global Invariants -&gt; ALWAYS HYDRATED ON TURN-1 KICKSTART</text>
     <text x="64" y="723.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">⚠ Different phrasing / conceptual symptoms (&quot;stall&quot; vs &quot;hang&quot;) -&gt; CAN BE MISSED</text>
   </g>
   <g>
@@ -126,7 +126,7 @@
     <rect x="1118.4" y="313.0" width="105.6" height="20" rx="10" fill="#141417" stroke="#2ECC71" stroke-width="1"/>
     <text x="1171.2" y="327.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">EXACT MATCH</text>
     <text x="876" y="364.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Runs the same &lt; 10 ms BM25 keyword scan</text>
-    <text x="876" y="384.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Catches exact IDs (LL-07), filenames &amp; specs</text>
+    <text x="876" y="384.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Catches exact IDs (MEM-...), filenames &amp; specs</text>
     <text x="876" y="404.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Zero degradation on exact code symbols</text>
     <text x="876" y="424.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Always runs first as the reliable anchor</text>
   </g>
@@ -150,7 +150,7 @@
     <rect x="1504.8" y="515.0" width="113.2" height="20" rx="10" fill="#141417" stroke="#FF3985" stroke-width="1"/>
     <text x="1561.4" y="529.0" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">BEST OF BOTH</text>
     <text x="876" y="566.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Merges exact FTS5 rank + semantic Nomic rank into one unified shortlist</text>
-    <text x="876" y="587.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Applies engineering gravity: pinned (1.5x) • TRAP (1.25x) • DEAD-END (1.15x) • archived (0x)</text>
+    <text x="876" y="587.5" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Adds file-overlap boost (+0.015 exact / +0.012 basename) &amp; filters superseded/archived</text>
     <text x="876" y="609.0" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Caches vectors in disposable .cache/index.db — only embeds new/edited chunks</text>
   </g>
   <line x1="1246.0" y1="642" x2="1246.0" y2="668" stroke="#FF3985" stroke-width="2.4" marker-end="url(#arrow-pink)"/>  <g>
