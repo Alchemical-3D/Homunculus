@@ -112,6 +112,9 @@ def main() -> int:
                 hits.append(
                     f"VERSION DRIFT: server.json packages[{idx}].version={pv!r} != plugin.json {plugin_ver!r}"
                 )
+        s_name = str(s_data.get("name") or "").strip()
+        if s_name and f"mcp-name: {s_name}" not in (REPO / "README.md").read_text(encoding="utf-8"):
+            hits.append(f"MISSING MCP REGISTRY OWNERSHIP MARKER 'mcp-name: {s_name}' in README.md")
 
     pyproject = REPO / "pyproject.toml"
     if pyproject.exists():

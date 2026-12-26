@@ -90,3 +90,5 @@ Verified locally (`125` unit tests via `python3 -B -m unittest discover -s tests
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE) — built by **[Alchemical-3D](https://github.com/Alchemical-3D)**.
+
+<!-- mcp-name: io.github.Alchemical-3D/homunculus -->
