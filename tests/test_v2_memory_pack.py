@@ -669,11 +669,14 @@ class TestHomunculusV2MemoryPack(unittest.TestCase):
             env["HOMUNCULUS_MEMORY_ROOT"] = str(self.vault)
             env["HOMUNCULUS_EMBED_ENABLED"] = "0"
 
-            stale_setup = (
-                "import unittest.mock as _m; _m.patch('os.getcwd', side_effect=FileNotFoundError('unlinked cwd')).start(); "
-                if sys.platform == "win32"
-                else f"d = {str(stale_dir)!r}; os.chdir(d); shutil.rmtree(d); "
-            )
+            if sys.platform == "win32":
+                stale_setup = (
+                    ""
+                    if sys.version_info < (3, 11)
+                    else "import unittest.mock as _m; _m.patch('os.getcwd', side_effect=FileNotFoundError('unlinked cwd')).start(); "
+                )
+            else:
+                stale_setup = f"d = {str(stale_dir)!r}; os.chdir(d); shutil.rmtree(d); "
             script = (
                 "import json, os, shutil; "
                 + stale_setup
@@ -1113,6 +1116,9 @@ console.log("PI_BOUND_MEMORY_ROOT_ISOLATED_OK");
                 "PATH": os.environ.get("PATH", ""),
                 "HOME": os.environ.get("HOME", ""),
             }
+            for win_key in ("SYSTEMROOT", "SystemRoot", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC"):
+                if os.environ.get(win_key):
+                    bare_env[win_key] = os.environ[win_key]
             admin_proc = subprocess.run(
                 [
                     sys.executable,
@@ -1142,7 +1148,7 @@ console.log("PI_BOUND_MEMORY_ROOT_ISOLATED_OK");
             # Verify CoreGuard allows ~/-expanded memory_admin.py invocation and blocks runtime-targeting args
             cg_js = f"""
 import assert from "node:assert/strict";
-import {{ evaluateCoreGuard }} from "{(pi_bound / 'extension' / 'guard.ts').as_posix()}";
+import {{ evaluateCoreGuard }} from "{(pi_bound / 'extension' / 'guard.ts').resolve().as_uri()}";
 
 process.env.HOME = {json.dumps(str(self.tmp_path.resolve()))};
 const root = {json.dumps(str(pi_bound.resolve()))};

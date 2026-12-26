@@ -20,10 +20,11 @@ function stripHarmlessRedirects(cmd: string): string {
 
 function safeRealpath(p: string): string {
   const abs = path.resolve(p);
+  const realpathFn = fs.realpathSync.native ?? fs.realpathSync;
   try {
-    return fs.realpathSync(abs);
+    return realpathFn(abs);
   } catch {
-    // Walk upward to resolve symlinked ancestors even when the leaf does not exist yet.
+    // Walk upward to resolve symlinked ancestors (and Windows 8.3 short names) even when the leaf does not exist yet.
     const tail: string[] = [];
     let cur = abs;
     while (true) {
@@ -32,7 +33,7 @@ function safeRealpath(p: string): string {
       tail.unshift(path.basename(cur));
       cur = parent;
       try {
-        return path.join(fs.realpathSync(cur), ...tail);
+        return path.join(realpathFn(cur), ...tail);
       } catch {
         continue;
       }
@@ -54,10 +55,14 @@ function expandHomeVars(raw: string, cwd: string): string {
 export function isPathWithin(targetPath: string, rootDir: string, cwd: string): boolean {
   if (!targetPath || !rootDir) return false;
   const expanded = expandHomeVars(targetPath, cwd);
-  const resolvedTarget = path.isAbsolute(expanded)
+  let resolvedTarget = path.isAbsolute(expanded)
     ? safeRealpath(expanded)
     : safeRealpath(path.resolve(cwd, expanded));
-  const resolvedRoot = safeRealpath(rootDir);
+  let resolvedRoot = safeRealpath(rootDir);
+  if (process.platform === "win32") {
+    resolvedTarget = resolvedTarget.toLowerCase();
+    resolvedRoot = resolvedRoot.toLowerCase();
+  }
   const rel = path.relative(resolvedRoot, resolvedTarget);
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }

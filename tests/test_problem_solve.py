@@ -835,7 +835,7 @@ class TestProblemSolveSkill(unittest.TestCase):
         self.assertEqual(d_auto["entity"], "Alchemical3D")
         self.assertGreaterEqual(d_auto["invariants_count"], 3)
         self.assertFalse((repo_dir / ".problem_solve_quarantine").exists())
-        self.assertEqual(Path(d_auto["run_dir"]).parent.parent, v2_vault.parent / "problem_solve")
+        self.assertEqual(Path(d_auto["run_dir"]).resolve().parent.parent, (v2_vault.parent / "problem_solve").resolve())
 
 
 if __name__ == "__main__":
