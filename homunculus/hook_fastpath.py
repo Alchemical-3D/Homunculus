@@ -43,14 +43,15 @@ def handle_fastpath_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any
         or payload.get("event")
         or ""
     ).strip()
+    event_low = event.lower()
     is_agy = is_antigravity_payload(payload)
 
     # 1. Hottest path: PreToolUse CoreGuard (zero cold-hook imports).
-    if event == "PreToolUse":
+    if event_low == "pretooluse":
         return format_pre_tool_use_response(payload, is_agy=is_agy)
 
     # 2. Fast path: Antigravity SessionStart defers notice to PreInvocation (LL-HOST-01).
-    if event == "SessionStart" and is_agy:
+    if event_low == "sessionstart" and is_agy:
         conv_id = str(payload.get("conversationId") or payload.get("session_id") or "").strip()
         if conv_id:
             prev = load_hook_state(conv_id)
@@ -66,7 +67,7 @@ def handle_fastpath_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any
         return 0, {}
 
     # 3. Fast path: Warm Antigravity PreInvocation (already notified, no pending notices/growth).
-    if event == "PreInvocation" and is_agy:
+    if event_low == "preinvocation" and is_agy:
         conv_id = str(payload.get("conversationId") or payload.get("session_id") or "").strip()
         if not conv_id:
             inv_num = payload.get("invocationNum")

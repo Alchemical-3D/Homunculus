@@ -216,6 +216,8 @@ const attacks = [
   ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --list-palettes && rm -rf ${{root}}` }}, ws],
   ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --list-palettes > ${{root}}/plugin.json` }}, ws],
   ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --output ${{root}}/evil.svg` }}, ws],
+  ["PowerShell", {{ command: `Remove-Item -Recurse -Force ${{root}}` }}, ws],
+  ["pwsh", {{ cmd: `Set-Content ${{root}}/plugin.json x` }}, ws],
 ];
 for (const [tool, input, cwdArg] of attacks) {{
   const res = evaluateCoreGuard(tool, input, root, false, cwdArg);
@@ -227,6 +229,7 @@ const allowed = [
   ["write", {{ path: ws + "/notes.md" }}],
   ["edit", {{ path: "README.md" }}],
   ["bash", {{ command: `python3 {REPO_ROOT.as_posix()}/scripts/install.py --client pi --packs core` }}],
+  ["powershell", {{ command: `py -3 -B {REPO_ROOT.as_posix()}/scripts/install.py --client pi --packs core` }}],
   ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --list-palettes` }}],
   ["bash", {{ command: "git status --short" }}],
 ];

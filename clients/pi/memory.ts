@@ -741,10 +741,11 @@ export function registerMemoryPack(
         const targetRepo = rest[1] ? resolvePath(rest[1], cwd) : cwd;
         const extraNote = rest.slice(2).join(" ").trim();
         const adminScript = path.join(worker.config.installedRoot, "skills", "memory", "scripts", "memory_admin.py");
+        const pyCmd = /\s/.test(worker.config.pythonBin) ? `"${worker.config.pythonBin}"` : worker.config.pythonBin;
         pi.sendUserMessage(
           `Onboard ${proj ? `project \`${proj}\`` : "a new project"} at repo \`${targetRepo}\`${extraNote ? ` (${extraNote})` : ""} into Homunculus Memory:\n` +
           "1. Confirm the project key, `entity` (ownership/isolation slug such as brand, `personal`, or client name keeping separate worlds firewalled), and `compartment` (`private` for internal repos, `public` for open-source repos, `cleanroom` for zero-identity public repos) with a brief 1-line explanation—never guess entity boundaries.\n" +
-          `2. Once confirmed, initialize \`_project.md\` by running: \`python3 -B "${adminScript}" init-project <project> --entity <entity> --compartment <compartment> --repo-path "${targetRepo}"\`.\n` +
+          `2. Once confirmed, initialize \`_project.md\` by running: \`${pyCmd} -B "${adminScript}" init-project <project> --entity <entity> --compartment <compartment> --repo-path "${targetRepo}"\`.\n` +
           "3. Inspect the repo's load-bearing foundations (README, configs/manifests, build/test setup, git HEAD).\n" +
           "4. Preview 2-5 high-surprisal initial memories (`invariant`/`decision`/`trap`) via `homunculus_memory(action=\"remember\", ..., dry_run=true)` plus a baseline `handoff`, and ask for one-shot confirmation before writing.",
         );

@@ -45,7 +45,7 @@ function Resolve-RealPython([string]$Requested) {
         $Cmd = Get-Command $Exe -ErrorAction SilentlyContinue
         if (-not $Cmd) { continue }
         # Skip Microsoft Store alias stubs (%LOCALAPPDATA%\Microsoft\WindowsApps\python*.exe)
-        if ($Cmd.Source -like "*\Microsoft\WindowsApps\python*") { continue }
+        if ($Cmd.Source -match "[/\\]Microsoft[/\\]WindowsApps[/\\]python") { continue }
         try {
             $Resolved = & $Cmd.Source @Prefix -c "import sys; print(sys.executable) if sys.version_info >= (3, 10) else sys.exit(1)" 2>$null
             if ($LASTEXITCODE -eq 0 -and $Resolved) {
@@ -61,7 +61,7 @@ function Resolve-RealPython([string]$Requested) {
 $PyExe = Resolve-RealPython -Requested $PythonBin
 $PacksJoined = (($Packs | Where-Object { $_ -and $_.Trim() }) -join ",")
 if (-not $PacksJoined) { $PacksJoined = "core" }
-$ArgsList = @("-B", (Join-Path $RepoRoot "scripts\install.py"))
+$ArgsList = @("-B", (Join-Path (Join-Path $RepoRoot "scripts") "install.py"))
 $PreserveRecorded = ($Inspect -or $SyncInstalled)
 if (-not $PreserveRecorded) {
     $ArgsList += @("--client", $Client, "--packs", $PacksJoined, "--python", $PyExe)

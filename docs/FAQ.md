@@ -1,4 +1,4 @@
-# ❓ Homunculus FAQ (`r2.1.0`)
+# ❓ Homunculus FAQ (`r2.1.1`)
 
 **Direct Answers on Verification, Sandboxing, Obsidian Memory, Nomic Embeddings, CoreGuard & Privacy**
 
@@ -12,8 +12,8 @@ Homunculus gives coding agents **cryptographic claim verification (`VRF-<12hex>`
 ### Q1.2: Do I need a GPU, Docker, or `pip install`?
 No. Homunculus runs on pure Python `3.10+` stdlib with zero pip dependencies and `0 VRAM`. On Linux, `bwrap` (`bubblewrap`) enables fast `bwrap+cow` sandboxing (with an isolated directory-copy fallback where unavailable).
 
-### Q1.3: Which AI harnesses does `r2.1.0` support?
-`r2.1.0` is **Pi-first** (`clients/pi/`, default `--client pi`) and also provides installer layouts for `antigravity`, `cursor`, and `generic` (`MCP` + hooks + `AGENTS.md`). Standalone `stdio` MCP (`uvx homunculus-mcp`) and the `python3 -B -m homunculus` CLI work anywhere Python `3.10+` is installed.
+### Q1.3: Which AI harnesses does `r2.1.1` support?
+`r2.1.1` is **Pi-first** (`clients/pi/`, default `--client pi`, Tier-1 live-verified on Linux). **Antigravity** (`--client antigravity`) is live-verified on Linux (`MCP` + hooks + zero-frontmatter `AGENTS.md`), and **Cursor** (`--client cursor`) and **Generic** (`--client generic`) ship deterministic installer, hook, and MCP layouts verified by automated unit tests and 7-cell Cross-OS CI (`Linux`, `macOS`, `Windows`). Standalone `stdio` MCP (`uvx homunculus-mcp`) and the `python3 -B -m homunculus` CLI work anywhere Python `3.10+` is installed.
 
 ---
 
@@ -23,7 +23,7 @@ No. Homunculus runs on pure Python `3.10+` stdlib with zero pip dependencies and
 No. Your v2 memory vault (`projects/<p>/_project.md`, `memories/`, `handoffs/`) is plain Markdown and YAML frontmatter. It works identically with any text editor or Git workflow, and opens natively in [Obsidian](https://obsidian.md) if you want a visual `[[wikilink]]` graph.
 
 ### Q2.2: How do Nomic embeddings and SQLite FTS5 work together?
-- **Primary: Local `0 VRAM` CPU Nomic + FTS5 RRF (`enabled = True`):** Connects to `http://127.0.0.1:8085/v1/embeddings` (`text-embedding-nomic-embed-text-v1.5`, `~200 MB` RAM, `0 MB` GPU VRAM on `-ngl 0`) for hybrid recall and live up-front reconsolidation (`>= 0.80` advisory / `>= 0.86` conflict gate).
+- **Primary: Local `0 VRAM` CPU Nomic + FTS5 RRF (`enabled = True`):** Connects to `http://127.0.0.1:8085/v1/embeddings` (`text-embedding-nomic-embed-text-v1.5`, CPU-only `-ngl 0`, `0 MB` GPU VRAM) for hybrid recall and live up-front reconsolidation (`>= 0.80` advisory / `>= 0.86` conflict gate).
 - **Automatic Fallback: Pure SQLite FTS5 (`fts5_fallback`):** If the local embedding server is offline or `HOMUNCULUS_EMBED_ENABLED=0`, Homunculus falls back cleanly to `< 10 ms` pure SQLite FTS5 with zero errors.
 
 ### Q2.3: Should I commit `.cache/index.db` to Git?
@@ -53,4 +53,4 @@ Yes. Tag each project's `_project.md` and notes with `entity:` and `compartment:
 Run `python3 -B scripts/install.py --client pi --packs <your_packs> --memory-root <path> --upgrade` (or `--sync-installed`), then confirm `--inspect` reports `in_sync=True`. See [HOMUNCULUS_UPDATE.md](../HOMUNCULUS_UPDATE.md).
 
 ### Q4.2: `homunculus_verify` fails on a doc I edited — why?
-`homunculus_verify` fails closed when a relative link is broken, a `[CALC]` expression disagrees with its inputs, or a cited `#L` line range / JSON key-suffix metric does not match the live workspace source. Fix the drift or mark genuine unknowns as `[TBD: <var>]` and re-run.
+`homunculus_verify` fails closed when a relative link is broken, a `[CALC]` expression disagrees with its inputs, or a cited `#L` line range / JSON key-suffix metric does not match the live workspace source. Fix the drift or mark genuine unknowns with explicit `TBD` placeholders and re-run.

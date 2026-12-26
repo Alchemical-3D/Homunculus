@@ -6,12 +6,12 @@
     "url": "https://github.com/Alchemical-3D/Homunculus",
     "source": "github"
   },
-  "version": "2.1.0.post1",
+  "version": "2.1.1",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "homunculus-mcp",
-      "version": "2.1.0.post1",
+      "version": "2.1.1",
       "transport": {
         "type": "stdio"
       }

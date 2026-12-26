@@ -6,7 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 const FILE_MUTATING_TOOLS = new Set(["write", "edit"]);
-const SHELL_TOOLS = new Set(["bash", "powershell"]);
+const SHELL_TOOLS = new Set(["bash", "powershell", "pwsh"]);
 const SHELL_MUTATION_RE =
   /(?:>>?|<<|\b(?:rm|mv|cp|chmod|chown|touch|tee|sed\s+-i|perl\s+-i|dd|truncate|mkdir|rmdir|ln|unlink|del|erase|ren|rename|remove-item|set-content|add-content|out-file|git\s+(?:checkout|reset|clean|apply|rm|mv))\b|\bfind\b[^\r\n]*(?:-delete\b|-exec(?:dir)?\b))/i;
 const HARMLESS_REDIRECT_RE =
@@ -64,7 +64,7 @@ export function isPathWithin(targetPath: string, rootDir: string, cwd: string): 
 
 function isBlessedInstallerCmd(cmd: string): boolean {
   if (/[;&|><`$()]/.test(cmd) || /\s+(?:-[a-zA-Z]*[ce]|--eval)\b/i.test(cmd)) return false;
-  return /^\s*(?:python3?(?:\.\d+)?|\S+python3?(?:\.\d+)?)\s+(?:-B\s+)?["']?[^"'\s]*scripts[/\\]install\.py["']?(?:\s|$)/.test(cmd);
+  return /^\s*(?:(?:python3?(?:\.\d+)?|py)(?:\.exe)?|["']?\S+(?:python3?(?:\.\d+)?|py)(?:\.exe)?["']?)(?:\s+-3(?:\.\d+)?)?\s+(?:-B\s+)?["']?[^"'\s]*scripts[/\\]install\.py["']?(?:\s|$)/i.test(cmd);
 }
 
 function isInstalledSkillScriptCmd(cmd: string, installedRoot: string, cwd: string): boolean {
@@ -163,8 +163,9 @@ export function evaluateCoreGuard(
   cwd: string,
 ): string | null {
   if (devMode || !installedRoot) return null;
+  const toolLow = toolName.toLowerCase();
 
-  if (FILE_MUTATING_TOOLS.has(toolName)) {
+  if (FILE_MUTATING_TOOLS.has(toolLow)) {
     const rawPath = String(input.path ?? input.file_path ?? input.target_file ?? "").trim();
     if (rawPath && isPathWithin(rawPath, installedRoot, cwd)) {
       return (
@@ -175,8 +176,8 @@ export function evaluateCoreGuard(
     return null;
   }
 
-  if (SHELL_TOOLS.has(toolName)) {
-    const cmd = String(input.command ?? input.CommandLine ?? "").trim();
+  if (SHELL_TOOLS.has(toolLow)) {
+    const cmd = String(input.command ?? input.CommandLine ?? input.cmd ?? "").trim();
     if (!cmd) return null;
     if (isBlessedInstallerCmd(cmd)) return null;
     if (isInstalledSkillScriptCmd(cmd, installedRoot, cwd)) return null;

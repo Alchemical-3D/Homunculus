@@ -136,7 +136,7 @@ export function loadRuntimeConfig(packageRoot?: string): HomunculusRuntimeConfig
   const packs = Array.isArray(raw.packs)
     ? raw.packs.map((p) => String(p)).filter(Boolean)
     : ["core"];
-  const version = typeof raw.version === "string" && raw.version.trim() ? raw.version.trim() : "2.0.0";
+  const version = typeof raw.version === "string" && raw.version.trim() ? raw.version.trim() : "2.1.1";
   const devMode = Boolean(raw.dev_mode);
   const memoryRoot = typeof raw.memory_root === "string" && raw.memory_root.trim()
     ? path.resolve(raw.memory_root.trim())

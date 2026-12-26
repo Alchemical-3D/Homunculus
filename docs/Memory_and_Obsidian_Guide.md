@@ -1,4 +1,4 @@
-# 🧠 Homunculus Memory & Obsidian Vault Guide (`r2.1.0`)
+# 🧠 Homunculus Memory & Obsidian Vault Guide (`r2.1.1`)
 
 **Proactive Obsidian-Native v2 Markdown Vault · Primary `0 VRAM` CPU Nomic Embeddings + Automatic SQLite FTS5 Fallback**
 
@@ -62,7 +62,7 @@ Nomic embeddings are **enabled by default** (`EmbedConfig.enabled = True`, point
 
 | Mode | Footprint | Behavior |
 | :--- | :--- | :--- |
-| **Primary: Local CPU Nomic + FTS5 RRF** *(default when server is up)* | `~200 MB` system RAM · `0 MB` GPU VRAM (`-ngl 0`) | Powers hybrid Nomic + FTS5 Reciprocal Rank Fusion recall and live `>= 0.80` / `>= 0.86` doc-to-doc reconsolidation. |
+| **Primary: Local CPU Nomic + FTS5 RRF** *(default when server is up)* | CPU-only (`-ngl 0`) · `0 MB` GPU VRAM | Powers hybrid Nomic + FTS5 Reciprocal Rank Fusion recall and live `>= 0.80` / `>= 0.86` doc-to-doc reconsolidation. |
 | **Fallback: Pure SQLite FTS5 (`fts5_fallback`)** *(automatic when offline)* | `0` extra software · `0 MB` extra RAM · `< 10 ms` | Activates automatically with zero errors if the local embedding server is offline or `HOMUNCULUS_EMBED_ENABLED=0`. |
 
 ### Running Local CPU Nomic & Rebuilding `.cache/index.db`

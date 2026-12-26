@@ -1,4 +1,4 @@
-# 🔄 HOMUNCULUS — UPDATE & ROLLBACK GUIDE (`r2.1.0`)
+# 🔄 HOMUNCULUS — UPDATE & ROLLBACK GUIDE (`r2.1.1`)
 
 **Safe, Read-Only-First Upgrade Workflow for Installed Homunculus Runtimes**
 
@@ -27,11 +27,11 @@ Verify `installed_packs`, `installed_memory_root`, `installed_read_only`, and `i
 
 ## Step 2 — Fetch Target Release Tag
 
-Pull the official release tag (for example `r2.1.0`) and check [`CHANGELOG.md`](CHANGELOG.md) for any upgrade impact notes:
+Pull the official release tag (for example `r2.1.1`) and check [`CHANGELOG.md`](CHANGELOG.md) for any upgrade impact notes:
 
 ```bash
 git fetch --tags origin
-git checkout r2.1.0
+git checkout r2.1.1
 ```
 
 ---

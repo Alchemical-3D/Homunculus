@@ -165,11 +165,12 @@ def handle_cold_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, An
         or payload.get("event")
         or ""
     ).strip()
+    event_low = event.lower()
     cwd = _extract_cwd(payload)
     is_agy = _is_antigravity_payload(payload)
     conv_id = str(payload.get("conversationId") or payload.get("session_id") or "").strip()
 
-    if event == "SessionStart":
+    if event_low == "sessionstart":
         if is_agy:
             if conv_id:
                 prev = _load_hook_state(conv_id)
@@ -185,7 +186,7 @@ def handle_cold_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, An
             return 0, {}
         return 0, format_session_start_banner(cwd)
 
-    if event == "PreInvocation":
+    if event_low == "preinvocation":
         banner = format_session_start_banner(cwd)
         tr_path = str(payload.get("transcriptPath") or payload.get("transcript_path") or "").strip()
         art_dir = str(payload.get("artifactDirectoryPath") or payload.get("artifact_directory_path") or "").strip()
@@ -274,7 +275,7 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
         or payload.get("event")
         or ""
     ).strip()
-    if event == "PreToolUse":
+    if event.lower() == "pretooluse":
         return format_pre_tool_use_response(payload, is_agy=_is_antigravity_payload(payload))
     return handle_cold_hook_payload(payload)
 

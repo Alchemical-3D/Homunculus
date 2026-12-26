@@ -1,4 +1,4 @@
-# 🧭 Homunculus Commands, Tools & Reference Guide (`r2.1.0`)
+# 🧭 Homunculus Commands, Tools & Reference Guide (`r2.1.1`)
 
 **Complete Surface Reference for MCP Tools, CLI Subcommands, Installer Flags & Pack Scripts**
 
@@ -45,7 +45,7 @@ Deterministically verifies Markdown docs, BOMs, specs, and reports against works
 
 | Subcommand | Description |
 | :--- | :--- |
-| **`version`** | Prints the installed Homunculus version (`2.1.0`). |
+| **`version`** | Prints the installed Homunculus version (`2.1.1`). |
 | **`status`** | Reports runtime health, CoreGuard read-only state, installed packs, and memory vault status. |
 | **`hook`** | Runs the fast-path lifecycle guard (`homunculus/hook_fastpath.py` + `homunculus/hook.py`). |
 | **`mcp`** | Starts the `stdio` JSON-RPC MCP server (`homunculus/mcp_stdio.py`). |
@@ -72,7 +72,7 @@ All flags supported by `python3 -B scripts/install.py` (and wrappers `install.sh
 
 | Flag | Description |
 | :--- | :--- |
-| **`--client`** | Target harness (`pi` [default, Tier-1], `antigravity`, `cursor`, `generic`). |
+| **`--client`** | Target harness (`pi` [default, Tier-1 live-verified], `antigravity` [live-verified on Linux], `cursor` / `generic` [contract + CI verified]). |
 | **`--packs`** | Comma-separated skill packs to install (`core`, `memory`, `studio`, `hardware`, or `all`). |
 | **`--target`** | Override the default client installation directory. |
 | **`--memory-root`** | Path to your writable v2 Markdown memory vault. |

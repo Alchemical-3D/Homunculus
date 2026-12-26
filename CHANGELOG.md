@@ -4,6 +4,31 @@ All notable releases of **Homunculus** are documented here with a structured **U
 
 ---
 
+## `r2.1.1` — `2026-12-26` *(Cross-Harness & Cross-OS Parity, Installer Hardening, 7-Cell CI & `2.1.1` Manifest Unification)*
+
+| Upgrade Impact | Value |
+| :--- | :--- |
+| **Plugin Re-Sync Required** | **Yes** (`python3 -B scripts/install.py --sync-installed` updates installed hooks, Pi guard/memory bridge, and `.homunculus-manifest.json` to `2.1.1`) |
+| **Memory Migration Required** | **No** |
+| **Embedding Re-Index Required** | **No** |
+| **Breaking Changes** | **None** — default `--client` / `-Client` is locked to `pi` with supported allowlist `pi`, `antigravity`, `cursor`, `generic`; dropped third-party harness templates were removed. |
+| **Migration Notes** | Existing `<memory_root>/` vaults, `.homunculus.json`, and `homunculus_safety.json` remain untouched. Users invoking `templates/hooks/post-worktree-sync.sh` should refresh their hook copy for the v2 `homunculus.memory.store` + `sync_fts` layout. |
+
+### Added & Hardened
+- **Cross-Harness Hook & CoreGuard Parity (`homunculus/hook_state.py`, `homunculus/hook_fastpath.py`, `homunculus/hook.py`, `plugin/hooks.json.template`, `clients/pi/`)**:
+  - Enabled case-insensitive hook event dispatch (`preToolUse`, `sessionStart`, `preInvocation` alongside PascalCase) and added Cursor/Windows/Generic file-mutating and shell tool matchers (`StrReplace`, `Delete`, `delete_file`, `search_replace`, `Shell`, `run_terminal_cmd`, `PowerShell`, `pwsh`) plus `cmd` payload fallback.
+  - Hardened `clients/pi/guard.ts` with `pwsh` coverage, case-insensitive tool-name checks, `input.cmd` fallback, and Windows `py -3`/`.exe` blessed-installer recognition; replaced hardcoded `python3` in `clients/pi/memory.ts` `/memory onboard` with `worker.config.pythonBin`.
+- **Installer & Cross-OS Safety (`scripts/install.py`, `install.ps1`, `templates/hooks/post-worktree-sync.sh`, `homunculus/memory/store.py`)**:
+  - Defaulted `--client` / `-Client` to `pi` across `scripts/install.py` and `install.ps1`, locked the supported harness allowlist (`pi`, `antigravity`, `cursor`, `generic`), and removed dropped third-party harness adapters/templates.
+  - Hardened `scripts/install.py` diff-aware skip-gate to compare `memory_root` on non-Pi clients, warn on unbound `memory` packs, display `memory_root` in install summaries, and block symlinked ancestor components.
+  - Added `-MemoryRoot` to `install.ps1`, switched script resolution to nested cross-platform `Join-Path`, and made the Microsoft Store Python stub filter slash-agnostic.
+  - Migrated `templates/hooks/post-worktree-sync.sh` to v2 `homunculus.memory.store` + `sync_fts`, added case-insensitive project collision guards in `init_project`, and added legacy v1 `memory_dir` diagnostic hints in `resolve_memory_root`.
+- **7-Cell Cross-OS CI, Release Parity & Verification (`.github/workflows/ci.yml`, `scripts/check_docs_drift.py`)**:
+  - Re-enabled `push` (`main`) and `pull_request` (`main`) CI triggers alongside `workflow_dispatch`, added `cursor` and `generic` installer dry-runs across both POSIX and Windows PowerShell matrix cells, and wired `scripts/check_docs_drift.py` into CI.
+  - Unified `2.1.1` across `homunculus/__init__.py`, `plugin/plugin.json`, `pyproject.toml`, and `server.json`, live-verified Pi and Antigravity harnesses on Linux, refreshed published docs and SVG numeric labels, and expanded the offline unit suite to `128` passing tests.
+
+---
+
 ## `r2.1.0` — `2026-12-25` *(Core `prompt-forge` Interactive Prompt Launchpad, Memory `Templates/` Support & `v2` Diagram Parity)*
 
 | Upgrade Impact | Value |

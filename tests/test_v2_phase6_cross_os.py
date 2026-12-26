@@ -499,6 +499,43 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
         self.assertEqual(st["packs"], ["core", "studio"])
         self.assertEqual(st["core_guard"], "ON")
 
+    def test_cursor_and_windows_hook_event_and_tool_parity(self) -> None:
+        from homunculus.hook_fastpath import handle_fastpath_payload
+
+        install_dir = self.tmp_path / "cursor_plugins" / "homunculus"
+        install_homunculus("cursor", ["core"], target_dir=install_dir)
+        with mock.patch.dict(os.environ, {"HOMUNCULUS_INSTALLED_ROOT": str(install_dir)}):
+            # CamelCase Cursor sessionStart emits banner cleanly.
+            rc_start, out_start = handle_fastpath_payload({"hook_event_name": "sessionStart", "cwd": str(REPO_ROOT)})
+            self.assertEqual(rc_start, 0)
+            self.assertIsInstance(out_start, str)
+            self.assertIn("HOMUNCULUS=READY", str(out_start))
+
+            # CamelCase Cursor preToolUse + Cursor/Windows tool names block installed-root mutations.
+            for tool_name, tool_input in (
+                ("StrReplace", {"path": str(install_dir / "plugin.json")}),
+                ("Delete", {"target_file": str(install_dir / "plugin.json")}),
+                ("Shell", {"command": f"rm -f {install_dir / 'plugin.json'}"}),
+                ("PowerShell", {"cmd": f"Remove-Item -Force {install_dir / 'plugin.json'}"}),
+                ("pwsh", {"command": f"Set-Content {install_dir / 'plugin.json'} x"}),
+            ):
+                rc, out = handle_fastpath_payload(
+                    {
+                        "hook_event_name": "preToolUse",
+                        "tool_name": tool_name,
+                        "tool_input": tool_input,
+                        "cwd": str(REPO_ROOT),
+                    }
+                )
+                self.assertEqual(rc, 2, msg=f"Expected CoreGuard block for {tool_name}: {out}")
+                self.assertIsInstance(out, dict)
+                self.assertEqual(out.get("decision"), "block")
+
+        # Verify install.ps1 uses cross-platform nested Join-Path and slash-agnostic WindowsApps regex.
+        ps1_text = (REPO_ROOT / "install.ps1").read_text(encoding="utf-8")
+        self.assertIn('Join-Path (Join-Path $RepoRoot "scripts") "install.py"', ps1_text)
+        self.assertIn(r'[/\\]Microsoft[/\\]WindowsApps[/\\]python', ps1_text)
+
 
 if __name__ == "__main__":
     unittest.main()

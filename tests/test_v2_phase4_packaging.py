@@ -18,6 +18,7 @@ from homunculus import __version__ as HOMUNCULUS_VERSION
 from homunculus.config import PACK_SKILLS, parse_packs
 from homunculus.safety import audit_repository, scan_paths
 from scripts.install import (
+    _default_plugin_dir,
     _probe_repo_git,
     clean_legacy_antigravity_symlinks,
     inspect_installs,
@@ -308,6 +309,52 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
         synced_again = sync_installed_homunculus(home=fake_home, dry_run=False)
         self.assertTrue(synced_again["results"][0]["skipped_unchanged"])
         uninstall_homunculus("antigravity", target_dir=ag_dest)
+
+    def test_cursor_and_generic_full_lifecycle_dry_run_upgrade_inspect_sync_uninstall(self) -> None:
+        fake_home = self.tmp_path / "cg_home"
+        fake_home.mkdir()
+        vault = self.tmp_path / "cg_vault"
+        vault.mkdir()
+
+        for client in ("cursor", "generic"):
+            dest = _default_plugin_dir(client, home=fake_home)
+            dry = install_homunculus(client, parse_packs("core,memory"), target_dir=dest, memory_root=vault, dry_run=True)
+            self.assertTrue(dry["dry_run"])
+            self.assertEqual(dry["memory_root"], str(vault.resolve()))
+            self.assertFalse(dest.exists())
+
+            first = install_homunculus(client, parse_packs("core,memory"), target_dir=dest, memory_root=vault)
+            self.assertFalse(first["skipped_unchanged"])
+            self.assertTrue((dest / "hooks.json").is_file())
+            self.assertTrue((dest / "mcp_config.json").is_file())
+            if client == "cursor":
+                self.assertTrue((dest / "rules" / "homunculus.mdc").is_file())
+            else:
+                self.assertTrue((dest / "AGENTS.md").is_file())
+
+            # Upgrade preserving memory_root must skip unchanged when files & provenance match.
+            upgraded = install_homunculus(client, parse_packs("core,memory"), target_dir=dest)
+            self.assertTrue(upgraded["skipped_unchanged"])
+            self.assertEqual(upgraded["memory_root"], str(vault.resolve()))
+
+        inv = inspect_installs(home=fake_home)
+        by_client = {entry["client"]: entry for entry in inv["installed_clients"]}
+        self.assertEqual(set(by_client.keys()), {"cursor", "generic"})
+        for client in ("cursor", "generic"):
+            self.assertTrue(by_client[client]["in_sync"])
+            self.assertTrue(by_client[client]["installed_read_only"])
+            self.assertEqual(by_client[client]["installed_memory_root"], str(vault.resolve()))
+
+        synced = sync_installed_homunculus(home=fake_home, dry_run=False)
+        self.assertEqual(synced["status"], "synced")
+        self.assertEqual(len(synced["results"]), 2)
+        self.assertTrue(all(r["skipped_unchanged"] for r in synced["results"]))
+
+        for client in ("cursor", "generic"):
+            dest = _default_plugin_dir(client, home=fake_home)
+            res = uninstall_homunculus(client, target_dir=dest)
+            self.assertTrue(res["removed"])
+            self.assertFalse(dest.exists())
 
 
 if __name__ == "__main__":

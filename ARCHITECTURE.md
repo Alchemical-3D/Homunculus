@@ -1,6 +1,6 @@
-# Homunculus `r2.1.0` — Architecture & Module Map
+# Homunculus `r2.1.1` — Architecture & Module Map
 
-**Pure Python `3.10+` Stdlib · Acyclic 4-Layer DAG · Zero External Telemetry**
+**Pure Python `3.10+` Stdlib · Acyclic Layered DAG (Layers 0–3) · Zero External Telemetry**
 
 ---
 
@@ -22,12 +22,12 @@ Homunculus enforces deterministic local verification (`VRF-<12hex>`), Copy-on-Wr
 
 ---
 
-## 3. Acyclic 4-Layer DAG & Module Map
+## 3. Acyclic Layered DAG (Layers 0–3) & Module Map
 
-All production modules under `homunculus/` form a strict acyclic 4-layer dependency graph (`0` import cycles, `0` `sys.modules` hacks, verified by `tests/test_architecture_invariants.py`):
+All production modules under `homunculus/` form a strict acyclic dependency graph across Layers 0–3 (`0` import cycles, `0` `sys.modules` hacks, verified by `tests/test_architecture_invariants.py`):
 
 ### Layer 0 — Zero-Heavy-Import Leaves
-- `homunculus/__init__.py` — Canonical version (`2.1.0`).
+- `homunculus/__init__.py` — Canonical version (`2.1.1`).
 - `homunculus/fs_io.py`, `homunculus/text_utils.py`, `homunculus/shell.py`, `homunculus/proc_utils.py`, `homunculus/ast_utils.py` — Pure stdlib primitives.
 - `homunculus/config.py`, `homunculus/hook_state.py`, `homunculus/mcp_schemas.py` — Config, read-only-safe hook state, and MCP tool JSON schemas.
 
@@ -35,7 +35,7 @@ All production modules under `homunculus/` form a strict acyclic 4-layer depende
 - **`homunculus/claims/`** (`constants`, `provenance`, `index`, `calc`, `transcript`, `auditor`, `registry`, `verify`) — Deterministic claim verifier, `[CALC]` evaluator, JSON key-suffix matcher, and `VRF-<12hex>` receipt engine.
 - **`homunculus/safety/`** (`policy`, `decoder`, `scanner`, `git_adapter`, `boundary`, `portability`, `__main__`) — Secret/PII/Office/UTF-16 scanner, entity/compartment firewall, portability auditor, and `python3 -m homunculus.safety` pre-push CLI.
 - **`homunculus/sandbox/`** (`cow`, `transcript`, `ab_eval`, `cli_runner`, `runner`) — `bwrap+cow` / APFS / isolated-copy dry-run executor with `0` live host mutations.
-- **`homunculus/memory/`** (`store`, `index`, `recall`, `embeddings`, `handoffs`) — Obsidian-native v2 vault store, SQLite FTS5 + optional local `/v1/embeddings` RRF hybrid search, surprisal-gated curation, and git-drift handoffs.
+- **`homunculus/memory/`** (`store`, `index`, `recall`, `embeddings`, `handoffs`) — Obsidian-native v2 vault store, SQLite FTS5 + optional local embeddings endpoint RRF hybrid search, surprisal-gated curation, and git-drift handoffs.
 
 ### Layer 2 — Orchestration & Pack Runtime
 - **`homunculus/packs/`** — Skill pack script registry (`audit_repo_docs.py`, `render_diagram.py`, `format_image.py`, `inspect_hardware_ecosystem.py`).
@@ -43,6 +43,6 @@ All production modules under `homunculus/` form a strict acyclic 4-layer depende
 
 ### Layer 3 — Entrypoints & Client Integration
 - **`homunculus/hook_fastpath.py` & `homunculus/hook.py`** — Zero-heavy-import lifecycle guard.
-- **`homunculus/__main__.py`** — 1:1 terminal CLI (`version`, `status`, `hook`, `mcp`, `verify`, `audit`, `sandbox`, `memory`).
-- **`clients/pi/`** (`index.ts`, `guard.ts`, `memory.ts`, `tools.ts`, `worker.ts`) — Pi-first `r2.1.0` native extension.
+- **`homunculus/__main__.py`** — Terminal CLI (`version`, `status`, `hook`, `mcp`, `verify`, `audit`, `sandbox`, `memory`).
+- **`clients/pi/`** (`index.ts`, `guard.ts`, `memory.ts`, `tools.ts`, `worker.ts`) — Pi-first `r2.1.1` native extension.
 - **`scripts/install.py`** (+ `install.sh`, `install.ps1`) — Atomic installer, CoreGuard read-only sealer, `--inspect`, `--upgrade`, and `--sync-installed`.

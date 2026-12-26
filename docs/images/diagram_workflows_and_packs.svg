@@ -167,7 +167,7 @@
 
   <!-- Footer -->
   <g id="footer">
-    <text x="32" y="886" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r2.1.0 — Core Workflows &amp; Modular Skill Packs</text>
+    <text x="32" y="886" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r2.1.1 — Core Workflows &amp; Modular Skill Packs</text>
     <text x="1648" y="886" text-anchor="end" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">github.com/Alchemical-3D/Homunculus</text>
   </g>
 </svg>

@@ -1,9 +1,9 @@
-# 🚀 Homunculus Quick-Start & Setup Guide (`r2.1.0`)
+# 🚀 Homunculus Quick-Start & Setup Guide (`r2.1.1`)
 
-**Pi-First `r2.1.0` Installation, Modular Skill Packs, Writable Memory Vault & Optional CPU Nomic Embeddings**
+**Pi-First `r2.1.1` Installation, Modular Skill Packs, Writable Memory Vault & Optional CPU Nomic Embeddings**
 
 > [!NOTE]
-> **Pi-First Release (`r2.1.0`):** Homunculus `v2` ships first for **Pi** (`clients/pi/`). Additional harnesses will track `v2` after Pi is stamped `100%`.
+> **Harness Support Tiers (`r2.1.1`):** **Pi** (`clients/pi/`, default `--client pi`) is the Tier-1 native harness (live-verified on Linux). **Antigravity** (`--client antigravity`) is live-verified on Linux (`MCP` + hooks + zero-frontmatter `AGENTS.md`). **Cursor** (`--client cursor`) and **Generic** (`--client generic`) provide deterministic installer, hook, and MCP layouts verified by unit tests and 7-cell Cross-OS CI (`Linux`, `macOS`, `Windows`).
 
 ---
 
@@ -16,13 +16,13 @@
 
 ---
 
-## 2. Official Release Install (Pi-First `r2.1.0`)
+## 2. Official Release Install (Pi-First `r2.1.1`)
 
-Always install from an official release tag (`r2.1.0`) rather than unpinned development branches:
+Always install from an official release tag (`r2.1.1`) rather than unpinned development branches:
 
 ```bash
-# 1. Clone the official r2.1.0 release tag
-git clone --branch r2.1.0 --depth 1 https://github.com/Alchemical-3D/Homunculus.git ~/Homunculus
+# 1. Clone the official r2.1.1 release tag
+git clone --branch r2.1.1 --depth 1 https://github.com/Alchemical-3D/Homunculus.git ~/Homunculus
 
 # 2. Preview changes first (0 disk mutations)
 python3 -B ~/Homunculus/scripts/install.py \
@@ -111,7 +111,7 @@ See [Memory & Obsidian Vault Guide](Memory_and_Obsidian_Guide.md) for the full v
 
 ## 5. Local `0 VRAM` CPU Nomic Embeddings (Primary) & FTS5 Fallback
 
-Homunculus enables local Nomic embeddings **by default** (`http://127.0.0.1:8085/v1/embeddings`, model `text-embedding-nomic-embed-text-v1.5`) for primary hybrid Nomic + FTS5 RRF recall and up-front reconsolidation (`~200 MB` system RAM, `0 MB` GPU VRAM on CPU `-ngl 0`). If the local embedding server is offline (or `HOMUNCULUS_EMBED_ENABLED=0`), Homunculus falls back automatically to pure SQLite FTS5 (`fts5_fallback`) with zero errors.
+Homunculus enables local Nomic embeddings **by default** (`http://127.0.0.1:8085/v1/embeddings`, model `text-embedding-nomic-embed-text-v1.5`) for primary hybrid Nomic + FTS5 RRF recall and up-front reconsolidation (CPU-only `-ngl 0`, `0 MB` GPU VRAM). If the local embedding server is offline (or `HOMUNCULUS_EMBED_ENABLED=0`), Homunculus falls back automatically to pure SQLite FTS5 (`fts5_fallback`) with zero errors.
 
 Override the endpoint with `HOMUNCULUS_EMBED_URL` / `HOMUNCULUS_EMBED_MODEL` if needed, and rebuild `.cache/index.db` anytime:
 

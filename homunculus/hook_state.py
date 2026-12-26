@@ -37,10 +37,18 @@ FILE_MUTATING_TOOLS: frozenset[str] = frozenset(
         "Write",
         "MultiEdit",
         "NotebookEdit",
+        "StrReplace",
+        "Delete",
+        "delete_file",
+        "search_replace",
+        "edit",
+        "write",
     }
 )
 
-SHELL_TOOLS: frozenset[str] = frozenset({"run_command", "Bash", "bash", "shell"})
+SHELL_TOOLS: frozenset[str] = frozenset(
+    {"run_command", "Bash", "bash", "shell", "Shell", "run_terminal_cmd", "powershell", "PowerShell", "pwsh"}
+)
 
 # Shell tokens that indicate a potentially mutating command (POSIX + Windows cmd/PowerShell).
 _SHELL_MUTATION_RE = re.compile(
@@ -617,7 +625,7 @@ def evaluate_pre_tool_use(
         return {"decision": "allow", "reason": ""}
 
     if tool_name in SHELL_TOOLS:
-        cmd = str(tool_input.get("CommandLine") or tool_input.get("command") or "").strip()
+        cmd = str(tool_input.get("CommandLine") or tool_input.get("command") or tool_input.get("cmd") or "").strip()
         if not cmd:
             return {"decision": "allow", "reason": ""}
         if _is_blessed_installer_command(cmd, cwd=cwd, installed_root=installed_root):
