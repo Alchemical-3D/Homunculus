@@ -178,8 +178,8 @@ class TestHomunculusV2PiClient(unittest.TestCase):
 
         probe_js = f"""
 import assert from "node:assert/strict";
-import {{ evaluateCoreGuard }} from "{(self.pi_target / 'extension' / 'guard.ts').as_posix()}";
-import {{ HomunculusSessionStats, HomunculusWorker }} from "{(self.pi_target / 'extension' / 'worker.ts').as_posix()}";
+import {{ evaluateCoreGuard }} from "{(self.pi_target / 'extension' / 'guard.ts').resolve().as_uri()}";
+import {{ HomunculusSessionStats, HomunculusWorker }} from "{(self.pi_target / 'extension' / 'worker.ts').resolve().as_uri()}";
 
 // 0. SessionStats pure in-memory zero-phone-home telemetry rollup
 const stats = new HomunculusSessionStats();

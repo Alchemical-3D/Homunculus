@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -12,11 +13,20 @@ def _get_auditor():
     return claims_auditor
 
 
+def _safe_resolve(path: Path) -> Path:
+    try:
+        return path.resolve()
+    except OSError:
+        if path.is_absolute():
+            return Path(os.path.normpath(str(path)))
+        raise
+
+
 def _resolve_under(raw: str | Path, base_dir: Path | None) -> str:
     p = Path(raw).expanduser()
     if not p.is_absolute() and base_dir is not None:
-        return str((base_dir / p).resolve())
-    return str(p.resolve())
+        return str(_safe_resolve(base_dir / p))
+    return str(_safe_resolve(p))
 
 
 def verify_target_inprocess(
@@ -28,8 +38,8 @@ def verify_target_inprocess(
 ) -> dict[str, Any]:
     """Run raw deterministic in-process claim verification without mutating the VRF registry."""
     aud = _get_auditor()
-    tgt = str(Path(target_path).expanduser().resolve())
-    srcs = [str(Path(s).expanduser().resolve()) for s in sources]
+    tgt = str(_safe_resolve(Path(target_path).expanduser()))
+    srcs = [str(_safe_resolve(Path(s).expanduser())) for s in sources]
     return dict(aud.verify_target_inprocess(target_path=tgt, sources=srcs, entity=entity, use_cache=use_cache))
 
 
@@ -41,8 +51,8 @@ def verify_multiple_targets(
 ) -> dict[str, dict[str, Any]]:
     """Shared-SourceIndex batch verification across multiple target files."""
     aud = _get_auditor()
-    tgts = [str(Path(t).expanduser().resolve()) for t in target_paths]
-    srcs = [str(Path(s).expanduser().resolve()) for s in sources]
+    tgts = [str(_safe_resolve(Path(t).expanduser())) for t in target_paths]
+    srcs = [str(_safe_resolve(Path(s).expanduser())) for s in sources]
     return dict(aud.verify_multiple_targets_inprocess(target_paths=tgts, sources=srcs, entity=entity))
 
 
@@ -59,7 +69,7 @@ def verify_target(
 ) -> dict[str, Any]:
     """Run deterministic in-process claim verification against authoritative sources."""
     aud = _get_auditor()
-    base_dir = Path(repo_root).expanduser().resolve() if repo_root else None
+    base_dir = _safe_resolve(Path(repo_root).expanduser()) if repo_root else None
     tgt = _resolve_under(target, base_dir)
     src_paths = [_resolve_under(s, base_dir) for s in sources]
 

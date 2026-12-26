@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,12 +26,35 @@ _SYN_OAUTH = "GOCSPX-" + "RedTeamTestSecret1234"
 _SYN_GH = "ghp_" + "RedTeamTokenValue0123456789abcdefXYZ"
 
 
+def _minimal_subprocess_env(extra: dict[str, str]) -> dict[str, str]:
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+    for win_key in ("SYSTEMROOT", "SystemRoot", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC"):
+        val = os.environ.get(win_key)
+        if val:
+            env[win_key] = val
+    env.update(extra)
+    return env
+
+
+def _find_bash() -> str:
+    if sys.platform == "win32":
+        git_bin = shutil.which("git")
+        if git_bin:
+            git_dir = Path(git_bin).resolve().parent.parent
+            for rel in ("usr/bin/bash.exe", "bin/bash.exe"):
+                cand = git_dir / rel
+                if cand.is_file():
+                    return str(cand)
+    return shutil.which("bash") or "bash"
+
+
 def _run_safety_cli(args: list[str], *, stdin_text: str | None = None) -> subprocess.CompletedProcess[str]:
-    env = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-        "PYTHONPATH": str(REPO_ROOT),
-        "HOMUNCULUS_BOUNDARY_CONFIG": "",
-    }
+    env = _minimal_subprocess_env(
+        {
+            "PYTHONPATH": str(REPO_ROOT),
+            "HOMUNCULUS_BOUNDARY_CONFIG": "",
+        }
+    )
     return subprocess.run(
         [sys.executable, "-B", "-m", "homunculus.safety", *args],
         input=stdin_text,
@@ -110,14 +134,16 @@ class TestSafetyPrePushRedTeam(unittest.TestCase):
         hook_script = REPO_ROOT / "templates" / "hooks" / "pre-push.sh"
 
         # 1. Clean push through real templates/hooks/pre-push.sh -> rc=0
-        env_hook = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "HOME": str(self.tmp_path),
-            "HOMUNCULUS_INSTALLED_ROOT": str(REPO_ROOT),
-            "HOMUNCULUS_BOUNDARY_CONFIG": "",
-        }
+        bash_bin = _find_bash()
+        env_hook = _minimal_subprocess_env(
+            {
+                "HOME": str(self.tmp_path),
+                "HOMUNCULUS_INSTALLED_ROOT": str(REPO_ROOT),
+                "HOMUNCULUS_BOUNDARY_CONFIG": "",
+            }
+        )
         p_clean = subprocess.run(
-            ["bash", str(hook_script), "origin", "https://example.invalid/clean_app.git"],
+            [bash_bin, str(hook_script), "origin", "https://example.invalid/clean_app.git"],
             cwd=str(repo),
             input=stdin_payload,
             capture_output=True,
@@ -132,7 +158,7 @@ class TestSafetyPrePushRedTeam(unittest.TestCase):
         _git(repo, "worktree", "add", "-b", "wt-branch", str(wt_dir), "HEAD")
         try:
             p_wt = subprocess.run(
-                ["bash", str(hook_script), "origin", "https://example.invalid/clean_app.git"],
+                [bash_bin, str(hook_script), "origin", "https://example.invalid/clean_app.git"],
                 cwd=str(wt_dir),
                 input=stdin_payload,
                 capture_output=True,

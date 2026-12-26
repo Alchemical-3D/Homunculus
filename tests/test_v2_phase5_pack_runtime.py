@@ -290,7 +290,7 @@ class TestHomunculusV2Phase5PackRuntime(unittest.TestCase):
         self.assertEqual(p_sync.returncode, 0, msg=f"stderr={p_sync.stderr}\nstdout={p_sync.stdout}")
         hw_manifest = v2_vault / "projects" / "V2_HW_Repo" / "_hardware.md"
         self.assertTrue(hw_manifest.is_file(), msg=p_sync.stdout)
-        self.assertFalse((v2_vault / "Projects").exists())
+        self.assertNotIn("Projects", [p.name for p in v2_vault.iterdir()])
         hw_txt = hw_manifest.read_text(encoding="utf-8")
         self.assertIn('type: "hardware-manifest"', hw_txt)
         self.assertIn("repo_path:", hw_txt)

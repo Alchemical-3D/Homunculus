@@ -302,7 +302,7 @@ class TestProblemSolveSkill(unittest.TestCase):
         self.assertEqual(good_rep["status"], "ok")
         pub_path = Path(good_rep["published_path"])
         self.assertTrue(pub_path.is_file())
-        self.assertEqual(pub_path.parent, proj_dir / "Decisions")
+        self.assertEqual(pub_path.parent.resolve(), (proj_dir / "Decisions").resolve())
         self.assertIn(good_rep["receipt"], pub_path.read_text(encoding="utf-8"))
 
     def test_redteam_masking_evasion_vectors_and_clean_controls(self) -> None:
@@ -755,7 +755,7 @@ class TestProblemSolveSkill(unittest.TestCase):
         self.assertEqual(rep_ok["status"], "ok", msg=rep_ok)
         pub_path = Path(rep_ok["published_path"])
         self.assertTrue(pub_path.is_file())
-        self.assertEqual(pub_path.parent, v2_vault / "projects" / "V2Demo" / "memories")
+        self.assertEqual(pub_path.parent.resolve(), (v2_vault / "projects" / "V2Demo" / "memories").resolve())
         pub_txt = pub_path.read_text(encoding="utf-8")
         self.assertIn(rep_ok["receipt"], pub_txt)
         self.assertIn("type: decision", pub_txt)

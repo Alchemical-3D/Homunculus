@@ -44,7 +44,10 @@ def _probe_bwrap_usable(has_bwrap: bool, plat: str) -> bool:
 
 
 def sandbox_status() -> dict[str, Any]:
-    plat = platform.system().lower()
+    try:
+        plat = platform.system().lower()
+    except (OSError, subprocess.SubprocessError):
+        plat = "windows" if sys.platform.startswith("win") else ("darwin" if sys.platform == "darwin" else sys.platform.lower())
     has_bwrap = bool(shutil.which("bwrap"))
     bwrap_usable = _probe_bwrap_usable(has_bwrap, plat)
     backend = "bwrap+cow" if bwrap_usable else ("apfs_cow" if plat == "darwin" else "isolated_copy")

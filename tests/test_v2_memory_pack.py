@@ -669,10 +669,15 @@ class TestHomunculusV2MemoryPack(unittest.TestCase):
             env["HOMUNCULUS_MEMORY_ROOT"] = str(self.vault)
             env["HOMUNCULUS_EMBED_ENABLED"] = "0"
 
+            stale_setup = (
+                "import unittest.mock as _m; _m.patch('os.getcwd', side_effect=FileNotFoundError('unlinked cwd')).start(); "
+                if sys.platform == "win32"
+                else f"d = {str(stale_dir)!r}; os.chdir(d); shutil.rmtree(d); "
+            )
             script = (
                 "import json, os, shutil; "
-                f"d = {str(stale_dir)!r}; os.chdir(d); shutil.rmtree(d); "
-                "from homunculus.mcp_stdio import dispatch_tool_call; "
+                + stale_setup
+                + "from homunculus.mcp_stdio import dispatch_tool_call; "
                 "r = dispatch_tool_call('homunculus_memory', {'action':'remember','project':'demo',"
                 "'title':'Stale CWD ok','body':'Cache lives in vault only.','type':'pattern'}); "
                 "q = dispatch_tool_call('homunculus_memory', {'action':'recall','project':'demo','query':'Stale CWD'}); "
@@ -890,7 +895,7 @@ class TestHomunculusV2MemoryPack(unittest.TestCase):
 
             probe = f"""
 import assert from "node:assert/strict";
-import {{ evaluateCoreGuard }} from "{(REPO_ROOT / 'clients' / 'pi' / 'guard.ts').as_posix()}";
+import {{ evaluateCoreGuard }} from "{(REPO_ROOT / 'clients' / 'pi' / 'guard.ts').resolve().as_uri()}";
 
 process.env.HOME = {json.dumps(str((self.tmp_path / 'fake_home').resolve()))};
 const root = {json.dumps(str(inst_root.resolve()))};
@@ -956,7 +961,7 @@ console.log("COREGUARD_RCA05_LOCKED");
         try:
             probe_js = f"""
 import assert from "node:assert/strict";
-import {{ HomunculusWorker }} from "{(pi_mem_dir / 'extension' / 'worker.ts').as_posix()}";
+import {{ HomunculusWorker }} from "{(pi_mem_dir / 'extension' / 'worker.ts').resolve().as_uri()}";
 
 const root = {json.dumps(str(pi_mem_dir.resolve()))};
 const vault = {json.dumps(str(self.vault.resolve()))};
@@ -1060,7 +1065,7 @@ console.log("PI_MEMORY_WORKER_ROUNDTRIP_OK");
             # Live Node worker running inside child_repo (under v1 .homunculus.json) MUST hit v2_vault, NEVER decoy_v1_vault
             probe_js = f"""
 import assert from "node:assert/strict";
-import {{ HomunculusWorker }} from "{(pi_bound / 'extension' / 'worker.ts').as_posix()}";
+import {{ HomunculusWorker }} from "{(pi_bound / 'extension' / 'worker.ts').resolve().as_uri()}";
 
 const root = {json.dumps(str(pi_bound.resolve()))};
 const worker = new HomunculusWorker(undefined, root);
@@ -1233,7 +1238,7 @@ console.log("MEMORY_ADMIN_AND_COREGUARD_OK");
             ws.mkdir()
             cg_js = f"""
 import assert from "node:assert/strict";
-import {{ evaluateCoreGuard }} from "{(REPO_ROOT / 'clients' / 'pi' / 'guard.ts').as_posix()}";
+import {{ evaluateCoreGuard }} from "{(REPO_ROOT / 'clients' / 'pi' / 'guard.ts').resolve().as_uri()}";
 
 const root = {json.dumps(str(inst_root.resolve()))};
 const ws = {json.dumps(str(ws.resolve()))};

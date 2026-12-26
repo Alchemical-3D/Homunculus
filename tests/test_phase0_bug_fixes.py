@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import errno
 import importlib.util
 import io
 import json
@@ -407,16 +408,29 @@ class TestPhase0EnginesAndPackScripts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             ro = Path(td) / "ro_state"
             ro.mkdir()
-            os.chmod(ro, 0o555)
+            if sys.platform != "win32":
+                os.chmod(ro, 0o555)
             old_env = os.environ.get("HOMUNCULUS_HOOK_STATE_DIR")
             os.environ["HOMUNCULUS_HOOK_STATE_DIR"] = str(ro)
             try:
-                self.assertIsNone(hook_state_dir())
-                self.assertEqual(load_hook_state("c10"), {})
-                save_hook_state("c10", {"notified": True})
-                self.assertEqual(load_hook_state("c10"), {})
+                if sys.platform == "win32":
+                    with mock.patch.object(
+                        Path,
+                        "mkdir",
+                        side_effect=PermissionError(errno.EROFS, "Read-only file system"),
+                    ):
+                        self.assertIsNone(hook_state_dir())
+                        self.assertEqual(load_hook_state("c10"), {})
+                        save_hook_state("c10", {"notified": True})
+                        self.assertEqual(load_hook_state("c10"), {})
+                else:
+                    self.assertIsNone(hook_state_dir())
+                    self.assertEqual(load_hook_state("c10"), {})
+                    save_hook_state("c10", {"notified": True})
+                    self.assertEqual(load_hook_state("c10"), {})
             finally:
-                os.chmod(ro, 0o755)
+                if sys.platform != "win32":
+                    os.chmod(ro, 0o755)
                 if old_env is None:
                     os.environ.pop("HOMUNCULUS_HOOK_STATE_DIR", None)
                 else:

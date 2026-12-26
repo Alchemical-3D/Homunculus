@@ -13,7 +13,16 @@ if [[ -z "$REPO_ROOT" ]]; then
     fi
 fi
 
-PYTHON_BIN="$(command -v python3 2>/dev/null || command -v python 2>/dev/null || true)"
+PYTHON_BIN=""
+for py_name in python3 python; do
+    cand="$(command -v "$py_name" 2>/dev/null || true)"
+    if [[ -n "$cand" && "$cand" != *WindowsApps* ]]; then
+        if "$cand" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >/dev/null 2>&1; then
+            PYTHON_BIN="$cand"
+            break
+        fi
+    fi
+done
 if [[ -z "$PYTHON_BIN" ]]; then
     echo "[BLOCKED] Python 3.10+ is required for Homunculus v2 pre-push boundary checks." >&2
     exit 1

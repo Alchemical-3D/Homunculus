@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,7 @@ INDEX_SCHEMA_VERSION = "2"
 FTS_BOOLEAN_OPERATORS = frozenset({"AND", "OR", "NOT", "NEAR"})
 FTS_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 YEAR_NOISE_RE = re.compile(r"^20[2-3]\d$")
+_INDEX_LOCK = threading.RLock()
 
 
 def index_db_path(vault_root: Path) -> Path:
@@ -68,18 +70,19 @@ def upsert_note_vector(
     vec: list[float],
 ) -> None:
     """Store a single validated packed float32 vector in .cache/index.db."""
-    conn = open_index_db(vault_root)
-    try:
-        conn.execute(
-            """
-            INSERT OR REPLACE INTO note_vectors(note_id, body_sha256, model_key, dim, vec)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (note_id, embed_sha256, model_key, len(vec), pack_vector(vec)),
-        )
-        conn.commit()
-    finally:
-        conn.close()
+    with _INDEX_LOCK:
+        conn = open_index_db(vault_root)
+        try:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO note_vectors(note_id, body_sha256, model_key, dim, vec)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (note_id, embed_sha256, model_key, len(vec), pack_vector(vec)),
+            )
+            conn.commit()
+        finally:
+            conn.close()
 
 
 def _init_schema(conn: sqlite3.Connection) -> None:
@@ -148,36 +151,47 @@ def _unlink_db_files(db_path: Path) -> None:
 
 def open_index_db(vault_root: Path) -> sqlite3.Connection:
     """Open disposable .cache/index.db; auto-recreate cleanly if schema mismatch or DB corrupt."""
-    db_path = index_db_path(vault_root)
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    for attempt in range(2):
-        conn: sqlite3.Connection | None = None
-        try:
-            conn = sqlite3.connect(str(db_path), timeout=10.0)
-            conn.row_factory = sqlite3.Row
-            _init_schema(conn)
-            row = conn.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
-            if row is None or str(row["value"]) != INDEX_SCHEMA_VERSION:
-                conn.close()
-                conn = None
-                _unlink_db_files(db_path)
-                continue
-            return conn
-        except sqlite3.DatabaseError:
-            if conn is not None:
-                try:
+    with _INDEX_LOCK:
+        db_path = index_db_path(vault_root)
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        for attempt in range(2):
+            conn: sqlite3.Connection | None = None
+            try:
+                conn = sqlite3.connect(str(db_path), timeout=10.0)
+                conn.row_factory = sqlite3.Row
+                _init_schema(conn)
+                row = conn.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
+                if row is None or str(row["value"]) != INDEX_SCHEMA_VERSION:
                     conn.close()
-                except sqlite3.Error:
-                    pass
-            if attempt == 0:
-                _unlink_db_files(db_path)
-                continue
-            raise
-    raise RuntimeError(f"Failed to initialize SQLite index at {db_path}")
+                    conn = None
+                    _unlink_db_files(db_path)
+                    continue
+                return conn
+            except sqlite3.DatabaseError as exc:
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except sqlite3.Error:
+                        pass
+                msg = str(exc).lower()
+                is_transient_lock = isinstance(exc, sqlite3.OperationalError) and (
+                    "locked" in msg or "busy" in msg
+                )
+                if attempt == 0:
+                    if not is_transient_lock:
+                        _unlink_db_files(db_path)
+                    continue
+                raise
+        raise RuntimeError(f"Failed to initialize SQLite index at {db_path}")
 
 
 def sync_fts(vault_root: Path) -> dict[str, Any]:
     """Incrementally sync Markdown vault notes into SQLite notes + notes_fts tables."""
+    with _INDEX_LOCK:
+        return _sync_fts_locked(vault_root)
+
+
+def _sync_fts_locked(vault_root: Path) -> dict[str, Any]:
     notes, issues = scan_vault_notes(vault_root)
     conn = open_index_db(vault_root)
     added = 0
