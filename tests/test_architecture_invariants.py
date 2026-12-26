@@ -32,7 +32,9 @@ _OPTIONAL_LAZY_MODS = frozenset({"PIL", "numpy", "winreg", "fcntl", "msvcrt", "p
 _FORBIDDEN_HOOK_FASTPATH_MODULES: tuple[str, ...] = (
     "sqlite3",
     "ast",
-    "urllib",
+    # Python <=3.12 stdlib pathlib eagerly imports urllib.parse; forbid the heavy HTTP/network stack.
+    "urllib.request",
+    "http",
     "zipfile",
     "xml",
     "difflib",
