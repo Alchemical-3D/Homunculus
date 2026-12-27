@@ -20,18 +20,21 @@
 
 ## What Homunculus Does
 
-Coding agents move fast, but on real engineering repos they suffer from four compounding failures: they forget project invariants every time a chat resets, patch symptoms instead of root causes, invent plausible-sounding specs, and mutate live host files while experimenting. **Homunculus** (`r2.1.1`, pure Python `3.10+` stdlib, zero external telemetry) closes all four gaps with deterministic local tooling:
+Coding agents move fast, but on real engineering repos they suffer from four compounding failures: they forget project invariants every time a chat resets, patch symptoms instead of root causes, invent plausible-sounding specs, and mutate live host files while experimenting. **Homunculus** (`r2.1.1`, pure Python `3.10+` stdlib, zero external telemetry) closes those gaps with deterministic local tooling and adds a dedicated prompt-authoring launchpad:
 
-1. **Remember & Evolve Project Invariants (`homunculus_memory`)**
+1. **Build Precise Prompts With Prompt-Forge (`/prompt-forge`)**
+   Turn a rough idea, failure report, or existing prompt into a copy-paste-ready **Monolithic Prompt** for short or mid-horizon work, or a modular **four-part Prompt-Kit** for long-horizon, multi-session builds. Prompt-Forge aligns goals, constraints, target models, and pass/fail checks before loading only the relevant templates and domain overlays. Its truth audit, model-adaptive structure, regression loops, and clean-milestone context protection keep missing specs explicitly marked and prevent weak tests or fake passes from producing a false green result.
+
+2. **Remember & Evolve Project Invariants (`homunculus_memory`)**
    Instead of passively dumping stale notes, Homunculus acts up front: Turn-1 `kickstart` loads pinned invariants, live git drift, and `stale_handoff_refs` so retired rules stay retired, while `recall` + `file_path` surfaces linked traps before risky edits. **Surprisal-gated reconsolidation** checks new lessons against **primary `0 VRAM` CPU Nomic embeddings** (automatic SQLite FTS5 `fts5_fallback` offline)—flagging overlaps (`>= 0.80`) for in-place `update` and blocking conflicts (`>= 0.86`) until you `supersede` the old rule. Everything lives in writable Obsidian-native Markdown (`projects/<p>/_project.md`, `memories/`, `handoffs/`, `global/`) with strict `entity:` / `compartment:` isolation.
 
-2. **Solve Hard Bugs Without Breaking the Foundation (`problem-solve`)**
+3. **Solve Hard Bugs Without Breaking the Foundation (`problem-solve`)**
    Runs a **6-phase, 3-gate empirical loop**: reproduce the defect at its origin, design `3+` distinct fix angles, test candidate patches in parallel Copy-on-Write sandboxes (`0` live host mutations), synthesize the winning mechanisms, run a hardening re-test + diff audit (blocking swallowed errors, sleeps, and shims), and stamp a verified `decision_record.md` (`VRF-<12hex>`).
 
-3. **Stop Hallucinations (`homunculus_verify`)**
+4. **Stop Hallucinations (`homunculus_verify`)**
    Replaces "trust me" prose with deterministic proof: checks specs, `[CALC]` math, `#L` source citations, relative links, and JSON key-suffix metrics against workspace files, emitting a cryptographic `VRF-<12hex>` receipt and flagging missing evidence explicitly.
 
-4. **Safe Sandboxing & Data Boundaries (`homunculus_sandbox` & `homunculus_audit`)**
+5. **Safe Sandboxing & Data Boundaries (`homunculus_sandbox` & `homunculus_audit`)**
    Runs scripts, patches, and test suites inside isolated `bwrap+cow` Copy-on-Write sandboxes (`0` live host mutations), paired with pre-commit/pre-push secret, PII, and cross-entity scanning (`private`, `public`, `cleanroom`) and a `CoreGuard` read-only runtime (`0444`).
 
 ---
