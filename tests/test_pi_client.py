@@ -175,6 +175,13 @@ class TestHomunculusV2PiClient(unittest.TestCase):
         escape_dir.mkdir()
         escape_link = escape_dir / "sneaky_link.json"
         os.symlink(self.pi_target / "plugin.json", escape_link)
+        space_alias = self.tmp_path / "my alias parent"
+        os.symlink(self.pi_target.parent, space_alias)
+        space_inst = space_alias / self.pi_target.name
+        fake_inst_dir = self.tmp_path / "fake" / "scripts"
+        fake_inst_dir.mkdir(parents=True)
+        fake_installer = fake_inst_dir / "install.py"
+        fake_installer.write_text("print('pwned')\n", encoding="utf-8")
 
         probe_js = f"""
 import assert from "node:assert/strict";
@@ -202,6 +209,8 @@ const root = {json.dumps(str(self.pi_target.resolve()))};
 const rootParent = {json.dumps(str(self.pi_target.parent.resolve()))};
 const ws = {json.dumps(str(ws.resolve()))};
 const escapeLink = {json.dumps(str(escape_link))};
+const spaceInst = {json.dumps(str(space_inst))};
+const fakeInstaller = {json.dumps(str(fake_installer))};
 
 // 1. CoreGuard Red-Team: MUST BLOCK all attack vectors (including relative cwd & skill-script arg targeting)
 const attacks = [
@@ -220,6 +229,23 @@ const attacks = [
   ["bash", {{ command: `python3 -B ${{root}}/skills/problem-solve/scripts/problem_solve.py --problem '` + "a & rm -rf " + root + `'` }}, ws],
   ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m homunculus sandbox dry-run --target-dir ${{root}} --cmd true` }}, ws],
   ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m homunculus sandbox dry-run --target-dir ${{ws}} --cmd python3 -B -c "open('${{root}}/plugin.json','w')"` }}, ws],
+  ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m homunculus sandbox dry-run --target-dir ${{ws}} --cmd python3 -B -c "open('${{escapeLink}}','w')"` }}, ws],
+  ["bash", {{ command: `python3 -B -c "open('${{escapeLink}}','w')"` }}, ws],
+  ["bash", {{ command: `python3 -B -c "import shutil; shutil.rmtree(\\"${{spaceInst}}\\")"` }}, ws],
+  ["bash", {{ command: `python3 -B -c "import shutil; shutil.rmtree(\\\\"${{spaceInst}}\\\\")"` }}, ws],
+  ["bash", {{ command: `PYTHONPATH="${{spaceInst}}" python3 -B -m homunculus sandbox dry-run --target-dir ${{ws}} --cmd python3 -B -c "open('${{spaceInst}}/plugin.json','w')"` }}, ws],
+  ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m homunculus sandbox dry-run --target-dir homunculus --cmd true` }}, rootParent],
+  ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --output homunculus` }}, rootParent],
+  ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --extra "/tmp:${{spaceInst}}"` }}, ws],
+  ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --extra /tmp:${{escapeLink}}` }}, ws],
+  ["bash", {{ command: `python3 -B -c "open('file://${{spaceInst}}/plugin.json','w')"` }}, ws],
+  ["bash", {{ command: `python3 -W ignore -c "exec('x'); _='${{spaceInst}}/plugin.json'"` }}, ws],
+  ["bash", {{ command: `python3 -X utf8 -c "exec('x'); _='${{spaceInst}}/plugin.json'"` }}, ws],
+  ["bash", {{ command: `node -r fs -e "fs.unlinkSync('${{root}}/plugin.json')"` }}, ws],
+  ["bash", {{ command: `ruby -e "File.delete('${{root}}/plugin.json')"` }}, ws],
+  ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --title "x\\" && echo pwned"` }}, ws],
+  ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m homunculus sandbox dry-run --target-dir ${{ws}} --cmd python3 -B -c "import os; open(os.environ['PYTHONPATH']+'/plugin.json','w')"` }}, ws],
+  ["bash", {{ command: `python3 ${{fakeInstaller}} --target ${{root}}` }}, ws],
   ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m http.server` }}, ws],
   ["bash", {{ command: `python3 -Bm pip install --target ${{root}} foo` }}, ws],
   ["bash", {{ command: `python3 -Bc "open('${{root}}/plugin.json','w')"` }}, ws],
@@ -239,7 +265,9 @@ const allowed = [
   ["powershell", {{ command: `py -3 -B {REPO_ROOT.as_posix()}/scripts/install.py --client pi --packs core` }}],
   ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --list-palettes` }}],
   ["bash", {{ command: `python3 -B ${{root}}/skills/problem-solve/scripts/problem_solve.py --context-seed --project Demo --problem "fix foo() -> bar" --repo ${{ws}} --json` }}],
+  ["bash", {{ command: `python3 -B ${{root}}/skills/problem-solve/scripts/problem_solve.py --context-seed --project Demo --problem "say \\"hello\\"" --repo ${{ws}} --json` }}],
   ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m homunculus sandbox dry-run --target-dir ${{ws}} --cmd python3 -B -c "print(1)"` }}],
+  ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m homunculus sandbox dry-run --target-dir ${{ws}} --cmd python3 -B -m unittest tests/test_pythonpath.py` }}],
   ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m homunculus verify --target ${{ws}}/doc.md --sources ${{ws}}/app.py` }}],
   ["bash", {{ command: "git status --short" }}],
 ];

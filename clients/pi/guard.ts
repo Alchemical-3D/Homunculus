@@ -11,8 +11,14 @@ const SHELL_MUTATION_RE =
   /(?:>>?|<<|\b(?:rm|mv|cp|chmod|chown|touch|tee|sed\s+-i|perl\s+-i|dd|truncate|mkdir|rmdir|ln|unlink|del|erase|ren|rename|remove-item|set-content|add-content|out-file|git\s+(?:checkout|reset|clean|apply|rm|mv))\b|\bfind\b[^\r\n]*(?:-delete\b|-exec(?:dir)?\b))/i;
 const HARMLESS_REDIRECT_RE =
   /(?:^|(?<=[\s;|&(]))(?:[012&*]?>>?\s*(?:\/dev\/null|nul|\$null)|[012]>&[012])(?=$|[\s;|&)])/gi;
-const INLINE_OR_SCRIPT_EXEC_RE =
-  /\b(?:python3?(?:\.\d+)?|node|ruby|perl|pwsh|powershell|bash|sh)\s+(?:-[a-zA-Z0-9]+\s+)*(?:-[a-zA-Z]*[cem]|--eval|["']?\S+\.(?:py|js|mjs|ts|sh|ps1|rb|pl)["']?(?:\s|$))/i;
+const SCRIPT_EXT_RE = /\.(?:py|sh|ps1|bat|cmd|js|mjs|cjs|ts|rb|pl)$/i;
+const SHELL_RUNNERS = new Set(["bash", "bash.exe", "sh", "sh.exe", "pwsh", "pwsh.exe", "powershell", "powershell.exe"]);
+const INLINE_SCRIPT_RUNNERS = new Set([
+  "node", "node.exe", "ruby", "ruby.exe", "perl", "perl.exe", "deno", "deno.exe", "bun", "bun.exe",
+]);
+const PY_ARG_FLAGS = new Set(["-w", "-x", "--check-hash-based-pycs"]);
+const SCRIPT_RUNNER_ARG_FLAGS = new Set(["-r", "--require", "--import", "--loader", "-i", "-c", "--conditions"]);
+const WIN_DRIVE_PREFIX_RE = /^[A-Za-z]:[/\\]/;
 
 function stripHarmlessRedirects(cmd: string): string {
   return cmd.replace(HARMLESS_REDIRECT_RE, " ");
@@ -84,18 +90,14 @@ function hasShellMetachars(cmd: string): boolean {
     const ch = cmd[i];
     if (ch === "\r" || ch === "\n" || ch === "`") return true;
     if (inDouble) {
-      if (ch === "\\" && i + 1 < cmd.length) {
-        i++;
-        continue;
-      }
-      if (ch === "\"") {
+      if (ch === '"') {
         inDouble = false;
         continue;
       }
       if (ch === "$" && cmd[i + 1] === "(") return true;
       continue;
     }
-    if (ch === "\"") {
+    if (ch === '"') {
       inDouble = true;
       continue;
     }
@@ -141,27 +143,168 @@ function stringMentionsRoot(text: string, installedRoot: string): boolean {
   );
 }
 
-function argsTargetInstalledRoot(tokens: string[], startIdx: number, installedRoot: string, cwd: string): boolean {
-  for (let i = startIdx; i < tokens.length; i++) {
-    if (stringMentionsRoot(tokens[i], installedRoot)) return true;
-    const cleaned = tokens[i].replace(/^["']|["']$/g, "");
-    if (!cleaned) continue;
-    let val = cleaned;
-    if (cleaned.startsWith("-")) {
-      const eqIdx = cleaned.indexOf("=");
-      if (eqIdx === -1) continue;
-      val = cleaned.slice(eqIdx + 1).replace(/^["']|["']$/g, "");
+function extractPathCandidates(raw: string): string[] {
+  const candidates = new Set<string>();
+  const add = (val: string): void => {
+    const v = val.trim();
+    if (!v) return;
+    candidates.add(v);
+    if (v.endsWith("\\") && !(v.length === 3 && WIN_DRIVE_PREFIX_RE.test(v))) {
+      const trimmed = v.replace(/\\+$/, "");
+      if (trimmed) candidates.add(trimmed);
     }
-    if (val && (val.includes("/") || val.includes("\\") || val.startsWith("~") || val.startsWith(".") || val.startsWith("$"))) {
-      if (isPathWithin(val, installedRoot, cwd)) return true;
+    if (/^file:\/\//i.test(v)) {
+      let urlPath = v.replace(/^file:\/\//i, "");
+      if (urlPath.length >= 4 && urlPath[0] === "/" && WIN_DRIVE_PREFIX_RE.test(urlPath.slice(1))) {
+        urlPath = urlPath.slice(1);
+      }
+      add(urlPath);
+    } else if (v.includes(":") && !WIN_DRIVE_PREFIX_RE.test(v)) {
+      for (const piece of v.split(":")) {
+        if (piece && piece !== v) add(piece);
+      }
+    }
+  };
+  const cleaned = raw.replace(/^["'`()\[\]{};,&|<>]+|["'`()\[\]{};,&|<>]+$/g, "").trim();
+  if (cleaned) add(cleaned);
+  for (const seg of raw.split(/['"`()[\]{},;=<>|&]+/)) {
+    const trimmed = seg.trim();
+    if (!trimmed) continue;
+    add(trimmed);
+    for (const sub of trimmed.split(/\s+/)) {
+      if (sub) add(sub);
+    }
+  }
+  return Array.from(candidates);
+}
+
+function tokenReferencesEnvVars(raw: string, envVars: ReadonlySet<string>): boolean {
+  for (const name of envVars) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`(?:\\$\\{?(?:env:)?|%|['"]|os\\.environ\\s*\\[\\s*['"]|getenv\\s*\\(\\s*['"])${escaped}(?:\\}|%|\\b|['"])`, "i").test(raw)) {
+      return true;
     }
   }
   return false;
 }
 
-function isBlessedInstallerCmd(cmd: string): boolean {
+function argsTargetInstalledRoot(
+  tokens: string[],
+  startIdx: number,
+  installedRoot: string,
+  cwd: string,
+  rootEnvVars: ReadonlySet<string> = new Set(),
+): boolean {
+  const bareCanHit = isPathWithin(installedRoot, cwd, cwd);
+  for (let i = startIdx; i < tokens.length; i++) {
+    const raw = tokens[i];
+    if (stringMentionsRoot(raw, installedRoot) || tokenReferencesEnvVars(raw, rootEnvVars)) return true;
+    for (const val of extractPathCandidates(raw)) {
+      if (!val || val.startsWith("-")) continue;
+      if (val.includes("/") || val.includes("\\") || val.startsWith("~") || val.startsWith(".") || val.startsWith("$") || bareCanHit) {
+        if (isPathWithin(val, installedRoot, cwd)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function tokenizeShell(cmd: string): string[] {
+  return cmd.match(/(?:[^\s"']|"[^"]*"|'[^']*')+|"[^"]*|'[^']*/g) || [];
+}
+
+function isUnverifiedScriptOrInlineExec(cmd: string): boolean {
+  for (const rawSeg of cmd.split(/[;&|\r\n]+/)) {
+    const seg = rawSeg.trim();
+    if (!seg) continue;
+    const tokens = tokenizeShell(seg);
+    let idx = 0;
+    while (idx < tokens.length && (tokens[idx] === "env" || ENV_ASSIGN_RE.test(tokens[idx]))) {
+      idx++;
+    }
+    if (idx >= tokens.length) continue;
+    const firstName = path.basename(tokens[idx].replace(/^["']|["']$/g, "").replace(/\\/g, "/")).toLowerCase();
+    if (SCRIPT_EXT_RE.test(firstName)) return true;
+    if (firstName === "cmd" || firstName === "cmd.exe") {
+      if (tokens.slice(idx + 1).some((t) => { const low = t.toLowerCase(); return low === "/c" || low === "/k"; })) return true;
+      continue;
+    }
+    const isPy = isPythonRunnerName(firstName);
+    const isSh = SHELL_RUNNERS.has(firstName);
+    const isScriptRunner = INLINE_SCRIPT_RUNNERS.has(firstName);
+    if (!isPy && !isSh && !isScriptRunner) continue;
+    const isPs = firstName === "pwsh" || firstName === "pwsh.exe" || firstName === "powershell" || firstName === "powershell.exe";
+    idx++;
+    while (idx < tokens.length) {
+      const tok = tokens[idx].replace(/^["']|["']$/g, "");
+      const low = tok.toLowerCase();
+      if (low === "-c" || low === "-" || low === "-command" || low === "-encodedcommand" || low === "-enc") return true;
+      if (isPy) {
+        if (PY_ARG_FLAGS.has(low)) {
+          idx += 2;
+          continue;
+        }
+        if (low.startsWith("-") && !low.startsWith("--") && !low.startsWith("-w") && !low.startsWith("-x") && (low.slice(1).includes("c") || low.slice(1).includes("m"))) {
+          return true;
+        }
+      } else if (isScriptRunner) {
+        if (SCRIPT_RUNNER_ARG_FLAGS.has(low)) {
+          idx += 2;
+          continue;
+        }
+        if (low === "-e" || low === "--eval" || low === "-p" || low === "--print" || (
+          low.startsWith("-") && !low.startsWith("--") && !low.startsWith("-r") && !low.startsWith("-i") && !low.startsWith("-c") && (low.slice(1).includes("e") || low.slice(1).includes("p"))
+        )) {
+          return true;
+        }
+      } else if (isSh) {
+        if (isPs && (low === "-executionpolicy" || low === "-ep")) {
+          idx += 2;
+          continue;
+        }
+        if (!isPs) {
+          if (low === "-o" || low === "+o") {
+            idx += 2;
+            continue;
+          }
+          if (low.startsWith("-") && !low.startsWith("--") && low.slice(1).includes("c")) return true;
+        }
+      }
+      if (tok.startsWith("-") || (!isPs && isSh && tok.startsWith("+"))) {
+        idx++;
+        continue;
+      }
+      if (SCRIPT_EXT_RE.test(path.basename(tok.replace(/\\/g, "/")))) return true;
+      break;
+    }
+  }
+  return false;
+}
+
+function isVerifiedInstallerPath(scriptTok: string, installedRoot: string, cwd: string): boolean {
+  const cleaned = scriptTok.replace(/^["']|["']$/g, "");
+  const expanded = expandHomeVars(cleaned, cwd);
+  const abs = path.isAbsolute(expanded) ? safeRealpath(expanded) : safeRealpath(path.resolve(cwd, expanded));
+  try {
+    if (!fs.statSync(abs).isFile()) return false;
+  } catch {
+    return false;
+  }
+  if (isPathWithin(abs, installedRoot, cwd)) return false;
+  const repoRoot = path.dirname(path.dirname(abs));
+  return (
+    fs.existsSync(path.join(repoRoot, "homunculus", "__init__.py")) &&
+    fs.existsSync(path.join(repoRoot, "plugin", "plugin.json"))
+  );
+}
+
+function isBlessedInstallerCmd(cmd: string, installedRoot: string, cwd: string): boolean {
   if (hasShellMetachars(cmd) || /\s+(?:-[a-zA-Z]*[ce]|--eval)\b/i.test(cmd)) return false;
-  return /^\s*(?:(?:python3?(?:\.\d+)?|py)(?:\.exe)?|["']?\S+(?:python3?(?:\.\d+)?|py)(?:\.exe)?["']?)(?:\s+-3(?:\.\d+)?)?\s+(?:-B\s+)?["']?[^"'\s]*scripts[/\\]install\.py["']?(?:\s|$)/i.test(cmd);
+  const m = cmd.match(
+    /^\s*(?:(?:python3?(?:\.\d+)?|py)(?:\.exe)?|["']?\S+(?:python3?(?:\.\d+)?|py)(?:\.exe)?["']?)(?:\s+-3(?:\.\d+)?)?\s+(?:-B\s+)?(["']?[^"'\s]*scripts[/\\]install\.py["']?)(?:\s|$)/i,
+  );
+  if (!m) return false;
+  return isVerifiedInstallerPath(m[1], installedRoot, cwd);
 }
 
 function parseSafePythonInvocation(
@@ -169,17 +312,23 @@ function parseSafePythonInvocation(
   installedRoot: string,
   cwd: string,
   allowModuleEnv: boolean,
-): { tokens: string[]; nextIdx: number } | null {
+): { tokens: string[]; nextIdx: number; rootEnvVars: Set<string> } | null {
   if (hasShellMetachars(cmd) || isPathWithin(cwd, installedRoot, cwd)) return null;
-  const tokens = cmd.match(/"[^"]*"|'[^']*'|\S+/g) || [];
+  const tokens = tokenizeShell(cmd);
   let idx = 0;
+  const rootEnvVars = new Set<string>();
   while (idx < tokens.length && ENV_ASSIGN_RE.test(tokens[idx])) {
     const eqIdx = tokens[idx].indexOf("=");
     const key = tokens[idx].slice(0, eqIdx).toUpperCase();
     const val = tokens[idx].slice(eqIdx + 1).replace(/^["']|["']$/g, "");
     const allowRootEnv = allowModuleEnv && (key === "PYTHONPATH" || key === "HOMUNCULUS_INSTALLED_ROOT");
-    if (!allowRootEnv && val && (stringMentionsRoot(val, installedRoot) || isPathWithin(val, installedRoot, cwd))) {
-      return null;
+    const targetsRoot = Boolean(val) && (
+      stringMentionsRoot(val, installedRoot) ||
+      extractPathCandidates(val).some((c) => Boolean(c) && isPathWithin(c, installedRoot, cwd))
+    );
+    if (targetsRoot) {
+      if (!allowRootEnv) return null;
+      rootEnvVars.add(key);
     }
     idx++;
   }
@@ -190,7 +339,7 @@ function parseSafePythonInvocation(
     if (!isSafePyFlag(tokens[idx], runnerTok)) return null;
     idx++;
   }
-  return idx < tokens.length ? { tokens, nextIdx: idx } : null;
+  return idx < tokens.length ? { tokens, nextIdx: idx, rootEnvVars } : null;
 }
 
 function isInstalledSkillScriptCmd(cmd: string, installedRoot: string, cwd: string): boolean {
@@ -212,11 +361,11 @@ function isInstalledSkillScriptCmd(cmd: string, installedRoot: string, cwd: stri
 function isHomunculusCliModuleCmd(cmd: string, installedRoot: string, cwd: string): boolean {
   const parsed = parseSafePythonInvocation(cmd, installedRoot, cwd, true);
   if (!parsed) return false;
-  const { tokens, nextIdx } = parsed;
+  const { tokens, nextIdx, rootEnvVars } = parsed;
   if (nextIdx + 1 >= tokens.length || tokens[nextIdx] !== "-m") return false;
   const modName = tokens[nextIdx + 1].replace(/^["']|["']$/g, "");
   if (!ALLOWED_HOMUNCULUS_MODULES.has(modName)) return false;
-  return !argsTargetInstalledRoot(tokens, nextIdx + 2, installedRoot, cwd);
+  return !argsTargetInstalledRoot(tokens, nextIdx + 2, installedRoot, cwd, rootEnvVars);
 }
 
 function extractCandidateCwds(cmd: string, baseCwd: string): string[] {
@@ -238,21 +387,20 @@ function commandTargetsInstalledRoot(cmd: string, installedRoot: string, cwd: st
   if (isPathWithin(cwd, installedRoot, cwd)) return true;
   if (stringMentionsRoot(cmd, installedRoot)) return true;
   const candidateCwds = extractCandidateCwds(cmd, cwd);
-  const tokens = cmd.match(/"[^"]*"|'[^']*'|\S+/g) || [];
-  for (const tok of tokens) {
-    const cleaned = tok.replace(/^["'`()\[\]{};,&|<>]+|["'`()\[\]{};,&|<>]+$/g, "");
-    if (!cleaned) continue;
-    let candidate = cleaned;
-    if (cleaned.startsWith("-")) {
-      const eqIdx = cleaned.indexOf("=");
-      if (eqIdx === -1) continue;
-      candidate = cleaned.slice(eqIdx + 1).replace(/^["']|["']$/g, "");
-    }
-    if (!candidate) continue;
+  const checkCandidate = (candidate: string): boolean => {
+    if (!candidate || candidate.startsWith("-")) return false;
     for (const c of candidateCwds) {
-      if (isPathWithin(candidate, installedRoot, c)) {
-        return true;
-      }
+      if (isPathWithin(candidate, installedRoot, c)) return true;
+    }
+    return false;
+  };
+  for (const candidate of extractPathCandidates(cmd)) {
+    if (checkCandidate(candidate)) return true;
+  }
+  const tokens = tokenizeShell(cmd);
+  for (const tok of tokens) {
+    for (const candidate of extractPathCandidates(tok)) {
+      if (checkCandidate(candidate)) return true;
     }
   }
   return false;
@@ -282,13 +430,13 @@ export function evaluateCoreGuard(
   if (SHELL_TOOLS.has(toolLow)) {
     const cmd = String(input.command ?? input.CommandLine ?? input.cmd ?? "").trim();
     if (!cmd) return null;
-    if (isBlessedInstallerCmd(cmd)) return null;
+    if (isBlessedInstallerCmd(cmd, installedRoot, cwd)) return null;
     const sanitizedCmd = stripHarmlessRedirects(cmd);
     if (isInstalledSkillScriptCmd(sanitizedCmd, installedRoot, cwd)) return null;
     if (isHomunculusCliModuleCmd(sanitizedCmd, installedRoot, cwd)) return null;
 
     if (
-      (SHELL_MUTATION_RE.test(sanitizedCmd) || INLINE_OR_SCRIPT_EXEC_RE.test(cmd)) &&
+      (SHELL_MUTATION_RE.test(sanitizedCmd) || isUnverifiedScriptOrInlineExec(cmd)) &&
       commandTargetsInstalledRoot(cmd, installedRoot, cwd)
     ) {
       return (

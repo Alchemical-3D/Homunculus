@@ -72,13 +72,23 @@ _HARMLESS_REDIRECT_RE = re.compile(
     r"(?:^|(?<=[\s;|&(]))(?:[012&*]?>>?\s*(?:/dev/null|nul|\$null)|[012]>&[012])(?=$|[\s;|&)])",
     re.IGNORECASE,
 )
-_SCRIPT_EXTS: tuple[str, ...] = (".py", ".sh", ".ps1", ".bat", ".cmd")
+_EMBEDDED_PATH_SPLIT_RE = re.compile(r"['\"`()\[\]{},;=<>|&]+")
+_WIN_DRIVE_PREFIX_RE = re.compile(r"^[A-Za-z]:[/\\]")
+_FILE_URL_PREFIX_RE = re.compile(r"^file://", re.IGNORECASE)
+_SCRIPT_EXTS: tuple[str, ...] = (".py", ".sh", ".ps1", ".bat", ".cmd", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl")
 _CMD_SEGMENT_SPLIT_RE = re.compile(r"[;&|\r\n]+")
 
 # Blessed installer entrypoints allowed to atomically upgrade/reconfigure the installed runtime.
 _BLESSED_INSTALLER_NAMES: frozenset[str] = frozenset({"install.py", "install.sh", "install.ps1"})
 _BLESSED_SHELL_RUNNERS: frozenset[str] = frozenset(
     {"bash", "bash.exe", "sh", "sh.exe", "pwsh", "pwsh.exe", "powershell", "powershell.exe"}
+)
+_INLINE_SCRIPT_RUNNERS: frozenset[str] = frozenset(
+    {"node", "node.exe", "ruby", "ruby.exe", "perl", "perl.exe", "deno", "deno.exe", "bun", "bun.exe"}
+)
+_PY_ARG_FLAGS: frozenset[str] = frozenset({"-w", "-x", "--check-hash-based-pycs"})
+_SCRIPT_RUNNER_ARG_FLAGS: frozenset[str] = frozenset(
+    {"-r", "--require", "--import", "--loader", "-i", "-c", "--conditions"}
 )
 _SAFE_PY_FLAGS: frozenset[str] = frozenset({"-B", "-u", "-E", "-I", "-s", "-S", "-O", "-OO"})
 _ALLOWED_HOMUNCULUS_MODULES: frozenset[str] = frozenset({"homunculus", "homunculus.sandbox.cli_runner"})
@@ -191,16 +201,62 @@ def _token_targets_installed_root(
     cleaned = expanded.strip("\"'`()[]{};,&|<>")
     if not cleaned:
         return False
-    parts = [cleaned]
-    if "=" in cleaned:
-        parts.append(cleaned.split("=", 1)[1].strip("\"'"))
-    for part in parts:
-        if not part or part.startswith("-"):
+    seen: set[str] = set()
+    parts: list[str] = []
+
+    def _add_part(val: str) -> None:
+        v = val.strip()
+        if not v:
+            return
+        if v not in seen:
+            seen.add(v)
+            parts.append(v)
+        # Escaped-quote fragments (`\"<path>\"`) can leave a trailing backslash on POSIX/Windows paths.
+        if v.endswith("\\") and not (len(v) == 3 and _WIN_DRIVE_PREFIX_RE.match(v)):
+            trimmed = v.rstrip("\\")
+            if trimmed and trimmed not in seen:
+                seen.add(trimmed)
+                parts.append(trimmed)
+        if _FILE_URL_PREFIX_RE.match(v):
+            url_path = _FILE_URL_PREFIX_RE.sub("", v, count=1)
+            if len(url_path) >= 4 and url_path[0] == "/" and _WIN_DRIVE_PREFIX_RE.match(url_path[1:]):
+                url_path = url_path[1:]
+            _add_part(url_path)
+        elif ":" in v and not _WIN_DRIVE_PREFIX_RE.match(v):
+            for piece in v.split(":"):
+                if piece and piece != v:
+                    _add_part(piece)
+
+    _add_part(cleaned)
+    for seg in _EMBEDDED_PATH_SPLIT_RE.split(expanded):
+        s = seg.strip()
+        if not s:
             continue
-        bare_can_hit = cwd is not None and _is_within(root_resolved, cwd)
+        _add_part(s)
+        for sub in s.split():
+            _add_part(sub)
+
+    bare_can_hit = cwd is not None and _is_within(root_resolved, cwd)
+    for part in parts:
+        if part.startswith("-"):
+            continue
         if "/" in part or "\\" in part or part.startswith("~") or part.startswith(".") or bare_can_hit:
             if _path_targets_root(part, root_resolved, cwd=cwd):
                 return True
+    return False
+
+
+def _token_references_env_vars(tok: str, env_vars: frozenset[str]) -> bool:
+    """Return True if a CLI arg explicitly dereferences one of env_vars (e.g. $PYTHONPATH or environ['PYTHONPATH'])."""
+    if not env_vars:
+        return False
+    for name in env_vars:
+        if re.search(
+            rf"(?:\$\{{?(?:env:)?|%|['\"]|os\.environ\s*\[\s*['\"]|getenv\s*\(\s*['\"]){re.escape(name)}(?:\}}|%|\b|['\"])",
+            tok,
+            re.IGNORECASE,
+        ):
+            return True
     return False
 
 
@@ -212,8 +268,8 @@ def _has_shell_metachars(command: str) -> bool:
     """Detect shell chaining, redirection, or command substitution across POSIX & Windows.
 
     Only double-quoted segments treat `; & | > < ( )` as literal text (Windows cmd.exe
-    does not quote with single quotes); `$(` and backticks stay blocked inside `"..."`,
-    and unclosed double quotes fail closed.
+    does not quote with single quotes and does not escape `"` with `\\`); `$(` and
+    backticks stay blocked inside `"..."`, and unclosed double quotes fail closed.
     """
     in_double = False
     i = 0
@@ -223,9 +279,6 @@ def _has_shell_metachars(command: str) -> bool:
         if ch in ("\r", "\n", "`"):
             return True
         if in_double:
-            if ch == "\\" and i + 1 < n:
-                i += 2
-                continue
             if ch == '"':
                 in_double = False
                 i += 1
@@ -250,8 +303,8 @@ def _parse_safe_python_invocation(
     cwd: Path | None = None,
     installed_root: Path | None = None,
     allow_module_env: bool = False,
-) -> tuple[list[str], int, Path] | None:
-    """Validate unchained Python invocation preamble and return (tokens, next_idx, root_resolved)."""
+) -> tuple[list[str], int, Path, frozenset[str]] | None:
+    """Validate unchained Python invocation preamble and return (tokens, next_idx, root_resolved, root_env_vars)."""
     if installed_root is None or _has_shell_metachars(command):
         return None
     root_resolved = installed_root.resolve()
@@ -262,16 +315,21 @@ def _parse_safe_python_invocation(
     except ValueError:
         return None
     idx = 0
+    root_env_vars: set[str] = set()
     while idx < len(tokens) and _ENV_ASSIGN_RE.match(tokens[idx]):
         key, _eq, val = tokens[idx].partition("=")
-        allow_root_env = allow_module_env and key.upper() in ("PYTHONPATH", "HOMUNCULUS_INSTALLED_ROOT")
-        if not allow_root_env and _token_targets_installed_root(
+        key_up = key.upper()
+        allow_root_env = allow_module_env and key_up in ("PYTHONPATH", "HOMUNCULUS_INSTALLED_ROOT")
+        targets_root = _token_targets_installed_root(
             val,
             root_resolved,
             cwd=cwd,
             raw_root=installed_root,
-        ):
-            return None
+        )
+        if targets_root:
+            if not allow_root_env:
+                return None
+            root_env_vars.add(key_up)
         idx += 1
     if idx + 1 >= len(tokens):
         return None
@@ -285,7 +343,7 @@ def _parse_safe_python_invocation(
         idx += 1
     if idx >= len(tokens):
         return None
-    return tokens, idx, root_resolved
+    return tokens, idx, root_resolved, frozenset(root_env_vars)
 
 
 def _is_installed_skill_script_command(
@@ -298,7 +356,7 @@ def _is_installed_skill_script_command(
     parsed = _parse_safe_python_invocation(command, cwd=cwd, installed_root=installed_root, allow_module_env=False)
     if parsed is None:
         return False
-    tokens, idx, root_resolved = parsed
+    tokens, idx, root_resolved, _root_env_vars = parsed
     script_path = _expand_path(tokens[idx], cwd=cwd)
     if cwd is None and not script_path.is_absolute():
         return False
@@ -331,13 +389,14 @@ def _is_homunculus_cli_module_command(
     parsed = _parse_safe_python_invocation(command, cwd=cwd, installed_root=installed_root, allow_module_env=True)
     if parsed is None:
         return False
-    tokens, idx, root_resolved = parsed
+    tokens, idx, root_resolved, root_env_vars = parsed
     if idx + 1 >= len(tokens) or tokens[idx] != "-m":
         return False
     if tokens[idx + 1] not in _ALLOWED_HOMUNCULUS_MODULES:
         return False
     return not any(
         _token_targets_installed_root(arg, root_resolved, cwd=cwd, raw_root=installed_root)
+        or _token_references_env_vars(arg, root_env_vars)
         for arg in tokens[idx + 2 :]
     )
 
@@ -383,25 +442,44 @@ def _is_unverified_script_or_inline_exec(command: str) -> bool:
                 return True
             continue
         is_py = _is_python_runner(first_name)
-        if not (is_py or first_name in _BLESSED_SHELL_RUNNERS):
+        is_sh = first_name in _BLESSED_SHELL_RUNNERS
+        is_script_runner = first_name in _INLINE_SCRIPT_RUNNERS
+        if not (is_py or is_sh or is_script_runner):
             continue
+        is_ps = first_name in ("pwsh", "pwsh.exe", "powershell", "powershell.exe")
         idx += 1
         while idx < len(tokens):
             tok = tokens[idx]
             low = tok.lower()
             if low in ("-c", "-", "-command", "-encodedcommand", "-enc"):
                 return True
-            if (
-                is_py
-                and low.startswith("-")
-                and not low.startswith(("--", "-w", "-x"))
-                and ("c" in low[1:] or "m" in low[1:])
-            ):
-                return True
-            if low in ("-executionpolicy", "-ep"):
-                idx += 2
-                continue
-            if tok.startswith("-"):
+            if is_py:
+                if low in _PY_ARG_FLAGS:
+                    idx += 2
+                    continue
+                if low.startswith("-") and not low.startswith(("--", "-w", "-x")) and ("c" in low[1:] or "m" in low[1:]):
+                    return True
+            elif is_script_runner:
+                if low in _SCRIPT_RUNNER_ARG_FLAGS:
+                    idx += 2
+                    continue
+                if low in ("-e", "--eval", "-p", "--print") or (
+                    low.startswith("-")
+                    and not low.startswith(("--", "-r", "-i", "-c"))
+                    and ("e" in low[1:] or "p" in low[1:])
+                ):
+                    return True
+            elif is_sh:
+                if is_ps and low in ("-executionpolicy", "-ep"):
+                    idx += 2
+                    continue
+                if not is_ps:
+                    if low in ("-o", "+o"):
+                        idx += 2
+                        continue
+                    if low.startswith("-") and not low.startswith("--") and "c" in low[1:]:
+                        return True
+            if tok.startswith("-") or (not is_ps and is_sh and tok.startswith("+")):
                 idx += 1
                 continue
             if path_basename(tok).lower().endswith(_SCRIPT_EXTS):
@@ -597,22 +675,11 @@ def _command_targets_installed_root(command: str, installed_root: Path, cwd: Pat
                     return True
             continue
 
+        if _token_targets_installed_root(seg, root_resolved, cwd=eff_cwd, raw_root=installed_root):
+            return True
         for tok in tokens:
-            cleaned = tok.strip("\"'`()[]{};,&|<>")
-            if not cleaned or cleaned.startswith("-"):
-                continue
-            parts = [cleaned]
-            if "=" in cleaned:
-                parts.append(cleaned.split("=", 1)[1].strip("\"'"))
-            if "(" in cleaned or "," in cleaned:
-                parts.extend(seg_p.strip("\"'`()[]{};,&|<> ") for seg_p in re.split(r"[(),]", cleaned))
-            bare_can_hit = eff_cwd is not None and _is_within(root_resolved, eff_cwd)
-            for part in parts:
-                if not part or part.startswith("-"):
-                    continue
-                if "/" in part or "\\" in part or part.startswith("~") or part.startswith(".") or bare_can_hit:
-                    if _path_targets_root(part, root_resolved, cwd=eff_cwd):
-                        return True
+            if _token_targets_installed_root(tok, root_resolved, cwd=eff_cwd, raw_root=installed_root):
+                return True
     return False
 
 

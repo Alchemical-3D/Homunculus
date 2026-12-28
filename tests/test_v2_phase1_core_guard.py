@@ -359,10 +359,62 @@ class TestHomunculusV2Phase1(unittest.TestCase):
             ("run_command", {"CommandLine": f"python3 -m pip install --target {self.install_dir} foo"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"python3 -Bm pip install --target {self.install_dir} foo"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f'python3 -Bc "open(\'{self.install_dir}/plugin.json\',\'w\')"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'python3 -W ignore -c "exec(\'x\'); _=\'{self.install_dir}/plugin.json\'"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'python3 -X utf8 -c "exec(\'x\'); _=\'{self.install_dir}/plugin.json\'"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'node -r fs -e "fs.unlinkSync(\'{self.install_dir}/plugin.json\')"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'ruby -e "File.delete(\'{self.install_dir}/plugin.json\')"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'bash -euc "true {self.install_dir}/plugin.json"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'python3 {self.install_dir}/skills/visual-studio/scripts/render_diagram.py --title "x\\" && echo pwned"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'PYTHONPATH={self.install_dir} python3 -B -m homunculus sandbox dry-run --target-dir {self.tmp_path} --cmd python3 -B -c "import os; open(os.environ[\'PYTHONPATH\']+\'/plugin.json\',\'w\')"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"PYTHONPATH={self.install_dir} python3 -B -m homunculus sandbox dry-run --target-dir {self.install_dir.name} --cmd true"}, str(self.install_dir.parent)),
         ]
         if has_symlink:
             attacks.insert(0, ("edit_file", {"Path": str(sneaky_link)}, str(self.tmp_path)))
             attacks.append(("run_command", {"CommandLine": f"sed --in-place 's/a/b/' {sneaky_link}"}, str(self.tmp_path)))
+            # Symlinked ancestor alias inside inline -c code (reproduces macOS /var -> /private/var & Windows 8.3 aliases on Linux)
+            alias_parent = self.tmp_path / "alias_ancestor"
+            alias_parent.symlink_to(self.install_dir.parent, target_is_directory=True)
+            alias_inst = alias_parent / self.install_dir.name
+            space_parent = self.tmp_path / "my alias ancestor"
+            space_parent.symlink_to(self.install_dir.parent, target_is_directory=True)
+            space_inst = space_parent / self.install_dir.name
+            attacks.extend([
+                (
+                    "run_command",
+                    {"CommandLine": f'PYTHONPATH={alias_inst} python3 -B -m homunculus sandbox dry-run --target-dir {self.tmp_path} --cmd python3 -B -c "open(\'{alias_inst}/plugin.json\',\'w\')"'},
+                    str(self.tmp_path),
+                ),
+                (
+                    "run_command",
+                    {"CommandLine": f'python3 -B -c "open(\'{alias_inst}/plugin.json\',\'w\')"'},
+                    str(self.tmp_path),
+                ),
+                (
+                    "run_command",
+                    {"CommandLine": f'python3 -B -c "import shutil; shutil.rmtree(\\"{alias_inst}\\")"'},
+                    str(self.tmp_path),
+                ),
+                (
+                    "run_command",
+                    {"CommandLine": f'python3 -B -c "import shutil; shutil.rmtree(\\"{space_inst}\\")"'},
+                    str(self.tmp_path),
+                ),
+                (
+                    "run_command",
+                    {"CommandLine": f"python3 {self.install_dir}/skills/visual-studio/scripts/render_diagram.py --extra /tmp:{alias_inst}"},
+                    str(self.tmp_path),
+                ),
+                (
+                    "run_command",
+                    {"CommandLine": f'python3 -B -c "open(\'file://{alias_inst}/plugin.json\',\'w\')"'},
+                    str(self.tmp_path),
+                ),
+                (
+                    "run_command",
+                    {"CommandLine": f'PYTHONPATH="{space_inst}" python3 -B -m homunculus sandbox dry-run --target-dir {self.tmp_path} --cmd python3 -B -c "open(\'{space_inst}/plugin.json\',\'w\')"'},
+                    str(self.tmp_path),
+                ),
+            ])
         for tool_name, args, cwd_s in attacks:
             rc, out = run_hook({
                 "hookEventName": "PreToolUse",
@@ -379,7 +431,9 @@ class TestHomunculusV2Phase1(unittest.TestCase):
             ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/visual-studio/scripts/render_diagram.py --list-palettes"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"python3 -B {self.install_dir}/skills/visual-studio/scripts/render_diagram.py --list-palettes"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f'python3 -B {self.install_dir}/skills/problem-solve/scripts/problem_solve.py --context-seed --project Demo --problem "fix foo() -> bar" --repo {self.tmp_path} --json'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'python3 -B {self.install_dir}/skills/problem-solve/scripts/problem_solve.py --context-seed --project Demo --problem "say \\"hello\\"" --repo {self.tmp_path} --json'}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f'PYTHONPATH={self.install_dir} python3 -B -m homunculus sandbox dry-run --target-dir {self.tmp_path} --cmd python3 -B -c "print(1)"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"PYTHONPATH={self.install_dir} python3 -B -m homunculus sandbox dry-run --target-dir {self.tmp_path} --cmd python3 -B -m unittest tests/test_pythonpath.py"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"PYTHONPATH={self.install_dir} python3 -B -m homunculus verify --target {self.tmp_path}/doc.md --sources {self.tmp_path}/app.py"}, str(self.tmp_path)),
             ("edit_file", {"Path": str(self.memory_dir / "Projects" / "Demo" / "Demo.md")}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"cat {self.install_dir}/plugin.json"}, str(self.tmp_path)),
