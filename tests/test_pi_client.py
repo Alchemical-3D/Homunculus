@@ -408,6 +408,59 @@ console.log("PI_KICKSTART_PREFLIGHT_REDTEAM_OK");
         self.assertEqual(proc.returncode, 0, msg=f"stdout={proc.stdout}\nstderr={proc.stderr}")
         self.assertIn("PI_KICKSTART_PREFLIGHT_REDTEAM_OK", proc.stdout)
 
+    def test_pi_install_precompiles_readonly_pyc_and_worker_warmup_roundtrip(self) -> None:
+        install_homunculus("pi", ["core", "memory"], target_dir=self.pi_target)
+        pycache = self.pi_target / "homunculus" / "__pycache__"
+        self.assertTrue(pycache.is_dir(), "Expected precompiled __pycache__ under installed homunculus/")
+        pyc_files = list(pycache.glob("*.pyc"))
+        self.assertGreater(len(pyc_files), 0, "Expected at least one precompiled .pyc file")
+        # Locked read-only (no user write bit) on POSIX
+        if os.name != "nt":
+            import stat as _stat
+            self.assertEqual(pyc_files[0].stat().st_mode & _stat.S_IWUSR, 0)
+
+        node_bin = shutil.which("node")
+        if not node_bin:
+            self.skipTest("node not installed")
+        ver_proc = subprocess.run([node_bin, "-v"], capture_output=True, text=True, timeout=5, check=False)
+        if int(ver_proc.stdout.strip().lstrip("v").split(".")[0] or "0") < 22:
+            self.skipTest("Node >=22 required")
+
+        ws = self.tmp_path / "ws_warm"
+        ws.mkdir()
+        (ws / "src.md").write_text("- Voltage: `24 V`\n", encoding="utf-8")
+        (ws / "doc.md").write_text("- Voltage: `24 V`\n", encoding="utf-8")
+
+        probe_js = f"""
+import assert from "node:assert/strict";
+import {{ pathToFileURL }} from "node:url";
+
+const {{ HomunculusWorker }} = await import(pathToFileURL({json.dumps(str((self.pi_target / 'extension' / 'worker.ts').resolve()))}).href);
+const worker = new HomunculusWorker(undefined, {json.dumps(str(self.pi_target.resolve()))});
+// Idempotent non-blocking warmup (calling twice must only spawn once)
+worker.warmup();
+worker.warmup();
+await worker.ensureStarted();
+assert.equal(worker.isRunning(), true);
+const r = await worker.callTool("homunculus_verify", {{
+  target: {json.dumps(str((ws / 'doc.md').resolve()))},
+  sources: [{json.dumps(str((ws / 'src.md').resolve()))}],
+}});
+assert.equal(r.isError, false);
+assert.equal(r.data?.status, "ok");
+assert.match(String(r.data?.receipt || ""), /^VRF-[0-9a-f]{{12}}$/);
+await worker.shutdown();
+// Post-shutdown warmup must be a safe no-op
+worker.warmup();
+assert.equal(worker.isRunning(), false);
+console.log("PI_WARMUP_PYC_OK");
+"""
+        pf = self.tmp_path / "warmup_probe.mjs"
+        pf.write_text(probe_js, encoding="utf-8")
+        proc = subprocess.run([node_bin, str(pf)], capture_output=True, text=True, timeout=25, check=False)
+        self.assertEqual(proc.returncode, 0, msg=f"stdout={proc.stdout}\nstderr={proc.stderr}")
+        self.assertIn("PI_WARMUP_PYC_OK", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

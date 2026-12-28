@@ -62,36 +62,38 @@ function formatSandboxBadge(mode: string, data: Record<string, unknown> | null, 
 }
 
 const verifySchema = Type.Object({
-  target: Type.String({ description: "Authored/modified Markdown doc path" }),
-  sources: Type.Array(Type.String(), { minItems: 1, description: "Authoritative source paths" }),
-  repo_root: Type.Optional(Type.String({ description: "Repo root for relative anchors" })),
+  target: Type.String({ description: "Markdown doc path" }),
+  sources: Type.Array(Type.String(), { minItems: 1, description: "Source paths" }),
+  repo_root: Type.Optional(Type.String()),
   no_cache: Type.Optional(Type.Boolean()),
   fail_on_tbd: Type.Optional(Type.Boolean()),
   strict_provenance: Type.Optional(Type.Boolean()),
   write_repo_manifest: Type.Optional(Type.Boolean()),
 });
 
-const auditModeUnion = Type.Union([
-  Type.Literal("boundary_worktree"),
-  Type.Literal("boundary_staged"),
-  Type.Literal("boundary_paths"),
-  Type.Literal("portability"),
-  Type.Literal("repo_docs"),
-  Type.Literal("vrf_staleness"),
-]);
+const auditModeUnion = Type.String({
+  enum: [
+    "boundary_worktree",
+    "boundary_staged",
+    "boundary_paths",
+    "portability",
+    "repo_docs",
+    "vrf_staleness",
+  ],
+});
 
 const auditSchema = Type.Object({
   mode: auditModeUnion,
-  repo: Type.Optional(Type.String({ description: "Repo path (default cwd)" })),
-  paths: Type.Optional(Type.Array(Type.String(), { description: "Paths for boundary_paths" })),
-  safety_config: Type.Optional(Type.String({ description: "Safety config JSON path" })),
+  repo: Type.Optional(Type.String()),
+  paths: Type.Optional(Type.Array(Type.String())),
+  safety_config: Type.Optional(Type.String()),
 });
 
 const sandboxSchema = Type.Object({
-  mode: Type.Union([Type.Literal("status"), Type.Literal("dry_run")]),
-  target_dir: Type.Optional(Type.String({ description: "Workspace dir for dry_run" })),
-  command: Type.Optional(Type.Array(Type.String(), { description: "Command argv for dry_run" })),
-  timeout_s: Type.Optional(Type.Number({ description: "Timeout s (default 120)" })),
+  mode: Type.String({ enum: ["status", "dry_run"] }),
+  target_dir: Type.Optional(Type.String()),
+  command: Type.Optional(Type.Array(Type.String())),
+  timeout_s: Type.Optional(Type.Number()),
 });
 
 export function registerHomunculusTools(
@@ -103,8 +105,8 @@ export function registerHomunculusTools(
   const verifyTool: ToolDefinition<typeof verifySchema, any> = {
     name: "homunculus_verify",
     label: "homunculus_verify",
-    description: "Verify authored/modified Markdown docs/BOMs/specs against sources -> VRF-<12hex> (not code files).",
-    promptSnippet: "Verify authored Markdown docs/specs against sources -> VRF-<12hex>",
+    description: "Verify authored/modified Markdown doc against sources -> VRF-<12hex>.",
+    promptSnippet: "Verify authored Markdown doc -> VRF-<12hex>",
     parameters: verifySchema,
     renderResult(result, options, theme, context) {
       const badge = (result.details as { badge?: string } | undefined)?.badge;
@@ -156,8 +158,8 @@ export function registerHomunculusTools(
   const auditTool: ToolDefinition<typeof auditSchema, any> = {
     name: "homunculus_audit",
     label: "homunculus_audit",
-    description: "Run secret/boundary, portability, VRF staleness, or repo docs audit.",
-    promptSnippet: "Audit secrets, portability, VRF staleness, or docs",
+    description: "Audit secrets/boundaries, portability, VRF staleness, or repo docs.",
+    promptSnippet: "Audit secrets, portability, VRF, or docs",
     parameters: auditSchema,
     renderResult(result, options, theme, context) {
       const badge = (result.details as { badge?: string } | undefined)?.badge;
@@ -207,8 +209,8 @@ export function registerHomunculusTools(
   const sandboxTool: ToolDefinition<typeof sandboxSchema, any> = {
     name: "homunculus_sandbox",
     label: "homunculus_sandbox",
-    description: "Cross-OS CoW sandbox status or isolated dry-run.",
-    promptSnippet: "CoW sandbox status or isolated dry-run",
+    description: "CoW sandbox status or isolated dry-run.",
+    promptSnippet: "CoW sandbox status or dry-run",
     parameters: sandboxSchema,
     renderResult(result, options, theme, context) {
       const badge = (result.details as { badge?: string } | undefined)?.badge;

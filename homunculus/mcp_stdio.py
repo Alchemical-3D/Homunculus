@@ -7,6 +7,7 @@ Heavy domain engines are imported lazily on first tool call to minimize server s
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import sys
@@ -286,6 +287,18 @@ def _read_frame(stdin: Any, default_content_length: bool) -> tuple[bytes | None,
     return stripped, default_content_length, False
 
 
+def _prewarm_engines() -> None:
+    """Pre-import hot deterministic engines in background after initialize reply."""
+    mods = ["homunculus.claims", "homunculus.safety"]
+    if is_memory_pack_enabled():
+        mods.append("homunculus.memory")
+    for mod in mods:
+        try:
+            importlib.import_module(mod)
+        except Exception:
+            pass
+
+
 def serve_stdio(stdin: Any = None, stdout: Any = None) -> int:
     stdin = sys.stdin.buffer if stdin is None else stdin
     stdout = sys.stdout.buffer if stdout is None else stdout
@@ -322,6 +335,8 @@ def serve_stdio(stdin: Any = None, stdout: Any = None) -> int:
             if reply is not None and not _write_reply(stdout, reply, framed_req, write_lock):
                 pipe_closed.set()
                 break
+            if str(msg.get("method") or "") == "initialize" and not pipe_closed.is_set():
+                pool.submit(_prewarm_engines)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
     return 0

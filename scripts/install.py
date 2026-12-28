@@ -9,6 +9,7 @@ Supports Pi (primary), Antigravity, Cursor, and Generic (AGENTS.md) layouts.
 from __future__ import annotations
 
 import argparse
+import compileall
 import datetime as dt
 import hashlib
 import json
@@ -17,6 +18,7 @@ import os
 import posixpath
 import shutil
 import stat
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -412,6 +414,31 @@ def _lock_readonly_recursive(path: Path) -> None:
                 os.chmod(fp, target_mode)
             except OSError:
                 pass
+
+
+def _precompile_installed_bytecode(dest: Path, py_bin: str) -> None:
+    """Best-effort `.pyc` precompilation so `-B` workers skip parse/compile overhead on cold start."""
+    pkg_dir = dest / "homunculus"
+    if not pkg_dir.is_dir():
+        return
+    try:
+        same_py = False
+        try:
+            same_py = Path(py_bin).resolve() == Path(sys.executable).resolve()
+        except OSError:
+            same_py = py_bin == sys.executable
+        if same_py:
+            compileall.compile_dir(str(pkg_dir), quiet=2, force=False)
+        else:
+            subprocess.run(
+                [py_bin, "-m", "compileall", "-q", str(pkg_dir)],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                timeout=30,
+                check=False,
+            )
+    except Exception:
+        pass  # Fail-open: source .py files remain runnable even if precompile fails
 
 
 def _dir_content_digest(path: Path) -> str:
@@ -839,6 +866,7 @@ def install_homunculus(
                 and prev_ver == __version__
                 and prev_mem == bound_memory_root
                 and (git_info["git_sha"] is None or prev_sha == git_info["git_sha"])
+                and (dest / "homunculus" / "__pycache__").is_dir()
             ):
                 _rmtree_safe(stage_dir)
                 if client == "pi":
@@ -896,6 +924,7 @@ def install_homunculus(
                     _rmtree_safe(backup_dir)
                 except OSError:
                     pass
+        _precompile_installed_bytecode(dest, py_bin)
         if not dev_mode:
             _lock_readonly_recursive(dest)
 

@@ -429,45 +429,29 @@ function runMemoryAdminCli(
 }
 
 const memorySchema = Type.Object({
-  action: Type.Union([
-    Type.Literal("kickstart"),
-    Type.Literal("recall"),
-    Type.Literal("remember"),
-    Type.Literal("update"),
-    Type.Literal("handoff"),
-  ]),
-  project: Type.Optional(Type.String({ description: "Project key or 'global'" })),
-  repo_path: Type.Optional(Type.String({ description: "Git repo dir" })),
-  query: Type.Optional(Type.String({ description: "Search query" })),
-  entity: Type.Optional(Type.String({ description: "Entity filter" })),
-  file_path: Type.Optional(Type.String({ description: "File path boost" })),
+  action: Type.String({ enum: ["kickstart", "recall", "remember", "update", "handoff"] }),
+  project: Type.Optional(Type.String()),
+  repo_path: Type.Optional(Type.String()),
+  query: Type.Optional(Type.String()),
+  entity: Type.Optional(Type.String()),
+  file_path: Type.Optional(Type.String()),
   include_archived: Type.Optional(Type.Boolean()),
-  limit: Type.Optional(Type.Number({ description: "Max hits (1-30)" })),
+  limit: Type.Optional(Type.Number()),
   char_budget: Type.Optional(Type.Number()),
   title: Type.Optional(Type.String()),
   body: Type.Optional(Type.String()),
-  type: Type.Optional(Type.Union([
-    Type.Literal("trap"),
-    Type.Literal("decision"),
-    Type.Literal("invariant"),
-    Type.Literal("pattern"),
-  ])),
-  status: Type.Optional(Type.Union([
-    Type.Literal("pinned"),
-    Type.Literal("active"),
-    Type.Literal("superseded"),
-    Type.Literal("archived"),
-  ])),
+  type: Type.Optional(Type.String({ enum: ["trap", "decision", "invariant", "pattern"] })),
+  status: Type.Optional(Type.String({ enum: ["pinned", "active", "superseded", "archived"] })),
   files: Type.Optional(Type.Array(Type.String())),
   tags: Type.Optional(Type.Array(Type.String())),
-  supersedes: Type.Optional(Type.String({ description: "Prior MEM-ID" })),
+  supersedes: Type.Optional(Type.String()),
   force_new: Type.Optional(Type.Boolean()),
   dry_run: Type.Optional(Type.Boolean()),
-  id: Type.Optional(Type.String({ description: "MEM-ID for update" })),
-  summary: Type.Optional(Type.String({ description: "Handoff summary" })),
+  id: Type.Optional(Type.String()),
+  summary: Type.Optional(Type.String()),
   next_steps: Type.Optional(Type.Array(Type.String())),
   vrf_receipt: Type.Optional(Type.String()),
-  memory_root: Type.Optional(Type.String({ description: "Vault dir override" })),
+  memory_root: Type.Optional(Type.String()),
 });
 
 export function registerMemoryPack(
@@ -483,9 +467,8 @@ export function registerMemoryPack(
   const memoryTool: ToolDefinition<typeof memorySchema, any> = {
     name: "homunculus_memory",
     label: "homunculus_memory",
-    description:
-      "Project memory vault: call kickstart once on resume (invariants+handoff+git drift); recall for targeted lookups; remember/update/handoff.",
-    promptSnippet: "Memory: kickstart (1x on resume), recall (targeted), remember, update, handoff",
+    description: "Project memory vault: kickstart (1x), recall, remember, update, handoff.",
+    promptSnippet: "Memory: kickstart, recall, remember, update, handoff",
     parameters: memorySchema,
     renderResult(result, options, theme, context) {
       const badge = (result.details as { badge?: string } | undefined)?.badge;

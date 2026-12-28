@@ -58,6 +58,7 @@ export default function homunculusPiExtension(pi: ExtensionAPI): void {
 
   pi.on("session_start", (_event, ctx) => {
     setStatus(ctx);
+    worker.warmup();
   });
 
   pi.on("before_agent_start", (event) => {

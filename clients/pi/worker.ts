@@ -172,6 +172,11 @@ export class HomunculusWorker {
     return this.child !== null && !this.child.killed && this.child.exitCode === null;
   }
 
+  warmup(): void {
+    if (this.stopped || this.isRunning() || this.starting) return;
+    void this.ensureStarted().catch(() => { /* best-effort background warmup */ });
+  }
+
   async ensureStarted(): Promise<void> {
     if (this.stopped) throw new Error("Homunculus worker has been shut down.");
     if (this.isRunning()) return;
