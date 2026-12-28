@@ -19,7 +19,7 @@ Governing test: **Does the change alter the code where the defect originates, or
 Allowed **only** when the root cause is genuinely external/unreachable (third-party library, OS kernel, upstream API):
 - Label the option `SHIM` with proof the root is unreachable.
 - Add a single marker comment at the site: `SHIM(<slug>): <exit condition>`.
-- Record the upstream issue/link and removal condition in `decision_record.md` and propose logging it in `Tasks/<Entity>_Tasks.md`.
+- Record the upstream issue/link and removal condition in `decision_record.md` and propose tracking it in the project's issue tracker (or `homunculus_memory` when memory is active).
 
 ---
 
@@ -31,7 +31,7 @@ Maintain `<run_dir>/ledger.md` from Phase 1 onward. Never silently fix out-of-sc
 - **Crack Triage (Phase 4/5):**
   - **Blocking:** Undermines the fix or verification → must be resolved before live apply (user decides).
   - **Same-class:** Another instance of this defect class → joins the sibling sweep.
-  - **Independent:** Separate issue (`critical` / `high` / `medium` / `low`) → propose logging to `Tasks/<Entity>_Tasks.md`. If **3+ open cracks** share the same Layer or Defect Class, flag a **Systemic Finding**.
+  - **Independent:** Separate issue (`critical` / `high` / `medium` / `low`) → propose logging to the project's issue tracker (or `homunculus_memory`). If **3+ open cracks** share the same Layer or Defect Class, flag a **Systemic Finding**.
 
 ---
 
@@ -42,7 +42,7 @@ Maintain `<run_dir>/ledger.md` from Phase 1 onward. Never silently fix out-of-sc
 - **Reproduction:** `<cmd or test>` [CONFIRMED]
 - **Binding Tension:**
   - *Broken without fix:* <concrete failure>
-  - *Foundation at risk (`SUBSYSTEM-INVARIANTS`):* <invariants/contracts that must hold>
+  - *Foundation at risk (pinned invariants):* <invariants/contracts that must hold>
 - **Introduced:** <commit/date or unknown>
 - **Causal Chain:**
   1. <symptom> [CONFIRMED] `file:line`
@@ -59,14 +59,14 @@ Maintain `<run_dir>/ledger.md` from Phase 1 onward. Never silently fix out-of-sc
 ### Option <A|B|C|S1|SHIM> — <short name>
 - **Role:** root-site | class-eliminator | structural | synthesis | SHIM
 - **Root Link Addressed:** <causal chain link + mechanism>
-- **Foundation Check:** <impact on SUBSYSTEM-INVARIANTS>
+- **Foundation Check:** <impact on pinned invariants / contracts>
 - **Existing-System Regression Check:** `0 regressions` | `[REGRESSION ALERT — REQUIRES EXPRESS USER PERMISSION: <exact system/test impacted>]`
 - **Pillar Gate (Lexicographic):**
   | Pillar | Score (`✓/=/~/✗`) | Reasoning | Evidence |
   | :--- | :---: | :--- | :--- |
   | Truth & Accuracy | | | `[CONFIRMED/INFERRED/VERIFY]` |
-  | Efficiency | | | |
   | Data Safety | | | |
+  | Efficiency | | | |
   | Speed | | | |
 - **Masking Check:** origin site? yes/no · `--audit-diff`: clean | <hits>
 - **Sibling Coverage:** all | partial (<which>) | reported only
@@ -107,12 +107,5 @@ Emit at **Gate 1**, **Gate 2**, and **Gate 3** as live Markdown (never wrap in `
 
 ---
 
-## 7. Optional Local-Sidecar Offload Map (`Non-Gating`)
-Use opportunistically **only** when a local read/review sidecar is already online in the session; fall back transparently to native tools otherwise:
-
-| Phase | Optional Sidecar Acceleration | Native Standalone Fallback |
-| :--- | :--- | :--- |
-| **Phase 1 — Area Inspection** | Batched local reads / 0-GPU `extract` on `>= 4 KB` files | Native `read` / `rg` |
-| **Phase 3 — Failure Triage** | 0-GPU `sieve` on `> 4 KB` sandbox `stderr.log` / `stdout.log` | Targeted `read` slices |
-| **Phase 4 — Sibling Sweep** | 0-GPU `extract` / batched local reads across sibling files | `rg` / `read` |
-| **Phase 5 — Hardening Review** | Local GPU diff review alongside CoW sandbox | `homunculus_sandbox` + `homunculus_audit` + manual diff review |
+## 7. Optional Local-Sidecar Acceleration (`Non-Gating`)
+If a local code-reading or diff-review sidecar is already active in the session, opportunistically use it for large-file reads, sandbox log triage, sibling sweeps, or second-eyes diff review; otherwise fall back transparently to native file reads, `rg`, `homunculus_sandbox`, and `homunculus_audit` with identical rigor.

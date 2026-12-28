@@ -236,6 +236,39 @@ class TestProblemSolveSkill(unittest.TestCase):
         self.assertTrue(rep["receipt"].startswith("VRF-"))
         self.assertIn(rep["receipt"], decision.read_text(encoding="utf-8"))
 
+        # Post-stamp VRF registry hash must match stamped bytes (0 STALE_TARGET),
+        # while subsequent tampering must still fail closed with STALE_TARGET.
+        from homunculus.claims.registry import audit_receipt_staleness
+
+        old_cache = os.environ.get("HOMUNCULUS_RECEIPT_CACHE_DIR")
+        os.environ["HOMUNCULUS_RECEIPT_CACHE_DIR"] = str(self.tmp / "vrf_cache")
+        try:
+            vrf_repo = self.tmp / "vrf_repo"
+            vrf_repo.mkdir()
+            subprocess.run(["git", "init", "-q"], cwd=str(vrf_repo), stdin=subprocess.DEVNULL, timeout=10, check=True)
+            r_src = vrf_repo / "spec.md"
+            r_src.write_text("# Spec\n- Timeout: `30 s`\n", encoding="utf-8")
+            r_dec = vrf_repo / "decision_record.md"
+            r_dec.write_text(
+                '---\ntitle: "Timeout Fix"\nvrf_receipt: "UNVERIFIED"\n---\n# Decision\n- Timeout is `30 s`.\n',
+                encoding="utf-8",
+            )
+            r_rep = PS.verify_decision_record(r_dec, [str(r_src)], repo_root=vrf_repo)
+            self.assertEqual(r_rep["status"], "ok")
+            self.assertIn(r_rep["receipt"], r_dec.read_text(encoding="utf-8"))
+            st_fresh = audit_receipt_staleness(vrf_repo)
+            self.assertTrue(st_fresh["passed"], msg=st_fresh)
+            self.assertEqual(st_fresh["stale_count"], 0)
+            r_dec.write_text(r_dec.read_text(encoding="utf-8") + "\nTampered: `999 s`.\n", encoding="utf-8")
+            st_tampered = audit_receipt_staleness(vrf_repo)
+            self.assertFalse(st_tampered["passed"])
+            self.assertEqual(st_tampered["findings"][0]["state"], "STALE_TARGET")
+        finally:
+            if old_cache is None:
+                os.environ.pop("HOMUNCULUS_RECEIPT_CACHE_DIR", None)
+            else:
+                os.environ["HOMUNCULUS_RECEIPT_CACHE_DIR"] = old_cache
+
         rc = PS.main(["--set-phase", "complete", "--run-dir", str(run_dir)])
         self.assertEqual(rc, 0)
         state = json.loads((run_dir / "run_state.json").read_text(encoding="utf-8"))

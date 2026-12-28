@@ -12,6 +12,8 @@ import os
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+
 
 def _locate_runtime_root() -> Path:
     here = Path(__file__).resolve()

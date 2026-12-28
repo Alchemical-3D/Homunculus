@@ -4,6 +4,31 @@ All notable releases of **Homunculus** are documented here with a structured **U
 
 ---
 
+## `r2.1.2` — `2026-12-27` *(Rule & Skill Hardening, Priority Law Promotion, Sandbox CLI & CoreGuard Parity)*
+
+| Upgrade Impact | Value |
+| :--- | :--- |
+| **Plugin Re-Sync Required** | **Yes** (`python3 -B scripts/install.py --sync-installed` updates installed rules, skills, Pi `guard.ts`, Python `hook_state.py`, and `.homunculus-manifest.json` to `2.1.2`) |
+| **Memory Migration Required** | **No** |
+| **Embedding Re-Index Required** | **No** |
+| **Breaking Changes** | **None** — backward-compatible CLI, MCP, Pi, and skill-pack contracts; all `128` offline unit tests pass. |
+| **Migration Notes** | Existing `<memory_root>/` vaults, `.homunculus.json`, and `homunculus_safety.json` remain untouched. Re-sync installed clients to activate the updated Priority Law, CoreGuard parity, and zero-bytecode skill scripts. |
+
+### Hardened & Fixed
+- **Priority Law & Cross-Rule Consistency (`plugin/rules/AGENTS.md`, `homunculus/mcp_schemas.py`, `skills/`, `ARCHITECTURE.md`, `templates/`)**:
+  - Promoted `Data Safety` above `Efficiency` across Homunculus core (`1. Accuracy & Truth > 2. Data Safety > 3. Efficiency > 4. Speed`) and synchronized `MCP_SERVER_INSTRUCTIONS` ledger scope with `AGENTS.md` (omit on read-only Q&A/audits).
+  - Aligned `claim-verification` and `hardware-cad-inspector` to verify authored/modified Markdown docs only, updated the anti-snoop guard from deleted `homunculus/claims/_engine.py` to `homunculus/claims/` (`auditor.py`, `constants.py`, `calc.py`), replaced orphaned `[SANDBOX-PENDING]` / `FAULT_ESCAPED` / v1 vault file references (`Tasks/<Entity>_Tasks.md`, `<Project>_Software.md`, `Fasteners_and_Inserts.md`, `DEAD-END`), fixed the `doc_templates.md` CAD fastener contradiction, removed Antigravity-only `ask_question`, separated CLI-only `init <vault>` from Pi `/memory`, and clarified `prompt-forge`'s shipped `templates/` library plus optional `<memory_root>/Templates/Prompts/` override.
+- **Sandbox CLI, Structured `--spec` Faults & VRF Post-Stamp Integrity (`homunculus/__main__.py`, `homunculus/sandbox/cli_runner.py`, `skills/core/problem-solve/scripts/problem_solve.py`)**:
+  - Switched `homunculus sandbox dry-run --cmd` from `nargs="+"` to `nargs=argparse.REMAINDER` with Python 3.14 `--cmd --` normalization so flagged commands (`python3 -B -m unittest`) run cleanly across OSes.
+  - Stored structured `--spec` JSON fault entries directly in `cli_runner.py` to prevent `::` / `@@` delimiter collisions on `pytest` node IDs and literals.
+  - Refreshed the VRF registry `target_sha256` fail-closed after `problem_solve.py --verify` stamps `vrf_receipt:` in-place (`0 STALE_TARGET` while keeping post-stamp tampering fail-closed).
+- **CoreGuard Parity, Simplification & Bytecode Hygiene (`homunculus/hook_state.py`, `clients/pi/guard.ts`, skill scripts, `scripts/check_docs_drift.py`)**:
+  - Unified Python `hook_state.py` and Pi `guard.ts` with shared safe-Python preamble parsing, cross-OS quote-aware metacharacter checks (allowing double-quoted `()` / `->` while blocking `$(`, backticks, unclosed quotes, and Windows single-quote chaining), allowlisted `-m homunculus` CLI invocations with harmless-redirect stripping, and `-m`/`-Bm`/`-Bc` bypass protection.
+  - Set `sys.dont_write_bytecode = True` across `problem_solve.py`, `render_diagram.py`, `format_image.py`, and `memory_admin.py` alongside `python3 -B` and unified `<installed_root>` placeholders in `SKILL.md`s (`0` `__pycache__` writes in deployed runtimes).
+  - Extended `scripts/check_docs_drift.py` to guard `plugin/rules/AGENTS.md` and every `skills/**/*.md` against removed monolith modules, old Priority Law ordering, retired skill tokens, and sibling-plugin isolation violations.
+
+---
+
 ## `r2.1.1` — `2026-12-26` *(Cross-Harness & Cross-OS Parity, Installer Hardening, 7-Cell CI & `2.1.1` Manifest Unification)*
 
 | Upgrade Impact | Value |

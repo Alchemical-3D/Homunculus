@@ -88,7 +88,7 @@ This project is licensed under the **<Full License Name>**. See the [LICENSE.md]
 
 This list contains all 3D-printed and physical hardware required to assemble <Project Name>.
 
-*Note: Quantities for hardware fasteners must trace to verified CAD/assembly sources or carry an explicit `[TBD: <missing_qty>]` marker. Keeping spare hardware on hand is recommended.*
+*Note: Quantities for hardware fasteners must trace to verified BOM/assembly docs or engineer confirmation (never deduced from raw CAD geometry) or carry an explicit `[TBD: <missing_qty>]` marker. Keeping spare hardware on hand is recommended.*
 
 ## 1. Printed Parts
 
@@ -103,7 +103,7 @@ Print these components using the parameters specified in [Print Settings](Print_
 
 | Item | Qty | Description / Mating Joint |
 | :--- | :---: | :--- |
-| **[<Verified Insert Spec>](<verified_vendor_url_or_[TBD: sourcing_link_<item>]>)** | `<qty_or_[TBD]>` | `<Exact mating target part(s) from verified CAD/BOM>` |
+| **[<Verified Insert Spec>](<verified_vendor_url_or_[TBD: sourcing_link_<item>]>)** | `<qty_or_[TBD]>` | `<Exact mating target part(s) from verified BOM/assembly docs or engineer confirmation>` |
 | **[<Verified Fastener Spec>](<verified_vendor_url_or_[TBD: sourcing_link_<item>]>)** | `<qty_or_[TBD]>` | `<Exact sub-assembly / mating joint>` |
 
 ## 3. Electronics & Motion Hardware
@@ -163,7 +163,7 @@ Welcome to the assembly guide for <Project Name>.
 >
 > - **3D-Printed Parts:** Do **not** torque screws into printed plastic to metal ratings—stop turning immediately once the plastic begins to compress.
 > - **Anaerobic Threadlocker:** Never allow liquid or vapor threadlocker (`Loctite 243` / `Loctite 222MS`) to contact **ABS, ASA, or PC** printed parts (causes rapid chemical stress-cracking), and never use red high-strength threadlocker.
-> *(Include milled-aluminum torque values from `Fasteners_and_Inserts.md` ONLY if this specific assembly contains milled aluminum components; include metal-to-metal threadlocker grades ONLY if metal-to-metal threaded joints exist in the build.)*
+> *(Include milled-aluminum torque values from verified project hardware specs ONLY if this specific assembly contains milled aluminum components; include metal-to-metal threadlocker grades ONLY if metal-to-metal threaded joints exist in the build.)*
 
 > [!WARNING]
 > **Builder Responsibility**
@@ -263,12 +263,12 @@ Press `<verified_qty_or_[TBD]>` `<verified_insert_spec>` brass heat-set inserts 
 
 | Module / Script | Role & Responsibility | Verification Gate |
 | :--- | :--- | :--- |
-| [`<script_or_module_path>`](<relative_path>) | `<Concise verified description from _Software.md or AST>` | `<Exact test or --audit flag>` |
+| [`<script_or_module_path>`](<relative_path>) | `<Concise verified description from live source files or AST>` | `<Exact test or --audit flag>` |
 
 > [!NOTE]
 > **Closed-World Documentation Contract**
 >
-> All CLI flags, exit codes, and performance figures in this document are verified against [`<Project>_Software.md`](<relative_or_memory_path>) and `homunculus_verify`.
+> All CLI flags, exit codes, and performance figures in this document are verified against live repository source files and `homunculus_verify`.
 
 ---
 

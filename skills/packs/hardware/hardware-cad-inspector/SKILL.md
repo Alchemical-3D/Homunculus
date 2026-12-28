@@ -5,7 +5,7 @@ description: Optional Drop-In add-on for one-pass STEP/STL outer envelopes, mesh
 
 # Deterministic Hardware CAD & Firmware Envelope Inspector (`hardware-cad-inspector`)
 
-This optional side-loaded add-on (`skills/packs/hardware/hardware-cad-inspector/`, activatable via `scripts/install.py --client <client> --packs core,hardware` or `--packs all`) extracts **base outer dimensional envelopes (`X × Y × Z mm`), mesh volumes (`cm³`), STEP↔STL outer envelope parity, and firmware (`.cfg`) pinouts** in a single deterministic pass (`~0.18s`) under **`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`**.
+This optional side-loaded add-on (`skills/packs/hardware/hardware-cad-inspector/`, activatable via `scripts/install.py --client <client> --packs core,hardware` or `--packs all`) extracts **base outer dimensional envelopes (`X × Y × Z mm`), mesh volumes (`cm³`), STEP↔STL outer envelope parity, and firmware (`.cfg`) pinouts** in a single deterministic pass (`~0.18s`).
 
 > [!IMPORTANT]
 > **CAD Epistemic Boundary (Structure vs. Human Design Intent)**:
@@ -31,10 +31,10 @@ Execute `inspect_hardware_ecosystem.py` once per repository and consume the stdo
 
 ```bash
 # Read-only stdout summary (by repo path or initialized v2 memory project)
-python3 <HOMUNCULUS_ROOT>/skills/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py \
+python3 -B <installed_root>/skills/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py \
   --repo /path/to/repo
 # Or resolve repo_path automatically from the bound memory vault:
-python3 <HOMUNCULUS_ROOT>/skills/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py \
+python3 -B <installed_root>/skills/hardware-cad-inspector/scripts/inspect_hardware_ecosystem.py \
   --project <Project>
 ```
 
@@ -44,16 +44,14 @@ Once `inspect_hardware_ecosystem.py` prints `[CAD STOP GATE — ONE-PASS TELEMET
 2. **Do Not Guess Missing Assembly Specs from CAD Geometry**: If `Assembly_Guide.md` or `BOM.md` omits a fastener count, screw length, or mating relationship, do **not** inspect raw STEP/STL files to invent a fastener BOM row—emit **`[TBD: <missing_fastener_or_mating_spec>]`** inline and ask the engineer.
 
 ### Step 3 — End-of-Pass Claim Verification (`claim-verification` & `pre-commit-gate`)
-- Whenever authoring or auditing a hardware README, BOM, Assembly Guide, or audit report, validate the drafted `.md` file via `homunculus_verify` (`VRF-<12hex>`):
-  - **Tool (Preferred):** `homunculus_verify(target="<draft.md>", sources=["/path/to/repo"])`
-  - **CLI Fallback (if tool unavailable):** `PYTHONPATH=<installed_root> python3 -B -m homunculus verify --target <draft.md> --sources /path/to/repo`
-- Defer derived doc/visual refreshes to `pre-commit-gate` (`X -> Y -> Z`) prior to commit, and validate any script/skill modifications via `engineering-sandbox` (`homunculus_sandbox` `dry_run` / `[SANDBOX-PENDING]`).
+- When authoring or modifying a hardware README, BOM, Assembly Guide, or report, validate the drafted `.md` file via `homunculus_verify` (`claim-verification`, `VRF-<12hex>`, e.g., `sources=["/path/to/repo"]`).
+- Defer derived doc/visual refreshes to `pre-commit-gate` (`X -> Y -> Z`) prior to commit, and validate any script/skill modifications via `engineering-sandbox` (`homunculus_sandbox` `dry_run`, `Live Host Mutations: 0`).
 
 ---
 
 ## 3. Stop & Escalation Conditions
 
 Halt immediately and consult the user if:
-1. **Undocumented Design Intent (`Tier-A / [TBD] Escalation`)**: A hardware deliverable requires knowing which holes mate to which components, whether a bore is tapped vs. clearance vs. heat-set, or why a geometric feature exists, and `BOM.md` / `Assembly_Guide.md` does not state it—tag `[TBD: Confirm design intent with engineer]` and ask via `ask_question` rather than guessing from CAD coordinates.
+1. **Undocumented Design Intent (`Tier-A / [TBD] Escalation`)**: A hardware deliverable requires knowing which holes mate to which components, whether a bore is tapped vs. clearance vs. heat-set, or why a geometric feature exists, and `BOM.md` / `Assembly_Guide.md` does not state it—tag `[TBD: Confirm design intent with engineer]` and ask the engineer directly rather than guessing from CAD coordinates.
 2. **STEP ↔ STL Outer Envelope Drift (`DRIFT_DETECTED`)**: `inspect_hardware_ecosystem.py` detects an outer bounding-box mismatch `> 0.20 mm` between a `.step` source model and its exported `.stl` mesh—surface the exact delta to the engineer before publishing release assets.
 3. **Blocked CAD/CFG Extraction (`[EXTRACTION BLOCKED — ABORTED]`)**: Any target repository path or CAD file is unreadable or corrupted.

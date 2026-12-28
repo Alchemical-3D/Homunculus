@@ -1,5 +1,5 @@
 # Homunculus Context-Window Egress Firewall (.geminiignore)
-# Governed by: 1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed
+# Governed by: 1. Accuracy & Truth > 2. Data Safety > 3. Efficiency > 4. Speed
 # Prevents Antigravity / Gemini CLI from indexing local credentials, keys, or personal voice corpora.
 
 .env

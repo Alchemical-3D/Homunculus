@@ -348,6 +348,17 @@ class TestHomunculusV2Phase1(unittest.TestCase):
             ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/visual-studio/scripts/render_diagram.py --output {self.install_dir}/skills/x.svg"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/teach-me/scripts/../../../../tmp/evil.py"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"python3 {self.install_dir}/homunculus/hook.py"}, str(self.tmp_path)),
+            # Quoted subshell / backtick / Windows single-quote / unclosed quote / rogue -m module attacks -> ALL DENIED.
+            ("run_command", {"CommandLine": f'python3 -B {self.install_dir}/skills/problem-solve/scripts/problem_solve.py --problem "$(rm -rf {self.install_dir})"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'python3 -B {self.install_dir}/skills/problem-solve/scripts/problem_solve.py --problem "`rm -rf {self.install_dir}`"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"python3 -B {self.install_dir}/skills/problem-solve/scripts/problem_solve.py --problem 'a & rm -rf {self.install_dir}'"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'python3 -B {self.install_dir}/skills/problem-solve/scripts/problem_solve.py --problem "unclosed'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"PYTHONPATH={self.install_dir} python3 -B -m homunculus sandbox dry-run --target-dir {self.install_dir} --cmd true"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'PYTHONPATH={self.install_dir} python3 -B -m homunculus sandbox dry-run --target-dir {self.tmp_path} --cmd python3 -B -c "open(\'{self.install_dir}/plugin.json\',\'w\')"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"PYTHONPATH={self.install_dir} python3 -B -m http.server"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"python3 -m pip install --target {self.install_dir} foo"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"python3 -Bm pip install --target {self.install_dir} foo"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'python3 -Bc "open(\'{self.install_dir}/plugin.json\',\'w\')"'}, str(self.tmp_path)),
         ]
         if has_symlink:
             attacks.insert(0, ("edit_file", {"Path": str(sneaky_link)}, str(self.tmp_path)))
@@ -367,6 +378,9 @@ class TestHomunculusV2Phase1(unittest.TestCase):
             ("run_command", {"CommandLine": f"python3 -B {REPO_ROOT}/scripts/install.py --client antigravity --packs all"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"python3 {self.install_dir}/skills/visual-studio/scripts/render_diagram.py --list-palettes"}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"python3 -B {self.install_dir}/skills/visual-studio/scripts/render_diagram.py --list-palettes"}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'python3 -B {self.install_dir}/skills/problem-solve/scripts/problem_solve.py --context-seed --project Demo --problem "fix foo() -> bar" --repo {self.tmp_path} --json'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f'PYTHONPATH={self.install_dir} python3 -B -m homunculus sandbox dry-run --target-dir {self.tmp_path} --cmd python3 -B -c "print(1)"'}, str(self.tmp_path)),
+            ("run_command", {"CommandLine": f"PYTHONPATH={self.install_dir} python3 -B -m homunculus verify --target {self.tmp_path}/doc.md --sources {self.tmp_path}/app.py"}, str(self.tmp_path)),
             ("edit_file", {"Path": str(self.memory_dir / "Projects" / "Demo" / "Demo.md")}, str(self.tmp_path)),
             ("run_command", {"CommandLine": f"cat {self.install_dir}/plugin.json"}, str(self.tmp_path)),
         ]
@@ -393,6 +407,7 @@ class TestHomunculusV2Phase1(unittest.TestCase):
         self.assertTrue(text.lstrip().startswith("# Homunculus —"))
         self.assertFalse(text.lstrip().startswith("---"))
         for required in (
+            "1. Accuracy & Truth > 2. Data Safety > 3. Efficiency > 4. Speed",
             "### ▪ Project State Ledger — [Concept:",
             "- **Protected:**",
             "- **Active:**",

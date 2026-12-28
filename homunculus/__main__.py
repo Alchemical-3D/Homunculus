@@ -54,8 +54,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_sbx = sub.add_parser("sandbox", help="Cross-OS CoW sandbox status and dry-run")
     p_sbx.add_argument("mode", choices=("status", "dry-run"))
     p_sbx.add_argument("--target-dir", type=Path, default=None)
-    p_sbx.add_argument("--cmd", nargs="+", default=None)
     p_sbx.add_argument("--timeout", type=int, default=120)
+    p_sbx.add_argument(
+        "--cmd",
+        nargs=argparse.REMAINDER,
+        default=None,
+        help="Command argv to execute inside sandbox (must be last)",
+    )
 
     p_mem = sub.add_parser("memory", help="Optional Memory Pack admin CLI (init, init-project, audit, rebuild-index, status)")
     mem_sub = p_mem.add_subparsers(dest="memory_command")
@@ -85,8 +90,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if raw_argv and raw_argv[0] == "sandbox" and "--cmd" in raw_argv:
+        ci = raw_argv.index("--cmd")
+        if ci + 1 < len(raw_argv) and raw_argv[ci + 1] == "--":
+            raw_argv = raw_argv[: ci + 1] + raw_argv[ci + 2 :]
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
     if args.command != "mcp":
         ensure_utf8_stdio()
 
@@ -171,10 +181,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.mode == "status":
             _print_result(sandbox_status())
             return 0
-        if not args.target_dir or not args.cmd:
+        cmd = list(args.cmd or [])
+        if cmd and cmd[0] == "--":
+            cmd = cmd[1:]
+        if not args.target_dir or not cmd:
             print("[FAIL] sandbox dry-run requires --target-dir and --cmd", file=sys.stderr)
             return 2
-        res = run_dry_run(args.target_dir, args.cmd, timeout_s=args.timeout)
+        res = run_dry_run(args.target_dir, cmd, timeout_s=args.timeout)
         _print_result(res)
         return int(res["exit_code"])
 

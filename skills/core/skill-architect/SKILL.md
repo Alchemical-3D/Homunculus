@@ -5,7 +5,7 @@ description: Two-mode skill builder and non-destructive hygiene auditor preventi
 
 # Skill Architect
 
-Enforces `1. Accuracy & Truth > 2. Efficiency > 3. Data Safety > 4. Speed` and `Chesterton's Fence` when creating, extending, or auditing skills and rules.
+Enforces the `AGENTS.md` Priority Law and `Chesterton's Fence` when creating, extending, or auditing skills and rules.
 
 ## Mode 1 — Synergistic Skill Builder (`Create / Extend`)
 1. **Overlap Check First:** Inspect existing rules and skills before creating a new skill. Prefer extending an existing skill over spawning a redundant one.

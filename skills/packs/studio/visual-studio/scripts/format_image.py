@@ -40,6 +40,8 @@ import os
 import sys
 from typing import List, Optional, Tuple
 
+sys.dont_write_bytecode = True
+
 import importlib
 from pathlib import Path
 import struct

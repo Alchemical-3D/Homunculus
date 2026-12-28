@@ -23,6 +23,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+sys.dont_write_bytecode = True
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -105,7 +107,7 @@ TEST_EROSION_RULE: tuple[str, str, re.Pattern[str]] = (
     ),
 )
 
-# Secret leaks in candidate patches are NEVER excusable by SHIM(...) (Data Safety Pillar #3).
+# Secret leaks in candidate patches are NEVER excusable by SHIM(...) (Data Safety Pillar #2).
 SECRET_LEAK_RULE: tuple[str, str, re.Pattern[str]] = (
     "secret_leak",
     "Potential hardcoded credential or private key embedded in diff",
@@ -953,8 +955,15 @@ def verify_decision_record(
                 count=1,
                 flags=re.MULTILINE,
             )
-            tgt.write_text(new_text, encoding="utf-8")
-            text = new_text
+            if new_text != text:
+                tgt.write_text(new_text, encoding="utf-8")
+                text = new_text
+                # Refresh target_sha256 in the VRF receipt registry so post-stamp
+                # staleness audits verify the exact stamped file bytes (0 STALE_TARGET).
+                rep_stamped = verify_target(tgt, sources, repo_root=repo_root, entity=entity)
+                if rep_stamped.get("status") != "ok" or str(rep_stamped.get("receipt") or "") != receipt:
+                    return rep_stamped
+                rep = rep_stamped
 
         published_path = ""
         if publish_memory_root is not None:

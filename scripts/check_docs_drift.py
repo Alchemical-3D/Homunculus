@@ -39,7 +39,26 @@ REMOVED_MONOLITH_TOKENS = (
     "docs/images/homunculus_hero_card.png",
 )
 
+OLD_PRIORITY_TOKENS = (
+    "2. Efficiency > 3. Data Safety",
+    "2. Efficiency -> 3. Data Safety",
+    "Truth > Efficiency > Data Safety",
+)
+
+SKILL_RETIRED_TOKENS = (
+    "[SANDBOX-PENDING]",
+    "FAULT_ESCAPED",
+    "[HOST MUTATION DETECTED — CRITICAL FAIL]",
+    "Tasks/<Entity>_Tasks.md",
+    "<Project>_Software.md",
+    "Fasteners_and_Inserts.md",
+    "DEAD-END",
+    "ask_question",
+)
+
 SUPERSEDED_TOKENS = [
+    "r2.1.1",
+    "v2.1.1",
     "r2.1.0",
     "v2.1.0",
     "`126` unit tests",
@@ -160,6 +179,9 @@ def main() -> int:
         for dead_tok in REMOVED_MONOLITH_TOKENS:
             if dead_tok in text:
                 hits.append(f"REMOVED MODULE/ASSET REF {dead_tok!r} in {path.relative_to(REPO)}")
+        for prio_tok in OLD_PRIORITY_TOKENS:
+            if prio_tok in text:
+                hits.append(f"STALE PRIORITY ORDER {prio_tok!r} in {path.relative_to(REPO)}")
         if re.search(r"\bapprentice\b", text, re.IGNORECASE):
             hits.append(f"STANDALONE ISOLATION VIOLATION: {path.relative_to(REPO)} references 'Apprentice'")
 
@@ -176,6 +198,26 @@ def main() -> int:
             hits.append("RULE FRONTMATTER FORBIDDEN: plugin/rules/AGENTS.md must have zero YAML frontmatter")
         if re.search(r"\bapprentice\b", agents_txt, re.IGNORECASE):
             hits.append("STANDALONE ISOLATION VIOLATION: plugin/rules/AGENTS.md references 'Apprentice'")
+
+    # Rule & skill drift lock: scan plugin/rules/AGENTS.md and all skills/**/*.md
+    skill_rule_md = [agents_md] if agents_md.is_file() else []
+    skills_dir = REPO / "skills"
+    if skills_dir.is_dir():
+        skill_rule_md.extend(sorted(p for p in skills_dir.rglob("*.md") if "__pycache__" not in p.parts))
+    for md_path in skill_rule_md:
+        md_txt = md_path.read_text(encoding="utf-8")
+        rel = md_path.relative_to(REPO)
+        for dead_tok in REMOVED_MONOLITH_TOKENS:
+            if dead_tok in md_txt:
+                hits.append(f"REMOVED MODULE/ASSET REF {dead_tok!r} in {rel}")
+        for prio_tok in OLD_PRIORITY_TOKENS:
+            if prio_tok in md_txt:
+                hits.append(f"STALE PRIORITY ORDER {prio_tok!r} in {rel}")
+        for retired_tok in SKILL_RETIRED_TOKENS:
+            if retired_tok in md_txt:
+                hits.append(f"RETIRED SKILL TOKEN {retired_tok!r} in {rel}")
+        if re.search(r"\bapprentice\b", md_txt, re.IGNORECASE):
+            hits.append(f"STANDALONE ISOLATION VIOLATION: {rel} references 'Apprentice'")
 
     # Ensure stale CI pack flags never return and supported --client allowlist stays locked
     for guard_file in (

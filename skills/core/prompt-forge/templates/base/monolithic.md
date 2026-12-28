@@ -48,9 +48,3 @@ Using the verified context above, execute the following task:
 [Exact deliverable format — 3-6 focused sections tailored to the task — and crisp completion criteria.]
 </output_format>
 ```
-
----
-**Required Phase 3 Closing Footer (Always Append After Output):**
-1. **Key Guardrails (3 bullets):** Plain-language rationale for the main protections included.
-2. **Save Offer:** Offer to save this prompt as a named `.md` file in a user-chosen folder on request.
-3. **Quick Tuning:** Offer to tighten, switch target model class, or promote to a Prompt-Kit.

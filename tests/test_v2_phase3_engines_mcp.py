@@ -79,6 +79,115 @@ class TestHomunculusV2Phase3(unittest.TestCase):
         self.assertEqual(st["status"], "ok")
         self.assertIn(st["backend"], ("bwrap+cow", "apfs_cow", "isolated_copy"))
 
+        # CLI `sandbox dry-run --cmd` must accept hyphenated flags (REMAINDER) and fail closed when empty.
+        ws = self.tmp_path / "sbx_cli_ws"
+        ws.mkdir()
+        (ws / "data.txt").write_text("OK\n", encoding="utf-8")
+        p_ok = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "homunculus",
+                "sandbox",
+                "dry-run",
+                "--target-dir",
+                str(ws),
+                "--cmd",
+                sys.executable,
+                "-B",
+                "-c",
+                "print('CLI_REMAINDER_OK')",
+            ],
+            cwd=str(REPO_ROOT),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(p_ok.returncode, 0, msg=f"stdout={p_ok.stdout}\nstderr={p_ok.stderr}")
+        ok_data = json.loads(p_ok.stdout)
+        self.assertEqual(ok_data["status"], "ok", msg=ok_data)
+        self.assertIn("Controls: 1/1 passed", ok_data["output"])
+
+        p_fail = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "homunculus",
+                "sandbox",
+                "dry-run",
+                "--target-dir",
+                str(ws),
+                "--cmd",
+                "--",
+                sys.executable,
+                "-B",
+                "-c",
+                "import sys; sys.exit(7)",
+            ],
+            cwd=str(REPO_ROOT),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertNotEqual(p_fail.returncode, 0, msg=p_fail.stdout)
+        fail_data = json.loads(p_fail.stdout)
+        self.assertEqual(fail_data["status"], "failed", msg=fail_data)
+        self.assertIn("Controls: 0/1 passed", fail_data["output"])
+
+        p_empty = subprocess.run(
+            [sys.executable, "-B", "-m", "homunculus", "sandbox", "dry-run", "--target-dir", str(ws), "--cmd"],
+            cwd=str(REPO_ROOT),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(p_empty.returncode, 2)
+
+        # Structured `--spec` faults must preserve `::` and `@@` tokens without delimiter collision.
+        spec_path = self.tmp_path / "fault_spec.json"
+        spec_path.write_text(
+            json.dumps(
+                {
+                    "workspace": str(ws),
+                    "controls": [{"cmd": [sys.executable, "-B", "-c", "print('ctrl::ok@@1')"]}],
+                    "faults": [
+                        {
+                            "setup_cmd": [sys.executable, "-B", "-c", "open('data.txt','w').write('BAD::@@')"],
+                            "validator_cmd": [
+                                sys.executable,
+                                "-B",
+                                "-c",
+                                "import sys; d=open('data.txt').read(); print('CAUGHT::@@' if 'BAD::@@' in d else 'OK'); sys.exit(1 if 'BAD::@@' in d else 0)",
+                            ],
+                            "expect_output_contains": "CAUGHT::@@",
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        p_spec = subprocess.run(
+            [sys.executable, "-B", "-m", "homunculus.sandbox.cli_runner", "--mode", "dry-run", "--spec", str(spec_path), "--json"],
+            cwd=str(REPO_ROOT),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(p_spec.returncode, 0, msg=f"stdout={p_spec.stdout}\nstderr={p_spec.stderr}")
+        spec_data = json.loads(p_spec.stdout)
+        self.assertEqual(spec_data["status"], "PASS")
+        self.assertEqual(spec_data["fault_results"][0]["status"], "CAUGHT_FAIL_CLOSED")
+
     def test_warm_mcp_stdio_roundtrip_from_installed_readonly_plugin(self) -> None:
         install_dir = self.tmp_path / "plugins" / "homunculus"
         src = self.tmp_path / "src.md"

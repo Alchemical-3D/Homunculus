@@ -5,7 +5,7 @@ description: Publication-grade SVG engineering diagrams, rounded-corner showcase
 
 # Visual & Documentation Studio (`visual-studio`)
 
-Governs deterministic SVG engineering diagrams ([`render_diagram.py`](scripts/render_diagram.py)), showcase image cards ([`format_image.py`](scripts/format_image.py)), and repository Markdown/BOM/link audits ([`audit_repo_docs.py`](scripts/audit_repo_docs.py)) under **`1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed`**.
+Governs deterministic SVG engineering diagrams ([`render_diagram.py`](scripts/render_diagram.py)), showcase image cards ([`format_image.py`](scripts/format_image.py)), and repository Markdown/BOM/link audits ([`audit_repo_docs.py`](scripts/audit_repo_docs.py)).
 
 ---
 
@@ -22,26 +22,26 @@ Governs deterministic SVG engineering diagrams ([`render_diagram.py`](scripts/re
 
 ### Gate 1 — SVG Diagrams (`render_diagram.py`)
 ```bash
-python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/render_diagram.py --list-palettes
-python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/render_diagram.py --list-blueprints
-python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/render_diagram.py \
+python3 -B <installed_root>/skills/visual-studio/scripts/render_diagram.py --list-palettes
+python3 -B <installed_root>/skills/visual-studio/scripts/render_diagram.py --list-blueprints
+python3 -B <installed_root>/skills/visual-studio/scripts/render_diagram.py \
   --spec path/to/diagram_spec.json --palette default_dark --output path/to/diagram.svg --strict
 # Optional 300 DPI PNG + showcase card (requires resvg/rsvg-convert/inkscape + Pillow)
-python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/render_diagram.py \
+python3 -B <installed_root>/skills/visual-studio/scripts/render_diagram.py \
   --spec path/to/diagram_spec.json --output path/to/diagram.svg --png --github-card
 ```
 
 ### Gate 2 — Showcase Image Cards (`format_image.py`)
 ```bash
-python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/format_image.py input.png -o docs/images/card_Formatted.png
-python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/format_image.py left.png right.png --combine -o docs/images/pair_Formatted.png
-python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/format_image.py --inspect docs/images/
+python3 -B <installed_root>/skills/visual-studio/scripts/format_image.py input.png -o docs/images/card_Formatted.png
+python3 -B <installed_root>/skills/visual-studio/scripts/format_image.py left.png right.png --combine -o docs/images/pair_Formatted.png
+python3 -B <installed_root>/skills/visual-studio/scripts/format_image.py --inspect docs/images/
 ```
 
 ### Gate 3 — Repository Markdown & Link Audit (`audit_repo_docs.py`)
 ```bash
-python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/audit_repo_docs.py /path/to/repo
-python3 <HOMUNCULUS_ROOT>/skills/visual-studio/scripts/audit_repo_docs.py /path/to/repo --skip-image-check
+python3 -B <installed_root>/skills/visual-studio/scripts/audit_repo_docs.py /path/to/repo
+python3 -B <installed_root>/skills/visual-studio/scripts/audit_repo_docs.py /path/to/repo --skip-image-check
 ```
 *(Also callable via `homunculus_audit(mode="repo_docs", repo="<repo>")`.)*
 

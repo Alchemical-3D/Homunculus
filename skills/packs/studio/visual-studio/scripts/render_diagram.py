@@ -24,6 +24,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+sys.dont_write_bytecode = True
+
 _SCRIPT_DIR = Path(__file__).resolve().parent
 HOM_ROOT = next(
     (p for p in _SCRIPT_DIR.parents if (p / "homunculus" / "__init__.py").is_file()),

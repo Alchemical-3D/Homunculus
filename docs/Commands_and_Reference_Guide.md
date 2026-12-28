@@ -1,4 +1,4 @@
-# 🧭 Homunculus Commands, Tools & Reference Guide (`r2.1.1`)
+# 🧭 Homunculus Commands, Tools & Reference Guide (`r2.1.2`)
 
 **Complete Surface Reference for MCP Tools, CLI Subcommands, Installer Flags & Pack Scripts**
 
@@ -45,7 +45,7 @@ Deterministically verifies Markdown docs, BOMs, specs, and reports against works
 
 | Subcommand | Description |
 | :--- | :--- |
-| **`version`** | Prints the installed Homunculus version (`2.1.1`). |
+| **`version`** | Prints the installed Homunculus version (`2.1.2`). |
 | **`status`** | Reports runtime health, CoreGuard read-only state, installed packs, and memory vault status. |
 | **`hook`** | Runs the fast-path lifecycle guard (`homunculus/hook_fastpath.py` + `homunculus/hook.py`). |
 | **`mcp`** | Starts the `stdio` JSON-RPC MCP server (`homunculus/mcp_stdio.py`). |

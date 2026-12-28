@@ -1,9 +1,9 @@
-# 🚀 Homunculus Quick-Start & Setup Guide (`r2.1.1`)
+# 🚀 Homunculus Quick-Start & Setup Guide (`r2.1.2`)
 
-**Pi-First `r2.1.1` Installation, Modular Skill Packs, Writable Memory Vault & Optional CPU Nomic Embeddings**
+**Pi-First `r2.1.2` Installation, Modular Skill Packs, Writable Memory Vault & Optional CPU Nomic Embeddings**
 
 > [!NOTE]
-> **Harness Support Tiers (`r2.1.1`):** **Pi** (`clients/pi/`, default `--client pi`) is the Tier-1 native harness (live-verified on Linux). **Antigravity** (`--client antigravity`) is live-verified on Linux (`MCP` + hooks + zero-frontmatter `AGENTS.md`). **Cursor** (`--client cursor`) and **Generic** (`--client generic`) provide deterministic installer, hook, and MCP layouts verified by unit tests and 7-cell Cross-OS CI (`Linux`, `macOS`, `Windows`).
+> **Harness Support Tiers (`r2.1.2`):** **Pi** (`clients/pi/`, default `--client pi`) is the Tier-1 native harness (live-verified on Linux). **Antigravity** (`--client antigravity`) is live-verified on Linux (`MCP` + hooks + zero-frontmatter `AGENTS.md`). **Cursor** (`--client cursor`) and **Generic** (`--client generic`) provide deterministic installer, hook, and MCP layouts verified by unit tests and 7-cell Cross-OS CI (`Linux`, `macOS`, `Windows`).
 
 ---
 
@@ -16,13 +16,13 @@
 
 ---
 
-## 2. Official Release Install (Pi-First `r2.1.1`)
+## 2. Official Release Install (Pi-First `r2.1.2`)
 
-Always install from an official release tag (`r2.1.1`) rather than unpinned development branches:
+Always install from an official release tag (`r2.1.2`) rather than unpinned development branches:
 
 ```bash
-# 1. Clone the official r2.1.1 release tag
-git clone --branch r2.1.1 --depth 1 https://github.com/Alchemical-3D/Homunculus.git ~/Homunculus
+# 1. Clone the official r2.1.2 release tag
+git clone --branch r2.1.2 --depth 1 https://github.com/Alchemical-3D/Homunculus.git ~/Homunculus
 
 # 2. Preview changes first (0 disk mutations)
 python3 -B ~/Homunculus/scripts/install.py \

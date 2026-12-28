@@ -216,6 +216,13 @@ const attacks = [
   ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --list-palettes && rm -rf ${{root}}` }}, ws],
   ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --list-palettes > ${{root}}/plugin.json` }}, ws],
   ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --output ${{root}}/evil.svg` }}, ws],
+  ["bash", {{ command: `python3 -B ${{root}}/skills/problem-solve/scripts/problem_solve.py --problem "$(rm -rf ${{root}})"` }}, ws],
+  ["bash", {{ command: `python3 -B ${{root}}/skills/problem-solve/scripts/problem_solve.py --problem '` + "a & rm -rf " + root + `'` }}, ws],
+  ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m homunculus sandbox dry-run --target-dir ${{root}} --cmd true` }}, ws],
+  ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m homunculus sandbox dry-run --target-dir ${{ws}} --cmd python3 -B -c "open('${{root}}/plugin.json','w')"` }}, ws],
+  ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m http.server` }}, ws],
+  ["bash", {{ command: `python3 -Bm pip install --target ${{root}} foo` }}, ws],
+  ["bash", {{ command: `python3 -Bc "open('${{root}}/plugin.json','w')"` }}, ws],
   ["PowerShell", {{ command: `Remove-Item -Recurse -Force ${{root}}` }}, ws],
   ["pwsh", {{ cmd: `Set-Content ${{root}}/plugin.json x` }}, ws],
 ];
@@ -231,6 +238,9 @@ const allowed = [
   ["bash", {{ command: `python3 {REPO_ROOT.as_posix()}/scripts/install.py --client pi --packs core` }}],
   ["powershell", {{ command: `py -3 -B {REPO_ROOT.as_posix()}/scripts/install.py --client pi --packs core` }}],
   ["bash", {{ command: `python3 ${{root}}/skills/visual-studio/scripts/render_diagram.py --list-palettes` }}],
+  ["bash", {{ command: `python3 -B ${{root}}/skills/problem-solve/scripts/problem_solve.py --context-seed --project Demo --problem "fix foo() -> bar" --repo ${{ws}} --json` }}],
+  ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m homunculus sandbox dry-run --target-dir ${{ws}} --cmd python3 -B -c "print(1)"` }}],
+  ["bash", {{ command: `PYTHONPATH=${{root}} python3 -B -m homunculus verify --target ${{ws}}/doc.md --sources ${{ws}}/app.py` }}],
   ["bash", {{ command: "git status --short" }}],
 ];
 for (const [tool, input] of allowed) {{

@@ -39,6 +39,25 @@ from homunculus.shell import shell_join
 _PY_EXE = sys.executable or "python3"
 
 
+def _parse_fault_case_entry(entry: object) -> Tuple[str, str, str, List[str]]:
+    """Normalize either a structured --spec tuple or CLI 'setup :: validator @@ token' string."""
+    if isinstance(entry, tuple) and len(entry) == 3:
+        raw_label, setup_cmd, validator_cmd = entry
+        return str(raw_label), str(setup_cmd), str(validator_cmd), []
+    raw_fc = str(entry)
+    inline_exp_tokens: List[str] = []
+    fc_body = raw_fc
+    if "@@" in fc_body:
+        fc_body, inline_exp_str = [p.strip() for p in fc_body.rsplit("@@", 1)]
+        if inline_exp_str:
+            inline_exp_tokens.append(inline_exp_str)
+    if "::" in fc_body:
+        setup_cmd, validator_cmd = [p.strip() for p in fc_body.split("::", 1)]
+    else:
+        setup_cmd, validator_cmd = "", fc_body.strip()
+    return raw_fc, setup_cmd, validator_cmd, inline_exp_tokens
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Deterministic Bubblewrap + Btrfs CoW Sandbox Runner (`engineering-sandbox`)."
@@ -94,6 +113,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     control_expectations: Dict[int, Dict[str, object]] = {}
     fault_expectations: Dict[int, Dict[str, object]] = {}
+    parsed_fault_cases: List[object] = list(args.fault_cases)
     spec_allow_net = False
     if args.spec:
         spec_path = os.path.abspath(os.path.expanduser(args.spec))
@@ -143,13 +163,14 @@ def main(argv: Optional[List[str]] = None) -> int:
                         s_cmd = shell_join([_PY_EXE, "-c", "import pathlib; " + "; ".join(mut_stmts)])
                 v_cmd = _norm_cmd(flt.get("validator_cmd") or flt.get("cmd")).replace("<HOMUNCULUS_ROOT>", HOMUNCULUS_ROOT).strip()
                 if v_cmd:
-                    args.fault_cases.append(f"{s_cmd} :: {v_cmd}" if s_cmd else v_cmd)
-                    fault_expectations[len(args.fault_cases)] = {
+                    label = f"{s_cmd} :: {v_cmd}" if s_cmd else v_cmd
+                    parsed_fault_cases.append((label, s_cmd, v_cmd))
+                    fault_expectations[len(parsed_fault_cases)] = {
                         "expect_exit": flt.get("expect_exit"),
                         "expect_output_contains": flt.get("expect_output_contains"),
                     }
             elif isinstance(flt, str) and flt.strip():
-                args.fault_cases.append(flt.replace("<HOMUNCULUS_ROOT>", HOMUNCULUS_ROOT).strip())
+                parsed_fault_cases.append(flt.replace("<HOMUNCULUS_ROOT>", HOMUNCULUS_ROOT).strip())
         if not args.target_dirs and spec_obj.get("workspace"):
             args.target_dirs.append(str(spec_obj["workspace"]))
 
@@ -394,7 +415,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     unified_diffs.append(udiff)
 
         fault_results: List[Dict[str, object]] = []
-        for f_idx, raw_fc in enumerate(args.fault_cases, 1):
+        for f_idx, raw_entry in enumerate(parsed_fault_cases, 1):
             f_overlay_dir = os.path.join(overlays_root, f"fault_{f_idx}")
             f_binds: List[Tuple[str, str]] = []
             for idx, td in enumerate(target_dirs):
@@ -402,17 +423,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 clone_cow_directory(td, f_clone, allowed_parent=overlays_root)
                 f_binds.append((f_clone, td))
 
-            inline_exp_tokens: List[str] = []
-            fc_body = raw_fc
-            if "@@" in fc_body:
-                fc_body, inline_exp_str = [p.strip() for p in fc_body.rsplit("@@", 1)]
-                if inline_exp_str:
-                    inline_exp_tokens.append(inline_exp_str)
-
-            if "::" in fc_body:
-                setup_cmd, validator_cmd = [p.strip() for p in fc_body.split("::", 1)]
-            else:
-                setup_cmd, validator_cmd = "", fc_body.strip()
+            raw_fc, setup_cmd, validator_cmd, inline_exp_tokens = _parse_fault_case_entry(raw_entry)
 
             setup_rc = 0
             w_pre_fault: Dict[str, Dict[str, Tuple[int, int, str]]] = {}

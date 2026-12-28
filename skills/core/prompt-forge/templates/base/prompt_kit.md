@@ -21,8 +21,8 @@ Emit 4 files (`SPEC.md`, `RUNBOOK.md`, `STATE_LEDGER.md`, `VERIFY_RUBRIC.md`) in
 - **Model Style:** [Declarative contracts + concise evidence (reasoning) | Steps/pseudocode + examples (fast/local)].
 
 ## 2. Context Protection & Clean-Milestone Compression
-- **Smart-Zone (~40-60%):** Distill large logs/dumps into 3-5 lines.
-- **Clean-Milestone Nudge:** Compress/handoff only after checks pass, `STATE_LEDGER.md` is updated, and workspace is coherent. Past ~50% context at that boundary, emit verbatim:
+- **Output Hygiene:** Distill bulky logs/dumps into 3-5 lines before continuing.
+- **Clean-Milestone Nudge:** Compress/handoff only after checks pass, `STATE_LEDGER.md` is updated, and workspace is coherent. At a verified slice boundary (especially after large tool outputs or when harness context telemetry reports elevated usage), emit verbatim:
   > `[CLEAN COMPRESSION WINDOW]: Slice <N> is verified and saved in STATE_LEDGER.md. Context is ready for clean compaction or a fresh session before Slice <N+1>.`
 - **No-Mid-Flow Guard:** NEVER compact mid-edit, mid-refactor, mid-math, or mid-failing-test-triage; flush paths/anchors/errors/next action to `STATE_LEDGER.md` first, then nudge.
 
@@ -59,9 +59,3 @@ Emit 4 files (`SPEC.md`, `RUNBOOK.md`, `STATE_LEDGER.md`, `VERIFY_RUBRIC.md`) in
 - [ ] **Spec & Invariants:** In-scope requirements met; `[INV-*]` and `Protected` items intact.
 - [ ] **Edge Cases & State:** Domain failure risks handled/escalated; required fields resolved or `BLOCKED`.
 ```
-
----
-**Required Phase 3 Closing Footer (Always Append After Output):**
-1. **Key Guardrails (3 bullets):** Plain-language rationale for main protections.
-2. **Save Offer:** Save all 4 files into `<target>/<Project_Slug>_Prompt_Kit/` on request (never flat).
-3. **Quick Tuning:** Tighten, adjust loop/model class, or save to `<memory_root>/Templates/Prompts/`.

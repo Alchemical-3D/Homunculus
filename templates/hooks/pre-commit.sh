@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Homunculus v2 Universal Git Pre-Commit Boundary Gate (Clean-Room Template)
-# Governed by: 1. Accuracy & Truth -> 2. Efficiency -> 3. Data Safety -> 4. Speed
+# Governed by: 1. Accuracy & Truth > 2. Data Safety > 3. Efficiency > 4. Speed
 set -euo pipefail
 
 CALLER_DIR="$(cd "$(dirname "$0")" && pwd)"

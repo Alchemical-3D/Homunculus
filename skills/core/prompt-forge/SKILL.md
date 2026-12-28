@@ -1,6 +1,6 @@
 ---
 name: prompt-forge
-description: Interactive co-authoring launchpad for building high-precision Monolithic prompts (short/mid-horizon) and modular Prompt-Kits (long-horizon) with unified regression loops, clean-milestone context protection, and lazy-loaded engineering/maker domain overlays.
+description: Interactive co-authoring launchpad (`/prompt-forge`) for building high-precision Monolithic prompts (short/mid-horizon) and modular Prompt-Kits (long-horizon) with unified regression loops, clean-milestone context protection, and shipped engineering/maker template libraries.
 ---
 
 # Prompt-Forge (`/prompt-forge`)
@@ -39,11 +39,11 @@ Interactive prompt-writing engine grounded in Homunculus's Truth, Accuracy, and 
 - **Scope-vs-Mode Escalation Check *(Monolithic Only)*:** If Phase 1 answers reveal multi-session, multi-artifact scope inside Monolithic Mode, pause with a 1-line nudge offering to promote to a **Prompt-Kit** or narrow the Monolithic prompt to the first milestone deliverable.
 
 ### Phase 2 — Lazy-Load Templates, Compile & Silent Audit
-- **Bounded Discovery & Conflict Verification:** Keep local repo probes and external standard lookups focused (**target ≤5–6 targeted calls total**; leave deep implementation reading and full datasheet extraction to `Slice 0` / execution, and keep `/tmp` free of scratch downloads).
+- **Bounded Discovery & Conflict Verification:** Keep local repo probes and external standard lookups focused (**target ≤5–6 targeted calls total**; leave deep implementation reading and full datasheet extraction to `Slice 0` / execution, and keep OS temp directories free of scratch downloads).
   - **Conflict Out:** Never accept an unchallenged or conflicting claim as ground truth to save a call. If sources disagree on a load-bearing spec, take 1–2 focused verification checks against a primary source; if still unresolved, mark it explicitly as `[TBD: CONFLICT — <A> vs <B>]` and escalate to the user.
-- **On-Demand Template Resolution:** Read **only** the 1 selected Base template + 1–2 selected Domain overlays:
-  1. Check `<memory_root>/Templates/Prompts/` *only* if `<memory_root>` is already known from active context (skip broad filesystem `find` scans).
-  2. Otherwise read sibling `templates/` directly in this skill directory (100% portable for core-only installs).
+- **On-Demand Template Resolution (Shipped Library + Optional User Overrides):** Read **only** the 1 selected Base template + 1–2 selected Domain overlays (or future formula templates):
+  1. **User Override Check (Optional):** Check `<memory_root>/Templates/Prompts/` *only* if `<memory_root>` is already known from active context (skip broad filesystem `find` scans; `Templates/` is natively supported outside memory note indexing).
+  2. **Shipped Canonical Library (Default):** Read sibling `templates/` directly inside this `prompt-forge` skill directory (`templates/base/`, `templates/domains/`, and any shipped formula/template subdirs—100% portable and shipped with Prompt-Forge across all installs).
 - **Target vs. Workspace Attribution:** Label user-supplied goals/hypotheses explicitly as `(user-stated target)` and ground file paths, module names, and test commands in actual workspace files. Unresolved named placeholders (`[TBD: <item>]`) are expected in draft kits and gate execution rather than blocking draft handoff.
 - **Suggestive / Context-Driven Loops:** Include iterative loops only when they fit the current phase—**Automated Test-Fix** when executable binary checks exist; **Lightweight Review / Milestone Gate** for exploratory, conceptual, or design-discussion phases (omitting placeholder automated commands); or a **Single-Pass Sanity Check** when no loop is needed.
 - Merge Base + Domain Overlay(s) + appropriate verification block + (for Prompt-Kit) Clean-Milestone Context Protection, then run the Silent 5-Point Truth & Accuracy Audit.

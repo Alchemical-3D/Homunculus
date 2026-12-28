@@ -68,16 +68,20 @@ _SHELL_MUTATION_RE = re.compile(
     re.IGNORECASE,
 )
 
+_HARMLESS_REDIRECT_RE = re.compile(
+    r"(?:^|(?<=[\s;|&(]))(?:[012&*]?>>?\s*(?:/dev/null|nul|\$null)|[012]>&[012])(?=$|[\s;|&)])",
+    re.IGNORECASE,
+)
 _SCRIPT_EXTS: tuple[str, ...] = (".py", ".sh", ".ps1", ".bat", ".cmd")
 _CMD_SEGMENT_SPLIT_RE = re.compile(r"[;&|\r\n]+")
 
 # Blessed installer entrypoints allowed to atomically upgrade/reconfigure the installed runtime.
-_SHELL_CHAIN_RE = re.compile(r"[;&|`><\r\n]|(?:\$\()")
 _BLESSED_INSTALLER_NAMES: frozenset[str] = frozenset({"install.py", "install.sh", "install.ps1"})
 _BLESSED_SHELL_RUNNERS: frozenset[str] = frozenset(
     {"bash", "bash.exe", "sh", "sh.exe", "pwsh", "pwsh.exe", "powershell", "powershell.exe"}
 )
 _SAFE_PY_FLAGS: frozenset[str] = frozenset({"-B", "-u", "-E", "-I", "-s", "-S", "-O", "-OO"})
+_ALLOWED_HOMUNCULUS_MODULES: frozenset[str] = frozenset({"homunculus", "homunculus.sandbox.cli_runner"})
 _PY_LAUNCHER_VER_RE = re.compile(r"^-3(?:\.\d+)?(?:-(?:32|64))?$")
 _SAFE_PS_SINGLE_FLAGS: frozenset[str] = frozenset({"-noprofile", "-noninteractive", "-nologo", "-file"})
 _SAFE_PS_EXEC_POLICIES: frozenset[str] = frozenset({"bypass", "remotesigned", "unrestricted", "allsigned", "default"})
@@ -200,6 +204,90 @@ def _token_targets_installed_root(
     return False
 
 
+def _strip_harmless_redirects(command: str) -> str:
+    return _HARMLESS_REDIRECT_RE.sub(" ", command)
+
+
+def _has_shell_metachars(command: str) -> bool:
+    """Detect shell chaining, redirection, or command substitution across POSIX & Windows.
+
+    Only double-quoted segments treat `; & | > < ( )` as literal text (Windows cmd.exe
+    does not quote with single quotes); `$(` and backticks stay blocked inside `"..."`,
+    and unclosed double quotes fail closed.
+    """
+    in_double = False
+    i = 0
+    n = len(command)
+    while i < n:
+        ch = command[i]
+        if ch in ("\r", "\n", "`"):
+            return True
+        if in_double:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == '"':
+                in_double = False
+                i += 1
+                continue
+            if ch == "$" and i + 1 < n and command[i + 1] == "(":
+                return True
+            i += 1
+            continue
+        if ch == '"':
+            in_double = True
+            i += 1
+            continue
+        if ch in (";", "&", "|", ">", "<", "(", ")"):
+            return True
+        i += 1
+    return in_double
+
+
+def _parse_safe_python_invocation(
+    command: str,
+    *,
+    cwd: Path | None = None,
+    installed_root: Path | None = None,
+    allow_module_env: bool = False,
+) -> tuple[list[str], int, Path] | None:
+    """Validate unchained Python invocation preamble and return (tokens, next_idx, root_resolved)."""
+    if installed_root is None or _has_shell_metachars(command):
+        return None
+    root_resolved = installed_root.resolve()
+    if cwd is not None and _is_within(cwd, root_resolved):
+        return None
+    try:
+        tokens = split_shell_tokens(command)
+    except ValueError:
+        return None
+    idx = 0
+    while idx < len(tokens) and _ENV_ASSIGN_RE.match(tokens[idx]):
+        key, _eq, val = tokens[idx].partition("=")
+        allow_root_env = allow_module_env and key.upper() in ("PYTHONPATH", "HOMUNCULUS_INSTALLED_ROOT")
+        if not allow_root_env and _token_targets_installed_root(
+            val,
+            root_resolved,
+            cwd=cwd,
+            raw_root=installed_root,
+        ):
+            return None
+        idx += 1
+    if idx + 1 >= len(tokens):
+        return None
+    runner_name = path_basename(tokens[idx])
+    if not _is_python_runner(runner_name):
+        return None
+    idx += 1
+    while idx < len(tokens) and tokens[idx].startswith("-") and not (allow_module_env and tokens[idx] == "-m"):
+        if not _is_safe_py_flag(tokens[idx], runner_name):
+            return None
+        idx += 1
+    if idx >= len(tokens):
+        return None
+    return tokens, idx, root_resolved
+
+
 def _is_installed_skill_script_command(
     command: str,
     *,
@@ -207,32 +295,10 @@ def _is_installed_skill_script_command(
     installed_root: Path | None = None,
 ) -> bool:
     """Allow single, unchained Python execution of installed skills/<skill>/scripts/*.py when no args target installed_root."""
-    if installed_root is None or _SHELL_CHAIN_RE.search(command):
+    parsed = _parse_safe_python_invocation(command, cwd=cwd, installed_root=installed_root, allow_module_env=False)
+    if parsed is None:
         return False
-    root_resolved = installed_root.resolve()
-    if cwd is not None and _is_within(cwd, root_resolved):
-        return False
-    try:
-        tokens = split_shell_tokens(command)
-    except ValueError:
-        return False
-    idx = 0
-    while idx < len(tokens) and _ENV_ASSIGN_RE.match(tokens[idx]):
-        if _token_targets_installed_root(tokens[idx], root_resolved, cwd=cwd, raw_root=installed_root):
-            return False
-        idx += 1
-    if idx + 1 >= len(tokens):
-        return False
-    runner_name = path_basename(tokens[idx])
-    if not _is_python_runner(runner_name):
-        return False
-    idx += 1
-    while idx < len(tokens) and tokens[idx].startswith("-"):
-        if not _is_safe_py_flag(tokens[idx], runner_name):
-            return False
-        idx += 1
-    if idx >= len(tokens):
-        return False
+    tokens, idx, root_resolved = parsed
     script_path = _expand_path(tokens[idx], cwd=cwd)
     if cwd is None and not script_path.is_absolute():
         return False
@@ -249,10 +315,31 @@ def _is_installed_skill_script_command(
         return False
     if len(rel_parts) != 3 or rel_parts[1] != "scripts":
         return False
-    for arg in tokens[idx + 1 :]:
-        if _token_targets_installed_root(arg, root_resolved, cwd=cwd, raw_root=installed_root):
-            return False
-    return True
+    return not any(
+        _token_targets_installed_root(arg, root_resolved, cwd=cwd, raw_root=installed_root)
+        for arg in tokens[idx + 1 :]
+    )
+
+
+def _is_homunculus_cli_module_command(
+    command: str,
+    *,
+    cwd: Path | None = None,
+    installed_root: Path | None = None,
+) -> bool:
+    """Allow single, unchained `[PYTHONPATH=<installed_root>] python3 [-B] -m homunculus ...` when no args target installed_root."""
+    parsed = _parse_safe_python_invocation(command, cwd=cwd, installed_root=installed_root, allow_module_env=True)
+    if parsed is None:
+        return False
+    tokens, idx, root_resolved = parsed
+    if idx + 1 >= len(tokens) or tokens[idx] != "-m":
+        return False
+    if tokens[idx + 1] not in _ALLOWED_HOMUNCULUS_MODULES:
+        return False
+    return not any(
+        _token_targets_installed_root(arg, root_resolved, cwd=cwd, raw_root=installed_root)
+        for arg in tokens[idx + 2 :]
+    )
 
 
 def _is_verified_homunculus_installer_path(script_path: Path, installed_root: Path | None = None) -> bool:
@@ -295,7 +382,8 @@ def _is_unverified_script_or_inline_exec(command: str) -> bool:
             if any(t.lower() in ("/c", "/k") for t in tokens[idx + 1 :]):
                 return True
             continue
-        if not (_is_python_runner(first_name) or first_name in _BLESSED_SHELL_RUNNERS):
+        is_py = _is_python_runner(first_name)
+        if not (is_py or first_name in _BLESSED_SHELL_RUNNERS):
             continue
         idx += 1
         while idx < len(tokens):
@@ -303,8 +391,13 @@ def _is_unverified_script_or_inline_exec(command: str) -> bool:
             low = tok.lower()
             if low in ("-c", "-", "-command", "-encodedcommand", "-enc"):
                 return True
-            if low == "-m":
-                break
+            if (
+                is_py
+                and low.startswith("-")
+                and not low.startswith(("--", "-w", "-x"))
+                and ("c" in low[1:] or "m" in low[1:])
+            ):
+                return True
             if low in ("-executionpolicy", "-ep"):
                 idx += 2
                 continue
@@ -324,7 +417,7 @@ def _is_blessed_installer_command(
     installed_root: Path | None = None,
 ) -> bool:
     """Return True only if command is a single, unchained invocation of a verified Homunculus installer."""
-    if _SHELL_CHAIN_RE.search(command):
+    if _has_shell_metachars(command):
         return False
     try:
         tokens = split_shell_tokens(command)
@@ -630,10 +723,13 @@ def evaluate_pre_tool_use(
             return {"decision": "allow", "reason": ""}
         if _is_blessed_installer_command(cmd, cwd=cwd, installed_root=installed_root):
             return {"decision": "allow", "reason": ""}
-        if _is_installed_skill_script_command(cmd, cwd=cwd, installed_root=installed_root):
+        sanitized_cmd = _strip_harmless_redirects(cmd)
+        if _is_installed_skill_script_command(sanitized_cmd, cwd=cwd, installed_root=installed_root):
+            return {"decision": "allow", "reason": ""}
+        if _is_homunculus_cli_module_command(sanitized_cmd, cwd=cwd, installed_root=installed_root):
             return {"decision": "allow", "reason": ""}
         if (
-            (_SHELL_MUTATION_RE.search(cmd) or _is_unverified_script_or_inline_exec(cmd))
+            (_SHELL_MUTATION_RE.search(sanitized_cmd) or _is_unverified_script_or_inline_exec(cmd))
             and _command_targets_installed_root(cmd, installed_root, cwd=cwd)
         ):
             return {

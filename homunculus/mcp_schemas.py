@@ -7,12 +7,12 @@ from typing import Any
 from homunculus.config import is_memory_pack_enabled
 
 MCP_SERVER_INSTRUCTIONS = (
-    "Homunculus engineering & maker rigor server (Priority: 1. Accuracy & Truth > 2. Efficiency > "
-    "3. Data Safety > 4. Speed). Tools: homunculus_verify (VRF-<12hex> claim proofs), "
+    "Homunculus engineering & maker rigor server (Priority: 1. Accuracy & Truth > 2. Data Safety > "
+    "3. Efficiency > 4. Speed). Tools: homunculus_verify (VRF-<12hex> claim proofs), "
     "homunculus_audit (secret/entity/portability/docs), homunculus_sandbox (CoW validation). "
     "Never invent specs (use [TBD: ...]) or expose secrets. "
-    "At the end of every substantial engineering response, emit the compact "
-    "`### ▪ Project State Ledger — [Concept: ...]` (Protected, Active | Threat)."
+    "After responses that edit files, verify specs, or change project state (omit on read-only Q&A/audits), "
+    "emit the compact `### ▪ Project State Ledger — [Concept: ...]` (Protected, Active | Threat)."
 )
 
 _MEMORY_INSTRUCTIONS_SUFFIX = (
