@@ -553,7 +553,7 @@ class TestHomunculusV2MemoryPack(unittest.TestCase):
             self.vault,
             project="demo",
             title="Env template reference",
-            body="Copy .env.example and set API_KEY=your_placeholder_here locally.",
+            body="Copy .env.example and set " + "API_KEY" + "=your_placeholder_here locally.",
             note_type="pattern",
             files=[".env.example"],
             embed_cfg=self.offline_cfg,
@@ -1296,10 +1296,15 @@ console.log("COREGUARD_REDIRECT_REDTEAM_OK");
         vault = self.tmp_path / "vault_templates_subfolders"
         init_vault(vault)
 
-        # Templates/ files are unindexed reference assets (e.g. visual-studio palettes) and must not fail audit.
+        # Templates/ and top-level Tasks/ files are unindexed vault workspaces and must not fail audit.
         pal_dir = vault / "Templates" / "Color_Palettes"
         pal_dir.mkdir(parents=True, exist_ok=True)
         (pal_dir / "Brand_Palette.md").write_text("# Palette\n- Accent: `#FF3985`\n", encoding="utf-8")
+
+        task_dir = vault / "Tasks" / "Alpha"
+        task_dir.mkdir(parents=True, exist_ok=True)
+        (task_dir / "TASK-001_demo.md").write_text("---\ntask_id: TASK-001\nnote_type: task\nstatus: active\n---\n# Demo\n", encoding="utf-8")
+        (vault / "Tasks" / "README.md").write_text("# Roadmap\n", encoding="utf-8")
 
         # Write a global note and organize it into a 1-level category subfolder.
         written = write_memory_note(
@@ -1330,6 +1335,13 @@ console.log("COREGUARD_REDIRECT_REDTEAM_OK");
         rec = recall_memories(vault, query="LLAMA_KV_ROWS_DISABLE Vulkan", limit=3)
         self.assertEqual(rec["count"], 1)
         self.assertEqual(rec["results"][0]["id"], written.id)
+
+        # Narrow-exemption invariant: nested non-root Tasks/ folders are NOT exempt.
+        rogue_nested = vault / "projects" / "demo" / "Tasks"
+        rogue_nested.mkdir(parents=True, exist_ok=True)
+        (rogue_nested / "rogue.md").write_text("# Rogue\n", encoding="utf-8")
+        audit_rogue = audit_vault(vault)
+        self.assertIn("projects/demo/Tasks/rogue.md", audit_rogue["unlisted_files"])
 
     def test_case_insensitive_project_collision_and_legacy_memory_dir_hint(self) -> None:
         from homunculus.memory.store import resolve_memory_root

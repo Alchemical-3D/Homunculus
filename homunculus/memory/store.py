@@ -735,7 +735,7 @@ def find_unlisted_markdown(vault_root: Path) -> list[str]:
             d
             for d in dirnames
             if d not in (".cache", ".git", ".obsidian")
-            and not (cur == root and d == "Templates")
+            and not (cur == root and d in ("Templates", "Tasks"))
             and not is_symlink_or_junction(cur / d)
         )
         for fn in sorted(filenames):

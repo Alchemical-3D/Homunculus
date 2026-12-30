@@ -11,7 +11,8 @@ Homunculus stores all project and workstation memory in a writable, Git-friendly
 ```text
 <memory_root>/
 ├── global/                      # Cross-project notes (project="_global", entity: shared; 1-level global/<category>/ supported)
-├── Templates/                   # Optional user/Obsidian templates (exempt from unlisted-file audit)
+├── Tasks/                       # Optional Obsidian task cards & roadmaps (top-level exempt from unlisted-file audit)
+├── Templates/                   # Optional user/Obsidian templates (top-level exempt from unlisted-file audit)
 ├── projects/
 │   └── <project>/
 │       ├── _project.md          # Pinned invariants, repo_path, entity & compartment boundary
