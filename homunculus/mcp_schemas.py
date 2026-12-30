@@ -17,7 +17,7 @@ MCP_SERVER_INSTRUCTIONS = (
 
 _MEMORY_INSTRUCTIONS_SUFFIX = (
     " Optional Memory Pack enabled: homunculus_memory (kickstart, recall with file_path preflight, "
-    "surprisal-gated remember with Nomic reconsolidation, update, handoff)."
+    "surprisal-gated remember with Nomic reconsolidation, update, handoff, approval-gated distill)."
 )
 
 
@@ -32,14 +32,14 @@ def _memory_tool_schema() -> dict[str, Any]:
         "name": "homunculus_memory",
         "description": (
             "Obsidian-native atomic Markdown memory with Nomic+FTS5 hybrid recall, "
-            "entity firewall, reconsolidation gating, and git-drift session handoffs."
+            "entity firewall, reconsolidation gating, git-drift handoffs, and approval-gated document distillation."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["kickstart", "recall", "remember", "update", "handoff"],
+                    "enum": ["kickstart", "recall", "remember", "update", "handoff", "distill"],
                     "description": "Memory operation to perform.",
                 },
                 "project": {"type": "string", "description": "Project key (or 'global' for shared notes)."},
@@ -48,10 +48,14 @@ def _memory_tool_schema() -> dict[str, Any]:
                 "entity": {"type": "string", "description": "Entity boundary filter for recall."},
                 "file_path": {"type": "string", "description": "Target file path for preflight overlap boost in recall."},
                 "include_archived": {"type": "boolean", "description": "Include superseded/archived notes in recall."},
+                "include_references": {
+                    "type": "boolean",
+                    "description": "Include priority-capped distilled reference sheets in recall (default true).",
+                },
                 "limit": {"type": "integer", "description": "Maximum notes returned by recall (1-30)."},
                 "char_budget": {"type": "integer", "description": "Total character budget for fence-safe recall output."},
-                "title": {"type": "string", "description": "Concise title for remember or handoff."},
-                "body": {"type": "string", "description": "Markdown body for remember or update."},
+                "title": {"type": "string", "description": "Concise title for remember, handoff, or distill."},
+                "body": {"type": "string", "description": "Markdown body for remember, update, or distill."},
                 "type": {
                     "type": "string",
                     "enum": ["trap", "decision", "invariant", "pattern"],
@@ -70,11 +74,14 @@ def _memory_tool_schema() -> dict[str, Any]:
                 "tags": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "Concise tags for remember or update.",
+                    "description": "Concise tags for remember, update, or distill.",
                 },
                 "supersedes": {"type": "string", "description": "Prior MEM-<8hex> ID superseded by remember."},
                 "force_new": {"type": "boolean", "description": "Bypass >=0.86 conflict gate to keep both notes."},
-                "dry_run": {"type": "boolean", "description": "Preview reconsolidation matches without writing."},
+                "dry_run": {
+                    "type": "boolean",
+                    "description": "Preview remember, handoff, or distill without writing (defaults to true for distill).",
+                },
                 "id": {"type": "string", "description": "Target MEM-<8hex> ID for update."},
                 "summary": {"type": "string", "description": "Checkpoint summary for handoff."},
                 "next_steps": {
@@ -82,7 +89,20 @@ def _memory_tool_schema() -> dict[str, Any]:
                     "items": {"type": "string"},
                     "description": "Concrete next actions for handoff.",
                 },
-                "vrf_receipt": {"type": "string", "description": "Optional VRF-<12hex> receipt for handoff."},
+                "vrf_receipt": {"type": "string", "description": "Optional VRF-<12hex> receipt for handoff or distill."},
+                "source_file": {"type": "string", "description": "Source document path or URL for distill."},
+                "source_sha256": {
+                    "type": "string",
+                    "description": "64-hex SHA-256 digest of the source file for distill dedup.",
+                },
+                "source_pages": {
+                    "type": "string",
+                    "description": "Optional page/slide range distilled (e.g. '1-12,40-45').",
+                },
+                "force": {
+                    "type": "boolean",
+                    "description": "Overwrite an existing reference sheet for the same source in distill.",
+                },
                 "memory_root": {"type": "string", "description": "Optional explicit vault directory override."},
             },
             "required": ["action"],

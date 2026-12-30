@@ -17,8 +17,8 @@ Homunculus enforces deterministic local verification (`VRF-<12hex>`), Copy-on-Wr
 | Layer | Location | Mutability | Purpose |
 | :--- | :--- | :--- | :--- |
 | **1. Core Runtime** | Installed client dir (e.g. `~/.pi/agent/homunculus`) | **Read-only (`0444`, CoreGuard)** | Python engine, Pi extension (`clients/pi/`), rules (`AGENTS.md`), and skill packs. Upgraded only via `scripts/install.py`. |
-| **2. User Memory Vault** | `<memory_root>/` (`projects/<p>/_project.md`, `memories/`, `handoffs/`) | **100% Writable (Git & Obsidian)** | Plain Markdown engineering state, invariants, atomic lessons, and dated session handoffs. |
-| **3. Disposable Cache** | `<memory_root>/.cache/index.db` | **Disposable / Gitignored** | Local packed float32 Nomic vector + SQLite FTS5 index rebuilt from Markdown via `memory rebuild-index`. |
+| **2. User Memory Vault** | `<memory_root>/` (`projects/<p>/_project.md`, `memories/`, `references/`, `handoffs/`) | **100% Writable (Git & Obsidian)** | Plain Markdown engineering state, invariants, atomic lessons, distilled reference sheets, and dated session handoffs. |
+| **3. Disposable Cache** | `<memory_root>/.cache/index.db` | **Disposable / Gitignored** | Local packed float32 Nomic vector + SQLite FTS5 index + quarantined TTL staging queue rebuilt from Markdown via `memory rebuild-index`. |
 
 ---
 
@@ -35,7 +35,7 @@ All production modules under `homunculus/` form a strict acyclic dependency grap
 - **`homunculus/claims/`** (`constants`, `provenance`, `index`, `calc`, `transcript`, `auditor`, `registry`, `verify`) — Deterministic claim verifier, `[CALC]` evaluator, JSON key-suffix matcher, and `VRF-<12hex>` receipt engine.
 - **`homunculus/safety/`** (`policy`, `decoder`, `scanner`, `git_adapter`, `boundary`, `portability`, `__main__`) — Secret/PII/Office/UTF-16 scanner, entity/compartment firewall, portability auditor, and `python3 -m homunculus.safety` pre-push CLI.
 - **`homunculus/sandbox/`** (`cow`, `transcript`, `ab_eval`, `cli_runner`, `runner`) — `bwrap+cow` / APFS / isolated-copy dry-run executor with `0` live host mutations.
-- **`homunculus/memory/`** (`store`, `index`, `recall`, `embeddings`, `handoffs`) — Obsidian-native v2 vault store, SQLite FTS5 + optional local embeddings endpoint RRF hybrid search, surprisal-gated curation, and git-drift handoffs.
+- **`homunculus/memory/`** (`store`, `index`, `recall`, `embeddings`, `distill`, `staging`, `handoffs`) — Obsidian-native v2 vault store, SQLite FTS5 + optional local embeddings endpoint RRF hybrid search, surprisal-gated curation, approval-gated document distillation (`references/`), quarantined TTL staging harvesters, and git-drift handoffs.
 
 ### Layer 2 — Orchestration & Pack Runtime
 - **`homunculus/packs/`** — Skill pack script registry (`audit_repo_docs.py`, `render_diagram.py`, `format_image.py`, `inspect_hardware_ecosystem.py`).

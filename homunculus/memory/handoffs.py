@@ -9,8 +9,9 @@ from typing import Any
 
 from homunculus.fs_io import atomic_write_text, is_symlink_or_junction
 from homunculus.memory.embeddings import EmbedConfig, resolve_embed_config
-from homunculus.memory.index import fetch_scoped_notes, sync_fts
+from homunculus.memory.index import fetch_scoped_notes, fetch_scoped_ref_sheets, sync_fts, sync_ref_fts
 from homunculus.memory.recall import recall_memories
+from homunculus.memory.staging import count_staged_candidates, harvest_git_drift
 from homunculus.memory.store import (
     GLOBAL_PROJECT_KEY,
     SHARED_ENTITY,
@@ -174,6 +175,7 @@ def write_handoff(
     repo_path: str | Path | None = None,
     vrf_receipt: str | None = None,
     title: str | None = None,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Write a dated session handoff capturing live HEAD SHA and dirty file summary."""
     meta = load_project_meta(vault_root, project)
@@ -258,12 +260,13 @@ def write_handoff(
         body_parts.extend(["", f"Verification Receipt: `{clean_vrf}`"])
 
     content = f"{fm}\n" + "\n".join(body_parts).strip() + "\n"
-    atomic_write_text(safe_target, content)
     rel_path = safe_target.relative_to(vault_root.resolve()).as_posix()
+    if not dry_run:
+        atomic_write_text(safe_target, content)
 
     return {
-        "status": "ok",
-        "written": True,
+        "status": "dry_run_ok" if dry_run else "ok",
+        "written": not dry_run,
         "project": meta.project,
         "entity": meta.entity,
         "compartment": meta.compartment,
@@ -326,12 +329,19 @@ def kickstart_project(
     cfg = embed_cfg or resolve_embed_config(start_dir=vault_root)
 
     sync_fts(vault_root)
+    sync_ref_fts(vault_root)
     allowed_entities = (meta.entity, SHARED_ENTITY) if meta.entity != SHARED_ENTITY else (SHARED_ENTITY,)
     all_notes = fetch_scoped_notes(
         vault_root,
         allowed_entities=allowed_entities,
         project=meta.project,
         include_archived=True,
+    )
+    scoped_refs = fetch_scoped_ref_sheets(
+        vault_root,
+        allowed_entities=allowed_entities,
+        project=meta.project,
+        include_archived=False,
     )
 
     latest = _load_latest_handoff(vault_root, meta.project, meta.entity)
@@ -372,6 +382,13 @@ def kickstart_project(
         handoff_sha=handoff_sha,
     )
     git_drift = _compute_git_drift(repo_dir, handoff_sha)
+    if git_drift["commits_since_handoff"] and meta.project != GLOBAL_PROJECT_KEY:
+        harvest_git_drift(vault_root, project=meta.project, commits=git_drift["commits_since_handoff"])
+    staged_count = (
+        count_staged_candidates(vault_root, project=meta.project, entity=meta.entity)
+        if meta.project != GLOBAL_PROJECT_KEY
+        else 0
+    )
 
     # Lock #3: surface ONLY live `pinned` notes (never superseded or archived).
     pinned_notes: list[dict[str, Any]] = []
@@ -422,6 +439,8 @@ def kickstart_project(
         "git_drift": git_drift,
         "pinned_count": len(pinned_notes),
         "unpinned_active_count": unpinned_active_count,
+        "reference_count": len(scoped_refs),
+        "staged_count": staged_count,
         "pinned_invariants": pinned_notes,
         "query_recall": query_recall,
         "generated_at": utc_now_iso(),

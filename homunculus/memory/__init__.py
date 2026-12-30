@@ -5,6 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from homunculus.memory.distill import (
+    SECTION_OVERLAP_THRESHOLD,
+    cross_check_sections,
+    distill_document,
+    extract_source_text,
+    lint_distilled_body,
+)
 from homunculus.memory.embeddings import (
     DEFAULT_EMBED_MODEL,
     DEFAULT_EMBED_URL,
@@ -25,6 +32,8 @@ from homunculus.memory.index import (
     rebuild_index,
     sanitize_fts5_query,
     sync_fts,
+    sync_ref_fts,
+    sync_ref_vectors,
     sync_vectors,
 )
 from homunculus.memory.recall import (
@@ -37,23 +46,39 @@ from homunculus.memory.recall import (
     remember_memory,
     update_memory,
 )
+from homunculus.memory.staging import (
+    COLD_HOOK_SQLITE_BUSY_MS,
+    DEFAULT_STAGING_TTL_DAYS,
+    MAX_STAGED_PER_PROJECT,
+    clear_staged_candidates,
+    count_staged_candidates,
+    harvest_git_drift,
+    harvest_working_ledger,
+    list_staged_candidates,
+    resolve_project_by_repo_path,
+    stage_candidate,
+)
 from homunculus.memory.store import (
     GLOBAL_PROJECT_KEY,
+    REF_ID_RE,
     SHARED_ENTITY,
     VALID_COMPARTMENTS,
     VALID_NOTE_STATUSES,
     VALID_NOTE_TYPES,
     MemoryNote,
     ProjectMeta,
+    ReferenceSheet,
     init_project,
     init_vault,
     load_project_meta,
     resolve_memory_root,
+    scan_reference_sheets,
     scan_vault_notes,
     truncate_fence_safe,
+    write_reference_sheet,
 )
 
-VALID_MEMORY_ACTIONS: tuple[str, ...] = ("kickstart", "recall", "remember", "update", "handoff")
+VALID_MEMORY_ACTIONS: tuple[str, ...] = ("kickstart", "recall", "remember", "update", "handoff", "distill")
 
 
 def memory_status(
@@ -78,6 +103,7 @@ def memory_status(
     exists = root.is_dir()
     projects: list[str] = []
     note_count = 0
+    reference_count = 0
     if exists:
         proj_dir = root / "projects"
         if proj_dir.is_dir() and not proj_dir.is_symlink():
@@ -85,8 +111,14 @@ def memory_status(
                 p.name for p in proj_dir.iterdir() if p.is_dir() and not p.is_symlink() and (p / "_project.md").is_file()
             )
         notes, _issues = scan_vault_notes(root)
+        refs, _ref_issues = scan_reference_sheets(root)
         note_count = len(notes)
-    idx = get_index_stats(root, embed_cfg=cfg) if exists else {"db_exists": False, "indexed_notes": 0, "cached_vectors": 0}
+        reference_count = len(refs)
+    idx = (
+        get_index_stats(root, embed_cfg=cfg)
+        if exists
+        else {"db_exists": False, "indexed_notes": 0, "indexed_references": 0, "cached_vectors": 0, "staged_candidates": 0}
+    )
     return {
         "status": "ok" if exists else "uninitialized",
         "configured": True,
@@ -94,6 +126,7 @@ def memory_status(
         "vault_root": str(root),
         "projects": projects,
         "note_count": note_count,
+        "reference_count": reference_count,
         "index": idx,
         "embeddings": emb,
     }
@@ -107,7 +140,7 @@ def _req_str(args: dict[str, Any], key: str, action: str) -> str:
 
 
 def dispatch_memory_action(arguments: dict[str, Any] | None) -> dict[str, Any]:
-    """Dispatch the canonical 5-action `homunculus_memory` MCP tool contract."""
+    """Dispatch the canonical 6-action `homunculus_memory` MCP tool contract."""
     args = dict(arguments or {})
     action = str(args.get("action") or "").strip().lower()
     if action not in VALID_MEMORY_ACTIONS:
@@ -136,6 +169,7 @@ def dispatch_memory_action(arguments: dict[str, Any] | None) -> dict[str, Any]:
             entity=args.get("entity"),
             file_path=args.get("file_path"),
             include_archived=bool(args.get("include_archived", False)),
+            include_references=True if args.get("include_references") is None else bool(args.get("include_references")),
             limit=int(args["limit"]) if args.get("limit") is not None else DEFAULT_RECALL_LIMIT,
             char_budget=int(args["char_budget"]) if args.get("char_budget") is not None else DEFAULT_CHAR_BUDGET,
             embed_cfg=embed_cfg,
@@ -178,23 +212,47 @@ def dispatch_memory_action(arguments: dict[str, Any] | None) -> dict[str, Any]:
             repo_path=args.get("repo_path"),
             vrf_receipt=args.get("vrf_receipt"),
             title=args.get("title"),
+            dry_run=bool(args.get("dry_run", False)),
+        )
+
+    if action == "distill":
+        return distill_document(
+            vault_root,
+            project=_req_str(args, "project", action),
+            title=_req_str(args, "title", action),
+            body=_req_str(args, "body", action),
+            source_file=_req_str(args, "source_file", action),
+            source_sha256=args.get("source_sha256"),
+            source_pages=args.get("source_pages"),
+            files=args.get("files"),
+            tags=args.get("tags"),
+            vrf_receipt=args.get("vrf_receipt"),
+            force=bool(args.get("force", False)),
+            dry_run=True if args.get("dry_run") is None else bool(args.get("dry_run")),
+            embed_cfg=embed_cfg,
         )
 
     raise ValueError(f"Unhandled homunculus_memory action: {action!r}")
 
 
 __all__ = [
+    "COLD_HOOK_SQLITE_BUSY_MS",
     "DEFAULT_CHAR_BUDGET",
     "DEFAULT_EMBED_MODEL",
     "DEFAULT_EMBED_URL",
     "DEFAULT_RECALL_LIMIT",
+    "DEFAULT_STAGING_TTL_DAYS",
     "DOC_PREFIX",
     "GLOBAL_PROJECT_KEY",
+    "MAX_STAGED_PER_PROJECT",
     "MemoryNote",
     "ProjectMeta",
     "QUERY_PREFIX",
     "RECON_ADVISORY_THRESHOLD",
     "RECON_CONFLICT_THRESHOLD",
+    "REF_ID_RE",
+    "ReferenceSheet",
+    "SECTION_OVERLAP_THRESHOLD",
     "SHARED_ENTITY",
     "VALID_COMPARTMENTS",
     "VALID_MEMORY_ACTIONS",
@@ -203,14 +261,23 @@ __all__ = [
     "EmbedConfig",
     "audit_vault",
     "check_embed_health",
+    "clear_staged_candidates",
     "cosine_similarity",
+    "count_staged_candidates",
+    "cross_check_sections",
     "dispatch_memory_action",
+    "distill_document",
     "embed_single",
     "embed_texts",
+    "extract_source_text",
     "get_index_stats",
+    "harvest_git_drift",
+    "harvest_working_ledger",
     "init_project",
     "init_vault",
     "kickstart_project",
+    "lint_distilled_body",
+    "list_staged_candidates",
     "load_project_meta",
     "memory_status",
     "recall_memories",
@@ -218,13 +285,19 @@ __all__ = [
     "remember_memory",
     "resolve_embed_config",
     "resolve_memory_root",
+    "resolve_project_by_repo_path",
     "rrf_fuse",
     "sanitize_fts5_query",
+    "scan_reference_sheets",
     "scan_vault_notes",
+    "stage_candidate",
     "sync_fts",
+    "sync_ref_fts",
+    "sync_ref_vectors",
     "sync_vectors",
     "truncate_fence_safe",
     "update_memory",
     "validate_vector",
     "write_handoff",
+    "write_reference_sheet",
 ]

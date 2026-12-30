@@ -30,14 +30,15 @@ Deterministically verifies Markdown docs, BOMs, specs, and reports against works
 | **`status`** | Reports available sandbox backends (`bwrap+cow` on Linux, APFS clone on macOS, isolated copy fallback). |
 | **`dry_run`** | Executes a command inside an isolated Copy-on-Write sandbox with `0` live host mutations and returns exit status + transcript. |
 
-### 1.4 `homunculus_memory` (`5` Actions — `memory` Pack)
+### 1.4 `homunculus_memory` (`6` Actions — `memory` Pack)
 | `action` | Purpose |
 | :--- | :--- |
-| **`kickstart`** | Turn-1 hydration: loads `projects/<p>/_project.md`, latest `handoffs/` brief, git drift, and `unpinned_active_count`. |
-| **`recall`** | Queries `projects/<p>/memories/` + `global/` via primary Nomic + FTS5 RRF (`fts5_fallback` offline); `file_path` boosts linked traps. |
+| **`kickstart`** | Turn-1 hydration: loads `projects/<p>/_project.md`, latest `handoffs/` brief, git drift (harvesting `fix:`/`revert:`/`BREAKING` stubs), `unpinned_active_count`, `reference_count`, and `staged_count`. |
+| **`recall`** | Queries `projects/<p>/memories/` + `global/` (plus priority-capped `references/` when `include_references=True`) via primary Nomic + FTS5 RRF (`fts5_fallback` offline); `file_path` boosts linked traps. |
 | **`remember`** | Challenges candidates via Nomic reconsolidation (`>= 0.80` advisory / `>= 0.86` conflict gate) before writing to `projects/<p>/memories/`. |
 | **`update`** | Modifies an existing memory note or transitions its YAML status (`pinned` / `active` / `superseded` / `archived`). |
 | **`handoff`** | Saves a dated, verified session handoff brief into `projects/<p>/handoffs/`. |
+| **`distill`** | Approval-gated document distillation (`dry_run=True` default): lints citations/directives, cross-checks sections against active/pinned `memories/`, deduplicates by `source_sha256`, and writes to `projects/<p>/references/` only after approval (`dry_run=False`). |
 
 ---
 
@@ -60,9 +61,11 @@ Deterministically verifies Markdown docs, BOMs, specs, and reports against works
 | :--- | :--- |
 | **`memory init`** | Initializes a new writable v2 `<memory_root>/` directory. |
 | **`memory init-project`** | Creates `projects/<project>/_project.md`, `memories/`, and `handoffs/`. |
-| **`memory audit`** | Audits vault frontmatter, links, and entity/compartment isolation. |
+| **`memory audit`** | Audits vault frontmatter, `references/`, links, and entity/compartment isolation. |
 | **`memory rebuild-index`** | Rebuilds the disposable `.cache/index.db` Nomic vector + SQLite FTS5 index from Markdown. |
-| **`memory status`** | Prints vault path, project counts, active/pinned counts, and index health. |
+| **`memory status`** | Prints vault path, project counts, active/pinned note & reference counts, and index health. |
+| **`memory extract`** | Extracts `#L`/`[p. N]`-anchored text and `source_sha256` from text, Office ZIP (`.docx`/`.pptx`/`.xlsx`), or PDF sources (`pdftotext`/`mutool` or `host_multimodal_required`). |
+| **`memory staged`** | Lists or clears (`--clear`) quarantined TTL staging candidates for a project inside `.cache/index.db` (invisible to `recall`). |
 
 ---
 

@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import urllib.parse
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,7 +17,13 @@ from homunculus.config import load_config, resolve_configured_memory_root
 from homunculus.fs_io import atomic_write_text, is_symlink_or_junction, is_within
 from homunculus.safety.policy import UNIVERSAL_SECRET_PATTERNS
 from homunculus.safety.scanner import redact_snippet
-from homunculus.text_utils import decode_file_text, is_blocked_credential_filename
+from homunculus.text_utils import (
+    ALLOWED_PLACEHOLDER_USERS,
+    RE_POSIX_HOME,
+    RE_WIN_USERS,
+    decode_file_text,
+    is_blocked_credential_filename,
+)
 
 VALID_NOTE_TYPES: tuple[str, ...] = ("trap", "decision", "invariant", "pattern")
 VALID_NOTE_STATUSES: tuple[str, ...] = ("pinned", "active", "superseded", "archived")
@@ -28,6 +35,10 @@ SHARED_ENTITY = "shared"
 ENTITY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 PROJECT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 NOTE_ID_RE = re.compile(r"^MEM-[0-9a-f]{8}$")
+REF_ID_RE = re.compile(r"^REF-[0-9a-f]{8}$")
+VRF_RECEIPT_RE = re.compile(r"^VRF-[0-9a-fA-F]{8,32}$")
+SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+WIN_ABS_PATH_RE = re.compile(r"^[A-Za-z]:[\\/]")
 SAFE_BARE_YAML_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 YAML_RESERVED_WORDS = frozenset({"true", "false", "null", "yes", "no", "on", "off", "y", "n"})
 CODE_FENCE_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
@@ -48,6 +59,9 @@ JWT_TOKEN_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Z
 URI_CREDENTIAL_RE = re.compile(
     r"(?i)\b(?:https?|postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqps?)://"
     r"[^/\s:@]{1,64}:[^/\s@]{6,128}@"
+)
+URI_QUERY_SECRET_RE = re.compile(
+    r"(?i)[?&](?:access_token|api_key|apikey|auth_token|token|client_secret|secret|password|sig|signature|x-amz-signature|x-amz-security-token)=([^\s&#\"']{8,})"
 )
 PLACEHOLDER_EXACT = frozenset({"example", "placeholder", "changeme", "redacted", "dummy", "secret", "password"})
 PLACEHOLDER_PREFIXES = ("your_", "example_", "placeholder_", "fake_", "test_only_", "<", "[tbd", "xxxx", "****")
@@ -89,12 +103,76 @@ class MemoryNote:
     size_bytes: int
 
 
+@dataclass(frozen=True)
+class ReferenceSheet:
+    """Parsed distilled Obsidian Markdown reference sheet."""
+
+    id: str
+    title: str
+    type: str
+    status: str
+    entity: str
+    compartment: str
+    project: str
+    source_file: str
+    source_sha256: str
+    source_pages: str | None
+    files: tuple[str, ...]
+    tags: tuple[str, ...]
+    vrf_receipt: str | None
+    created: str
+    updated: str
+    body: str
+    rel_path: str
+    abs_path: Path
+    body_sha256: str
+    mtime_ns: int
+    size_bytes: int
+
+
 def utc_now_iso() -> str:
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def generate_note_id() -> str:
     return f"MEM-{uuid.uuid4().hex[:8]}"
+
+
+def generate_ref_id() -> str:
+    return f"REF-{uuid.uuid4().hex[:8]}"
+
+
+def sanitize_source_file_for_compartment(source_file: str, compartment: str) -> str:
+    """Keep source_file repo-relative or basename-only for public/cleanroom compartments."""
+    raw = str(source_file or "").strip()
+    if not raw:
+        return ""
+    comp = str(compartment or "private").strip().lower()
+    if comp not in ("public", "cleanroom"):
+        return raw
+    norm = raw.replace("\\", "/")
+    norm_low = norm.lower()
+    if norm_low.startswith(("http://", "https://")):
+        return raw
+    has_scheme = "://" in norm
+    decoded_norm = urllib.parse.unquote(norm).replace("\\", "/")
+    parts = [p for p in decoded_norm.split("/") if p]
+    has_parent_traversal = ".." in parts
+    is_abs = (
+        has_scheme
+        or has_parent_traversal
+        or norm.startswith("/")
+        or norm.startswith("~")
+        or norm.startswith("//")
+        or bool(WIN_ABS_PATH_RE.match(raw))
+        or "/home/" in norm_low
+        or "/users/" in norm_low
+    )
+    if is_abs:
+        return parts[-1] if parts else raw
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm or raw
 
 
 def slugify(text: str, *, max_len: int = 56) -> str:
@@ -241,6 +319,9 @@ def scan_memory_secrets(
             pw_part = m_uri.group(0).rsplit("@", 1)[0].rsplit(":", 1)[-1]
             if not _is_placeholder_secret(pw_part):
                 findings.append(f"[SECRET:uri_embedded_credential] {label}:{lineno}: {redact_snippet(line, m_uri)}")
+        m_qs = URI_QUERY_SECRET_RE.search(line)
+        if m_qs and not _is_placeholder_secret(m_qs.group(1)):
+            findings.append(f"[SECRET:uri_query_secret] {label}:{lineno}: {redact_snippet(line, m_qs)}")
 
     for raw_file in files or ():
         clean_f = str(raw_file or "").strip().replace("\\", "/")
@@ -250,6 +331,17 @@ def scan_memory_secrets(
         if is_blocked_credential_filename(base):
             findings.append(f"[SECRET:credential_filename] {label}: blocked file reference {base!r}")
     return findings
+
+
+def find_workstation_paths(text: str) -> list[str]:
+    """Return non-placeholder workstation home-directory paths found in text."""
+    hits: list[str] = []
+    raw = str(text or "")
+    for rx in (RE_POSIX_HOME, RE_WIN_USERS):
+        for m in rx.finditer(raw):
+            if m.group(1).lower() not in ALLOWED_PLACEHOLDER_USERS and m.group(0) not in hits:
+                hits.append(m.group(0))
+    return hits
 
 
 def assert_no_secrets(
@@ -390,7 +482,7 @@ def parse_note_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     return fields, body
 
 
-def _normalize_str_list(raw: Any) -> tuple[str, ...]:
+def normalize_str_list(raw: Any) -> tuple[str, ...]:
     if raw is None:
         return ()
     if isinstance(raw, str):
@@ -406,6 +498,10 @@ def _normalize_str_list(raw: Any) -> tuple[str, ...]:
             seen.add(item)
             out.append(item)
     return tuple(out)
+
+
+def _normalize_str_list(raw: Any) -> tuple[str, ...]:
+    return normalize_str_list(raw)
 
 
 def render_memory_markdown(
@@ -437,6 +533,46 @@ def render_memory_markdown(
             ("tags", list(tags), False),
             ("supersedes", supersedes, True),
             ("superseded_by", superseded_by, True),
+            ("created", created, False),
+            ("updated", updated, False),
+        ]
+    )
+    clean_body = str(body or "").replace("\r\n", "\n").strip()
+    return f"{fm}\n{clean_body}\n"
+
+
+def render_reference_markdown(
+    *,
+    ref_id: str,
+    title: str,
+    status: str,
+    entity: str,
+    compartment: str,
+    source_file: str,
+    source_sha256: str,
+    source_pages: str | None,
+    files: tuple[str, ...],
+    tags: tuple[str, ...],
+    vrf_receipt: str | None,
+    created: str,
+    updated: str,
+    body: str,
+) -> str:
+    """Render an Obsidian-native Markdown distilled reference sheet."""
+    fm = serialize_frontmatter(
+        [
+            ("id", ref_id, True),
+            ("title", title, False),
+            ("type", "reference", True),
+            ("status", status, True),
+            ("entity", entity, True),
+            ("compartment", compartment, True),
+            ("source_file", source_file, False),
+            ("source_sha256", source_sha256, False),
+            ("source_pages", source_pages, False),
+            ("files", list(files), False),
+            ("tags", list(tags), False),
+            ("vrf_receipt", vrf_receipt, True),
             ("created", created, False),
             ("updated", updated, False),
         ]
@@ -678,7 +814,7 @@ def scan_vault_notes(vault_root: Path) -> tuple[list[MemoryNote], list[dict[str,
                     issues.append({"path": f"global/{entry.name}", "issue": "symlink_blocked"})
                     continue
                 if entry.is_dir():
-                    if entry.name.startswith("."):
+                    if entry.name.startswith(".") or entry.name == "references":
                         continue
                     for sub_entry in sorted(entry.iterdir()):
                         if is_symlink_or_junction(sub_entry):
@@ -725,6 +861,289 @@ def scan_vault_notes(vault_root: Path) -> tuple[list[MemoryNote], list[dict[str,
     return notes, issues
 
 
+def parse_reference_file(
+    vault_root: Path,
+    file_path: Path,
+    *,
+    project: str,
+    expected_entity: str,
+) -> tuple[ReferenceSheet | None, str | None]:
+    """Parse one distilled Markdown reference sheet with fail-closed entity and schema checks."""
+    if is_symlink_or_junction(file_path):
+        return None, "symlink_blocked"
+    try:
+        safe_path = ensure_safe_vault_path(vault_root, file_path)
+    except ValueError:
+        return None, "path_escape_blocked"
+    try:
+        st = safe_path.stat()
+        raw = decode_file_text(safe_path.read_bytes())
+    except OSError as exc:
+        return None, f"read_error:{exc}"
+
+    fields, body = parse_note_frontmatter(raw)
+    if not fields:
+        return None, "missing_frontmatter"
+
+    ref_id = str(fields.get("id") or "").strip()
+    if not REF_ID_RE.match(ref_id):
+        return None, "invalid_or_missing_ref_id"
+
+    entity = fields.get("entity")
+    if not isinstance(entity, str) or not ENTITY_RE.match(entity.strip()):
+        return None, "missing_entity_frontmatter"
+    entity = entity.strip()
+    if entity != expected_entity:
+        return None, f"entity_mismatch:{entity}!={expected_entity}"
+
+    ref_type = str(fields.get("type") or "").strip().lower()
+    if ref_type != "reference":
+        return None, f"invalid_ref_type:{ref_type}"
+
+    status = str(fields.get("status") or "").strip().lower()
+    if status not in VALID_NOTE_STATUSES:
+        return None, f"invalid_status:{status}"
+
+    comp_raw = str(fields.get("compartment") or "private").strip().lower()
+    if comp_raw not in VALID_COMPARTMENTS:
+        return None, f"invalid_compartment:{comp_raw}"
+
+    title = str(fields.get("title") or "").strip()
+    if not title:
+        for line in body.splitlines():
+            s = line.strip()
+            if s.startswith("# "):
+                title = s[2:].strip()
+                break
+        if not title:
+            title = safe_path.stem
+
+    source_file = str(fields.get("source_file") or "").strip()
+    source_sha256 = str(fields.get("source_sha256") or "").strip().lower()
+    if source_sha256 and not SHA256_HEX_RE.match(source_sha256):
+        return None, "invalid_source_sha256"
+    sp_raw = fields.get("source_pages")
+    source_pages = str(sp_raw).strip() if isinstance(sp_raw, str) and sp_raw.strip() else None
+    vrf_raw = fields.get("vrf_receipt")
+    vrf_receipt = str(vrf_raw).strip() if isinstance(vrf_raw, str) and vrf_raw.strip() else None
+    if vrf_receipt is not None and not VRF_RECEIPT_RE.match(vrf_receipt):
+        return None, "invalid_vrf_receipt"
+
+    files = normalize_str_list(fields.get("files"))
+    tags = normalize_str_list(fields.get("tags"))
+    created = str(fields.get("created") or "").strip()
+    updated = str(fields.get("updated") or created).strip()
+    clean_body = body.strip()
+    rel_path = safe_path.relative_to(vault_root.resolve()).as_posix()
+    body_sha = hashlib.sha256(clean_body.encode("utf-8")).hexdigest()
+
+    return (
+        ReferenceSheet(
+            id=ref_id,
+            title=title,
+            type="reference",
+            status=status,
+            entity=entity,
+            compartment=comp_raw,
+            project=project,
+            source_file=source_file,
+            source_sha256=source_sha256,
+            source_pages=source_pages,
+            files=files,
+            tags=tags,
+            vrf_receipt=vrf_receipt,
+            created=created,
+            updated=updated,
+            body=clean_body,
+            rel_path=rel_path,
+            abs_path=safe_path,
+            body_sha256=body_sha,
+            mtime_ns=st.st_mtime_ns,
+            size_bytes=st.st_size,
+        ),
+        None,
+    )
+
+
+def scan_reference_sheets(vault_root: Path) -> tuple[list[ReferenceSheet], list[dict[str, str]]]:
+    """Scan global/references/*.md and projects/*/references/*.md with fail-closed entity/symlink checks."""
+    root = _assert_non_symlink_root(vault_root)
+    sheets: list[ReferenceSheet] = []
+    issues: list[dict[str, str]] = []
+    seen_ids: set[str] = set()
+
+    def _collect(md_path: Path, project: str, expected_entity: str) -> None:
+        sheet, err = parse_reference_file(root, md_path, project=project, expected_entity=expected_entity)
+        rel = md_path.relative_to(root).as_posix() if is_within(md_path, root) else str(md_path)
+        if err is not None or sheet is None:
+            issues.append({"path": rel, "issue": err or "parse_failed"})
+            return
+        if sheet.id in seen_ids:
+            issues.append({"path": rel, "issue": f"duplicate_ref_id:{sheet.id}"})
+            return
+        seen_ids.add(sheet.id)
+        sheets.append(sheet)
+
+    global_refs = root / "global" / "references"
+    if (root / "global").is_dir() and not is_symlink_or_junction(root / "global") and global_refs.exists():
+        if is_symlink_or_junction(global_refs):
+            issues.append({"path": "global/references", "issue": "symlink_blocked"})
+        elif global_refs.is_dir():
+            for entry in sorted(global_refs.iterdir()):
+                if is_symlink_or_junction(entry):
+                    issues.append({"path": f"global/references/{entry.name}", "issue": "symlink_blocked"})
+                    continue
+                if entry.is_file() and entry.suffix.lower() == ".md":
+                    _collect(entry, GLOBAL_PROJECT_KEY, SHARED_ENTITY)
+
+    projects_dir = root / "projects"
+    if projects_dir.is_dir() and not is_symlink_or_junction(projects_dir):
+        for proj_dir in sorted(projects_dir.iterdir()):
+            if is_symlink_or_junction(proj_dir) or not proj_dir.is_dir() or not PROJECT_RE.match(proj_dir.name):
+                continue
+            try:
+                meta = load_project_meta(root, proj_dir.name)
+            except ValueError:
+                continue
+            ref_dir = proj_dir / "references"
+            if not ref_dir.exists():
+                continue
+            if is_symlink_or_junction(ref_dir):
+                issues.append({"path": f"projects/{proj_dir.name}/references", "issue": "symlink_blocked"})
+                continue
+            if ref_dir.is_dir():
+                for entry in sorted(ref_dir.iterdir()):
+                    if is_symlink_or_junction(entry):
+                        issues.append(
+                            {"path": f"projects/{proj_dir.name}/references/{entry.name}", "issue": "symlink_blocked"}
+                        )
+                        continue
+                    if entry.is_file() and entry.suffix.lower() == ".md":
+                        _collect(entry, meta.project, meta.entity)
+
+    return sheets, issues
+
+
+def plan_reference_rel_path(vault_root: Path, project: str, title: str) -> str:
+    """Compute the planned vault-relative path for a distilled reference sheet."""
+    meta = load_project_meta(vault_root, project)
+    slug = slugify(title)
+    if meta.project == GLOBAL_PROJECT_KEY:
+        return f"global/references/{slug}.md"
+    return f"projects/{meta.project}/references/{slug}.md"
+
+
+def write_reference_sheet(
+    vault_root: Path,
+    *,
+    project: str,
+    title: str,
+    body: str,
+    source_file: str,
+    source_sha256: str = "",
+    source_pages: str | None = None,
+    status: str = "active",
+    files: list[str] | tuple[str, ...] | None = None,
+    tags: list[str] | tuple[str, ...] | None = None,
+    vrf_receipt: str | None = None,
+    ref_id: str | None = None,
+    overwrite_rel_path: str | None = None,
+) -> ReferenceSheet:
+    """Validate and atomically write a distilled Obsidian-native Markdown reference sheet."""
+    meta = load_project_meta(vault_root, project)
+    v_status = validate_note_status(status)
+    clean_title = str(title or "").strip()
+    if not clean_title:
+        raise ValueError("Reference title cannot be empty.")
+    clean_body = str(body or "").replace("\r\n", "\n").strip()
+    if not clean_body:
+        raise ValueError("Reference body cannot be empty.")
+    raw_source_file = str(source_file or "").strip()
+    if not raw_source_file:
+        raise ValueError("Reference source_file cannot be empty.")
+
+    clean_sha = str(source_sha256 or "").strip().lower()
+    if clean_sha and not SHA256_HEX_RE.match(clean_sha):
+        raise ValueError(f"Invalid source_sha256 {source_sha256!r}: expected 64 lowercase hex characters.")
+    clean_pages = str(source_pages).strip() if source_pages is not None and str(source_pages).strip() else None
+    clean_vrf = str(vrf_receipt).strip() if vrf_receipt is not None and str(vrf_receipt).strip() else None
+    if clean_vrf is not None and not VRF_RECEIPT_RE.match(clean_vrf):
+        raise ValueError(f"Invalid vrf_receipt {clean_vrf!r}: expected VRF-<hex>")
+    norm_files = normalize_str_list(files)
+    norm_tags = normalize_str_list(tags)
+
+    # Hard secret firewall across ALL fields before compartment sanitization or disk writes.
+    assert_no_secrets(clean_title, label="reference.title")
+    assert_no_secrets(clean_body, label="reference.body", files=norm_files)
+    assert_no_secrets(raw_source_file, label="reference.source_file", files=[raw_source_file])
+    if clean_pages:
+        assert_no_secrets(clean_pages, label="reference.source_pages")
+    if norm_tags:
+        assert_no_secrets("\n".join(norm_tags), label="reference.tags")
+    if clean_vrf:
+        assert_no_secrets(clean_vrf, label="reference.vrf_receipt")
+
+    safe_source_file = sanitize_source_file_for_compartment(raw_source_file, meta.compartment)
+    if meta.project == GLOBAL_PROJECT_KEY:
+        target_dir = ensure_safe_vault_path(vault_root, vault_root / "global" / "references")
+    else:
+        target_dir = ensure_safe_vault_path(vault_root, vault_root / "projects" / meta.project / "references")
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    now = utc_now_iso()
+    created = now
+    rid = ref_id
+
+    safe_target: Path | None = None
+    if overwrite_rel_path:
+        cand = ensure_safe_vault_path(vault_root, vault_root / overwrite_rel_path)
+        if cand.parent != target_dir:
+            raise ValueError(f"[SAFETY BLOCK] overwrite_rel_path outside references dir: {overwrite_rel_path}")
+        if cand.is_file():
+            existing, _err = parse_reference_file(
+                vault_root, cand, project=meta.project, expected_entity=meta.entity
+            )
+            if existing is not None:
+                if rid is None:
+                    rid = existing.id
+                if existing.created:
+                    created = existing.created
+        safe_target = cand
+
+    rid = rid or generate_ref_id()
+    if not REF_ID_RE.match(rid):
+        raise ValueError(f"Invalid reference id {rid!r}: expected REF-<8hex>")
+
+    if safe_target is None:
+        slug = slugify(clean_title)
+        candidate = target_dir / f"{slug}.md"
+        if candidate.exists() or is_symlink_or_junction(candidate):
+            candidate = target_dir / f"{slug}_{rid[-4:]}.md"
+        safe_target = ensure_safe_vault_path(vault_root, candidate)
+
+    content = render_reference_markdown(
+        ref_id=rid,
+        title=clean_title,
+        status=v_status,
+        entity=meta.entity,
+        compartment=meta.compartment,
+        source_file=safe_source_file,
+        source_sha256=clean_sha,
+        source_pages=clean_pages,
+        files=norm_files,
+        tags=norm_tags,
+        vrf_receipt=clean_vrf,
+        created=created,
+        updated=now,
+        body=clean_body,
+    )
+    atomic_write_text(safe_target, content)
+    parsed, err = parse_reference_file(vault_root, safe_target, project=meta.project, expected_entity=meta.entity)
+    if err is not None or parsed is None:
+        raise RuntimeError(f"Written reference sheet failed read-back verification ({err})")
+    return parsed
+
+
 def find_unlisted_markdown(vault_root: Path) -> list[str]:
     """Identify .md files sitting outside authorized global/ or projects/<p>/(memories|handoffs)/ locations."""
     root = _assert_non_symlink_root(vault_root)
@@ -748,7 +1167,7 @@ def find_unlisted_markdown(vault_root: Path) -> list[str]:
                 continue
             if len(parts) == 3 and parts[0] == "projects" and parts[2] in ("_project.md", "_hardware.md"):
                 continue
-            if len(parts) == 4 and parts[0] == "projects" and parts[2] in ("memories", "handoffs"):
+            if len(parts) == 4 and parts[0] == "projects" and parts[2] in ("memories", "handoffs", "references"):
                 continue
             unlisted.append(rel)
     return unlisted
@@ -882,26 +1301,23 @@ def rewrite_memory_note(
     return parsed
 
 
+def advance_fence_state(line: str, open_fence: tuple[str, int] | None) -> tuple[str, int] | None:
+    """Update CommonMark code-fence state for one line."""
+    m = CODE_FENCE_RE.match(line)
+    if not m:
+        return open_fence
+    fence_str, trailing = m.group(1), m.group(2)
+    ch, count = fence_str[0], len(fence_str)
+    if open_fence is None:
+        return None if (ch == "`" and "`" in trailing) else (ch, count)
+    return None if (ch == open_fence[0] and count >= open_fence[1] and trailing.strip() == "") else open_fence
+
+
 def _track_fence_state(lines: list[str]) -> tuple[str, int] | None:
     """Return active open fence (char, count) after scanning lines, or None if balanced."""
     open_fence: tuple[str, int] | None = None
     for line in lines:
-        m = CODE_FENCE_RE.match(line)
-        if not m:
-            continue
-        fence_str = m.group(1)
-        trailing = m.group(2)
-        ch = fence_str[0]
-        count = len(fence_str)
-        if open_fence is None:
-            # Backtick info string cannot contain backticks per CommonMark.
-            if ch == "`" and "`" in trailing:
-                continue
-            open_fence = (ch, count)
-        else:
-            o_ch, o_cnt = open_fence
-            if ch == o_ch and count >= o_cnt and trailing.strip() == "":
-                open_fence = None
+        open_fence = advance_fence_state(line, open_fence)
     return open_fence
 
 

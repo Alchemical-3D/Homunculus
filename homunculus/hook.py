@@ -134,17 +134,37 @@ def _scan_transcript_compaction(transcript_path: str, prev_offset: int) -> tuple
         return prev_offset, False
 
 
+def _safe_working_ledger_path(artifact_dir_raw: str) -> Path | None:
+    """Return scratch/working_ledger.md only if non-empty and free of symlink escapes."""
+    if not artifact_dir_raw:
+        return None
+    try:
+        from homunculus.fs_io import is_symlink_or_junction, is_within
+
+        art_base = Path(artifact_dir_raw).expanduser()
+        scratch_dir = art_base / "scratch"
+        ledger = scratch_dir / "working_ledger.md"
+        if (
+            is_symlink_or_junction(art_base)
+            or is_symlink_or_junction(scratch_dir)
+            or is_symlink_or_junction(ledger)
+            or not is_within(ledger, art_base)
+            or not ledger.is_file()
+            or ledger.stat().st_size <= 0
+        ):
+            return None
+        return ledger
+    except OSError:
+        return None
+
+
 def _working_ledger_notice(artifact_dir_raw: str, *, min_mtime: float = 0.0) -> tuple[str | None, float]:
     """Return a 1-line post-compaction recovery notice only if scratch/working_ledger.md is fresh and non-empty."""
-    if not artifact_dir_raw:
+    ledger = _safe_working_ledger_path(artifact_dir_raw)
+    if ledger is None:
         return None, 0.0
     try:
-        ledger = Path(artifact_dir_raw).expanduser() / "scratch" / "working_ledger.md"
-        if not ledger.is_file():
-            return None, 0.0
         st = ledger.stat()
-        if st.st_size <= 0:
-            return None, 0.0
         if min_mtime > 0.0 and st.st_mtime <= min_mtime:
             return None, st.st_mtime
         kb = max(0.1, round(st.st_size / 1024.0, 1))
@@ -155,6 +175,42 @@ def _working_ledger_notice(artifact_dir_raw: str, *, min_mtime: float = 0.0) -> 
         )
     except OSError:
         return None, 0.0
+
+
+def _harvest_compaction_ledger_if_enabled(cwd: Path | None, artifact_dir_raw: str) -> None:
+    """Lazy fail-open cold-compaction harvest into quarantined staging (NOOP on core-only or unmatched cwd)."""
+    ledger = _safe_working_ledger_path(artifact_dir_raw)
+    if ledger is None:
+        return
+    try:
+        from homunculus.config import is_memory_pack_enabled, resolve_configured_memory_root, safe_cwd
+
+        if not is_memory_pack_enabled():
+            return
+        eff_cwd = cwd if cwd is not None else safe_cwd()
+        if eff_cwd is None:
+            return
+        vault_root = resolve_configured_memory_root(start_dir=eff_cwd)
+        if vault_root is None or vault_root.is_symlink() or not vault_root.is_dir():
+            return
+        from homunculus.memory.staging import (
+            COLD_HOOK_SQLITE_BUSY_MS,
+            harvest_working_ledger,
+            resolve_project_by_repo_path,
+        )
+
+        project = resolve_project_by_repo_path(vault_root, eff_cwd)
+        if not project:
+            return
+        harvest_working_ledger(
+            vault_root,
+            project=project,
+            ledger_path=ledger,
+            busy_timeout_ms=COLD_HOOK_SQLITE_BUSY_MS,
+        )
+    except Exception:
+        # Cold compaction harvesting is strictly fail-open and must never disrupt user turns.
+        return
 
 
 def handle_cold_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | str | None]:
@@ -214,6 +270,7 @@ def handle_cold_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, An
                     rec_note, ledger_mtime = _working_ledger_notice(art_dir, min_mtime=prev_compact_ts)
                     if rec_note:
                         messages.append(rec_note)
+                    _harvest_compaction_ledger_if_enabled(cwd, art_dir)
                     last_compact_ts = max(time.time(), prev_compact_ts, ledger_mtime)
 
                 state_changed = (

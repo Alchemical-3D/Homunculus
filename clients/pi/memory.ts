@@ -5,9 +5,9 @@
  * Zero external npm dependencies (pure Node stdlib + Pi host peer deps).
  *
  * Provides:
- * - `homunculus_memory` tool (exact 5 actions: kickstart, recall, remember, update, handoff)
+ * - `homunculus_memory` tool (exact 6 actions: kickstart, recall, remember, update, handoff, distill)
  * - Collapsed TUI result badges
- * - Slash commands: `/kickstart`, `/remember`, `/handoff`, `/memory`
+ * - Slash commands: `/kickstart`, `/remember`, `/handoff`, `/distill`, `/memory`
  * - Non-destructive `session_before_compact` + `session_compact` anchor injection
  * - Fast async `Nomic` / `FTS5` footer backend probe
  */
@@ -341,8 +341,23 @@ export function formatMemoryBadge(
   }
   if (action === "handoff") {
     const proj = typeof data.project === "string" ? data.project : "";
+    if (status === "dry_run_ok") {
+      return `memory(handoff:dry_run:${proj})`;
+    }
     const sha = typeof data.head_sha === "string" && data.head_sha ? `HEAD ${data.head_sha.slice(0, 7)}` : "saved";
     return `memory(handoff:${proj}) · ${sha}`;
+  }
+  if (action === "distill") {
+    const warns = Array.isArray(data.warnings) ? data.warnings.length : 0;
+    const conflicts = Array.isArray(data.section_conflicts) ? data.section_conflicts.length : 0;
+    if (status === "already_distilled") {
+      return "memory(distill) · already_distilled";
+    }
+    if (status === "dry_run_ok") {
+      return `memory(distill:dry_run) · ${warns} warn · ${conflicts} conflict`;
+    }
+    const id = typeof data.id === "string" ? data.id : status;
+    return `memory(distill) · ${id}`;
   }
   return `memory(${action}) · ${status}`;
 }
@@ -429,13 +444,14 @@ function runMemoryAdminCli(
 }
 
 const memorySchema = Type.Object({
-  action: Type.String({ enum: ["kickstart", "recall", "remember", "update", "handoff"] }),
+  action: Type.String({ enum: ["kickstart", "recall", "remember", "update", "handoff", "distill"] }),
   project: Type.Optional(Type.String()),
   repo_path: Type.Optional(Type.String()),
   query: Type.Optional(Type.String()),
   entity: Type.Optional(Type.String()),
   file_path: Type.Optional(Type.String()),
   include_archived: Type.Optional(Type.Boolean()),
+  include_references: Type.Optional(Type.Boolean()),
   limit: Type.Optional(Type.Number()),
   char_budget: Type.Optional(Type.Number()),
   title: Type.Optional(Type.String()),
@@ -451,6 +467,10 @@ const memorySchema = Type.Object({
   summary: Type.Optional(Type.String()),
   next_steps: Type.Optional(Type.Array(Type.String())),
   vrf_receipt: Type.Optional(Type.String()),
+  source_file: Type.Optional(Type.String()),
+  source_sha256: Type.Optional(Type.String()),
+  source_pages: Type.Optional(Type.String()),
+  force: Type.Optional(Type.Boolean()),
   memory_root: Type.Optional(Type.String()),
 });
 
@@ -467,8 +487,8 @@ export function registerMemoryPack(
   const memoryTool: ToolDefinition<typeof memorySchema, any> = {
     name: "homunculus_memory",
     label: "homunculus_memory",
-    description: "Project memory vault: kickstart (1x), recall, remember, update, handoff.",
-    promptSnippet: "Memory: kickstart, recall, remember, update, handoff",
+    description: "Project memory vault: kickstart (1x), recall, remember, update, handoff, distill.",
+    promptSnippet: "Memory: kickstart, recall, remember, update, handoff, distill",
     parameters: memorySchema,
     renderResult(result, options, theme, context) {
       const badge = (result.details as { badge?: string } | undefined)?.badge;
@@ -518,9 +538,10 @@ export function registerMemoryPack(
       if (params.repo_path) args.repo_path = resolvePath(params.repo_path, cwd);
       if (params.memory_root) args.memory_root = resolvePath(params.memory_root, cwd);
       const passthroughKeys = [
-        "query", "entity", "file_path", "include_archived", "limit", "char_budget",
+        "query", "entity", "file_path", "include_archived", "include_references", "limit", "char_budget",
         "title", "body", "type", "status", "files", "tags", "supersedes",
         "force_new", "dry_run", "id", "summary", "next_steps", "vrf_receipt",
+        "source_file", "source_sha256", "source_pages", "force",
       ] as const;
       for (const key of passthroughKeys) {
         const val = params[key];
@@ -698,12 +719,42 @@ export function registerMemoryPack(
         );
         return;
       }
+      const adminScript = path.join(worker.config.installedRoot, "skills", "memory", "scripts", "memory_admin.py");
+      const pyCmd = /\s/.test(worker.config.pythonBin) ? `"${worker.config.pythonBin}"` : worker.config.pythonBin;
       pi.sendUserMessage(
         `Run the Homunculus Reflect + Handoff workflow for project \`${project}\` (repo: \`${cwd}\`)${extra ? ` — focus: ${extra}` : ""}:\n` +
-        "1. Propose 1-3 high-surprisal memories from this session and preview each with " +
-        "`homunculus_memory(action=\"remember\", ..., dry_run=true)` so all Nomic >=0.80 reconsolidation matches are visible.\n" +
-        "2. Draft the dated handoff summary + concrete next steps (include any VRF- receipts).\n" +
-        "3. STOP and ask for one-shot confirmation before writing memories or calling `homunculus_memory(action=\"handoff\", ...)`.",
+        `1. Check quarantined staged breadcrumbs via \`${pyCmd} -B "${adminScript}" staged --project "${project}"\` if any were harvested.\n` +
+        "2. Propose 1-3 high-surprisal memories from this session (plus top staged candidates worth promoting) and preview each with " +
+        "`homunculus_memory(action=\"remember\", ..., dry_run=true)` so all Nomic >=0.80 reconsolidation matches and `⚠` warnings are visible.\n" +
+        "3. Draft the dated handoff summary + concrete next steps (include any VRF- receipts).\n" +
+        "4. STOP and ask for one-shot confirmation before writing memories, clearing staged items, or calling `homunculus_memory(action=\"handoff\", ...)`.",
+      );
+    },
+  });
+
+  pi.registerCommand("distill", {
+    description: "Extract and distill a document into a referenced Obsidian sheet (dry_run preview + approval first)",
+    handler: async (args, ctx) => {
+      const cwd = ctx.cwd || initialCwd;
+      const raw = (args || "").trim();
+      if (!raw) {
+        ctx.ui.notify("Usage: /distill <source_file> [pages] [focus notes]", "info");
+        return;
+      }
+      const tokens = (raw.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((t) =>
+        t.replace(/^["']|["']$/g, ""),
+      );
+      const srcPath = resolvePath(tokens[0] || "", cwd);
+      const rest = tokens.slice(1).join(" ").trim();
+      const project = activeProject || inferActiveProject(cwd, worker.config.memoryRoot);
+      const adminScript = path.join(worker.config.installedRoot, "skills", "memory", "scripts", "memory_admin.py");
+      const pyCmd = /\s/.test(worker.config.pythonBin) ? `"${worker.config.pythonBin}"` : worker.config.pythonBin;
+      pi.sendUserMessage(
+        `Distill document \`${srcPath}\` for project \`${project}\`${rest ? ` (${rest})` : ""}:\n` +
+        `1. Extract anchored text and SHA-256 via \`${pyCmd} -B "${adminScript}" extract "${srcPath}"\` (add \`--pages\` if scoped; if \`host_multimodal_required\`, read the document directly).\n` +
+        "2. Draft a concise Markdown reference sheet with inline `[p. N]` / `#L` citations and a `## References` section.\n" +
+        `3. Preview first via \`homunculus_memory(action="distill", project="${project}", ..., dry_run=true)\`.\n` +
+        "4. Inspect `warnings`, `section_conflicts`, and content for errata or contradictions—emit bold `⚠` callouts pinned to exact sections/`MEM-*` IDs if flagged (zero clutter if clean), then STOP for one-shot approval before writing (`dry_run=false`).",
       );
     },
   });

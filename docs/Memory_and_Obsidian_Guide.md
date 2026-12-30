@@ -10,16 +10,17 @@ Homunculus stores all project and workstation memory in a writable, Git-friendly
 
 ```text
 <memory_root>/
-├── global/                      # Cross-project notes (project="_global", entity: shared; 1-level global/<category>/ supported)
+├── global/                      # Cross-project notes (project="_global", entity: shared; 1-level global/<category>/ + global/references/)
 ├── Tasks/                       # Optional Obsidian task cards & roadmaps (top-level exempt from unlisted-file audit)
 ├── Templates/                   # Optional user/Obsidian templates (top-level exempt from unlisted-file audit)
 ├── projects/
 │   └── <project>/
 │       ├── _project.md          # Pinned invariants, repo_path, entity & compartment boundary
 │       ├── memories/            # Atomic notes (trap, decision, invariant, pattern)
+│       ├── references/          # Approval-gated distilled reference sheets (REF-<8hex>, [p. N] / #L citations)
 │       └── handoffs/            # Dated session handoff briefs (git HEAD + open work)
 └── .cache/
-    └── index.db                 # Disposable local Nomic vector + SQLite FTS5 index (gitignore this)
+    └── index.db                 # Disposable Nomic vector + SQLite FTS5 index + quarantined TTL staging cache (gitignore this)
 ```
 
 - **Writable by you, never locked by CoreGuard:** Edit notes directly in Obsidian or any text editor.
@@ -28,17 +29,18 @@ Homunculus stores all project and workstation memory in a writable, Git-friendly
 
 ---
 
-## 2. The 5 Memory Actions (`homunculus_memory`)
+## 2. The 6 Memory Actions (`homunculus_memory`)
 
-When the `memory` pack is installed (`--packs core,memory`), Homunculus exposes `homunculus_memory` with `5` focused actions:
+When the `memory` pack is installed (`--packs core,memory`), Homunculus exposes `homunculus_memory` with `6` focused actions:
 
 | Action | When It Runs | What It Does |
 | :--- | :--- | :--- |
-| **`kickstart`** | Turn 1 of a session | Hydrates `projects/<p>/_project.md` pinned invariants, latest `handoffs/` brief, live git drift, `unpinned_active_count`, and `stale_handoff_refs` (superseded notes that must never be revived). |
-| **`recall`** | On demand / before risky edits | Searches `memories/` + `global/` via primary Nomic + FTS5 RRF (`fts5_fallback` when offline). Passing `file_path` automatically boosts file-linked traps. Skipped on Turn 1 when `unpinned_active_count` is `0`. |
+| **`kickstart`** | Turn 1 of a session | Hydrates `projects/<p>/_project.md` pinned invariants, latest `handoffs/` brief, live git drift (harvesting `fix:`/`revert:`/`BREAKING` stubs), `unpinned_active_count`, `reference_count`, `staged_count`, and `stale_handoff_refs`. |
+| **`recall`** | On demand / before risky edits | Searches `memories/` + `global/` via primary Nomic + FTS5 RRF (`fts5_fallback` offline), plus priority-capped `references/` (`include_references=True`, capped at `<= 2` hits / `<= 35%` `char_budget` behind atomic memories). Passing `file_path` boosts linked traps. |
 | **`remember`** | Saving a durable lesson | Runs up-front Nomic reconsolidation (`dry_run=True` preview) before writing an atomic `trap`, `decision`, `invariant`, or `pattern` into `projects/<p>/memories/`. |
 | **`update`** | Evolving or retiring a note | Edits body/files/tags in place or updates YAML `status` (`pinned`, `active`, `superseded`, `archived`). |
 | **`handoff`** | End of a session | Writes a dated, verified handoff brief into `projects/<p>/handoffs/` capturing live `HEAD` SHA, dirty tree, and next steps. |
+| **`distill`** | Distilling docs & datasheets | Approval-gated distillation (`dry_run=True` default) that lints citations/directives, cross-checks sections against active/pinned memories, deduplicates by `source_sha256`, and writes to `projects/<p>/references/` only after explicit approval (`dry_run=False`). |
 
 ---
 
@@ -76,7 +78,14 @@ PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory rebuild-index 
 
 ---
 
-## 5. CLI Maintenance Commands
+## 5. Approval-Gated Distillation & Quarantined Staging
+
+- **Document Distillation (`/distill` -> `projects/<p>/references/`):** Extract anchored text + `source_sha256` via `memory extract`, preview with `distill(..., dry_run=True)` (deterministic citation/injection warnings + section conflict checks against existing `MEM-*` invariants), inspect any bold `⚠` callouts, and write atomically only after explicit approval (`dry_run=False`). SHA-256 deduplication reads directly from `ref_sheets` synced from canonical Obsidian Markdown, so deleting a sheet in Obsidian clears dedup automatically.
+- **Quarantined Staging (`staged_candidates` in `.cache/index.db`):** Deterministic zero-LLM harvesters capture high-surprisal `working_ledger.md` items on cold compaction and `fix:`/`revert:`/`BREAKING` git drift commits into a 14-day TTL queue (max `20`/project, secret-dropping, anti-amplification `provenance_key` dedup). Staged rows are **never queried by `recall()`** and write **0** vault Markdown files; the top `1–3` candidates surface during `/handoff` via `memory staged --project <p>` for one-shot promotion or dismissal.
+
+---
+
+## 6. CLI Maintenance Commands
 
 ```bash
 # Inspect vault status, project counts, and Nomic vs. FTS5 fallback health
@@ -87,4 +96,10 @@ PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory audit --memory
 
 # Force a clean rebuild of .cache/index.db from Markdown
 PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2
+
+# Extract anchored text + SHA-256 from a spec/datasheet for /distill
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory extract specs/datasheet.pdf --pages 1-12
+
+# Inspect or clear quarantined staging candidates for a project
+PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory staged --project Demo --memory-root ~/Engineering/memory-v2
 ```

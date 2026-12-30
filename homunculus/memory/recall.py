@@ -18,9 +18,14 @@ from homunculus.memory.index import (
     build_embed_text,
     compute_embed_sha256,
     fetch_scoped_notes,
+    fetch_scoped_ref_sheets,
     fts_search,
     get_index_stats,
+    ref_fts_search,
+    ref_vector_search,
     sync_fts,
+    sync_ref_fts,
+    sync_ref_vectors,
     sync_vectors,
     upsert_note_vector,
     vector_search,
@@ -32,10 +37,12 @@ from homunculus.memory.store import (
     MemoryNote,
     assert_no_secrets,
     find_unlisted_markdown,
+    find_workstation_paths,
     load_project_meta,
     parse_note_frontmatter,
     rewrite_memory_note,
     scan_memory_secrets,
+    scan_reference_sheets,
     scan_vault_notes,
     truncate_fence_safe,
     validate_entity_name,
@@ -50,6 +57,8 @@ RECON_CONFLICT_THRESHOLD = 0.86
 VECTOR_MIN_SIMILARITY = 0.48
 DEFAULT_RECALL_LIMIT = 8
 DEFAULT_CHAR_BUDGET = 6000
+MAX_MIXED_REFERENCE_HITS = 2
+MAX_MIXED_REFERENCE_BUDGET_RATIO = 0.35
 GENERIC_BASENAMES = frozenset({"__init__.py", "index.ts", "index.js", "readme.md", "main.py", "mod.rs"})
 
 
@@ -60,7 +69,7 @@ def _norm_file_ref(raw: str) -> str:
     return s.rstrip("/").lower()
 
 
-def _file_overlap_boost(note_files: list[str], query_file_path: str) -> tuple[float, str | None]:
+def compute_file_overlap_boost(note_files: list[str] | tuple[str, ...], query_file_path: str) -> tuple[float, str | None]:
     q_norm = _norm_file_ref(query_file_path)
     if not q_norm or not note_files:
         return 0.0, None
@@ -88,6 +97,10 @@ def _file_overlap_boost(note_files: list[str], query_file_path: str) -> tuple[fl
                 best_boost = 0.012
                 best_kind = "same_basename"
     return best_boost, best_kind
+
+
+def _file_overlap_boost(note_files: list[str], query_file_path: str) -> tuple[float, str | None]:
+    return compute_file_overlap_boost(note_files, query_file_path)
 
 
 def _resolve_recall_scope(
@@ -125,11 +138,12 @@ def recall_memories(
     entity: str | None = None,
     file_path: str | None = None,
     include_archived: bool = False,
+    include_references: bool = True,
     limit: int = DEFAULT_RECALL_LIMIT,
     char_budget: int = DEFAULT_CHAR_BUDGET,
     embed_cfg: EmbedConfig | None = None,
 ) -> dict[str, Any]:
-    """Hybrid Nomic + FTS5 RRF recall with file-path overlap boost, entity firewall, and fence-safe truncation."""
+    """Hybrid Nomic + FTS5 RRF recall with file-path overlap boost, priority-capped references, and fence-safe truncation."""
     norm_project, allowed_entities, scope_label = _resolve_recall_scope(
         vault_root, project=project, entity=entity
     )
@@ -147,6 +161,16 @@ def recall_memories(
         include_archived=include_archived,
     )
 
+    scoped_refs: dict[str, dict[str, Any]] = {}
+    if include_references:
+        sync_ref_fts(vault_root)
+        scoped_refs = fetch_scoped_ref_sheets(
+            vault_root,
+            allowed_entities=allowed_entities,
+            project=norm_project,
+            include_archived=include_archived,
+        )
+
     fts_hits = (
         fts_search(
             vault_root,
@@ -161,9 +185,25 @@ def recall_memories(
     )
     fts_ranks = {nid: rank for rank, (nid, _score) in enumerate(fts_hits, start=1)}
 
+    ref_fts_hits = (
+        ref_fts_search(
+            vault_root,
+            clean_query,
+            allowed_entities=allowed_entities,
+            project=norm_project,
+            include_archived=include_archived,
+            limit=max(eff_limit * 4, 32),
+        )
+        if (include_references and scoped_refs and clean_query)
+        else []
+    )
+    ref_fts_ranks = {rid: rank for rank, (rid, _score) in enumerate(ref_fts_hits, start=1)}
+
     search_mode = "fts5"
     vec_ranks: dict[str, int] = {}
     vec_sims: dict[str, float] = {}
+    ref_vec_ranks: dict[str, int] = {}
+    ref_vec_sims: dict[str, float] = {}
     if cfg.enabled and clean_query:
         # Lock #5: fail-fast single query probe BEFORE any bulk vector sync.
         q_vec = embed_single(clean_query, cfg, prefix=QUERY_PREFIX)
@@ -187,6 +227,27 @@ def recall_memories(
             )
             vec_ranks = {nid: rank for rank, (nid, _sim) in enumerate(vec_hits, start=1)}
             vec_sims = {nid: sim for nid, sim in vec_hits}
+            if include_references and scoped_refs:
+                # Lock #4: invoke ref vector sync ONLY when scoped reference sheets actually exist.
+                sync_ref_vectors(
+                    vault_root,
+                    cfg,
+                    allowed_entities=allowed_entities,
+                    project=norm_project,
+                    include_archived=include_archived,
+                )
+                ref_vec_hits = ref_vector_search(
+                    vault_root,
+                    q_vec,
+                    cfg.model_key,
+                    allowed_entities=allowed_entities,
+                    project=norm_project,
+                    include_archived=include_archived,
+                    min_similarity=VECTOR_MIN_SIMILARITY,
+                    limit=max(eff_limit * 4, 32),
+                )
+                ref_vec_ranks = {rid: rank for rank, (rid, _sim) in enumerate(ref_vec_hits, start=1)}
+                ref_vec_sims = {rid: sim for rid, sim in ref_vec_hits}
             search_mode = "hybrid_nomic_fts5"
         else:
             search_mode = "fts5_fallback"
@@ -197,7 +258,7 @@ def recall_memories(
 
     if clean_file:
         for nid, note in scoped_notes.items():
-            boost, kind = _file_overlap_boost(note["files"], clean_file)
+            boost, kind = compute_file_overlap_boost(note["files"], clean_file)
             if boost > 0.0 and kind is not None:
                 candidate_scores[nid] = candidate_scores.get(nid, 0.0) + boost
                 file_matches[nid] = kind
@@ -221,6 +282,29 @@ def recall_memories(
         reverse=True,
     )
 
+    ref_candidate_scores: dict[str, float] = {}
+    ref_file_matches: dict[str, str] = {}
+    ranked_ref_ids: list[tuple[str, float]] = []
+    if include_references and scoped_refs:
+        ref_candidate_scores = dict(rrf_fuse(ref_fts_ranks, ref_vec_ranks, k=60))
+        if clean_file:
+            for rid, ref in scoped_refs.items():
+                linked = list(ref["files"]) + ([ref["source_file"]] if ref.get("source_file") else [])
+                boost, kind = compute_file_overlap_boost(linked, clean_file)
+                if boost > 0.0 and kind is not None:
+                    ref_candidate_scores[rid] = ref_candidate_scores.get(rid, 0.0) + boost
+                    ref_file_matches[rid] = kind
+        if not clean_query and not clean_file:
+            for rid, ref in scoped_refs.items():
+                ref_candidate_scores[rid] = 0.01
+        for rid, score in ref_candidate_scores.items():
+            if rid in scoped_refs:
+                ranked_ref_ids.append((rid, score))
+        ranked_ref_ids.sort(
+            key=lambda item: (item[1], scoped_refs[item[0]]["updated"], item[0]),
+            reverse=True,
+        )
+
     per_note_cap = min(1600, max(240, eff_budget // max(1, min(eff_limit, 4))))
     results: list[dict[str, Any]] = []
     chars_used = 0
@@ -237,6 +321,7 @@ def recall_memories(
         trunc_body, was_truncated = truncate_fence_safe(note["body"], body_cap)
         chars_used += meta_overhead + len(trunc_body)
         entry: dict[str, Any] = {
+            "kind": "memory",
             "id": note["id"],
             "title": note["title"],
             "type": note["type"],
@@ -264,6 +349,77 @@ def recall_memories(
             entry["superseded_by"] = note["superseded_by"]
         results.append(entry)
 
+    # Priority-capped reference inclusion: when memories hit, cap references at <= 2 hits and <= 35% char_budget.
+    if include_references and ranked_ref_ids and len(results) < eff_limit:
+        has_memory_hits = bool(ranked_ids)
+        remaining_slots = eff_limit - len(results)
+        max_ref_slots = min(MAX_MIXED_REFERENCE_HITS, remaining_slots) if has_memory_hits else remaining_slots
+        ref_budget_cap = int(eff_budget * MAX_MIXED_REFERENCE_BUDGET_RATIO) if has_memory_hits else eff_budget
+        ref_chars_used = 0
+        ref_per_item_cap = (
+            min(per_note_cap, max(160, ref_budget_cap // max(1, min(max_ref_slots, 2))))
+            if has_memory_hits
+            else per_note_cap
+        )
+
+        for rid, score in ranked_ref_ids[:max_ref_slots]:
+            ref = scoped_refs[rid]
+            meta_overhead = len(ref["title"]) + len(ref["rel_path"]) + 80
+            remaining_total = eff_budget - chars_used
+            remaining_ref = ref_budget_cap - ref_chars_used
+            eff_remaining = min(remaining_total, remaining_ref)
+            if results and eff_remaining < 120:
+                budget_exhausted = True
+                break
+            body_cap = min(ref_per_item_cap, max(0, eff_remaining - meta_overhead))
+            if has_memory_hits and body_cap < 40:
+                budget_exhausted = True
+                break
+            if not has_memory_hits:
+                body_cap = max(80, body_cap)
+            trunc_body, was_truncated = truncate_fence_safe(ref["body"], body_cap)
+            item_chars = meta_overhead + len(trunc_body)
+            if has_memory_hits and (ref_chars_used + item_chars) > ref_budget_cap:
+                tight_body_cap = ref_budget_cap - ref_chars_used - meta_overhead
+                if tight_body_cap < 40:
+                    budget_exhausted = True
+                    break
+                trunc_body, was_truncated = truncate_fence_safe(ref["body"], tight_body_cap)
+                item_chars = meta_overhead + len(trunc_body)
+            if has_memory_hits and (ref_chars_used + item_chars) > ref_budget_cap:
+                budget_exhausted = True
+                break
+            chars_used += item_chars
+            ref_chars_used += item_chars
+            ref_entry: dict[str, Any] = {
+                "kind": "reference",
+                "id": ref["id"],
+                "title": ref["title"],
+                "type": "reference",
+                "status": ref["status"],
+                "project": ref["project"],
+                "entity": ref["entity"],
+                "compartment": ref["compartment"],
+                "source_file": ref["source_file"],
+                "source_sha256": ref["source_sha256"],
+                "source_pages": ref["source_pages"],
+                "vrf_receipt": ref["vrf_receipt"],
+                "files": ref["files"],
+                "tags": ref["tags"],
+                "rel_path": ref["rel_path"],
+                "updated": ref["updated"],
+                "score": round(score, 6),
+                "truncated": was_truncated,
+                "body": trunc_body,
+            }
+            if rid in ref_vec_sims:
+                ref_entry["semantic_similarity"] = round(ref_vec_sims[rid], 4)
+            if rid in ref_fts_ranks:
+                ref_entry["fts_rank"] = ref_fts_ranks[rid]
+            if rid in ref_file_matches:
+                ref_entry["file_match"] = ref_file_matches[rid]
+            results.append(ref_entry)
+
     return {
         "status": "ok",
         "query": clean_query,
@@ -273,8 +429,9 @@ def recall_memories(
         "scope": scope_label,
         "search_mode": search_mode,
         "include_archived": include_archived,
+        "include_references": include_references,
         "count": len(results),
-        "total_candidates": len(ranked_ids),
+        "total_candidates": len(ranked_ids) + len(ranked_ref_ids),
         "char_budget": eff_budget,
         "chars_used": chars_used,
         "budget_exhausted": budget_exhausted,
@@ -605,6 +762,7 @@ def update_memory(
 def audit_vault(vault_root: Path, *, embed_cfg: EmbedConfig | None = None) -> dict[str, Any]:
     """Audit vault integrity: entity firewall, symlinks, unlisted files, secrets, links, and embeddings."""
     notes, scan_issues = scan_vault_notes(vault_root)
+    ref_sheets, ref_issues = scan_reference_sheets(vault_root)
     unlisted = find_unlisted_markdown(vault_root)
     by_id = {n.id: n for n in notes}
 
@@ -619,6 +777,21 @@ def audit_vault(vault_root: Path, *, embed_cfg: EmbedConfig | None = None) -> di
             broken_links.append(
                 {"id": n.id, "path": n.rel_path, "issue": f"dangling_superseded_by:{n.superseded_by}"}
             )
+
+    for ref in ref_sheets:
+        secret_findings.extend(scan_memory_secrets(ref.title, label=f"{ref.rel_path}:title"))
+        secret_findings.extend(scan_memory_secrets(ref.body, label=ref.rel_path, files=ref.files))
+        secret_findings.extend(
+            scan_memory_secrets(ref.source_file, label=f"{ref.rel_path}:source_file", files=[ref.source_file])
+        )
+        if ref.source_pages:
+            secret_findings.extend(scan_memory_secrets(ref.source_pages, label=f"{ref.rel_path}:source_pages"))
+        if ref.tags:
+            secret_findings.extend(scan_memory_secrets("\n".join(ref.tags), label=f"{ref.rel_path}:tags"))
+        if ref.compartment == "cleanroom":
+            ws_hits = find_workstation_paths(ref.body)
+            if ws_hits:
+                ref_issues.append({"path": ref.rel_path, "issue": f"workstation_path_in_cleanroom:{ws_hits[0]}"})
 
     # Also scan handoff Markdown files for leaked secrets or missing entity frontmatter.
     handoff_issues: list[dict[str, str]] = []
@@ -650,7 +823,7 @@ def audit_vault(vault_root: Path, *, embed_cfg: EmbedConfig | None = None) -> di
     cfg = embed_cfg or resolve_embed_config(start_dir=vault_root)
     idx_stats = get_index_stats(vault_root, embed_cfg=cfg)
     emb_health = check_embed_health(cfg)
-    all_issues = scan_issues + handoff_issues
+    all_issues = scan_issues + ref_issues + handoff_issues
     total_problems = len(all_issues) + len(unlisted) + len(secret_findings) + len(broken_links)
 
     return {
@@ -658,6 +831,7 @@ def audit_vault(vault_root: Path, *, embed_cfg: EmbedConfig | None = None) -> di
         "exit_code": 0 if total_problems == 0 else 1,
         "vault_root": str(vault_root.resolve()),
         "note_count": len(notes),
+        "reference_count": len(ref_sheets),
         "problem_count": total_problems,
         "issues": all_issues,
         "unlisted_files": unlisted,

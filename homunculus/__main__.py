@@ -62,7 +62,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Command argv to execute inside sandbox (must be last)",
     )
 
-    p_mem = sub.add_parser("memory", help="Optional Memory Pack admin CLI (init, init-project, audit, rebuild-index, status)")
+    p_mem = sub.add_parser(
+        "memory",
+        help="Optional Memory Pack admin CLI (init, init-project, audit, rebuild-index, status, extract, staged)",
+    )
     mem_sub = p_mem.add_subparsers(dest="memory_command")
 
     pm_init = mem_sub.add_parser("init", help="Initialize a clean-slate Obsidian memory vault")
@@ -85,6 +88,19 @@ def build_parser() -> argparse.ArgumentParser:
     pm_st.add_argument("--memory-root", type=Path, default=None, help="Explicit vault root override")
     pm_st.add_argument("--cwd", type=Path, default=None, help="Workspace hint for .homunculus.json discovery")
     pm_st.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
+
+    pm_ext = mem_sub.add_parser("extract", help="Extract anchored text + SHA-256 from a document for distillation")
+    pm_ext.add_argument("source_path", type=Path, help="Source file (.pdf, .docx, .pptx, .xlsx, .md, etc.)")
+    pm_ext.add_argument("--pages", default=None, help="Optional 1-based page/slide range (e.g. '1-12,40-45')")
+    pm_ext.add_argument("--max-chars", type=int, default=120000, help="Maximum extracted characters (default 120000)")
+    pm_ext.add_argument("--root", type=Path, default=None, help="Optional workspace containment root")
+
+    pm_stg = mem_sub.add_parser("staged", help="List or clear quarantined staging candidates for a project")
+    pm_stg.add_argument("--project", required=True, help="Initialized project key")
+    pm_stg.add_argument("--limit", type=int, default=3, help="Maximum staged candidates to return (1-20, default 3)")
+    pm_stg.add_argument("--clear", action="store_true", help="Clear staged candidates for this project")
+    pm_stg.add_argument("--ids", nargs="*", default=None, help="Optional specific STG-<8hex> IDs to clear with --clear")
+    pm_stg.add_argument("--memory-root", type=Path, default=None, help="Explicit vault root override")
 
     return parser
 
@@ -195,8 +211,11 @@ def main(argv: list[str] | None = None) -> int:
         try:
             from homunculus.memory import (
                 audit_vault,
+                clear_staged_candidates,
+                extract_source_text,
                 init_project,
                 init_vault,
+                list_staged_candidates,
                 memory_status,
                 rebuild_index,
                 resolve_memory_root,
@@ -233,6 +252,24 @@ def main(argv: list[str] | None = None) -> int:
             vault = resolve_memory_root(args.memory_root)
             _print_result(rebuild_index(vault))
             return 0
+        if mcmd == "extract":
+            _print_result(
+                extract_source_text(
+                    args.source_path,
+                    page_range=args.pages,
+                    max_chars=args.max_chars,
+                    allowed_root=args.root,
+                )
+            )
+            return 0
+        if mcmd == "staged":
+            vault = resolve_memory_root(args.memory_root)
+            if args.clear:
+                _print_result(clear_staged_candidates(vault, project=args.project, ids=args.ids))
+            else:
+                items = list_staged_candidates(vault, project=args.project, limit=args.limit)
+                _print_result({"status": "ok", "project": args.project, "count": len(items), "candidates": items})
+            return 0
         if mcmd == "status":
             st = memory_status(args.memory_root, start_dir=args.cwd)
             if args.as_json:
@@ -244,8 +281,12 @@ def main(argv: list[str] | None = None) -> int:
                 if st.get("configured"):
                     print(f"  Projects   : {', '.join(st.get('projects') or []) or '(none)'}")
                     print(f"  Notes      : {st.get('note_count', 0)}")
+                    print(f"  References : {st.get('reference_count', 0)}")
             return 0
-        print("[FAIL] memory requires a subcommand: init, init-project, audit, rebuild-index, status", file=sys.stderr)
+        print(
+            "[FAIL] memory requires a subcommand: init, init-project, audit, rebuild-index, status, extract, staged",
+            file=sys.stderr,
+        )
         return 2
 
     parser.print_help()
