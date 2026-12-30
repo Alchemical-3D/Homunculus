@@ -372,11 +372,9 @@ def recall_memories(
                 budget_exhausted = True
                 break
             body_cap = min(ref_per_item_cap, max(0, eff_remaining - meta_overhead))
-            if has_memory_hits and body_cap < 40:
+            if (has_memory_hits or results) and body_cap < 40:
                 budget_exhausted = True
                 break
-            if not has_memory_hits:
-                body_cap = max(80, body_cap)
             trunc_body, was_truncated = truncate_fence_safe(ref["body"], body_cap)
             item_chars = meta_overhead + len(trunc_body)
             if has_memory_hits and (ref_chars_used + item_chars) > ref_budget_cap:
@@ -789,7 +787,7 @@ def audit_vault(vault_root: Path, *, embed_cfg: EmbedConfig | None = None) -> di
         if ref.tags:
             secret_findings.extend(scan_memory_secrets("\n".join(ref.tags), label=f"{ref.rel_path}:tags"))
         if ref.compartment == "cleanroom":
-            ws_hits = find_workstation_paths(ref.body)
+            ws_hits = find_workstation_paths(ref.title, ref.source_file, ref.body, *ref.files, *ref.tags)
             if ws_hits:
                 ref_issues.append({"path": ref.rel_path, "issue": f"workstation_path_in_cleanroom:{ws_hits[0]}"})
 

@@ -238,7 +238,7 @@ def _init_schema(conn: sqlite3.Connection, *, busy_timeout_ms: int = 5000) -> No
             proof_count INTEGER NOT NULL DEFAULT 1,
             created_ts REAL NOT NULL,
             expires_ts REAL NOT NULL,
-            UNIQUE(project, provenance_key)
+            UNIQUE(project, entity, provenance_key)
         );
         """
     )

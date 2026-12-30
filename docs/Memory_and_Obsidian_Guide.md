@@ -94,7 +94,7 @@ PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory status --memor
 # Audit vault frontmatter, broken links, secrets, and entity boundaries
 PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory audit --memory-root ~/Engineering/memory-v2
 
-# Force a clean rebuild of .cache/index.db from Markdown
+# Force a clean rebuild of .cache/index.db from Markdown (also clears ephemeral staging)
 PYTHONPATH=~/.pi/agent/homunculus python3 -B -m homunculus memory rebuild-index --memory-root ~/Engineering/memory-v2
 
 # Extract anchored text + SHA-256 from a spec/datasheet for /distill

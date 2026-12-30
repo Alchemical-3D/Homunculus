@@ -146,9 +146,10 @@ def stage_candidate(
     if meta.project == GLOBAL_PROJECT_KEY:
         return {"status": "noop_global", "staged": False}
     raw_prov = str(provenance_key or "").strip()
+    raw_origin = str(origin or "").strip()
     raw_title = " ".join(str(title or "").split()).strip()
     raw_body = str(body or "").replace("\r\n", "\n").strip()
-    clean_origin = str(origin or "manual").strip()[:64] or "manual"
+    clean_origin = raw_origin[:64] or "manual"
     if not raw_prov or not raw_title or not raw_body:
         return {"status": "skipped", "staged": False, "reason": "empty_fields"}
 
@@ -158,11 +159,12 @@ def stage_candidate(
     norm_files = normalize_str_list(files)
     norm_tags = normalize_str_list(tags)
 
-    # Hard secret firewall BEFORE any truncation (prevents slicing a secret across the 120/600 boundary).
+    # Hard secret firewall BEFORE any truncation (prevents slicing a secret across the 64/120/600 boundary).
     if (
         scan_memory_secrets(raw_title, label="staging.title")
         or scan_memory_secrets(raw_body, label="staging.body", files=norm_files)
         or scan_memory_secrets(raw_prov, label="staging.provenance")
+        or scan_memory_secrets(raw_origin, label="staging.origin")
         or (norm_tags and scan_memory_secrets("\n".join(norm_tags), label="staging.tags"))
     ):
         return {"status": "dropped_secret", "staged": False}
@@ -179,19 +181,19 @@ def stage_candidate(
         # 1. Purge expired rows first.
         conn.execute("DELETE FROM staged_candidates WHERE expires_ts < ?", (ts,))
 
-        # 2. Anti-amplification lock: exact (project, provenance_key) OR previously merged provenance_key -> NOOP.
-        proj_rows = conn.execute(
+        # 2. Anti-amplification lock: exact (project, entity, provenance_key) OR previously merged key -> NOOP.
+        existing = conn.execute(
             """
             SELECT id, entity, provenance_key, provenance_keys_json, title, body,
                    files_json, tags_json, proof_count, created_ts, expires_ts
             FROM staged_candidates
-            WHERE project = ?
+            WHERE project = ? AND entity = ?
             ORDER BY proof_count DESC, created_ts DESC
             """,
-            (meta.project,),
+            (meta.project, meta.entity),
         ).fetchall()
 
-        for row in proj_rows:
+        for row in existing:
             known_pkeys: set[str] = {str(row["provenance_key"])}
             try:
                 parsed_pkeys = json.loads(row["provenance_keys_json"] or "[]")
@@ -209,7 +211,6 @@ def stage_candidate(
                 }
 
         # 3. Check distinct-provenance semantic (>= 0.80 Nomic) or exact normalized title merge.
-        existing = [r for r in proj_rows if str(r["entity"]) == meta.entity]
 
         match_row: sqlite3.Row | None = None
         norm_cand_title = _normalize_title_key(clean_title)
@@ -297,8 +298,8 @@ def stage_candidate(
             )
         except sqlite3.IntegrityError:
             dup_row = conn.execute(
-                "SELECT id, proof_count FROM staged_candidates WHERE project = ? AND provenance_key = ?",
-                (meta.project, clean_prov),
+                "SELECT id, proof_count FROM staged_candidates WHERE project = ? AND entity = ? AND provenance_key = ?",
+                (meta.project, meta.entity, clean_prov),
             ).fetchone()
             return {
                 "status": "noop_duplicate_provenance",
@@ -307,10 +308,10 @@ def stage_candidate(
                 "proof_count": int(dup_row["proof_count"]) if dup_row is not None else 1,
             }
 
-        # 4. Enforce max 20 rows/project cap: evict oldest lowest-proof_count rows on overflow.
+        # 4. Enforce max 20 rows/project cap (entity-scoped): evict oldest lowest-proof_count rows on overflow.
         count_row = conn.execute(
-            "SELECT COUNT(*) FROM staged_candidates WHERE project = ?",
-            (meta.project,),
+            "SELECT COUNT(*) FROM staged_candidates WHERE project = ? AND entity = ?",
+            (meta.project, meta.entity),
         ).fetchone()
         total = int(count_row[0]) if count_row is not None else 0
         if total > MAX_STAGED_PER_PROJECT:
@@ -318,11 +319,11 @@ def stage_candidate(
             evict_rows = conn.execute(
                 """
                 SELECT id FROM staged_candidates
-                WHERE project = ?
+                WHERE project = ? AND entity = ?
                 ORDER BY proof_count ASC, CASE WHEN origin = 'git_commit' THEN 0 ELSE 1 END ASC, created_ts ASC, id ASC
                 LIMIT ?
                 """,
-                (meta.project, overflow),
+                (meta.project, meta.entity, overflow),
             ).fetchall()
             for er in evict_rows:
                 conn.execute("DELETE FROM staged_candidates WHERE id = ?", (str(er["id"]),))

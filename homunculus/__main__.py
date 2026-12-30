@@ -208,6 +208,8 @@ def main(argv: list[str] | None = None) -> int:
         return int(res["exit_code"])
 
     if args.command == "memory":
+        import sqlite3
+
         try:
             from homunculus.memory import (
                 audit_vault,
@@ -228,61 +230,65 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
         mcmd = getattr(args, "memory_command", None)
-        if mcmd == "init":
-            _print_result(init_vault(args.vault_root))
-            return 0
-        if mcmd == "init-project":
-            vault = resolve_memory_root(args.memory_root)
-            _print_result(
-                init_project(
-                    vault,
-                    args.project,
-                    entity=args.entity,
-                    compartment=args.compartment,
-                    repo_path=args.repo_path,
+        try:
+            if mcmd == "init":
+                _print_result(init_vault(args.vault_root))
+                return 0
+            if mcmd == "init-project":
+                vault = resolve_memory_root(args.memory_root)
+                _print_result(
+                    init_project(
+                        vault,
+                        args.project,
+                        entity=args.entity,
+                        compartment=args.compartment,
+                        repo_path=args.repo_path,
+                    )
                 )
-            )
-            return 0
-        if mcmd == "audit":
-            vault = resolve_memory_root(args.memory_root)
-            res = audit_vault(vault)
-            _print_result(res)
-            return int(res.get("exit_code", 0))
-        if mcmd == "rebuild-index":
-            vault = resolve_memory_root(args.memory_root)
-            _print_result(rebuild_index(vault))
-            return 0
-        if mcmd == "extract":
-            _print_result(
-                extract_source_text(
-                    args.source_path,
-                    page_range=args.pages,
-                    max_chars=args.max_chars,
-                    allowed_root=args.root,
+                return 0
+            if mcmd == "audit":
+                vault = resolve_memory_root(args.memory_root)
+                res = audit_vault(vault)
+                _print_result(res)
+                return int(res.get("exit_code", 0))
+            if mcmd == "rebuild-index":
+                vault = resolve_memory_root(args.memory_root)
+                _print_result(rebuild_index(vault))
+                return 0
+            if mcmd == "extract":
+                _print_result(
+                    extract_source_text(
+                        args.source_path,
+                        page_range=args.pages,
+                        max_chars=args.max_chars,
+                        allowed_root=args.root,
+                    )
                 )
-            )
-            return 0
-        if mcmd == "staged":
-            vault = resolve_memory_root(args.memory_root)
-            if args.clear:
-                _print_result(clear_staged_candidates(vault, project=args.project, ids=args.ids))
-            else:
-                items = list_staged_candidates(vault, project=args.project, limit=args.limit)
-                _print_result({"status": "ok", "project": args.project, "count": len(items), "candidates": items})
-            return 0
-        if mcmd == "status":
-            st = memory_status(args.memory_root, start_dir=args.cwd)
-            if args.as_json:
-                _print_result(st)
-            else:
-                emb = st.get("embeddings") or {}
-                print(f"Homunculus Memory: {st['status']} ({emb.get('mode', 'fts5')})")
-                print(f"  Vault Root : {st.get('vault_root') or 'unconfigured'}")
-                if st.get("configured"):
-                    print(f"  Projects   : {', '.join(st.get('projects') or []) or '(none)'}")
-                    print(f"  Notes      : {st.get('note_count', 0)}")
-                    print(f"  References : {st.get('reference_count', 0)}")
-            return 0
+                return 0
+            if mcmd == "staged":
+                vault = resolve_memory_root(args.memory_root)
+                if args.clear:
+                    _print_result(clear_staged_candidates(vault, project=args.project, ids=args.ids))
+                else:
+                    items = list_staged_candidates(vault, project=args.project, limit=args.limit)
+                    _print_result({"status": "ok", "project": args.project, "count": len(items), "candidates": items})
+                return 0
+            if mcmd == "status":
+                st = memory_status(args.memory_root, start_dir=args.cwd)
+                if args.as_json:
+                    _print_result(st)
+                else:
+                    emb = st.get("embeddings") or {}
+                    print(f"Homunculus Memory: {st['status']} ({emb.get('mode', 'fts5')})")
+                    print(f"  Vault Root : {st.get('vault_root') or 'unconfigured'}")
+                    if st.get("configured"):
+                        print(f"  Projects   : {', '.join(st.get('projects') or []) or '(none)'}")
+                        print(f"  Notes      : {st.get('note_count', 0)}")
+                        print(f"  References : {st.get('reference_count', 0)}")
+                return 0
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            print(f"[FAIL] {exc}", file=sys.stderr)
+            return 1
         print(
             "[FAIL] memory requires a subcommand: init, init-project, audit, rebuild-index, status, extract, staged",
             file=sys.stderr,

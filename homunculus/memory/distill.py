@@ -225,10 +225,13 @@ def _extract_office_zip_text(ext: str, src_name: str, raw_bytes: bytes, page_ran
         by_inner[inner] = data
 
     chunks: list[str] = []
+    handled_office_type = False
     if ext == ".docx":
         xml_keys = sorted(
             k for k in by_inner if k == "word/document.xml" or k.startswith(("word/header", "word/footer"))
         )
+        if xml_keys:
+            handled_office_type = True
         for key in xml_keys:
             root = _safe_xml_root(by_inner[key])
             if root is None:
@@ -262,9 +265,11 @@ def _extract_office_zip_text(ext: str, src_name: str, raw_bytes: bytes, page_ran
             (k for k in by_inner if k.startswith("ppt/slides/slide") and k.endswith(".xml")),
             key=_member_sort_key,
         )
+        if slide_keys:
+            handled_office_type = True
         chosen = set(_parse_page_range(page_range, len(slide_keys))) if slide_keys else set()
         for idx, key in enumerate(slide_keys, start=1):
-            if chosen and idx not in chosen:
+            if idx not in chosen:
                 continue
             root = _safe_xml_root(by_inner[key])
             if root is None:
@@ -284,9 +289,11 @@ def _extract_office_zip_text(ext: str, src_name: str, raw_bytes: bytes, page_ran
             (k for k in by_inner if k.startswith("xl/worksheets/sheet") and k.endswith(".xml")),
             key=_member_sort_key,
         )
+        if sheet_keys:
+            handled_office_type = True
         chosen = set(_parse_page_range(page_range, len(sheet_keys))) if sheet_keys else set()
         for idx, key in enumerate(sheet_keys, start=1):
-            if chosen and idx not in chosen:
+            if idx not in chosen:
                 continue
             root = _safe_xml_root(by_inner[key])
             if root is None:
@@ -321,7 +328,7 @@ def _extract_office_zip_text(ext: str, src_name: str, raw_bytes: bytes, page_ran
             if rows_out:
                 chunks.append(f"[p. {idx}]\n" + "\n".join(rows_out))
 
-    if not chunks:
+    if not chunks and not handled_office_type:
         # Generic XML text fallback for valid office archives with non-standard inner names.
         for key in sorted(by_inner):
             if not key.lower().endswith(".xml"):
@@ -478,7 +485,7 @@ def extract_source_text(
     max_chars: int = DEFAULT_MAX_EXTRACT_CHARS,
     allowed_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Extract anchored text + SHA-256 from text, Office ZIP, or PDF sources (fail-closed on symlinks/secrets)."""
+    """Extract anchored text + SHA-256 from text, Office ZIP, or PDF sources (fail-closed on symlink targets, symlink escapes under allowed_root, and secrets)."""
     resolved = _validate_source_path(Path(source_path), allowed_root)
     size_bytes = resolved.stat().st_size
     if size_bytes > MAX_EXTRACT_FILE_BYTES:
@@ -880,15 +887,15 @@ def distill_document(
             }
         )
     if meta.compartment in ("public", "cleanroom"):
-        ws_hits = find_workstation_paths(clean_body)
+        ws_hits = find_workstation_paths(clean_title, safe_source_file, clean_body, *clean_files, *clean_tags)
         if ws_hits:
             if meta.compartment == "cleanroom":
-                raise ValueError(f"[SAFETY BLOCK] Workstation path blocked in cleanroom reference body: {ws_hits[0]}")
+                raise ValueError(f"[SAFETY BLOCK] Workstation path blocked in cleanroom reference: {ws_hits[0]}")
             warnings.append(
                 {
                     "code": "workstation_path_in_body",
                     "section": "(document)",
-                    "message": f"Public reference body contains workstation path {ws_hits[0]!r}; prefer repo-relative source_file or basename.",
+                    "message": f"Public reference contains workstation path {ws_hits[0]!r}; prefer repo-relative source_file or basename.",
                 }
             )
     section_conflicts = cross_check_sections(

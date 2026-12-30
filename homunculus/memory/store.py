@@ -333,10 +333,10 @@ def scan_memory_secrets(
     return findings
 
 
-def find_workstation_paths(text: str) -> list[str]:
-    """Return non-placeholder workstation home-directory paths found in text."""
+def find_workstation_paths(*texts: str) -> list[str]:
+    """Return non-placeholder workstation home-directory paths found across one or more text fields."""
     hits: list[str] = []
-    raw = str(text or "")
+    raw = "\n".join(str(t) for t in texts if t)
     for rx in (RE_POSIX_HOME, RE_WIN_USERS):
         for m in rx.finditer(raw):
             if m.group(1).lower() not in ALLOWED_PLACEHOLDER_USERS and m.group(0) not in hits:
@@ -1084,6 +1084,10 @@ def write_reference_sheet(
         assert_no_secrets(clean_vrf, label="reference.vrf_receipt")
 
     safe_source_file = sanitize_source_file_for_compartment(raw_source_file, meta.compartment)
+    if meta.compartment == "cleanroom":
+        ws_hits = find_workstation_paths(clean_title, safe_source_file, clean_body, *norm_files, *norm_tags)
+        if ws_hits:
+            raise ValueError(f"[SAFETY BLOCK] Workstation path blocked in cleanroom reference: {ws_hits[0]}")
     if meta.project == GLOBAL_PROJECT_KEY:
         target_dir = ensure_safe_vault_path(vault_root, vault_root / "global" / "references")
     else:

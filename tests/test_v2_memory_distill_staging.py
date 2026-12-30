@@ -62,6 +62,7 @@ from homunculus.memory.store import (
     scan_reference_sheets,
     scan_vault_notes,
     write_memory_note,
+    write_reference_sheet,
 )
 
 
@@ -1848,6 +1849,198 @@ class TestRedTeamHardening(unittest.TestCase):
         self.assertEqual(g_res["status"], "noop_global")
         self.assertFalse(g_res["staged"])
         self.assertEqual(count_staged_candidates(self.vault, project="_global", now_ts=base_ts), 0)
+
+    def test_rca_entity_staging_cleanroom_meta_oob_budget_and_cli_errors(self) -> None:
+        base_ts = 1_700_000_000.0
+
+        # #1: Staging uniqueness, dedup, and cap eviction are strictly entity-scoped
+        init_project(self.vault, "shift_proj", entity="ent_a")
+        sa = stage_candidate(
+            self.vault,
+            project="shift_proj",
+            provenance_key="shared:prov1",
+            origin="working_ledger",
+            title="Entity A trap",
+            body="Entity A body detail.",
+            now_ts=base_ts,
+        )
+        self.assertEqual(sa["status"], "staged")
+        proj_md = self.vault / "projects" / "shift_proj" / "_project.md"
+        proj_md.write_text(proj_md.read_text(encoding="utf-8").replace("entity: ent_a", "entity: ent_b"), encoding="utf-8")
+        sb = stage_candidate(
+            self.vault,
+            project="shift_proj",
+            provenance_key="shared:prov1",
+            origin="working_ledger",
+            title="Entity B trap",
+            body="Entity B body detail.",
+            now_ts=base_ts + 1.0,
+        )
+        self.assertEqual(sb["status"], "staged")
+        self.assertNotEqual(sb["id"], sa["id"])
+        for idx in range(MAX_STAGED_PER_PROJECT + 3):
+            stage_candidate(
+                self.vault,
+                project="shift_proj",
+                provenance_key=f"entb:{idx}",
+                origin="git_commit",
+                title=f"fix: entity b item {idx}",
+                body=f"Entity B overflow item {idx}.",
+                now_ts=base_ts + 10.0 + idx,
+            )
+        self.assertEqual(count_staged_candidates(self.vault, project="shift_proj", entity="ent_a", now_ts=base_ts + 50.0), 1)
+        self.assertEqual(
+            count_staged_candidates(self.vault, project="shift_proj", entity="ent_b", now_ts=base_ts + 50.0),
+            MAX_STAGED_PER_PROJECT,
+        )
+
+        # #2: Workstation paths blocked across title/files/tags in cleanroom (distill, direct store, and audit)
+        init_project(self.vault, "pub_meta", entity="acme", compartment="public")
+        init_project(self.vault, "cr_meta", entity="acme", compartment="cleanroom")
+        ws_path = "/ho" + "me/devbox_tmp/cad/spec.pdf"
+        clean_body = "## Spec\nNominal rail 24V [p. 1].\n\n## References\n- `[p. 1]` — `spec.pdf`"
+        pub_w = distill_document(
+            self.vault,
+            project="pub_meta",
+            title="Public Meta Sheet",
+            body=clean_body,
+            source_file="spec.pdf",
+            files=[ws_path],
+            dry_run=True,
+            embed_cfg=self.offline_cfg,
+        )
+        self.assertIn("workstation_path_in_body", {w["code"] for w in pub_w["warnings"]})
+        with self.assertRaisesRegex(ValueError, "SAFETY BLOCK"):
+            distill_document(
+                self.vault,
+                project="cr_meta",
+                title="Cleanroom Files Leak",
+                body=clean_body,
+                source_file="spec.pdf",
+                files=[ws_path],
+                dry_run=True,
+                embed_cfg=self.offline_cfg,
+            )
+        with self.assertRaisesRegex(ValueError, "SAFETY BLOCK"):
+            write_reference_sheet(
+                self.vault,
+                project="cr_meta",
+                title="Direct Store Tag Leak",
+                body=clean_body,
+                source_file="spec.pdf",
+                tags=[ws_path],
+            )
+        cr_ok = distill_document(
+            self.vault,
+            project="cr_meta",
+            title="Cleanroom Audit Meta",
+            body=clean_body,
+            source_file="spec.pdf",
+            source_sha256=hashlib.sha256(b"cr-audit-meta").hexdigest(),
+            files=["docs/spec.pdf"],
+            dry_run=False,
+            embed_cfg=self.offline_cfg,
+        )
+        cr_file = self.vault / cr_ok["rel_path"]
+        cr_file.write_text(
+            cr_file.read_text(encoding="utf-8").replace("docs/spec.pdf", ws_path),
+            encoding="utf-8",
+        )
+        aud = audit_vault(self.vault, embed_cfg=self.offline_cfg)
+        self.assertEqual(aud["exit_code"], 1)
+        self.assertTrue(
+            any(str(i.get("issue", "")).startswith("workstation_path_in_cleanroom:") for i in aud["issues"]),
+            msg=aud["issues"],
+        )
+
+        # #3: Staging origin field is scanned for secrets before truncation
+        sec_orig = stage_candidate(
+            self.vault,
+            project="pub_meta",
+            provenance_key="orig:sec",
+            origin="API_SECRET=" + "live_prod_secret_value_987654321",
+            title="Clean title",
+            body="Clean body.",
+            now_ts=base_ts,
+        )
+        self.assertEqual(sec_orig["status"], "dropped_secret")
+        self.assertFalse(sec_orig["staged"])
+
+        # #4: Out-of-range page_range on PPTX and XLSX returns empty text (no full dump / no XML fallback)
+        pptx_f = self.tmp_path / "deck_oob.pptx"
+        pptx_f.write_bytes(_make_pptx_bytes(["Slide One", "Slide Two", "Slide Three"]))
+        ex_pptx = extract_source_text(pptx_f, page_range="99", allowed_root=self.tmp_path)
+        self.assertEqual(ex_pptx["extractor"], "stdlib_office_zip")
+        self.assertEqual(ex_pptx["text"], "")
+
+        xlsx_f = self.tmp_path / "book_oob.xlsx"
+        xlsx_f.write_bytes(_make_xlsx_bytes(["Rail", "24V"], [[("s", "0"), ("s", "1")]]))
+        ex_xlsx = extract_source_text(xlsx_f, page_range="99", allowed_root=self.tmp_path)
+        self.assertEqual(ex_xlsx["extractor"], "stdlib_office_zip")
+        self.assertEqual(ex_xlsx["text"], "")
+
+        # #6: Reference-only recall strictly respects char_budget without artificial 80-char overshoot
+        init_project(self.vault, "bud_proj", entity="ent_bud")
+        for idx in range(2):
+            distill_document(
+                self.vault,
+                project="bud_proj",
+                title=f"Bus Timing Sheet {idx}",
+                body=f"## Bus {idx}\n" + ("CAN differential timing constraint detail. " * 12) + "[p. 1].\n\n## References\n- `[p. 1]` — `can.pdf`",
+                source_file=f"specs/can_{idx}.pdf",
+                source_sha256=hashlib.sha256(f"bud-{idx}".encode()).hexdigest(),
+                dry_run=False,
+                embed_cfg=self.offline_cfg,
+            )
+        rec_tight = recall_memories(
+            self.vault,
+            "CAN differential timing",
+            project="bud_proj",
+            char_budget=260,
+            embed_cfg=self.offline_cfg,
+        )
+        self.assertEqual(rec_tight["count"], 1)
+        self.assertLessEqual(rec_tight["chars_used"], 260)
+
+        # #7: CLI memory extract / staged fail cleanly without Python tracebacks
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(REPO_ROOT)
+        p_ext = subprocess.run(
+            [sys.executable, "-B", "-m", "homunculus", "memory", "extract", str(self.tmp_path / "missing.md")],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=15,
+            check=False,
+        )
+        self.assertEqual(p_ext.returncode, 1)
+        self.assertIn("[FAIL]", p_ext.stderr)
+        self.assertNotIn("Traceback", p_ext.stderr)
+
+        p_stg = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "homunculus",
+                "memory",
+                "staged",
+                "--project",
+                "nonexistent_proj",
+                "--memory-root",
+                str(self.vault),
+            ],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=15,
+            check=False,
+        )
+        self.assertEqual(p_stg.returncode, 1)
+        self.assertIn("[FAIL]", p_stg.stderr)
+        self.assertNotIn("Traceback", p_stg.stderr)
 
 
 if __name__ == "__main__":
