@@ -40,6 +40,7 @@ jobs:
 
   publish-pypi:
     name: Publish to PyPI (Trusted Publisher)
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false }}
     needs: verify-and-build
     runs-on: ubuntu-latest
     permissions:
@@ -58,6 +59,7 @@ jobs:
 
   publish-mcp-registry:
     name: Publish to Official MCP Registry (GitHub OIDC)
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false }}
     needs: publish-pypi
     runs-on: ubuntu-latest
     permissions:

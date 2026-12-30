@@ -136,6 +136,14 @@ class TestHomunculusV2Phase4Packaging(unittest.TestCase):
         bnd = scan_paths(key_files, compartment="cleanroom")
         self.assertEqual(bnd["status"], "ok", msg=f"Boundary findings: {bnd['findings']}")
 
+        # Immutable registry guard: GitHub pre-releases (-rc.N) must never trigger PyPI or MCP Registry publish.
+        pub_wf = (REPO_ROOT / ".github" / "workflows" / "publish-pypi.yml").read_text(encoding="utf-8")
+        self.assertGreaterEqual(
+            pub_wf.count("github.event.release.prerelease == false"),
+            2,
+            msg="publish-pypi.yml must guard both publish-pypi and publish-mcp-registry against prereleases",
+        )
+
     def test_inspect_and_sync_installed_preserve_client_packs(self) -> None:
         fake_home = self.tmp_path / "home"
         fake_home.mkdir()
