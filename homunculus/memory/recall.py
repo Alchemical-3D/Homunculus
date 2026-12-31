@@ -363,80 +363,84 @@ def recall_memories(
         has_memory_hits = bool(ranked_ids)
         remaining_slots = eff_limit - len(results)
         max_ref_slots = min(MAX_MIXED_REFERENCE_HITS, remaining_slots) if has_memory_hits else remaining_slots
-        ref_budget_cap = int(eff_budget * MAX_MIXED_REFERENCE_BUDGET_RATIO) if has_memory_hits else eff_budget
-        ref_chars_used = 0
-        ref_added = 0
         ref_candidates = ranked_ref_ids[:max_ref_slots]
+        if budget_exhausted:
+            # Never stuff a truncated reference stub into leftover crumbs behind an omitted higher-priority memory.
+            _append_omitted(omitted_candidates, "reference", scoped_refs, ref_candidates)
+        else:
+            ref_budget_cap = int(eff_budget * MAX_MIXED_REFERENCE_BUDGET_RATIO) if has_memory_hits else eff_budget
+            ref_chars_used = 0
+            ref_added = 0
 
-        for idx, (rid, score) in enumerate(ref_candidates):
-            ref = scoped_refs[rid]
-            meta_overhead = len(ref["title"]) + len(ref["rel_path"]) + 80
-            full_body = ref["body"]
-            full_item_chars = meta_overhead + len(full_body)
-            remaining_total = eff_budget - chars_used
-            remaining_ref = ref_budget_cap - ref_chars_used
-            eff_remaining = min(remaining_total, remaining_ref)
+            for idx, (rid, score) in enumerate(ref_candidates):
+                ref = scoped_refs[rid]
+                meta_overhead = len(ref["title"]) + len(ref["rel_path"]) + 80
+                full_body = ref["body"]
+                full_item_chars = meta_overhead + len(full_body)
+                remaining_total = eff_budget - chars_used
+                remaining_ref = ref_budget_cap - ref_chars_used
+                eff_remaining = min(remaining_total, remaining_ref)
 
-            if full_item_chars <= eff_remaining:
-                trunc_body = full_body
-                was_truncated = False
-                item_chars = full_item_chars
-            elif ref_added > 0:
-                budget_exhausted = True
-                _append_omitted(omitted_candidates, "reference", scoped_refs, ref_candidates[idx:])
-                break
-            else:
-                body_cap = eff_remaining - meta_overhead
-                if body_cap < 40:
+                if full_item_chars <= eff_remaining:
+                    trunc_body = full_body
+                    was_truncated = False
+                    item_chars = full_item_chars
+                elif ref_added > 0:
                     budget_exhausted = True
                     _append_omitted(omitted_candidates, "reference", scoped_refs, ref_candidates[idx:])
                     break
-                trunc_body, was_truncated = truncate_fence_safe(full_body, body_cap)
-                item_chars = meta_overhead + len(trunc_body)
-                if item_chars > eff_remaining:
-                    tight_body_cap = eff_remaining - meta_overhead
-                    if tight_body_cap < 40:
+                else:
+                    body_cap = eff_remaining - meta_overhead
+                    if body_cap < 40:
+                        budget_exhausted = True
+                        _append_omitted(omitted_candidates, "reference", scoped_refs, ref_candidates[idx:])
+                        break
+                    trunc_body, was_truncated = truncate_fence_safe(full_body, body_cap)
+                    item_chars = meta_overhead + len(trunc_body)
+                    if item_chars > eff_remaining:
+                        tight_body_cap = eff_remaining - meta_overhead
+                        if tight_body_cap < 40:
+                            budget_exhausted = True
+                            break
+                        trunc_body, was_truncated = truncate_fence_safe(full_body, tight_body_cap)
+                        item_chars = meta_overhead + len(trunc_body)
+                    if item_chars > eff_remaining:
                         budget_exhausted = True
                         break
-                    trunc_body, was_truncated = truncate_fence_safe(full_body, tight_body_cap)
-                    item_chars = meta_overhead + len(trunc_body)
-                if item_chars > eff_remaining:
-                    budget_exhausted = True
-                    break
-                if was_truncated:
-                    budget_exhausted = True
+                    if was_truncated:
+                        budget_exhausted = True
 
-            chars_used += item_chars
-            ref_chars_used += item_chars
-            ref_added += 1
-            ref_entry: dict[str, Any] = {
-                "kind": "reference",
-                "id": ref["id"],
-                "title": ref["title"],
-                "type": "reference",
-                "status": ref["status"],
-                "project": ref["project"],
-                "entity": ref["entity"],
-                "compartment": ref["compartment"],
-                "source_file": ref["source_file"],
-                "source_sha256": ref["source_sha256"],
-                "source_pages": ref["source_pages"],
-                "vrf_receipt": ref["vrf_receipt"],
-                "files": ref["files"],
-                "tags": ref["tags"],
-                "rel_path": ref["rel_path"],
-                "updated": ref["updated"],
-                "score": round(score, 6),
-                "truncated": was_truncated,
-                "body": trunc_body,
-            }
-            if rid in ref_vec_sims:
-                ref_entry["semantic_similarity"] = round(ref_vec_sims[rid], 4)
-            if rid in ref_fts_ranks:
-                ref_entry["fts_rank"] = ref_fts_ranks[rid]
-            if rid in ref_file_matches:
-                ref_entry["file_match"] = ref_file_matches[rid]
-            results.append(ref_entry)
+                chars_used += item_chars
+                ref_chars_used += item_chars
+                ref_added += 1
+                ref_entry: dict[str, Any] = {
+                    "kind": "reference",
+                    "id": ref["id"],
+                    "title": ref["title"],
+                    "type": "reference",
+                    "status": ref["status"],
+                    "project": ref["project"],
+                    "entity": ref["entity"],
+                    "compartment": ref["compartment"],
+                    "source_file": ref["source_file"],
+                    "source_sha256": ref["source_sha256"],
+                    "source_pages": ref["source_pages"],
+                    "vrf_receipt": ref["vrf_receipt"],
+                    "files": ref["files"],
+                    "tags": ref["tags"],
+                    "rel_path": ref["rel_path"],
+                    "updated": ref["updated"],
+                    "score": round(score, 6),
+                    "truncated": was_truncated,
+                    "body": trunc_body,
+                }
+                if rid in ref_vec_sims:
+                    ref_entry["semantic_similarity"] = round(ref_vec_sims[rid], 4)
+                if rid in ref_fts_ranks:
+                    ref_entry["fts_rank"] = ref_fts_ranks[rid]
+                if rid in ref_file_matches:
+                    ref_entry["file_match"] = ref_file_matches[rid]
+                results.append(ref_entry)
 
     return {
         "status": "ok",

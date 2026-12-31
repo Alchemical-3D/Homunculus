@@ -1502,6 +1502,30 @@ console.log("COREGUARD_REDIRECT_REDTEAM_OK");
         self.assertEqual(len(rec_tight_boundary["omitted_candidates"]), 1)
         self.assertEqual(rec_tight_boundary["omitted_candidates"][0]["kind"], "memory")
 
+        # 3b. When memories exhaust budget, references are deferred to omitted_candidates (never stuffed as truncated stubs).
+        from homunculus.memory.distill import distill_document
+        distill_document(
+            vault,
+            project="demo_full",
+            title="Calibration Ref Sheet",
+            body="## Calibration\n" + ("calibration parameter vector detail [p. 1]. " * 25) + "\n\n## References\n- `[p. 1]` - `cal.pdf`",
+            source_file="cal.pdf",
+            source_sha256="c" * 64,
+            dry_run=False,
+            embed_cfg=self.offline_cfg,
+        )
+        rec_no_ref_crumb = recall_memories(
+            vault,
+            "calibration parameter vector",
+            project="demo_full",
+            limit=5,
+            char_budget=5000,
+            embed_cfg=self.offline_cfg,
+        )
+        self.assertEqual(rec_no_ref_crumb["count"], 1)
+        self.assertTrue(all(not r["truncated"] for r in rec_no_ref_crumb["results"]))
+        self.assertTrue(any(o["kind"] == "reference" for o in rec_no_ref_crumb["omitted_candidates"]))
+
         # 4. Tiny explicit char_budget near meta_overhead must never overshoot with a forced body floor.
         long_title = "Very Long Calibration Title With Extra Words To Inflate Meta Overhead"
         remember_memory(
