@@ -25,7 +25,7 @@ Enable only the packs your projects need:
 
 | Pack | Skill Directory | What It Adds |
 | :--- | :--- | :--- |
-| **`memory`** | `skills/packs/memory/memory` | `homunculus_memory` tool (`kickstart`, `recall`, `remember`, `update`, `handoff`) and Obsidian-native v2 vault workflows. |
+| **`memory`** | `skills/packs/memory/memory` | `homunculus_memory` tool (`kickstart`, `recall`, `remember`, `update`, `handoff`, `distill`) and Obsidian-native v2 vault workflows. |
 | **`studio`** | `skills/packs/studio/visual-studio` | SVG engineering diagrams (`render_diagram.py`), showcase image cards (`format_image.py`), and Markdown doc auditing (`audit_repo_docs.py`). |
 | **`hardware`** | `skills/packs/hardware/hardware-cad-inspector` | Deterministic STEP/STL outer envelopes, mesh volumes, STEP-STL parity, and `.cfg` pinout telemetry (`inspect_hardware_ecosystem.py`). |
 

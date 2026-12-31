@@ -12,7 +12,7 @@ Homunculus exposes `3` core tools by default (`homunculus_verify`, `homunculus_a
 Deterministically verifies Markdown docs, BOMs, specs, and reports against workspace sources and produces a cryptographic `VRF-<12hex>` receipt:
 - Validates relative file links, `#L` line-range citations, `[CALC]` dimensional math, and structured JSON key-suffix metrics.
 - Flags unbacked literals or broken references instead of allowing silent guesswork.
-- Run only on authored/modified documentation and spec artifacts—not raw source code.
+- Run only on authored/modified documentation and spec artifacts, not raw source code.
 
 ### 1.2 `homunculus_audit` (`6` Modes)
 | `mode` | Purpose |
@@ -39,6 +39,19 @@ Deterministically verifies Markdown docs, BOMs, specs, and reports against works
 | **`update`** | Modifies an existing memory note or transitions its YAML status (`pinned` / `active` / `superseded` / `archived`). |
 | **`handoff`** | Saves a dated, verified session handoff brief into `projects/<p>/handoffs/`. |
 | **`distill`** | Approval-gated document distillation (`dry_run=True` default): lints citations/directives, cross-checks sections against active/pinned `memories/`, deduplicates by `source_sha256`, and writes to `projects/<p>/references/` only after approval (`dry_run=False`). |
+
+### 1.5 Native Pi Extension Slash Commands (`clients/pi/`)
+
+When installed with `--client pi`, Homunculus registers lightweight slash commands directly inside Pi (see [Memory & Obsidian Vault Guide](Memory_and_Obsidian_Guide.md) for full memory workflow examples):
+
+| Command | Pack | Purpose |
+| :--- | :---: | :--- |
+| **`/homunculus [audit]`** | `core` | Displays installed version, active packs, CoreGuard state, worker status, and session counters (`audit` runs `boundary_worktree` on the current repo). |
+| **`/kickstart [project] [query]`** | `memory` | Hydrates full pinned invariants, latest handoff brief, and live git drift into the session without consuming a model turn. |
+| **`/remember <lesson>`** | `memory` | Previews a candidate atomic memory via `dry_run=True` Nomic reconsolidation before asking to write. |
+| **`/handoff [focus]`** | `memory` | Reviews staged breadcrumbs, previews `1–3` session lessons, and drafts a git-anchored handoff for one-shot confirmation. |
+| **`/distill <file> [pages] [focus]`** | `memory` | Extracts `#L`/`[p. N]` anchors + `source_sha256`, previews lint/conflict checks, and waits for approval before writing `projects/<p>/references/`. |
+| **`/memory <subcommand>`** | `memory` | Runs `status`, `audit`, `rebuild-index`, `init-project <proj> ...`, or guided `onboard <proj> [repo_path]`. |
 
 ---
 
