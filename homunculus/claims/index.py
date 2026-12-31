@@ -837,149 +837,82 @@ class SourceIndex:
                     if isinstance(item, (dict, list)):
                         stack.append(item)
 
-    def has_num_unit(self, val: float, cu: str, entities: Optional[Union[str, Set[str]]] = None, entity: Optional[str] = None) -> Tuple[bool, Optional[str]]:
-        rval = round(val, 6)
-        pair = (rval, cu)
-        ent_set: Set[str] = set()
+    def _active_entities(self, entities: Optional[Union[str, Set[str]]] = None, entity: Optional[str] = None) -> Set[str]:
         if entities is not None:
             ent_set = {entities} if isinstance(entities, str) else set(entities)
         elif entity is not None:
             ent_set = {entity}
+        else:
+            return set()
+        return {e for e in ent_set if e != "*"}
 
-        active = {e for e in ent_set if e != "*"}
+    def _scoped_lookup(
+        self,
+        key: object,
+        global_set: set,
+        entity_map: Dict[str, set],
+        entities: Optional[Union[str, Set[str]]] = None,
+        entity: Optional[str] = None,
+        blob_check: Optional[object] = None,
+    ) -> Tuple[bool, Optional[str]]:
+        active = self._active_entities(entities, entity)
         if active:
-            allowed = set()
+            allowed: set = set()
             for e in active:
-                allowed |= self.entity_num_units.get(e, set())
-            allowed |= self.entity_num_units.get("*", set())
-            if pair in allowed:
+                allowed |= entity_map.get(e, set())
+            allowed |= entity_map.get("*", set())
+            if key in allowed or (callable(blob_check) and blob_check(entities=active)):
                 return True, None
-            for other_ent, s in self.entity_num_units.items():
-                if other_ent not in active and other_ent != "*" and pair in s:
+            for other_ent, s in entity_map.items():
+                if other_ent not in active and other_ent != "*" and (
+                    key in s or (callable(blob_check) and blob_check(entities={other_ent}))
+                ):
                     return False, f"CROSS_ENTITY_BORROWING({other_ent} -> {', '.join(sorted(active))})"
-            return pair in self.num_units, None
-        return pair in self.num_units, None
+            return key in global_set or (callable(blob_check) and blob_check()), None
+        return key in global_set or (callable(blob_check) and blob_check()), None
+
+    def _pattern_in_blob(
+        self,
+        pat: str,
+        *,
+        needle: Optional[str] = None,
+        entities: Optional[Set[str]] = None,
+        entity: Optional[str] = None,
+    ) -> bool:
+        active = self._active_entities(entities, entity)
+        blob = "\n".join([*(self.entity_raw_blobs.get(e, "") for e in active), self.entity_raw_blobs.get("*", "")]) if active else self.raw_blob
+        if needle is not None and needle not in blob:
+            return False
+        return bool(re.search(pat, blob))
+
+    def has_num_unit(self, val: float, cu: str, entities: Optional[Union[str, Set[str]]] = None, entity: Optional[str] = None) -> Tuple[bool, Optional[str]]:
+        return self._scoped_lookup((round(val, 6), cu), self.num_units, self.entity_num_units, entities, entity)
 
     def has_counted_entity(self, val: float, noun: str, entities: Optional[Union[str, Set[str]]] = None, entity: Optional[str] = None) -> Tuple[bool, Optional[str]]:
-        rval = round(val, 6)
-        pair = (rval, noun)
-        ent_set: Set[str] = set()
-        if entities is not None:
-            ent_set = {entities} if isinstance(entities, str) else set(entities)
-        elif entity is not None:
-            ent_set = {entity}
-
-        active = {e for e in ent_set if e != "*"}
-        if active:
-            allowed = set()
-            for e in active:
-                allowed |= self.entity_counted_entities.get(e, set())
-            allowed |= self.entity_counted_entities.get("*", set())
-            if pair in allowed:
-                return True, None
-            for other_ent, s in self.entity_counted_entities.items():
-                if other_ent not in active and other_ent != "*" and pair in s:
-                    return False, f"CROSS_ENTITY_BORROWING({other_ent} -> {', '.join(sorted(active))})"
-            return pair in self.counted_entities, None
-        return pair in self.counted_entities, None
+        return self._scoped_lookup((round(val, 6), noun), self.counted_entities, self.entity_counted_entities, entities, entity)
 
     def has_qualified_num_unit(self, val: float, cu: str, grp: str, entities: Optional[Union[str, Set[str]]] = None, entity: Optional[str] = None) -> Tuple[bool, Optional[str]]:
-        rval = round(val, 6)
-        trip = (rval, cu, grp)
-        ent_set: Set[str] = set()
-        if entities is not None:
-            ent_set = {entities} if isinstance(entities, str) else set(entities)
-        elif entity is not None:
-            ent_set = {entity}
-
-        active = {e for e in ent_set if e != "*"}
-        if active:
-            allowed = set()
-            for e in active:
-                allowed |= self.entity_qualified_num_units.get(e, set())
-            allowed |= self.entity_qualified_num_units.get("*", set())
-            if trip in allowed:
-                return True, None
-            for other_ent, s in self.entity_qualified_num_units.items():
-                if other_ent not in active and other_ent != "*" and trip in s:
-                    return False, f"CROSS_ENTITY_BORROWING({other_ent} -> {', '.join(sorted(active))})"
-            return trip in self.qualified_num_units, None
-        return trip in self.qualified_num_units, None
+        return self._scoped_lookup((round(val, 6), cu, grp), self.qualified_num_units, self.entity_qualified_num_units, entities, entity)
 
     def has_fastener(self, raw_f: str, entities: Optional[Union[str, Set[str]]] = None, entity: Optional[str] = None) -> Tuple[bool, Optional[str]]:
         nf = normalize_fastener(raw_f)
-        ent_set: Set[str] = set()
-        if entities is not None:
-            ent_set = {entities} if isinstance(entities, str) else set(entities)
-        elif entity is not None:
-            ent_set = {entity}
-
-        active = {e for e in ent_set if e != "*"}
-        if active:
-            allowed = set()
-            for e in active:
-                allowed |= self.entity_fasteners.get(e, set())
-            allowed |= self.entity_fasteners.get("*", set())
-            if nf in allowed or self._fastener_in_blob(nf, entities=active):
-                return True, None
-            for other_ent, s in self.entity_fasteners.items():
-                if other_ent not in active and other_ent != "*" and (nf in s or self._fastener_in_blob(nf, entities={other_ent})):
-                    return False, f"CROSS_ENTITY_BORROWING({other_ent} -> {', '.join(sorted(active))})"
-            return nf in self.fasteners or self._fastener_in_blob(nf), None
-        return nf in self.fasteners or self._fastener_in_blob(nf), None
+        return self._scoped_lookup(
+            nf, self.fasteners, self.entity_fasteners, entities, entity,
+            blob_check=lambda **kw: self._fastener_in_blob(nf, **kw),
+        )
 
     def _fastener_in_blob(self, nf: str, entities: Optional[Set[str]] = None, entity: Optional[str] = None) -> bool:
-        pat = rf"(?<![a-z0-9]){re.escape(nf)}(?![a-z0-9])"
-        ent_set: Set[str] = set()
-        if entities is not None:
-            ent_set = set(entities)
-        elif entity is not None:
-            ent_set = {entity}
-        active = {e for e in ent_set if e != "*"}
-        if active:
-            blobs = [self.entity_raw_blobs.get(e, "") for e in active]
-            blobs.append(self.entity_raw_blobs.get("*", ""))
-            joined = "\n".join(blobs)
-            return (nf in joined) and bool(re.search(pat, joined))
-        return (nf in self.raw_blob) and bool(re.search(pat, self.raw_blob))
+        return self._pattern_in_blob(rf"(?<![a-z0-9]){re.escape(nf)}(?![a-z0-9])", needle=nf, entities=entities, entity=entity)
 
     def has_designator(self, raw_d: str, entities: Optional[Union[str, Set[str]]] = None, entity: Optional[str] = None) -> Tuple[bool, Optional[str]]:
         nd = normalize_designator(raw_d)
-        ent_set: Set[str] = set()
-        if entities is not None:
-            ent_set = {entities} if isinstance(entities, str) else set(entities)
-        elif entity is not None:
-            ent_set = {entity}
-
-        active = {e for e in ent_set if e != "*"}
-        if active:
-            allowed = set()
-            for e in active:
-                allowed |= self.entity_designators.get(e, set())
-            allowed |= self.entity_designators.get("*", set())
-            if nd in allowed or self._designator_in_blob(nd, entities=active):
-                return True, None
-            for other_ent, s in self.entity_designators.items():
-                if other_ent not in active and other_ent != "*" and (nd in s or self._designator_in_blob(nd, entities={other_ent})):
-                    return False, f"CROSS_ENTITY_BORROWING({other_ent} -> {', '.join(sorted(active))})"
-            return nd in self.designators or self._designator_in_blob(nd), None
-        return nd in self.designators or self._designator_in_blob(nd), None
+        return self._scoped_lookup(
+            nd, self.designators, self.entity_designators, entities, entity,
+            blob_check=lambda **kw: self._designator_in_blob(nd, **kw),
+        )
 
     def _designator_in_blob(self, nd: str, entities: Optional[Set[str]] = None, entity: Optional[str] = None) -> bool:
-        alt_space = nd.replace("-", r"[\s-]+")
-        pat = rf"(?<![a-z0-9]){alt_space}(?![a-z0-9])"
-        ent_set: Set[str] = set()
-        if entities is not None:
-            ent_set = set(entities)
-        elif entity is not None:
-            ent_set = {entity}
-        active = {e for e in ent_set if e != "*"}
-        if active:
-            blobs = [self.entity_raw_blobs.get(e, "") for e in active]
-            blobs.append(self.entity_raw_blobs.get("*", ""))
-            joined = "\n".join(blobs)
-            return bool(re.search(pat, joined))
-        return bool(re.search(pat, self.raw_blob))
+        return self._pattern_in_blob(rf"(?<![a-z0-9]){nd.replace('-', r'[\s-]+')}(?![a-z0-9])", entities=entities, entity=entity)
 
     def has_shore(self, raw_s: str) -> bool:
         shore_tok = re.sub(r"^shore\s*", "", raw_s.lower()).strip()

@@ -26,12 +26,11 @@ from homunculus.hook_state import (
     format_session_start_banner,
     is_antigravity_payload as _is_antigravity_payload,
     load_hook_state as _load_hook_state,
-    read_bounded_stdin as _read_bounded_stdin,
+    run_hook_main,
     safe_pos_float as _safe_pos_float,
     safe_pos_int as _safe_pos_int,
     save_hook_state as _save_hook_state,
 )
-from homunculus.shell import ensure_utf8_stdio
 
 __all__ = [
     "FILE_MUTATING_TOOLS",
@@ -339,38 +338,7 @@ def handle_hook_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | 
 
 def main() -> int:
     """Read hook JSON payload from stdin and emit response."""
-    ensure_utf8_stdio()
-    raw = _read_bounded_stdin() if not sys.stdin.isatty() else ""
-    if not raw:
-        try:
-            sys.stdout.write(format_session_start_banner() + "\n")
-            sys.stdout.flush()
-        except OSError:
-            pass
-        return 0
-    try:
-        payload = json.loads(raw)
-        if not isinstance(payload, dict):
-            return 0
-    except (json.JSONDecodeError, RecursionError, ValueError):
-        try:
-            sys.stdout.write("{}\n")
-            sys.stdout.flush()
-        except OSError:
-            pass
-        return 0
-
-    rc, out = handle_hook_payload(payload)
-    try:
-        if isinstance(out, str) and out:
-            sys.stdout.write(out + "\n")
-            sys.stdout.flush()
-        elif isinstance(out, dict):
-            sys.stdout.write(json.dumps(out) + "\n")
-            sys.stdout.flush()
-    except OSError:
-        return 0
-    return rc
+    return run_hook_main(handle_hook_payload)
 
 
 __all__ = [

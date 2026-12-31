@@ -17,6 +17,7 @@ from typing import Any
 
 from homunculus.config import get_runtime_status, load_install_manifest, resolve_runtime_root
 from homunculus.shell import (
+    ensure_utf8_stdio,
     expand_env_vars_cross_os,
     looks_like_windows_path,
     path_basename,
@@ -872,3 +873,39 @@ def safe_pos_float(val: Any) -> float:
         return n if n > 0.0 else 0.0
     except (TypeError, ValueError):
         return 0.0
+
+
+def run_hook_main(dispatch_fn: Any) -> int:
+    """Shared zero-heavy-import hook stdin/stdout JSON lifecycle for fastpath and cold hook entrypoints."""
+    ensure_utf8_stdio()
+    raw = read_bounded_stdin() if not sys.stdin.isatty() else ""
+    if not raw:
+        try:
+            sys.stdout.write(format_session_start_banner() + "\n")
+            sys.stdout.flush()
+        except OSError:
+            pass
+        return 0
+    try:
+        payload = json.loads(raw)
+        if not isinstance(payload, dict):
+            return 0
+    except (json.JSONDecodeError, RecursionError, ValueError):
+        try:
+            sys.stdout.write("{}\n")
+            sys.stdout.flush()
+        except OSError:
+            pass
+        return 0
+
+    rc, out = dispatch_fn(payload)
+    try:
+        if isinstance(out, str) and out:
+            sys.stdout.write(out + "\n")
+            sys.stdout.flush()
+        elif isinstance(out, dict):
+            sys.stdout.write(json.dumps(out) + "\n")
+            sys.stdout.flush()
+    except OSError:
+        return 0
+    return rc

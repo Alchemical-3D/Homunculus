@@ -12,7 +12,6 @@ Invoked directly by installed `hooks.json`:
 
 from __future__ import annotations
 
-import json
 import sys
 import time
 from pathlib import Path
@@ -28,11 +27,10 @@ from homunculus.hook_state import (
     format_session_start_banner,
     is_antigravity_payload,
     load_hook_state,
-    read_bounded_stdin,
+    run_hook_main,
     safe_pos_int,
     save_hook_state,
 )
-from homunculus.shell import ensure_utf8_stdio
 
 
 def handle_fastpath_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any] | str | None]:
@@ -106,38 +104,7 @@ def handle_fastpath_payload(payload: dict[str, Any]) -> tuple[int, dict[str, Any
 
 def main() -> int:
     """Read hook JSON payload from stdin and emit response via fast-path dispatcher."""
-    ensure_utf8_stdio()
-    raw = read_bounded_stdin() if not sys.stdin.isatty() else ""
-    if not raw:
-        try:
-            sys.stdout.write(format_session_start_banner() + "\n")
-            sys.stdout.flush()
-        except OSError:
-            pass
-        return 0
-    try:
-        payload = json.loads(raw)
-        if not isinstance(payload, dict):
-            return 0
-    except (json.JSONDecodeError, RecursionError, ValueError):
-        try:
-            sys.stdout.write("{}\n")
-            sys.stdout.flush()
-        except OSError:
-            pass
-        return 0
-
-    rc, out = handle_fastpath_payload(payload)
-    try:
-        if isinstance(out, str) and out:
-            sys.stdout.write(out + "\n")
-            sys.stdout.flush()
-        elif isinstance(out, dict):
-            sys.stdout.write(json.dumps(out) + "\n")
-            sys.stdout.flush()
-    except OSError:
-        return 0
-    return rc
+    return run_hook_main(handle_fastpath_payload)
 
 
 if __name__ == "__main__":

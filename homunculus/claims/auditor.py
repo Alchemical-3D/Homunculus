@@ -79,6 +79,16 @@ _SAFETY_NEGATION_RE = re.compile(
     re.I,
 )
 
+def _blank_spans(text: str, spans: List[Tuple[int, int]]) -> str:
+    if not spans:
+        return text
+    chars = list(text)
+    for st, en in spans:
+        for i in range(st, en):
+            chars[i] = " "
+    return "".join(chars)
+
+
 def audit_target(
     target_text: str,
     idx: SourceIndex,
@@ -544,12 +554,7 @@ def audit_target(
                     derived_numbers.add(d_num)
             rec = {"line": line_no, "type": tag, "claim": m.group(0)}
             (supported if ok else unbacked).append(rec)
-        if calc_spans:
-            chars = list(ln)
-            for st, en in calc_spans:
-                for i in range(st, en):
-                    chars[i] = " "
-            ln = "".join(chars)
+        ln = _blank_spans(ln, calc_spans)
 
         if in_theory_zone or line_has_valid_ext_science:
             continue
@@ -832,12 +837,7 @@ def audit_target(
                     supported.append({"line": line_no, "type": "GIT_COMMIT_SHA", "claim": sha_tok})
                 else:
                     unbacked.append({"line": line_no, "type": err_cs or "UNVERIFIED_GIT_COMMIT_SHA", "claim": sha_tok})
-            if sha_spans:
-                chars_s = list(prose_ln)
-                for st_s, en_s in sha_spans:
-                    for i_s in range(st_s, en_s):
-                        chars_s[i_s] = " "
-                prose_ln = "".join(chars_s)
+            prose_ln = _blank_spans(prose_ln, sha_spans)
 
         # 2. Metric Fasteners (M3x5x4mm, M3x8mm, M5x12)
         fastener_spans: List[Tuple[int, int]] = []
@@ -848,12 +848,7 @@ def audit_target(
             rec = {"line": line_no, "type": err_f or "FASTENER_SPEC", "claim": f_tok}
             (supported if ok else unbacked).append(rec)
 
-        if fastener_spans:
-            chars = list(prose_ln)
-            for st, en in fastener_spans:
-                for i in range(st, en):
-                    chars[i] = " "
-            prose_ln = "".join(chars)
+        prose_ln = _blank_spans(prose_ln, fastener_spans)
 
         # 2b. Underspecified Fastener Callouts in Numbered Assembly Steps
         if re.match(r"^\s*\d+\.\s+", ln) and not tbds:
@@ -874,12 +869,7 @@ def audit_target(
             ok = idx.has_shore(s_tok)
             rec = {"line": line_no, "type": "SHORE_HARDNESS", "claim": s_tok}
             (supported if ok else unbacked).append(rec)
-        if shore_spans:
-            chars = list(prose_ln)
-            for st, en in shore_spans:
-                for i in range(st, en):
-                    chars[i] = " "
-            prose_ln = "".join(chars)
+        prose_ln = _blank_spans(prose_ln, shore_spans)
 
         # 4. Technical Designators (Cat6A, OS2, Loctite 243, 1/8 NPT, TPN##, etc.)
         desig_spans: List[Tuple[int, int]] = []
@@ -889,12 +879,7 @@ def audit_target(
             ok, err_d = idx.has_designator(d_tok, entities=active_entities)
             rec = {"line": line_no, "type": err_d or "DESIGNATOR", "claim": d_tok}
             (supported if ok else unbacked).append(rec)
-        if desig_spans:
-            chars = list(prose_ln)
-            for st, en in desig_spans:
-                for i in range(st, en):
-                    chars[i] = " "
-            prose_ln = "".join(chars)
+        prose_ln = _blank_spans(prose_ln, desig_spans)
 
         # 5. Numeric Ranges + Units ("50 to 70 grams", "1.0 to 1.5 Nm")
         range_spans: List[Tuple[int, int]] = []
@@ -911,12 +896,7 @@ def audit_target(
                 ok2 = idx.has_num_unit(v2, cu2, entities=active_entities)[0] or ((round(v2, 6), cu2) in derived_num_units)
                 rec = {"line": line_no, "type": "RANGE_QUANTITY", "claim": m.group(0).strip()}
                 (supported if (ok1 and ok2) else unbacked).append(rec)
-        if range_spans:
-            chars = list(prose_ln)
-            for st, en in range_spans:
-                for i in range(st, en):
-                    chars[i] = " "
-            prose_ln = "".join(chars)
+        prose_ln = _blank_spans(prose_ln, range_spans)
 
         # 6. Spelled-Out Number + Unit ("two-meter", "sixty grams")
         for m in SPELLED_NUM_UNIT_RE.finditer(prose_ln):
@@ -948,12 +928,7 @@ def audit_target(
                     rec = {"line": line_no, "type": err_q or f"QUALIFIED_QUANTITY({grp.upper()})", "claim": m.group(0).strip()}
                     (supported if ok else unbacked).append(rec)
 
-        if qual_spans:
-            chars = list(prose_ln)
-            for st, en in qual_spans:
-                for i in range(st, en):
-                    chars[i] = " "
-            prose_ln = "".join(chars)
+        prose_ln = _blank_spans(prose_ln, qual_spans)
 
         rev_spans: List[Tuple[int, int]] = []
         if not is_unspecified_stmt:
@@ -967,12 +942,7 @@ def audit_target(
                     rec = {"line": line_no, "type": err_rq or f"QUALIFIED_QUANTITY({grp.upper()})", "claim": m.group(0).strip()}
                     (supported if ok else unbacked).append(rec)
 
-        if rev_spans:
-            chars = list(prose_ln)
-            for st, en in rev_spans:
-                for i in range(st, en):
-                    chars[i] = " "
-            prose_ln = "".join(chars)
+        prose_ln = _blank_spans(prose_ln, rev_spans)
 
         # 7. Single Number + Unit ("70 kPa", "0.20mm", "250°C", "5,040 FT", "20AWG")
         single_unit_spans: List[Tuple[int, int]] = []
@@ -989,12 +959,7 @@ def audit_target(
                 err_u = None
             rec = {"line": line_no, "type": err_u or "QUANTITY_UNIT", "claim": m.group(0).strip()}
             (supported if ok else unbacked).append(rec)
-        if single_unit_spans:
-            chars = list(prose_ln)
-            for st, en in single_unit_spans:
-                for i in range(st, en):
-                    chars[i] = " "
-            prose_ln = "".join(chars)
+        prose_ln = _blank_spans(prose_ln, single_unit_spans)
 
         # 8. Unbackticked Count Phrases & Hyphenated Count Modifiers ("7 Custom Skills", "2,947-post", "11-Gate")
         hyph_spans: List[Tuple[int, int]] = []
@@ -1011,12 +976,7 @@ def audit_target(
                 ok_hc = True
             rec_hc = {"line": line_no, "type": err_hc or f"COUNTED_MODIFIER({cnoun.upper()})", "claim": m.group(0).strip()}
             (supported if ok_hc else unbacked).append(rec_hc)
-        if hyph_spans:
-            chars = list(prose_ln)
-            for st, en in hyph_spans:
-                for i in range(st, en):
-                    chars[i] = " "
-            prose_ln = "".join(chars)
+        prose_ln = _blank_spans(prose_ln, hyph_spans)
 
         for m in COUNTED_NOUN_RE.finditer(prose_ln):
             if COUNT_PREFIX_EXCLUDE_RE.search(prose_ln[: m.start()]):
@@ -1440,6 +1400,41 @@ def main() -> int:
 
     use_cache = not bool(args.no_cache)
     def_ent = args.entity or (os.path.basename(os.path.normpath(args.project_dir)) if args.project_dir else "")
+    idx_memo: Dict[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], SourceIndex] = {}
+
+    def _audit_locked_file(tp: str) -> Tuple[Optional[Dict[str, object]], Optional[str]]:
+        excl_na: List[str] = []
+        with acquire_file_lock(tp, shared=True, direct_target=True):
+            with open(tp, "rb") as f_t:
+                raw_tb = f_t.read()
+            t_sha = hashlib.sha256(raw_tb).hexdigest()
+            t_text = raw_tb.decode("utf-8", errors="replace")
+            s_files, excl_c, excl_l = collect_source_files(args.sources, tp, excluded_nonauth_out=excl_na)
+            if not s_files:
+                return None, "[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found."
+            memo_k = (tuple(s_files), tuple(excl_c), tuple(excl_l), tuple(excl_na))
+            idx_t = idx_memo.get(memo_k)
+            if idx_t is None:
+                idx_t = load_or_build_source_index(
+                    s_files,
+                    excluded_circular=excl_c,
+                    excluded_lessons=excl_l,
+                    excluded_nonauth=excl_na,
+                    use_cache=use_cache,
+                )
+                idx_memo[memo_k] = idx_t
+            rep_t = audit_target(t_text, idx_t, target_dir=os.path.dirname(os.path.abspath(tp)), default_entity=def_ent)
+            with open(tp, "rb") as f_post:
+                post_sha = hashlib.sha256(f_post.read()).hexdigest()
+            if post_sha != t_sha:
+                msg = f"TOCTOU_MUTATION_BLOCKED: Target `{tp}` mutated during verification ({t_sha[:12]} != {post_sha[:12]})."
+                if args.json:
+                    print(json.dumps({"status": "FAIL", "code": "TOCTOU_MUTATION_BLOCKED", "detail": msg}, indent=2))
+                else:
+                    print(f"[{msg}]", file=sys.stderr)
+                return None, ""
+            rep_t["target_sha256"] = t_sha
+            return rep_t, None
 
     if not args.dump_whitelist and len(targets) > 1:
         if "-" in targets:
@@ -1450,51 +1445,15 @@ def main() -> int:
                 print(f"[EXTRACTION BLOCKED — ABORTED] Target file not found: {tp}", file=sys.stderr)
                 return 1
         multi_results: List[Dict[str, object]] = []
-        idx_memo: Dict[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], SourceIndex] = {}
         try:
             for tp in targets:
-                excl_na: List[str] = []
-                with acquire_file_lock(tp, shared=True, direct_target=True):
-                    with open(tp, "rb") as f_t:
-                        raw_tb = f_t.read()
-                    t_sha = hashlib.sha256(raw_tb).hexdigest()
-                    t_text = raw_tb.decode("utf-8", errors="replace")
-                    s_files, excl_c, excl_l = collect_source_files(
-                        args.sources,
-                        tp,
-                        excluded_nonauth_out=excl_na,
-                    )
-                    if not s_files:
-                        print("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.", file=sys.stderr)
-                        return 1
-                    memo_k = (tuple(s_files), tuple(excl_c), tuple(excl_l), tuple(excl_na))
-                    idx_t = idx_memo.get(memo_k)
-                    if idx_t is None:
-                        idx_t = load_or_build_source_index(
-                            s_files,
-                            excluded_circular=excl_c,
-                            excluded_lessons=excl_l,
-                            excluded_nonauth=excl_na,
-                            use_cache=use_cache,
-                        )
-                        idx_memo[memo_k] = idx_t
-                    t_dir = os.path.dirname(os.path.abspath(tp))
-                    rep_t = audit_target(t_text, idx_t, target_dir=t_dir, default_entity=def_ent)
-                    with open(tp, "rb") as f_post:
-                        post_sha = hashlib.sha256(f_post.read()).hexdigest()
-                    if post_sha != t_sha:
-                        msg_toctou = (
-                            f"TOCTOU_MUTATION_BLOCKED: Target `{tp}` mutated during verification "
-                            f"({t_sha[:12]} != {post_sha[:12]})."
-                        )
-                        if args.json:
-                            print(json.dumps({"status": "FAIL", "code": "TOCTOU_MUTATION_BLOCKED", "detail": msg_toctou}, indent=2))
-                        else:
-                            print(f"[{msg_toctou}]", file=sys.stderr)
-                        return 1
-                    rep_t["target"] = tp
-                    rep_t["target_sha256"] = t_sha
-                    multi_results.append(rep_t)
+                rep_t, err_msg = _audit_locked_file(tp)
+                if rep_t is None:
+                    if err_msg:
+                        print(err_msg, file=sys.stderr)
+                    return 1
+                rep_t["target"] = tp
+                multi_results.append(rep_t)
         except Exception as exc:
             print(f"[EXTRACTION BLOCKED — ABORTED] {exc}", file=sys.stderr)
             return 1
@@ -1543,43 +1502,13 @@ def main() -> int:
             return 1
 
         if is_file_target:
-            with acquire_file_lock(single_target, shared=True, direct_target=True):
-                with open(single_target, "rb") as f:
-                    raw_target_bytes = f.read()
-                target_sha256 = hashlib.sha256(raw_target_bytes).hexdigest()
-                target_text = raw_target_bytes.decode("utf-8", errors="replace")
-                target_label = single_target
-
-                source_files, excluded_circular, excluded_lessons = collect_source_files(
-                    args.sources,
-                    single_target,
-                    excluded_nonauth_out=excluded_nonauth,
-                )
-                if not source_files:
-                    print("[EXTRACTION BLOCKED — ABORTED] Zero readable non-circular source files found.", file=sys.stderr)
-                    return 1
-                idx = load_or_build_source_index(
-                    source_files,
-                    excluded_circular=excluded_circular,
-                    excluded_lessons=excluded_lessons,
-                    excluded_nonauth=excluded_nonauth,
-                    use_cache=use_cache,
-                )
-                t_dir = os.path.dirname(os.path.abspath(single_target))
-                report = audit_target(target_text, idx, target_dir=t_dir, default_entity=def_ent)
-                with open(single_target, "rb") as f_post:
-                    post_sha256 = hashlib.sha256(f_post.read()).hexdigest()
-                if post_sha256 != target_sha256:
-                    msg_toctou = (
-                        f"TOCTOU_MUTATION_BLOCKED: Target `{single_target}` mutated during verification "
-                        f"({target_sha256[:12]} != {post_sha256[:12]})."
-                    )
-                    if args.json:
-                        print(json.dumps({"status": "FAIL", "code": "TOCTOU_MUTATION_BLOCKED", "detail": msg_toctou}, indent=2))
-                    else:
-                        print(f"[{msg_toctou}]", file=sys.stderr)
-                    return 1
-                report["target_sha256"] = target_sha256
+            target_label = single_target
+            rep_s, err_msg = _audit_locked_file(single_target)
+            if rep_s is None:
+                if err_msg:
+                    print(err_msg, file=sys.stderr)
+                return 1
+            report = rep_s
         else:
             if not args.dump_whitelist and single_target == "-":
                 target_text = sys.stdin.read()
