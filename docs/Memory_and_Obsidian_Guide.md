@@ -29,7 +29,7 @@ Homunculus stores all project and workstation memory in a writable, Git-friendly
 
 ---
 
-## 2. The 6 Memory Actions (`homunculus_memory`) & How Individuals Use Them
+## 2. The 6 Memory Actions (`homunculus_memory`) & How To Use Them
 
 When the `memory` pack is installed (`--packs core,memory`), Homunculus exposes `homunculus_memory` with `6` focused actions. You do not need to memorize raw JSON payloads to use them. In Pi, you have native slash commands, while in Antigravity, Cursor, or any generic MCP client, you can ask in plain English or invoke `homunculus_memory` directly.
 
@@ -99,6 +99,8 @@ Most individual workflows follow four lightweight beats:
 ---
 
 ## 4. Proactive Reconsolidation, Full-Body Reads & Soft Note Sizing
+
+![Proactive Real-Time Reconsolidation](images/diagram_memory_reconsolidation.svg)
 
 Instead of dumping write-behind logs until a vault grows contradictory, Homunculus challenges every new memory **up front across Nomic vectors**:
 

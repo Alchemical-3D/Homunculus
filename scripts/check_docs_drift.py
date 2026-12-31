@@ -25,6 +25,7 @@ TARGETS = [
     REPO / "docs" / "images" / "diagram_how_homunculus_works.svg",
     REPO / "docs" / "images" / "diagram_kickstart_handoff_loop.svg",
     REPO / "docs" / "images" / "diagram_memory_fts5_vs_nomic.svg",
+    REPO / "docs" / "images" / "diagram_memory_reconsolidation.svg",
     REPO / "docs" / "images" / "diagram_obsidian_neural_graph.svg",
     REPO / "docs" / "images" / "diagram_workflows_and_packs.svg",
 ]
