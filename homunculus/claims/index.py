@@ -912,7 +912,8 @@ class SourceIndex:
         )
 
     def _designator_in_blob(self, nd: str, entities: Optional[Set[str]] = None, entity: Optional[str] = None) -> bool:
-        return self._pattern_in_blob(rf"(?<![a-z0-9]){nd.replace('-', r'[\s-]+')}(?![a-z0-9])", entities=entities, entity=entity)
+        sep_pat = nd.replace("-", r"[\s-]+")
+        return self._pattern_in_blob(rf"(?<![a-z0-9]){sep_pat}(?![a-z0-9])", entities=entities, entity=entity)
 
     def has_shore(self, raw_s: str) -> bool:
         shore_tok = re.sub(r"^shore\s*", "", raw_s.lower()).strip()

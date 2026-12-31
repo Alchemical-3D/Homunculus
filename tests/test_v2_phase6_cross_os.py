@@ -370,6 +370,15 @@ class TestHomunculusV2Phase6CrossOS(unittest.TestCase):
             # Skip self-test regex definitions in this file.
             if rel == "tests/test_v2_phase6_cross_os.py":
                 continue
+            for n in ast.walk(tree):
+                if isinstance(n, ast.JoinedStr):
+                    for val in n.values:
+                        if isinstance(val, ast.FormattedValue):
+                            vseg = ast.get_source_segment(src, val.value) or ""
+                            if "\\" in vseg:
+                                api_errors.append(
+                                    f"{rel}:{val.lineno} uses PEP 701 backslash inside f-string expression (breaks Py3.10–3.11)"
+                                )
             for lineno, line in enumerate(src.splitlines(), 1):
                 for pat, desc in py311_patterns:
                     if pat.search(line):
