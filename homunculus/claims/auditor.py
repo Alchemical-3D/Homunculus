@@ -51,7 +51,6 @@ from homunculus.claims.provenance import (
     collect_source_files,
     is_allowed_provenance_fs_candidate,
 )
-from homunculus.claims.transcript import attest_subagent_transcript
 from homunculus.fs_io import acquire_file_lock
 
 
@@ -1418,10 +1417,6 @@ def main() -> int:
         help="Optional explicit entity or project context to enforce against --sources (e.g., Client_Alpha or Actuator_Module).",
     )
     parser.add_argument(
-        "--transcript",
-        help="Optional subagent transcript.jsonl to attest oracle execution and detect read truncations.",
-    )
-    parser.add_argument(
         "--skip-freshness-check",
         action="store_true",
         help=argparse.SUPPRESS,
@@ -1499,12 +1494,6 @@ def main() -> int:
                         return 1
                     rep_t["target"] = tp
                     rep_t["target_sha256"] = t_sha
-                    if args.transcript:
-                        transcript_errs = attest_subagent_transcript(args.transcript, t_text)
-                        rep_t["transcript_attestation_errors"] = transcript_errs
-                        for terr in transcript_errs:
-                            rep_t["unbacked_claims"].append({"line": 0, "type": "TRANSCRIPT_ATTESTATION_ERROR", "claim": terr})  # type: ignore[union-attr]
-                        rep_t["unbacked_count"] = int(rep_t["unbacked_count"]) + len(transcript_errs)  # type: ignore[arg-type]
                     multi_results.append(rep_t)
         except Exception as exc:
             print(f"[EXTRACTION BLOCKED — ABORTED] {exc}", file=sys.stderr)
@@ -1645,13 +1634,6 @@ def main() -> int:
         if args.strict_provenance and wl["provenance_warning_count"] > 0:
             return 3
         return 0
-
-    if args.transcript:
-        transcript_errs = attest_subagent_transcript(args.transcript, target_text)
-        report["transcript_attestation_errors"] = transcript_errs
-        for terr in transcript_errs:
-            report["unbacked_claims"].append({"line": 0, "type": "TRANSCRIPT_ATTESTATION_ERROR", "claim": terr})
-        report["unbacked_count"] += len(transcript_errs)
 
     if args.json:
         print(json.dumps(report, indent=2))

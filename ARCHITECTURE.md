@@ -32,9 +32,9 @@ All production modules under `homunculus/` form a strict acyclic dependency grap
 - `homunculus/config.py`, `homunculus/hook_state.py`, `homunculus/mcp_schemas.py` — Config, read-only-safe hook state, and MCP tool JSON schemas.
 
 ### Layer 1 — Domain Packages
-- **`homunculus/claims/`** (`constants`, `provenance`, `index`, `calc`, `transcript`, `auditor`, `registry`, `verify`) — Deterministic claim verifier, `[CALC]` evaluator, JSON key-suffix matcher, and `VRF-<12hex>` receipt engine.
+- **`homunculus/claims/`** (`constants`, `provenance`, `index`, `calc`, `auditor`, `registry`, `verify`) — Deterministic claim verifier, `[CALC]` evaluator, JSON key-suffix matcher, and `VRF-<12hex>` receipt engine.
 - **`homunculus/safety/`** (`policy`, `decoder`, `scanner`, `git_adapter`, `boundary`, `portability`, `__main__`) — Secret/PII/Office/UTF-16 scanner, entity/compartment firewall, portability auditor, and `python3 -m homunculus.safety` pre-push CLI.
-- **`homunculus/sandbox/`** (`cow`, `transcript`, `ab_eval`, `cli_runner`, `runner`) — `bwrap+cow` / APFS / isolated-copy dry-run executor with `0` live host mutations.
+- **`homunculus/sandbox/`** (`cow`, `cli_runner`, `runner`) — `bwrap+cow` / APFS / isolated-copy dry-run executor with `0` live host mutations.
 - **`homunculus/memory/`** (`store`, `index`, `recall`, `embeddings`, `distill`, `staging`, `handoffs`) — Obsidian-native v2 vault store, SQLite FTS5 + optional local embeddings endpoint RRF hybrid search, surprisal-gated curation, approval-gated document distillation (`references/`), quarantined TTL staging harvesters, and git-drift handoffs.
 
 ### Layer 2 — Orchestration & Pack Runtime

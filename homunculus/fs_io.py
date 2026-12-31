@@ -193,23 +193,6 @@ def iter_files_pruned(
             yield Path(dirpath) / fn
 
 
-def candidate_agy_brain_roots() -> list[str]:
-    """Return deduplicated candidate Antigravity brain directories across env override and defaults."""
-    roots: list[str] = []
-    env_dir = os.environ.get("HOMUNCULUS_TRANSCRIPT_DIR", "").strip()
-    if env_dir:
-        roots.append(os.path.expanduser(env_dir))
-    for default_rel in (
-        "~/.gemini/antigravity-cli/brain",
-        "~/.gemini/antigravity/brain",
-        "~/.gemini/antigravity-ide/brain",
-    ):
-        exp = os.path.expanduser(default_rel)
-        if exp not in roots:
-            roots.append(exp)
-    return roots
-
-
 @contextlib.contextmanager
 def acquire_file_lock(
     target_path: str | Path,
