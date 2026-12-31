@@ -58,6 +58,10 @@ SKILL_RETIRED_TOKENS = (
 )
 
 SUPERSEDED_TOKENS = [
+    "r2.1.2",
+    "v2.1.2",
+    "129/129 Tests",
+    "128/128 Tests",
     "r2.1.1",
     "v2.1.1",
     "r2.1.0",

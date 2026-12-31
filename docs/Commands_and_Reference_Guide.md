@@ -1,4 +1,4 @@
-# 🧭 Homunculus Commands, Tools & Reference Guide (`r2.1.2`)
+# 🧭 Homunculus Commands, Tools & Reference Guide (`r2.2.0`)
 
 **Complete Surface Reference for MCP Tools, CLI Subcommands, Installer Flags & Pack Scripts**
 
@@ -59,7 +59,7 @@ When installed with `--client pi`, Homunculus registers lightweight slash comman
 
 | Subcommand | Description |
 | :--- | :--- |
-| **`version`** | Prints the installed Homunculus version (`2.1.2`). |
+| **`version`** | Prints the installed Homunculus version (`2.2.0`). |
 | **`status`** | Reports runtime health, CoreGuard read-only state, installed packs, and memory vault status. |
 | **`hook`** | Runs the fast-path lifecycle guard (`homunculus/hook_fastpath.py` + `homunculus/hook.py`). |
 | **`mcp`** | Starts the `stdio` JSON-RPC MCP server (`homunculus/mcp_stdio.py`). |

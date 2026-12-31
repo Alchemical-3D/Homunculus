@@ -1,4 +1,4 @@
-# Homunculus `r2.1.2` — Architecture & Module Map
+# Homunculus `r2.2.0` — Architecture & Module Map
 
 **Pure Python `3.10+` Stdlib · Acyclic Layered DAG (Layers 0–3) · Zero External Telemetry**
 
@@ -27,7 +27,7 @@ Homunculus enforces deterministic local verification (`VRF-<12hex>`), Copy-on-Wr
 All production modules under `homunculus/` form a strict acyclic dependency graph across Layers 0–3 (`0` import cycles, `0` `sys.modules` hacks, verified by `tests/test_architecture_invariants.py`):
 
 ### Layer 0 — Zero-Heavy-Import Leaves
-- `homunculus/__init__.py` — Canonical version (`2.1.2`).
+- `homunculus/__init__.py` — Canonical version (`2.2.0`).
 - `homunculus/fs_io.py`, `homunculus/text_utils.py`, `homunculus/shell.py`, `homunculus/proc_utils.py`, `homunculus/ast_utils.py` — Pure stdlib primitives.
 - `homunculus/config.py`, `homunculus/hook_state.py`, `homunculus/mcp_schemas.py` — Config, read-only-safe hook state, and MCP tool JSON schemas.
 
@@ -44,5 +44,5 @@ All production modules under `homunculus/` form a strict acyclic dependency grap
 ### Layer 3 — Entrypoints & Client Integration
 - **`homunculus/hook_fastpath.py` & `homunculus/hook.py`** — Zero-heavy-import lifecycle guard.
 - **`homunculus/__main__.py`** — Terminal CLI (`version`, `status`, `hook`, `mcp`, `verify`, `audit`, `sandbox`, `memory`).
-- **`clients/pi/`** (`index.ts`, `guard.ts`, `memory.ts`, `tools.ts`, `worker.ts`) — Pi-first `r2.1.2` native extension.
+- **`clients/pi/`** (`index.ts`, `guard.ts`, `memory.ts`, `tools.ts`, `worker.ts`) — Pi-first `r2.2.0` native extension.
 - **`scripts/install.py`** (+ `install.sh`, `install.ps1`) — Atomic installer, CoreGuard read-only sealer, `--inspect`, `--upgrade`, and `--sync-installed`.

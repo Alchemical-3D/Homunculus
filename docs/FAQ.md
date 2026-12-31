@@ -1,4 +1,4 @@
-# ❓ Homunculus FAQ (`r2.1.2`)
+# ❓ Homunculus FAQ (`r2.2.0`)
 
 **Direct Answers on Verification, Sandboxing, Obsidian Memory, Nomic Embeddings, CoreGuard & Privacy**
 
@@ -12,8 +12,8 @@ Homunculus gives coding agents **cryptographic claim verification (`VRF-<12hex>`
 ### Q1.2: Do I need a GPU, Docker, or `pip install`?
 No. Homunculus runs on pure Python `3.10+` stdlib with zero pip dependencies and `0 VRAM`. On Linux, `bwrap` (`bubblewrap`) enables fast `bwrap+cow` sandboxing (with an isolated directory-copy fallback where unavailable).
 
-### Q1.3: Which AI harnesses does `r2.1.2` support?
-`r2.1.2` is **Pi-first** (`clients/pi/`, default `--client pi`, Tier-1 live-verified on Linux). **Antigravity** (`--client antigravity`) is live-verified on Linux (`MCP` + hooks + zero-frontmatter `AGENTS.md`), and **Cursor** (`--client cursor`) and **Generic** (`--client generic`) ship deterministic installer, hook, and MCP layouts verified by automated unit tests and 7-cell Cross-OS CI (`Linux`, `macOS`, `Windows`). Standalone `stdio` MCP (`uvx homunculus-mcp`) and the `python3 -B -m homunculus` CLI work anywhere Python `3.10+` is installed.
+### Q1.3: Which AI harnesses does `r2.2.0` support?
+`r2.2.0` is **Pi-first** (`clients/pi/`, default `--client pi`, Tier-1 live-verified on Linux). **Antigravity** (`--client antigravity`) is live-verified on Linux (`MCP` + hooks + zero-frontmatter `AGENTS.md`), and **Cursor** (`--client cursor`) and **Generic** (`--client generic`) ship deterministic installer, hook, and MCP layouts verified by automated unit tests and 7-cell Cross-OS CI (`Linux`, `macOS`, `Windows`). Standalone `stdio` MCP (`uvx homunculus-mcp`) and the `python3 -B -m homunculus` CLI work anywhere Python `3.10+` is installed.
 
 ---
 

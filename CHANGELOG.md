@@ -4,6 +4,30 @@ All notable releases of **Homunculus** are documented here with a structured **U
 
 ---
 
+## `r2.2.0` — `2026-12-31` *(Approval-Gated Document Distillation, Quarantined Staging, Full-Body Memory Reads & Core LOC Cleanup)*
+
+| Upgrade Impact | Value |
+| :--- | :--- |
+| **Plugin Re-Sync Required** | **Yes** (`python3 -B scripts/install.py --sync-installed` updates installed Python runtime, Pi extension `/distill` & compaction anchor, MCP schemas, and `.homunculus-manifest.json` to `2.2.0`) |
+| **Memory Migration Required** | **No** (existing `<memory_root>/` Markdown vaults stay compatible, and `.cache/index.db` upgrades to schema v3 automatically) |
+| **Embedding Re-Index Required** | **No** (auto-synced on first access, with optional `memory rebuild-index` to refresh vectors cleanly) |
+| **Breaking Changes** | **None** for public MCP, CLI, Pi, or vault contracts. Retired unused v1 A/B eval and transcript CLI flags (`--blind-*`, `--visible-*`, `--compare-*`, `--transcript`). All `148` offline unit tests pass. |
+| **Migration Notes** | Existing `<memory_root>/` vaults, `.homunculus.json`, and `homunculus_safety.json` remain untouched. Re-sync installed clients to activate `distill`, quarantined TTL staging, untruncated memory reads, and compact MCP schemas. |
+
+### Added & Improved
+- **Approval-Gated Document Distillation & Quarantined Staging (`homunculus/memory/distill.py`, `homunculus/memory/staging.py`, `homunculus/memory/index.py`, `clients/pi/memory.ts`)**:
+  - Added the 6th `homunculus_memory` action (`distill`, `dry_run=True` default) plus CLI `memory extract` and Pi `/distill` to convert text, Office ZIP (`.docx`/`.pptx`/`.xlsx`), and PDF specs into citation-anchored `REF-<8hex>` reference sheets under `projects/<p>/references/`. Includes deterministic citation/injection linting, section conflict checks against active/pinned `MEM-*` notes, `source_sha256` deduplication, cleanroom path sanitization, and priority-capped mixed recall (`<= 2` hits, `<= 35%` of `char_budget` behind atomic memories).
+  - Added quarantined TTL staging (`staged_candidates` in `.cache/index.db`, `14`-day TTL, max `20`/project, secret-dropping, invisible to `recall`) with deterministic zero-LLM harvesters for cold compaction ledgers and `fix:`/`revert:`/`BREAKING` git drift commits, plus CLI `memory staged [--clear]`.
+- **Full-Body Memory Reads & Soft Write-Time Size Advisories (`homunculus/memory/handoffs.py`, `homunculus/memory/recall.py`, `homunculus/memory/store.py`, `clients/pi/memory.ts`)**:
+  - Removed silent body truncation from `kickstart` (`pinned_invariants` and `latest_handoff`) and Pi compaction anchors.
+  - Switched `recall` to whole-note boundary packing (`DEFAULT_CHAR_BUDGET=12000`, `MAX_CHAR_BUDGET=64000`) with explicit `omitted_candidates` reporting and clean reference deferral when atomic memories fill the budget.
+  - Added non-blocking write-time `size_advisory` guidance (`1500` chars pinned, `3000` chars active, `4000` chars handoff) on `remember`, `update`, and `handoff`.
+- **Codebase Cleanup, Deduplication & Compact MCP Schemas (`homunculus/`, `docs/`)**:
+  - Removed dead legacy v1 A/B eval and Antigravity transcript modules, unified note/reference SQLite v3 index & memory pipelines, deduplicated claims/hook helpers (`−1,825` net LOC across `homunculus/`), and compacted `homunculus/mcp_schemas.py` descriptions (`994` est. Turn-1 MCP schema tokens across all `4` tools / `6` memory actions / `28` properties).
+  - Expanded `docs/Memory_and_Obsidian_Guide.md` with action-by-action usage examples, native Pi slash commands, and a new `docs/images/diagram_memory_reconsolidation.svg` diagram, while syncing `docs/Workflows_and_Skill_Packs_Guide.md` and `docs/Commands_and_Reference_Guide.md`.
+
+---
+
 ## `r2.1.2` — `2026-12-27` *(Rule & Skill Hardening, Priority Law Promotion, Sandbox CLI & CoreGuard Parity)*
 
 | Upgrade Impact | Value |

@@ -129,7 +129,7 @@
     <rect x="425" y="627" width="128" height="20" rx="10" fill="#141417" stroke="#2ECC71" stroke-width="1"/>
     <text x="489" y="641" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', Consolas, monospace" font-size="10.2" font-weight="bold" fill="#FFFFFF">OBSIDIAN V2</text>
     <text x="64" y="682" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Skill: skills/packs/memory/memory</text>
-    <text x="64" y="708" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Tool: homunculus_memory (kickstart, recall, remember, update, handoff)</text>
+    <text x="64" y="708" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.0" fill="#F5F5F7">• Tool: homunculus_memory (kickstart, recall, remember, update, distill, handoff)</text>
     <text x="64" y="734" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Search: Primary 0-VRAM CPU Nomic + SQLite FTS5 fallback</text>
     <text x="64" y="760" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#F5F5F7">• Safety: Surprisal reconsolidation (&gt;=0.80 / &gt;=0.86) &amp; entity walls</text>
     <text x="64" y="786" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12.5" fill="#B4B4C0">• Vault: 100% writable Markdown (projects/, global/, Templates/)</text>
@@ -167,7 +167,7 @@
 
   <!-- Footer -->
   <g id="footer">
-    <text x="32" y="886" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r2.1.2 — Core Workflows &amp; Modular Skill Packs</text>
+    <text x="32" y="886" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">Alchemical-3D • Homunculus Release r2.2.0 — Core Workflows &amp; Modular Skill Packs</text>
     <text x="1648" y="886" text-anchor="end" font-family="'Inter', 'Segoe UI', Ubuntu, Arial, sans-serif" font-size="12" fill="#B4B4C0">github.com/Alchemical-3D/Homunculus</text>
   </g>
 </svg>
