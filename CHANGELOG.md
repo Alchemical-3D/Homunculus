@@ -22,6 +22,8 @@ All notable releases of **Homunculus** are documented here with a structured **U
   - Removed silent body truncation from `kickstart` (`pinned_invariants` and `latest_handoff`) and Pi compaction anchors.
   - Switched `recall` to whole-note boundary packing (`DEFAULT_CHAR_BUDGET=12000`, `MAX_CHAR_BUDGET=64000`) with explicit `omitted_candidates` reporting and clean reference deferral when atomic memories fill the budget.
   - Added non-blocking write-time `size_advisory` guidance (`1500` chars pinned, `3000` chars active, `4000` chars handoff) on `remember`, `update`, and `handoff`.
+- **Data Safety Rule Hardening (`plugin/rules/AGENTS.md`)**:
+  - Added an explicit always-on prohibition against downloading, installing, or running uncached external packages, tools, binaries, or extensions (including into `/tmp` via `npm`/`npx`/`pip`/`uvx`/`curl`) without explicit user approval, even in trusted mode.
 - **Codebase Cleanup, Deduplication & Compact MCP Schemas (`homunculus/`, `docs/`)**:
   - Removed dead legacy v1 A/B eval and Antigravity transcript modules, unified note/reference SQLite v3 index & memory pipelines, deduplicated claims/hook helpers (`−1,825` net LOC across `homunculus/`), and compacted `homunculus/mcp_schemas.py` descriptions (`994` est. Turn-1 MCP schema tokens across all `4` tools / `6` memory actions / `28` properties).
   - Expanded `docs/Memory_and_Obsidian_Guide.md` with action-by-action usage examples, native Pi slash commands, and a new `docs/images/diagram_memory_reconsolidation.svg` diagram, while syncing `docs/Workflows_and_Skill_Packs_Guide.md` and `docs/Commands_and_Reference_Guide.md`.
