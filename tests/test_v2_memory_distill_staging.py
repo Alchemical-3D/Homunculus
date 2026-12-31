@@ -678,17 +678,18 @@ class TestDistillReferenceStoreAndIndex(unittest.TestCase):
         )
         self.assertTrue(all(r["kind"] == "memory" for r in rec_no_ref["results"]))
 
-        # References-only query (0 memory hits) is NOT artificially capped to 2 hits
+        # References-only query (0 memory hits) is NOT artificially capped to 2 hits and preserves full bodies
         rec_ref_only = recall_memories(
             self.vault,
             "electrical impedance timing specification",
             project="proj_a",
             limit=6,
-            char_budget=8000,
+            char_budget=12000,
             embed_cfg=self.offline_cfg,
         )
         self.assertEqual(len(rec_ref_only["results"]), 4)
         self.assertTrue(all(r["kind"] == "reference" for r in rec_ref_only["results"]))
+        self.assertTrue(all(not r["truncated"] for r in rec_ref_only["results"]))
 
         # Lock #4 / #5: when no ref_sheets exist in scope, sync_ref_vectors is NOT called;
         # when embed_single returns None, NEITHER sync_vectors NOR sync_ref_vectors is called.

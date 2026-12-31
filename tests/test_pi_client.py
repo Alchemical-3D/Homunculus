@@ -365,11 +365,23 @@ module.registerHooks({{
   }},
 }});
 
-const {{ resolveKickstartPreflight }} = await import(pathToFileURL({json.dumps(str((self.pi_target / 'extension' / 'memory.ts').resolve()))}).href);
+const {{ resolveKickstartPreflight, buildCompactionAnchor }} = await import(pathToFileURL({json.dumps(str((self.pi_target / 'extension' / 'memory.ts').resolve()))}).href);
 const vault = {json.dumps(str(vault.resolve()))};
 const symVault = {json.dumps(str(sym_vault))};
 const repoA = {json.dumps(str(repo_a.resolve()))};
 const repoOther = {json.dumps(str(repo_other.resolve()))};
+
+// 0. Compaction anchor preserves ALL pinned invariants (>8) and full bodies (>180 chars) without truncation
+const longBody = "Rule 1 through Rule 5 invariant text. ".repeat(45) + "TAIL_ANCHOR_OK";
+const manyPinned = Array.from({{ length: 10 }}, (_, i) => ({{
+  id: `MEM-0000000${{i}}`,
+  type: "invariant",
+  title: `Pinned Rule ${{i}}`,
+  body: i === 9 ? longBody : `Short body ${{i}}`,
+}}));
+const anchor = buildCompactionAnchor({{ project: "proj_a", entity: "alpha", pinned_invariants: manyPinned }});
+assert.ok(anchor.includes("MEM-00000009"), "Expected 10th pinned invariant in compaction anchor");
+assert.ok(anchor.includes("TAIL_ANCHOR_OK"), "Expected full >180-char pinned invariant body in compaction anchor");
 
 // 1. Omitted project on initialized repo -> auto-infers exact repo match and forwards
 const rMatch = resolveKickstartPreflight(repoA, undefined, vault);

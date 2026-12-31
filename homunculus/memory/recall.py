@@ -36,6 +36,7 @@ from homunculus.memory.store import (
     SHARED_ENTITY,
     MemoryNote,
     assert_no_secrets,
+    evaluate_size_advisory,
     find_unlisted_markdown,
     find_workstation_paths,
     load_project_meta,
@@ -56,7 +57,8 @@ RECON_ADVISORY_THRESHOLD = 0.80
 RECON_CONFLICT_THRESHOLD = 0.86
 VECTOR_MIN_SIMILARITY = 0.48
 DEFAULT_RECALL_LIMIT = 8
-DEFAULT_CHAR_BUDGET = 6000
+DEFAULT_CHAR_BUDGET = 12000
+MAX_CHAR_BUDGET = 64000
 MAX_MIXED_REFERENCE_HITS = 2
 MAX_MIXED_REFERENCE_BUDGET_RATIO = 0.35
 GENERIC_BASENAMES = frozenset({"__init__.py", "index.ts", "index.js", "readme.md", "main.py", "mod.rs"})
@@ -150,7 +152,7 @@ def recall_memories(
     clean_query = str(query or "").strip()
     clean_file = str(file_path or "").strip()
     eff_limit = max(1, min(30, int(limit or DEFAULT_RECALL_LIMIT)))
-    eff_budget = max(200, min(24000, int(char_budget or DEFAULT_CHAR_BUDGET)))
+    eff_budget = max(200, min(MAX_CHAR_BUDGET, int(char_budget or DEFAULT_CHAR_BUDGET)))
     cfg = embed_cfg or resolve_embed_config(start_dir=vault_root)
 
     sync_fts(vault_root)
@@ -305,20 +307,45 @@ def recall_memories(
             reverse=True,
         )
 
-    per_note_cap = min(1600, max(240, eff_budget // max(1, min(eff_limit, 4))))
     results: list[dict[str, Any]] = []
+    omitted_candidates: list[dict[str, Any]] = []
     chars_used = 0
     budget_exhausted = False
 
-    for nid, score in ranked_ids[:eff_limit]:
+    mem_candidates = ranked_ids[:eff_limit]
+    for idx, (nid, score) in enumerate(mem_candidates):
         note = scoped_notes[nid]
         meta_overhead = len(note["title"]) + len(note["rel_path"]) + 80
+        full_body = note["body"]
+        full_item_chars = meta_overhead + len(full_body)
         remaining = eff_budget - chars_used
-        if results and remaining < 120:
+
+        if full_item_chars <= remaining:
+            trunc_body = full_body
+            was_truncated = False
+        elif results:
+            # Whole-note boundary packing: avoid slicing mid-note once >= 1 full note is returned.
             budget_exhausted = True
+            for rem_nid, rem_score in mem_candidates[idx:]:
+                rem_note = scoped_notes[rem_nid]
+                omitted_candidates.append(
+                    {
+                        "kind": "memory",
+                        "id": rem_note["id"],
+                        "title": rem_note["title"],
+                        "rel_path": rem_note["rel_path"],
+                        "chars": len(rem_note["body"]),
+                        "score": round(rem_score, 6),
+                    }
+                )
             break
-        body_cap = min(per_note_cap, max(80, remaining - meta_overhead))
-        trunc_body, was_truncated = truncate_fence_safe(note["body"], body_cap)
+        else:
+            # Explicit tiny char_budget smaller than Hit #1: fence-safe fallback without overshooting budget.
+            body_cap = max(0, remaining - meta_overhead)
+            trunc_body, was_truncated = truncate_fence_safe(full_body, body_cap)
+            if was_truncated:
+                budget_exhausted = True
+
         chars_used += meta_overhead + len(trunc_body)
         entry: dict[str, Any] = {
             "kind": "memory",
@@ -356,39 +383,72 @@ def recall_memories(
         max_ref_slots = min(MAX_MIXED_REFERENCE_HITS, remaining_slots) if has_memory_hits else remaining_slots
         ref_budget_cap = int(eff_budget * MAX_MIXED_REFERENCE_BUDGET_RATIO) if has_memory_hits else eff_budget
         ref_chars_used = 0
-        ref_per_item_cap = (
-            min(per_note_cap, max(160, ref_budget_cap // max(1, min(max_ref_slots, 2))))
-            if has_memory_hits
-            else per_note_cap
-        )
+        ref_added = 0
+        ref_candidates = ranked_ref_ids[:max_ref_slots]
 
-        for rid, score in ranked_ref_ids[:max_ref_slots]:
+        for idx, (rid, score) in enumerate(ref_candidates):
             ref = scoped_refs[rid]
             meta_overhead = len(ref["title"]) + len(ref["rel_path"]) + 80
+            full_body = ref["body"]
+            full_item_chars = meta_overhead + len(full_body)
             remaining_total = eff_budget - chars_used
             remaining_ref = ref_budget_cap - ref_chars_used
             eff_remaining = min(remaining_total, remaining_ref)
-            if results and eff_remaining < 120:
+
+            if full_item_chars <= eff_remaining:
+                trunc_body = full_body
+                was_truncated = False
+                item_chars = full_item_chars
+            elif ref_added > 0:
                 budget_exhausted = True
+                for rem_rid, rem_score in ref_candidates[idx:]:
+                    rem_ref = scoped_refs[rem_rid]
+                    omitted_candidates.append(
+                        {
+                            "kind": "reference",
+                            "id": rem_ref["id"],
+                            "title": rem_ref["title"],
+                            "rel_path": rem_ref["rel_path"],
+                            "chars": len(rem_ref["body"]),
+                            "score": round(rem_score, 6),
+                        }
+                    )
                 break
-            body_cap = min(ref_per_item_cap, max(0, eff_remaining - meta_overhead))
-            if (has_memory_hits or results) and body_cap < 40:
-                budget_exhausted = True
-                break
-            trunc_body, was_truncated = truncate_fence_safe(ref["body"], body_cap)
-            item_chars = meta_overhead + len(trunc_body)
-            if has_memory_hits and (ref_chars_used + item_chars) > ref_budget_cap:
-                tight_body_cap = ref_budget_cap - ref_chars_used - meta_overhead
-                if tight_body_cap < 40:
+            else:
+                body_cap = eff_remaining - meta_overhead
+                if body_cap < 40:
+                    budget_exhausted = True
+                    for rem_rid, rem_score in ref_candidates[idx:]:
+                        rem_ref = scoped_refs[rem_rid]
+                        omitted_candidates.append(
+                            {
+                                "kind": "reference",
+                                "id": rem_ref["id"],
+                                "title": rem_ref["title"],
+                                "rel_path": rem_ref["rel_path"],
+                                "chars": len(rem_ref["body"]),
+                                "score": round(rem_score, 6),
+                            }
+                        )
+                    break
+                trunc_body, was_truncated = truncate_fence_safe(full_body, body_cap)
+                item_chars = meta_overhead + len(trunc_body)
+                if item_chars > eff_remaining:
+                    tight_body_cap = eff_remaining - meta_overhead
+                    if tight_body_cap < 40:
+                        budget_exhausted = True
+                        break
+                    trunc_body, was_truncated = truncate_fence_safe(full_body, tight_body_cap)
+                    item_chars = meta_overhead + len(trunc_body)
+                if item_chars > eff_remaining:
                     budget_exhausted = True
                     break
-                trunc_body, was_truncated = truncate_fence_safe(ref["body"], tight_body_cap)
-                item_chars = meta_overhead + len(trunc_body)
-            if has_memory_hits and (ref_chars_used + item_chars) > ref_budget_cap:
-                budget_exhausted = True
-                break
+                if was_truncated:
+                    budget_exhausted = True
+
             chars_used += item_chars
             ref_chars_used += item_chars
+            ref_added += 1
             ref_entry: dict[str, Any] = {
                 "kind": "reference",
                 "id": ref["id"],
@@ -433,6 +493,7 @@ def recall_memories(
         "char_budget": eff_budget,
         "chars_used": chars_used,
         "budget_exhausted": budget_exhausted,
+        "omitted_candidates": omitted_candidates,
         "results": results,
     }
 
@@ -619,6 +680,7 @@ def remember_memory(
         m for m in similar if isinstance(m.get("similarity"), (int, float)) and m["similarity"] >= RECON_CONFLICT_THRESHOLD
     ]
     has_conflict = bool(blocking) and not supersedes_id and not bool(force_new)
+    size_advisory = evaluate_size_advisory(clean_body, kind=v_status)
 
     if dry_run:
         return {
@@ -636,6 +698,7 @@ def remember_memory(
             "advisory_threshold": RECON_ADVISORY_THRESHOLD,
             "conflict_threshold": RECON_CONFLICT_THRESHOLD,
             "similar_memories": similar,
+            "size_advisory": size_advisory,
             "guidance": (
                 f"High overlap (>={RECON_CONFLICT_THRESHOLD:.2f}) with {blocking[0]['id']}. "
                 f"Pass supersedes='{blocking[0]['id']}' to replace or force_new=True to keep both."
@@ -703,6 +766,7 @@ def remember_memory(
         "superseded_rel_path": superseded_rel,
         "semantic_mode": semantic_mode,
         "similar_memories": similar,
+        "size_advisory": size_advisory,
     }
 
 
@@ -754,6 +818,7 @@ def update_memory(
         "tags": list(updated.tags),
         "rel_path": updated.rel_path,
         "updated_at": updated.updated,
+        "size_advisory": evaluate_size_advisory(updated.body, kind=updated.status),
     }
 
 

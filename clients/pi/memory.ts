@@ -374,10 +374,10 @@ export function buildCompactionAnchor(kickstartData: Record<string, unknown>): s
     : [];
   if (pinned.length > 0) {
     lines.push("Pinned Invariants:");
-    for (const item of pinned.slice(0, 8)) {
+    for (const item of pinned) {
       const id = String(item.id || "");
       const title = String(item.title || "");
-      const body = String(item.body || "").replace(/\s+/g, " ").trim().slice(0, 180);
+      const body = String(item.body || "").replace(/\s+/g, " ").trim();
       lines.push(`- ${id} [${String(item.type || "invariant")}] ${title}${body ? ` — ${body}` : ""}`);
     }
   } else {

@@ -31,6 +31,9 @@ ACTIVE_STATUSES: tuple[str, ...] = ("pinned", "active")
 VALID_COMPARTMENTS: tuple[str, ...] = ("private", "public", "cleanroom")
 GLOBAL_PROJECT_KEY = "_global"
 SHARED_ENTITY = "shared"
+RECOMMENDED_PINNED_NOTE_CHARS = 1500
+RECOMMENDED_ACTIVE_NOTE_CHARS = 3000
+RECOMMENDED_HANDOFF_CHARS = 4000
 
 ENTITY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 PROJECT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -1323,6 +1326,26 @@ def _track_fence_state(lines: list[str]) -> tuple[str, int] | None:
     for line in lines:
         open_fence = advance_fence_state(line, open_fence)
     return open_fence
+
+
+def evaluate_size_advisory(body: str, *, kind: str) -> str | None:
+    """Return a non-blocking soft-target advisory when a note or handoff exceeds recommended length."""
+    n_chars = len(str(body or ""))
+    targets = {
+        "pinned": (RECOMMENDED_PINNED_NOTE_CHARS, "Pinned note"),
+        "active": (RECOMMENDED_ACTIVE_NOTE_CHARS, "Memory note"),
+        "handoff": (RECOMMENDED_HANDOFF_CHARS, "Handoff"),
+    }
+    entry = targets.get(kind)
+    if entry is None:
+        return None
+    target, label = entry
+    if n_chars <= target:
+        return None
+    return (
+        f"{label} is {n_chars:,} chars (recommended <= {target:,} chars); "
+        "full content is preserved on read—consider keeping entries concise or linking a dedicated doc."
+    )
 
 
 def truncate_fence_safe(text: str, max_chars: int) -> tuple[str, bool]:

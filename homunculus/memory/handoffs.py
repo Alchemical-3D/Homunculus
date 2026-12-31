@@ -17,11 +17,11 @@ from homunculus.memory.store import (
     SHARED_ENTITY,
     assert_no_secrets,
     ensure_safe_vault_path,
+    evaluate_size_advisory,
     load_project_meta,
     parse_note_frontmatter,
     serialize_frontmatter,
     slugify,
-    truncate_fence_safe,
     utc_now_iso,
 )
 from homunculus.proc_utils import git_head_sha, run_git
@@ -259,7 +259,9 @@ def write_handoff(
     if clean_vrf:
         body_parts.extend(["", f"Verification Receipt: `{clean_vrf}`"])
 
-    content = f"{fm}\n" + "\n".join(body_parts).strip() + "\n"
+    body_text = "\n".join(body_parts).strip()
+    size_advisory = evaluate_size_advisory(body_text, kind="handoff")
+    content = f"{fm}\n{body_text}\n"
     rel_path = safe_target.relative_to(vault_root.resolve()).as_posix()
     if not dry_run:
         atomic_write_text(safe_target, content)
@@ -280,6 +282,7 @@ def write_handoff(
         "dirty_count": git_snap["dirty_count"],
         "dirty_files": git_snap["dirty_files"],
         "vrf_receipt": clean_vrf,
+        "size_advisory": size_advisory,
     }
 
 
@@ -352,7 +355,6 @@ def kickstart_project(
     if latest is not None:
         handoff_sha = latest["head_sha"]
         handoff_repo = latest["repo_path"]
-        trunc_body, was_trunc = truncate_fence_safe(latest["body"], 2400)
         handoff_payload = {
             "rel_path": latest["rel_path"],
             "title": latest["title"],
@@ -360,8 +362,8 @@ def kickstart_project(
             "head_sha": latest["head_sha"],
             "branch": latest["branch"],
             "vrf_receipt": latest["vrf_receipt"],
-            "truncated": was_trunc,
-            "body": trunc_body,
+            "truncated": False,
+            "body": latest["body"],
         }
         # Lock #3 (Zero Anchor Boomerang): detect superseded/archived IDs mentioned in old handoffs WITHOUT reviving them.
         for ref_id in sorted(set(MEM_ID_REF_RE.findall(latest["body"]))):
@@ -399,7 +401,6 @@ def kickstart_project(
             continue
         if note["status"] != "pinned":
             continue
-        p_body, p_trunc = truncate_fence_safe(note["body"], 800)
         pinned_notes.append(
             {
                 "id": note["id"],
@@ -410,8 +411,8 @@ def kickstart_project(
                 "entity": note["entity"],
                 "files": note["files"],
                 "rel_path": note["rel_path"],
-                "truncated": p_trunc,
-                "body": p_body,
+                "truncated": False,
+                "body": note["body"],
             }
         )
 
@@ -423,7 +424,7 @@ def kickstart_project(
             project=meta.project,
             include_archived=False,
             limit=5,
-            char_budget=3000,
+            char_budget=6000,
             embed_cfg=cfg,
         )
 

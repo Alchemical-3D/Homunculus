@@ -72,7 +72,7 @@ Homunculus is benchmarked independently in **[Alchemical-Benchmarks](https://git
 | **Memory Recall & Isolation** | Primary `0 VRAM` CPU Nomic + FTS5 RRF (`fts5_fallback` offline) · strict `entity:` firewall | [`packs/homunculus_nomic`](https://github.com/Alchemical-3D/Alchemical-Benchmarks/tree/main/packs/homunculus_nomic) |
 | **Quota Footprint (Honest Trade-Off)** | **Near-neutral** — Homunculus buys **Truth & Continuity**, not token compression | [`packs/pi_e2e`](https://github.com/Alchemical-3D/Alchemical-Benchmarks/tree/main/packs/pi_e2e) |
 
-Verified locally (`147` unit tests via `python3 -B -m unittest discover -s tests`) and across a 7-cell Cross-OS CI matrix (`Linux`, `macOS`, `Windows`).
+Verified locally (`148` unit tests via `python3 -B -m unittest discover -s tests`) and across a 7-cell Cross-OS CI matrix (`Linux`, `macOS`, `Windows`).
 
 ---
 

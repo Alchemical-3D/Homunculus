@@ -1366,6 +1366,166 @@ console.log("COREGUARD_REDIRECT_REDTEAM_OK");
             if old_rt is not None:
                 os.environ["HOMUNCULUS_INSTALLED_ROOT"] = old_rt
 
+    def test_full_read_no_silent_truncation_and_soft_write_advisories(self) -> None:
+        from homunculus.memory.handoffs import kickstart_project, write_handoff
+        from homunculus.memory.recall import recall_memories, remember_memory, update_memory
+        from homunculus.memory.store import init_project, init_vault
+
+        vault = self.tmp_path / "full_read_vault"
+        init_vault(vault)
+        init_project(vault, "demo_full", entity="acme", compartment="private")
+
+        # 1. Pinned invariant > 1500 chars: non-blocking soft advisory on write, FULL intact body on kickstart.
+        pin_tail = "TAIL_RULE_5_MUST_SURVIVE_INTACT"
+        long_pin = ("Rule detail sentence for strict invariant coverage. " * 34) + pin_tail
+        self.assertGreater(len(long_pin), 1500)
+
+        dry = remember_memory(
+            vault,
+            project="demo_full",
+            title="Long Pinned Invariant",
+            body=long_pin,
+            note_type="invariant",
+            status="pinned",
+            dry_run=True,
+            embed_cfg=self.offline_cfg,
+        )
+        self.assertEqual(dry["status"], "dry_run_ok")
+        self.assertIsNotNone(dry["size_advisory"])
+        self.assertIn("recommended <= 1,500", dry["size_advisory"])
+
+        saved_pin = remember_memory(
+            vault,
+            project="demo_full",
+            title="Long Pinned Invariant",
+            body=long_pin,
+            note_type="invariant",
+            status="pinned",
+            dry_run=False,
+            embed_cfg=self.offline_cfg,
+        )
+        self.assertTrue(saved_pin["written"])
+        self.assertIsNotNone(saved_pin["size_advisory"])
+
+        # Short note -> size_advisory is None; updating to > 3000 chars emits advisory without blocking.
+        short_act = remember_memory(
+            vault,
+            project="demo_full",
+            title="Detailed Runtime Baseline Alpha",
+            body="Initial concise note.",
+            note_type="pattern",
+            status="active",
+            embed_cfg=self.offline_cfg,
+        )
+        self.assertIsNone(short_act["size_advisory"])
+
+        act1_tail = "ALPHA_TAIL_FLAG_9981"
+        long_act1 = ("Alpha thermal calibration parameter vector table. " * 70) + act1_tail
+        self.assertGreater(len(long_act1), 3000)
+        upd = update_memory(
+            vault,
+            short_act["id"],
+            project="demo_full",
+            body=long_act1,
+            embed_cfg=self.offline_cfg,
+        )
+        self.assertTrue(upd["updated"])
+        self.assertIsNotNone(upd["size_advisory"])
+        self.assertIn("recommended <= 3,000", upd["size_advisory"])
+
+        # Second long active note to verify whole-note boundary packing (no mid-note guillotine).
+        act2_tail = "BETA_TAIL_FLAG_7742"
+        long_act2 = ("Alpha secondary calibration parameter vector table. " * 70) + act2_tail
+        saved_act2 = remember_memory(
+            vault,
+            project="demo_full",
+            title="Detailed Runtime Baseline Beta",
+            body=long_act2,
+            note_type="pattern",
+            status="active",
+            embed_cfg=self.offline_cfg,
+        )
+        self.assertTrue(saved_act2["written"])
+
+        # 2. Handoff > 4000 chars: non-blocking advisory on write, FULL intact body on kickstart.
+        ho_tail = "HANDOFF_FINAL_NEXT_STEP_8812"
+        long_ho = ("Checkpoint verification log entry for subsystem. " * 88) + ho_tail
+        self.assertGreater(len(long_ho), 4000)
+        ho = write_handoff(
+            vault,
+            project="demo_full",
+            title="Large Checkpoint",
+            summary=long_ho,
+            next_steps=["Verify full tail preservation"],
+        )
+        self.assertTrue(ho["written"])
+        self.assertIsNotNone(ho["size_advisory"])
+        self.assertIn("recommended <= 4,000", ho["size_advisory"])
+
+        ks = kickstart_project(vault, project="demo_full", embed_cfg=self.offline_cfg)
+        self.assertEqual(ks["pinned_count"], 1)
+        self.assertFalse(ks["pinned_invariants"][0]["truncated"])
+        self.assertIn(pin_tail, ks["pinned_invariants"][0]["body"])
+        self.assertEqual(ks["pinned_invariants"][0]["body"], long_pin)
+        self.assertIsNotNone(ks["latest_handoff"])
+        self.assertFalse(ks["latest_handoff"]["truncated"])
+        self.assertIn(ho_tail, ks["latest_handoff"]["body"])
+
+        # 3. recall_memories: no hidden 1600-char cap; packs whole notes and reports overflow in omitted_candidates.
+        rec_full = recall_memories(
+            vault,
+            "calibration parameter vector",
+            project="demo_full",
+            limit=5,
+            char_budget=12000,
+            embed_cfg=self.offline_cfg,
+        )
+        self.assertEqual(rec_full["count"], 2)
+        self.assertFalse(rec_full["budget_exhausted"])
+        self.assertEqual(rec_full["omitted_candidates"], [])
+        bodies = {r["id"]: r["body"] for r in rec_full["results"]}
+        self.assertIn(act1_tail, bodies[short_act["id"]])
+        self.assertIn(act2_tail, bodies[saved_act2["id"]])
+        self.assertTrue(all(not r["truncated"] for r in rec_full["results"]))
+
+        rec_tight_boundary = recall_memories(
+            vault,
+            "calibration parameter vector",
+            project="demo_full",
+            limit=5,
+            char_budget=5000,
+            embed_cfg=self.offline_cfg,
+        )
+        self.assertEqual(rec_tight_boundary["count"], 1)
+        self.assertFalse(rec_tight_boundary["results"][0]["truncated"])
+        self.assertTrue(rec_tight_boundary["budget_exhausted"])
+        self.assertEqual(len(rec_tight_boundary["omitted_candidates"]), 1)
+        self.assertEqual(rec_tight_boundary["omitted_candidates"][0]["kind"], "memory")
+
+        # 4. Tiny explicit char_budget near meta_overhead must never overshoot with a forced body floor.
+        long_title = "Very Long Calibration Title With Extra Words To Inflate Meta Overhead"
+        remember_memory(
+            vault,
+            project="demo_full",
+            title=long_title,
+            body="tiny_budget_probe_token " * 50,
+            note_type="pattern",
+            embed_cfg=self.offline_cfg,
+        )
+        for tight_b in (200, 260, 320):
+            rec_tb = recall_memories(
+                vault,
+                "tiny_budget_probe_token",
+                project="demo_full",
+                char_budget=tight_b,
+                embed_cfg=self.offline_cfg,
+            )
+            self.assertEqual(rec_tb["count"], 1)
+            meta = len(long_title) + len(rec_tb["results"][0]["rel_path"]) + 80
+            self.assertLessEqual(len(rec_tb["results"][0]["body"]), max(0, tight_b - meta))
+            if tight_b >= meta:
+                self.assertLessEqual(rec_tb["chars_used"], tight_b)
+
 
 if __name__ == "__main__":
     unittest.main()
