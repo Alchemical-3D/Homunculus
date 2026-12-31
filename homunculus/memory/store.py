@@ -691,14 +691,15 @@ def load_project_meta(vault_root: Path, project: str) -> ProjectMeta:
     )
 
 
-def parse_memory_file(
+def _parse_vault_markdown_base(
     vault_root: Path,
     file_path: Path,
     *,
-    project: str,
     expected_entity: str,
-) -> tuple[MemoryNote | None, str | None]:
-    """Parse one atomic memory file with fail-closed entity and schema checks."""
+    id_re: re.Pattern[str],
+    invalid_id_err: str,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Shared fail-closed frontmatter, entity, status, compartment, and metadata parser for notes & reference sheets."""
     if is_symlink_or_junction(file_path):
         return None, "symlink_blocked"
     try:
@@ -715,9 +716,9 @@ def parse_memory_file(
     if not fields:
         return None, "missing_frontmatter"
 
-    note_id = str(fields.get("id") or "").strip()
-    if not NOTE_ID_RE.match(note_id):
-        return None, "invalid_or_missing_id"
+    item_id = str(fields.get("id") or "").strip()
+    if not id_re.match(item_id):
+        return None, invalid_id_err
 
     entity = fields.get("entity")
     if not isinstance(entity, str) or not ENTITY_RE.match(entity.strip()):
@@ -725,10 +726,6 @@ def parse_memory_file(
     entity = entity.strip()
     if entity != expected_entity:
         return None, f"entity_mismatch:{entity}!={expected_entity}"
-
-    note_type = str(fields.get("type") or "").strip().lower()
-    if note_type not in VALID_NOTE_TYPES:
-        return None, f"invalid_type:{note_type}"
 
     status = str(fields.get("status") or "").strip().lower()
     if status not in VALID_NOTE_STATUSES:
@@ -740,7 +737,6 @@ def parse_memory_file(
 
     title = str(fields.get("title") or "").strip()
     if not title:
-        # Derive readable title from first heading or filename stem if hand-edited in Obsidian.
         for line in body.splitlines():
             s = line.strip()
             if s.startswith("# "):
@@ -749,40 +745,120 @@ def parse_memory_file(
         if not title:
             title = safe_path.stem
 
-    supersedes = fields.get("supersedes")
-    supersedes_str = str(supersedes).strip() if isinstance(supersedes, str) and supersedes.strip() else None
-    superseded_by = fields.get("superseded_by")
-    superseded_by_str = str(superseded_by).strip() if isinstance(superseded_by, str) and superseded_by.strip() else None
-
-    files = _normalize_str_list(fields.get("files"))
-    tags = _normalize_str_list(fields.get("tags"))
     created = str(fields.get("created") or "").strip()
-    updated = str(fields.get("updated") or created).strip()
     clean_body = body.strip()
-    rel_path = safe_path.relative_to(vault_root.resolve()).as_posix()
-    body_sha = hashlib.sha256(clean_body.encode("utf-8")).hexdigest()
+    return (
+        {
+            "id": item_id,
+            "fields": fields,
+            "title": title,
+            "status": status,
+            "entity": entity,
+            "compartment": comp_raw,
+            "files": _normalize_str_list(fields.get("files")),
+            "tags": _normalize_str_list(fields.get("tags")),
+            "created": created,
+            "updated": str(fields.get("updated") or created).strip(),
+            "body": clean_body,
+            "rel_path": safe_path.relative_to(vault_root.resolve()).as_posix(),
+            "abs_path": safe_path,
+            "body_sha256": hashlib.sha256(clean_body.encode("utf-8")).hexdigest(),
+            "mtime_ns": st.st_mtime_ns,
+            "size_bytes": st.st_size,
+        },
+        None,
+    )
 
+
+def _scan_project_subdir(
+    root: Path,
+    subdir: str,
+    collect_fn: Any,
+    issues: list[dict[str, str]],
+    *,
+    report_dir_issues: bool,
+) -> None:
+    projects_dir = root / "projects"
+    if not projects_dir.exists():
+        return
+    if is_symlink_or_junction(projects_dir):
+        if report_dir_issues:
+            issues.append({"path": "projects", "issue": "symlink_blocked"})
+        return
+    if not projects_dir.is_dir():
+        return
+    for proj_dir in sorted(projects_dir.iterdir()):
+        if is_symlink_or_junction(proj_dir):
+            if report_dir_issues:
+                issues.append({"path": f"projects/{proj_dir.name}", "issue": "symlink_blocked"})
+            continue
+        if not proj_dir.is_dir():
+            continue
+        if not PROJECT_RE.match(proj_dir.name):
+            if report_dir_issues:
+                issues.append({"path": f"projects/{proj_dir.name}", "issue": "invalid_project_dir_name"})
+            continue
+        try:
+            meta = load_project_meta(root, proj_dir.name)
+        except ValueError as exc:
+            if report_dir_issues:
+                issues.append({"path": f"projects/{proj_dir.name}/_project.md", "issue": str(exc)})
+            continue
+        target_sub = proj_dir / subdir
+        if not target_sub.exists():
+            continue
+        if is_symlink_or_junction(target_sub):
+            issues.append({"path": f"projects/{proj_dir.name}/{subdir}", "issue": "symlink_blocked"})
+            continue
+        if target_sub.is_dir():
+            for entry in sorted(target_sub.iterdir()):
+                if is_symlink_or_junction(entry):
+                    issues.append({"path": f"projects/{proj_dir.name}/{subdir}/{entry.name}", "issue": "symlink_blocked"})
+                    continue
+                if entry.is_file() and entry.suffix.lower() == ".md":
+                    collect_fn(entry, meta.project, meta.entity)
+
+
+def parse_memory_file(
+    vault_root: Path,
+    file_path: Path,
+    *,
+    project: str,
+    expected_entity: str,
+) -> tuple[MemoryNote | None, str | None]:
+    """Parse one atomic memory file with fail-closed entity and schema checks."""
+    base, err = _parse_vault_markdown_base(
+        vault_root, file_path, expected_entity=expected_entity, id_re=NOTE_ID_RE, invalid_id_err="invalid_or_missing_id"
+    )
+    if err is not None or base is None:
+        return None, err
+    fields = base["fields"]
+    note_type = str(fields.get("type") or "").strip().lower()
+    if note_type not in VALID_NOTE_TYPES:
+        return None, f"invalid_type:{note_type}"
+    supersedes = fields.get("supersedes")
+    superseded_by = fields.get("superseded_by")
     return (
         MemoryNote(
-            id=note_id,
-            title=title,
+            id=base["id"],
+            title=base["title"],
             type=note_type,
-            status=status,
-            entity=entity,
-            compartment=comp_raw,
+            status=base["status"],
+            entity=base["entity"],
+            compartment=base["compartment"],
             project=project,
-            files=files,
-            tags=tags,
-            supersedes=supersedes_str,
-            superseded_by=superseded_by_str,
-            created=created,
-            updated=updated,
-            body=clean_body,
-            rel_path=rel_path,
-            abs_path=safe_path,
-            body_sha256=body_sha,
-            mtime_ns=st.st_mtime_ns,
-            size_bytes=st.st_size,
+            files=base["files"],
+            tags=base["tags"],
+            supersedes=str(supersedes).strip() if isinstance(supersedes, str) and supersedes.strip() else None,
+            superseded_by=str(superseded_by).strip() if isinstance(superseded_by, str) and superseded_by.strip() else None,
+            created=base["created"],
+            updated=base["updated"],
+            body=base["body"],
+            rel_path=base["rel_path"],
+            abs_path=base["abs_path"],
+            body_sha256=base["body_sha256"],
+            mtime_ns=base["mtime_ns"],
+            size_bytes=base["size_bytes"],
         ),
         None,
     )
@@ -826,41 +902,10 @@ def scan_vault_notes(vault_root: Path) -> tuple[list[MemoryNote], list[dict[str,
                         if sub_entry.is_file() and sub_entry.suffix.lower() == ".md":
                             _collect(sub_entry, GLOBAL_PROJECT_KEY, SHARED_ENTITY)
                     continue
-                if entry.suffix.lower() != ".md":
-                    continue
-                _collect(entry, GLOBAL_PROJECT_KEY, SHARED_ENTITY)
+                if entry.suffix.lower() == ".md":
+                    _collect(entry, GLOBAL_PROJECT_KEY, SHARED_ENTITY)
 
-    projects_dir = root / "projects"
-    if projects_dir.exists():
-        if is_symlink_or_junction(projects_dir):
-            issues.append({"path": "projects", "issue": "symlink_blocked"})
-        elif projects_dir.is_dir():
-            for proj_dir in sorted(projects_dir.iterdir()):
-                if is_symlink_or_junction(proj_dir):
-                    issues.append({"path": f"projects/{proj_dir.name}", "issue": "symlink_blocked"})
-                    continue
-                if not proj_dir.is_dir():
-                    continue
-                if not PROJECT_RE.match(proj_dir.name):
-                    issues.append({"path": f"projects/{proj_dir.name}", "issue": "invalid_project_dir_name"})
-                    continue
-                try:
-                    meta = load_project_meta(root, proj_dir.name)
-                except ValueError as exc:
-                    issues.append({"path": f"projects/{proj_dir.name}/_project.md", "issue": str(exc)})
-                    continue
-                mem_dir = proj_dir / "memories"
-                if not mem_dir.exists():
-                    continue
-                if is_symlink_or_junction(mem_dir):
-                    issues.append({"path": f"projects/{proj_dir.name}/memories", "issue": "symlink_blocked"})
-                    continue
-                if mem_dir.is_dir():
-                    for entry in sorted(mem_dir.iterdir()):
-                        if entry.suffix.lower() != ".md":
-                            continue
-                        _collect(entry, meta.project, meta.entity)
-
+    _scan_project_subdir(root, "memories", _collect, issues, report_dir_issues=True)
     return notes, issues
 
 
@@ -872,97 +917,47 @@ def parse_reference_file(
     expected_entity: str,
 ) -> tuple[ReferenceSheet | None, str | None]:
     """Parse one distilled Markdown reference sheet with fail-closed entity and schema checks."""
-    if is_symlink_or_junction(file_path):
-        return None, "symlink_blocked"
-    try:
-        safe_path = ensure_safe_vault_path(vault_root, file_path)
-    except ValueError:
-        return None, "path_escape_blocked"
-    try:
-        st = safe_path.stat()
-        raw = decode_file_text(safe_path.read_bytes())
-    except OSError as exc:
-        return None, f"read_error:{exc}"
-
-    fields, body = parse_note_frontmatter(raw)
-    if not fields:
-        return None, "missing_frontmatter"
-
-    ref_id = str(fields.get("id") or "").strip()
-    if not REF_ID_RE.match(ref_id):
-        return None, "invalid_or_missing_ref_id"
-
-    entity = fields.get("entity")
-    if not isinstance(entity, str) or not ENTITY_RE.match(entity.strip()):
-        return None, "missing_entity_frontmatter"
-    entity = entity.strip()
-    if entity != expected_entity:
-        return None, f"entity_mismatch:{entity}!={expected_entity}"
-
+    base, err = _parse_vault_markdown_base(
+        vault_root, file_path, expected_entity=expected_entity, id_re=REF_ID_RE, invalid_id_err="invalid_or_missing_ref_id"
+    )
+    if err is not None or base is None:
+        return None, err
+    fields = base["fields"]
     ref_type = str(fields.get("type") or "").strip().lower()
     if ref_type != "reference":
         return None, f"invalid_ref_type:{ref_type}"
-
-    status = str(fields.get("status") or "").strip().lower()
-    if status not in VALID_NOTE_STATUSES:
-        return None, f"invalid_status:{status}"
-
-    comp_raw = str(fields.get("compartment") or "private").strip().lower()
-    if comp_raw not in VALID_COMPARTMENTS:
-        return None, f"invalid_compartment:{comp_raw}"
-
-    title = str(fields.get("title") or "").strip()
-    if not title:
-        for line in body.splitlines():
-            s = line.strip()
-            if s.startswith("# "):
-                title = s[2:].strip()
-                break
-        if not title:
-            title = safe_path.stem
-
-    source_file = str(fields.get("source_file") or "").strip()
     source_sha256 = str(fields.get("source_sha256") or "").strip().lower()
     if source_sha256 and not SHA256_HEX_RE.match(source_sha256):
         return None, "invalid_source_sha256"
     sp_raw = fields.get("source_pages")
-    source_pages = str(sp_raw).strip() if isinstance(sp_raw, str) and sp_raw.strip() else None
     vrf_raw = fields.get("vrf_receipt")
     vrf_receipt = str(vrf_raw).strip() if isinstance(vrf_raw, str) and vrf_raw.strip() else None
     if vrf_receipt is not None and not VRF_RECEIPT_RE.match(vrf_receipt):
         return None, "invalid_vrf_receipt"
 
-    files = normalize_str_list(fields.get("files"))
-    tags = normalize_str_list(fields.get("tags"))
-    created = str(fields.get("created") or "").strip()
-    updated = str(fields.get("updated") or created).strip()
-    clean_body = body.strip()
-    rel_path = safe_path.relative_to(vault_root.resolve()).as_posix()
-    body_sha = hashlib.sha256(clean_body.encode("utf-8")).hexdigest()
-
     return (
         ReferenceSheet(
-            id=ref_id,
-            title=title,
+            id=base["id"],
+            title=base["title"],
             type="reference",
-            status=status,
-            entity=entity,
-            compartment=comp_raw,
+            status=base["status"],
+            entity=base["entity"],
+            compartment=base["compartment"],
             project=project,
-            source_file=source_file,
+            source_file=str(fields.get("source_file") or "").strip(),
             source_sha256=source_sha256,
-            source_pages=source_pages,
-            files=files,
-            tags=tags,
+            source_pages=str(sp_raw).strip() if isinstance(sp_raw, str) and sp_raw.strip() else None,
+            files=base["files"],
+            tags=base["tags"],
             vrf_receipt=vrf_receipt,
-            created=created,
-            updated=updated,
-            body=clean_body,
-            rel_path=rel_path,
-            abs_path=safe_path,
-            body_sha256=body_sha,
-            mtime_ns=st.st_mtime_ns,
-            size_bytes=st.st_size,
+            created=base["created"],
+            updated=base["updated"],
+            body=base["body"],
+            rel_path=base["rel_path"],
+            abs_path=base["abs_path"],
+            body_sha256=base["body_sha256"],
+            mtime_ns=base["mtime_ns"],
+            size_bytes=base["size_bytes"],
         ),
         None,
     )
@@ -999,31 +994,7 @@ def scan_reference_sheets(vault_root: Path) -> tuple[list[ReferenceSheet], list[
                 if entry.is_file() and entry.suffix.lower() == ".md":
                     _collect(entry, GLOBAL_PROJECT_KEY, SHARED_ENTITY)
 
-    projects_dir = root / "projects"
-    if projects_dir.is_dir() and not is_symlink_or_junction(projects_dir):
-        for proj_dir in sorted(projects_dir.iterdir()):
-            if is_symlink_or_junction(proj_dir) or not proj_dir.is_dir() or not PROJECT_RE.match(proj_dir.name):
-                continue
-            try:
-                meta = load_project_meta(root, proj_dir.name)
-            except ValueError:
-                continue
-            ref_dir = proj_dir / "references"
-            if not ref_dir.exists():
-                continue
-            if is_symlink_or_junction(ref_dir):
-                issues.append({"path": f"projects/{proj_dir.name}/references", "issue": "symlink_blocked"})
-                continue
-            if ref_dir.is_dir():
-                for entry in sorted(ref_dir.iterdir()):
-                    if is_symlink_or_junction(entry):
-                        issues.append(
-                            {"path": f"projects/{proj_dir.name}/references/{entry.name}", "issue": "symlink_blocked"}
-                        )
-                        continue
-                    if entry.is_file() and entry.suffix.lower() == ".md":
-                        _collect(entry, meta.project, meta.entity)
-
+    _scan_project_subdir(root, "references", _collect, issues, report_dir_issues=False)
     return sheets, issues
 
 

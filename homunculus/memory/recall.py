@@ -101,8 +101,47 @@ def compute_file_overlap_boost(note_files: list[str] | tuple[str, ...], query_fi
     return best_boost, best_kind
 
 
-def _file_overlap_boost(note_files: list[str], query_file_path: str) -> tuple[float, str | None]:
-    return compute_file_overlap_boost(note_files, query_file_path)
+def _rank_candidates(
+    scoped: dict[str, dict[str, Any]],
+    fts_ranks: dict[str, int],
+    vec_ranks: dict[str, int],
+    clean_query: str,
+    clean_file: str,
+    *,
+    is_ref: bool,
+) -> tuple[list[tuple[str, float]], dict[str, str]]:
+    scores: dict[str, float] = dict(rrf_fuse(fts_ranks, vec_ranks, k=60))
+    file_matches: dict[str, str] = {}
+    if clean_file:
+        for cid, row in scoped.items():
+            linked = list(row["files"]) + ([row["source_file"]] if is_ref and row.get("source_file") else [])
+            boost, kind = compute_file_overlap_boost(linked, clean_file)
+            if boost > 0.0 and kind is not None:
+                scores[cid] = scores.get(cid, 0.0) + boost
+                file_matches[cid] = kind
+    if not clean_query and not clean_file:
+        for cid, row in scoped.items():
+            scores[cid] = 0.02 if (not is_ref and row["status"] == "pinned") else 0.01
+    ranked = [
+        (cid, score + (0.003 if (not is_ref and scoped[cid]["status"] == "pinned") else 0.0))
+        for cid, score in scores.items()
+        if cid in scoped
+    ]
+    ranked.sort(key=lambda item: (item[1], scoped[item[0]]["updated"], item[0]), reverse=True)
+    return ranked, file_matches
+
+
+def _append_omitted(
+    omitted_candidates: list[dict[str, Any]],
+    kind: str,
+    scoped: dict[str, dict[str, Any]],
+    remaining_items: list[tuple[str, float]],
+) -> None:
+    for cid, score in remaining_items:
+        row = scoped[cid]
+        omitted_candidates.append(
+            {"kind": kind, "id": row["id"], "title": row["title"], "rel_path": row["rel_path"], "chars": len(row["body"]), "score": round(score, 6)}
+        )
 
 
 def _resolve_recall_scope(
@@ -254,58 +293,12 @@ def recall_memories(
         else:
             search_mode = "fts5_fallback"
 
-    rrf_scores = rrf_fuse(fts_ranks, vec_ranks, k=60)
-    candidate_scores: dict[str, float] = dict(rrf_scores)
-    file_matches: dict[str, str] = {}
-
-    if clean_file:
-        for nid, note in scoped_notes.items():
-            boost, kind = compute_file_overlap_boost(note["files"], clean_file)
-            if boost > 0.0 and kind is not None:
-                candidate_scores[nid] = candidate_scores.get(nid, 0.0) + boost
-                file_matches[nid] = kind
-
-    # If no query and no file_path were supplied, surface pinned/recent active notes in scope.
-    if not clean_query and not clean_file:
-        for nid, note in scoped_notes.items():
-            candidate_scores[nid] = 0.02 if note["status"] == "pinned" else 0.01
-
-    ranked_ids: list[tuple[str, float]] = []
-    for nid, score in candidate_scores.items():
-        note = scoped_notes.get(nid)
-        if note is None:
-            continue
-        # Gentle tie-break favoring pinned invariants without polluting unrelated queries.
-        final_score = score + (0.003 if note["status"] == "pinned" else 0.0)
-        ranked_ids.append((nid, final_score))
-
-    ranked_ids.sort(
-        key=lambda item: (item[1], scoped_notes[item[0]]["updated"], item[0]),
-        reverse=True,
+    ranked_ids, file_matches = _rank_candidates(scoped_notes, fts_ranks, vec_ranks, clean_query, clean_file, is_ref=False)
+    ranked_ref_ids, ref_file_matches = (
+        _rank_candidates(scoped_refs, ref_fts_ranks, ref_vec_ranks, clean_query, clean_file, is_ref=True)
+        if (include_references and scoped_refs)
+        else ([], {})
     )
-
-    ref_candidate_scores: dict[str, float] = {}
-    ref_file_matches: dict[str, str] = {}
-    ranked_ref_ids: list[tuple[str, float]] = []
-    if include_references and scoped_refs:
-        ref_candidate_scores = dict(rrf_fuse(ref_fts_ranks, ref_vec_ranks, k=60))
-        if clean_file:
-            for rid, ref in scoped_refs.items():
-                linked = list(ref["files"]) + ([ref["source_file"]] if ref.get("source_file") else [])
-                boost, kind = compute_file_overlap_boost(linked, clean_file)
-                if boost > 0.0 and kind is not None:
-                    ref_candidate_scores[rid] = ref_candidate_scores.get(rid, 0.0) + boost
-                    ref_file_matches[rid] = kind
-        if not clean_query and not clean_file:
-            for rid, ref in scoped_refs.items():
-                ref_candidate_scores[rid] = 0.01
-        for rid, score in ref_candidate_scores.items():
-            if rid in scoped_refs:
-                ranked_ref_ids.append((rid, score))
-        ranked_ref_ids.sort(
-            key=lambda item: (item[1], scoped_refs[item[0]]["updated"], item[0]),
-            reverse=True,
-        )
 
     results: list[dict[str, Any]] = []
     omitted_candidates: list[dict[str, Any]] = []
@@ -326,18 +319,7 @@ def recall_memories(
         elif results:
             # Whole-note boundary packing: avoid slicing mid-note once >= 1 full note is returned.
             budget_exhausted = True
-            for rem_nid, rem_score in mem_candidates[idx:]:
-                rem_note = scoped_notes[rem_nid]
-                omitted_candidates.append(
-                    {
-                        "kind": "memory",
-                        "id": rem_note["id"],
-                        "title": rem_note["title"],
-                        "rel_path": rem_note["rel_path"],
-                        "chars": len(rem_note["body"]),
-                        "score": round(rem_score, 6),
-                    }
-                )
+            _append_omitted(omitted_candidates, "memory", scoped_notes, mem_candidates[idx:])
             break
         else:
             # Explicit tiny char_budget smaller than Hit #1: fence-safe fallback without overshooting budget.
@@ -401,35 +383,13 @@ def recall_memories(
                 item_chars = full_item_chars
             elif ref_added > 0:
                 budget_exhausted = True
-                for rem_rid, rem_score in ref_candidates[idx:]:
-                    rem_ref = scoped_refs[rem_rid]
-                    omitted_candidates.append(
-                        {
-                            "kind": "reference",
-                            "id": rem_ref["id"],
-                            "title": rem_ref["title"],
-                            "rel_path": rem_ref["rel_path"],
-                            "chars": len(rem_ref["body"]),
-                            "score": round(rem_score, 6),
-                        }
-                    )
+                _append_omitted(omitted_candidates, "reference", scoped_refs, ref_candidates[idx:])
                 break
             else:
                 body_cap = eff_remaining - meta_overhead
                 if body_cap < 40:
                     budget_exhausted = True
-                    for rem_rid, rem_score in ref_candidates[idx:]:
-                        rem_ref = scoped_refs[rem_rid]
-                        omitted_candidates.append(
-                            {
-                                "kind": "reference",
-                                "id": rem_ref["id"],
-                                "title": rem_ref["title"],
-                                "rel_path": rem_ref["rel_path"],
-                                "chars": len(rem_ref["body"]),
-                                "score": round(rem_score, 6),
-                            }
-                        )
+                    _append_omitted(omitted_candidates, "reference", scoped_refs, ref_candidates[idx:])
                     break
                 trunc_body, was_truncated = truncate_fence_safe(full_body, body_cap)
                 item_chars = meta_overhead + len(trunc_body)

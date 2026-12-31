@@ -40,6 +40,25 @@ def index_db_path(vault_root: Path) -> Path:
     return ensure_safe_vault_path(vault_root, vault_root / ".cache" / "index.db")
 
 
+def _build_embed_text(
+    title: str,
+    tags: list[str] | tuple[str, ...],
+    files: list[str] | tuple[str, ...],
+    body: str,
+    *,
+    source_file: str = "",
+) -> str:
+    parts = [str(title or "").strip()]
+    if source_file:
+        parts.append("source: " + str(source_file).strip())
+    if tags:
+        parts.append("tags: " + ", ".join(str(t) for t in tags))
+    if files:
+        parts.append("files: " + ", ".join(str(f) for f in files))
+    parts.append(str(body or "").strip())
+    return "\n".join(p for p in parts if p).strip()
+
+
 def build_embed_text(
     title: str,
     tags: list[str] | tuple[str, ...],
@@ -47,13 +66,7 @@ def build_embed_text(
     body: str,
 ) -> str:
     """Build deterministic semantic embedding text combining title, metadata, and body."""
-    parts = [str(title or "").strip()]
-    if tags:
-        parts.append("tags: " + ", ".join(str(t) for t in tags))
-    if files:
-        parts.append("files: " + ", ".join(str(f) for f in files))
-    parts.append(str(body or "").strip())
-    return "\n".join(p for p in parts if p).strip()
+    return _build_embed_text(title, tags, files, body)
 
 
 def compute_embed_text(note: MemoryNote) -> str:
@@ -72,15 +85,7 @@ def build_ref_embed_text(
     body: str,
 ) -> str:
     """Build deterministic semantic embedding text for a distilled reference sheet."""
-    parts = [str(title or "").strip()]
-    if source_file:
-        parts.append("source: " + str(source_file).strip())
-    if tags:
-        parts.append("tags: " + ", ".join(str(t) for t in tags))
-    if files:
-        parts.append("files: " + ", ".join(str(f) for f in files))
-    parts.append(str(body or "").strip())
-    return "\n".join(p for p in parts if p).strip()
+    return _build_embed_text(title, tags, files, body, source_file=source_file)
 
 
 def compute_ref_embed_text(sheet: ReferenceSheet) -> str:
@@ -91,6 +96,29 @@ def compute_ref_embed_sha256(sheet: ReferenceSheet) -> str:
     return hashlib.sha256(compute_ref_embed_text(sheet).encode("utf-8")).hexdigest()
 
 
+def _upsert_item_vector(
+    vault_root: Path,
+    *,
+    is_ref: bool,
+    item_id: str,
+    embed_sha256: str,
+    model_key: str,
+    vec: list[float],
+) -> None:
+    vec_table = "ref_sheet_vectors" if is_ref else "note_vectors"
+    id_col = "ref_id" if is_ref else "note_id"
+    with _INDEX_LOCK:
+        conn = open_index_db(vault_root)
+        try:
+            conn.execute(
+                f"INSERT OR REPLACE INTO {vec_table}({id_col}, body_sha256, model_key, dim, vec) VALUES (?, ?, ?, ?, ?)",
+                (item_id, embed_sha256, model_key, len(vec), pack_vector(vec)),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
 def upsert_ref_vector(
     vault_root: Path,
     ref_id: str,
@@ -99,19 +127,7 @@ def upsert_ref_vector(
     vec: list[float],
 ) -> None:
     """Store a single validated packed float32 reference vector in .cache/index.db."""
-    with _INDEX_LOCK:
-        conn = open_index_db(vault_root)
-        try:
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO ref_sheet_vectors(ref_id, body_sha256, model_key, dim, vec)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (ref_id, embed_sha256, model_key, len(vec), pack_vector(vec)),
-            )
-            conn.commit()
-        finally:
-            conn.close()
+    _upsert_item_vector(vault_root, is_ref=True, item_id=ref_id, embed_sha256=embed_sha256, model_key=model_key, vec=vec)
 
 
 def upsert_note_vector(
@@ -122,19 +138,7 @@ def upsert_note_vector(
     vec: list[float],
 ) -> None:
     """Store a single validated packed float32 vector in .cache/index.db."""
-    with _INDEX_LOCK:
-        conn = open_index_db(vault_root)
-        try:
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO note_vectors(note_id, body_sha256, model_key, dim, vec)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (note_id, embed_sha256, model_key, len(vec), pack_vector(vec)),
-            )
-            conn.commit()
-        finally:
-            conn.close()
+    _upsert_item_vector(vault_root, is_ref=False, item_id=note_id, embed_sha256=embed_sha256, model_key=model_key, vec=vec)
 
 
 def _init_schema(conn: sqlite3.Connection, *, busy_timeout_ms: int = 5000) -> None:
@@ -305,117 +309,222 @@ def open_index_db(vault_root: Path, *, busy_timeout_ms: int = 5000) -> sqlite3.C
         raise RuntimeError(f"Failed to initialize SQLite index at {db_path}")
 
 
-def sync_fts(vault_root: Path) -> dict[str, Any]:
-    """Incrementally sync Markdown vault notes into SQLite notes + notes_fts tables."""
-    with _INDEX_LOCK:
-        return _sync_fts_locked(vault_root)
+_TABLE_SPECS: dict[bool, dict[str, Any]] = {
+    False: {
+        "table": "notes",
+        "fts_table": "notes_fts",
+        "vec_table": "note_vectors",
+        "vec_id_col": "note_id",
+        "total_key": "total_notes",
+        "compare_cols": (
+            "rel_path", "project", "entity", "compartment", "type", "status", "title",
+            "files_json", "tags_json", "supersedes", "superseded_by",
+            "body_sha256", "embed_sha256", "mtime_ns", "size_bytes",
+        ),
+        "insert_cols": (
+            "id", "rel_path", "project", "entity", "compartment", "type", "status", "title",
+            "files_json", "tags_json", "supersedes", "superseded_by", "created", "updated",
+            "body", "body_sha256", "embed_sha256", "mtime_ns", "size_bytes",
+        ),
+        "fts_cols": ("id", "title", "tags", "files", "body"),
+        "fetch_cols": (
+            "id", "rel_path", "project", "entity", "compartment", "type", "status",
+            "title", "files_json", "tags_json", "supersedes", "superseded_by",
+            "created", "updated", "body", "body_sha256", "embed_sha256",
+        ),
+        "bm25_sql": "bm25(notes_fts, 4.0, 2.0, 2.5, 1.0)",
+    },
+    True: {
+        "table": "ref_sheets",
+        "fts_table": "ref_sheets_fts",
+        "vec_table": "ref_sheet_vectors",
+        "vec_id_col": "ref_id",
+        "total_key": "total_references",
+        "compare_cols": (
+            "rel_path", "project", "entity", "compartment", "status", "title",
+            "source_file", "source_sha256", "source_pages", "files_json", "tags_json",
+            "vrf_receipt", "body_sha256", "embed_sha256", "mtime_ns", "size_bytes",
+        ),
+        "insert_cols": (
+            "id", "rel_path", "project", "entity", "compartment", "status", "title",
+            "source_file", "source_sha256", "source_pages", "files_json", "tags_json",
+            "vrf_receipt", "created", "updated", "body", "body_sha256", "embed_sha256",
+            "mtime_ns", "size_bytes",
+        ),
+        "fts_cols": ("id", "title", "tags", "files", "source_file", "body"),
+        "fetch_cols": (
+            "id", "rel_path", "project", "entity", "compartment", "status",
+            "title", "source_file", "source_sha256", "source_pages",
+            "files_json", "tags_json", "vrf_receipt", "created", "updated",
+            "body", "body_sha256", "embed_sha256",
+        ),
+        "bm25_sql": "bm25(ref_sheets_fts, 0.0, 4.0, 2.0, 2.5, 2.0, 1.0)",
+    },
+}
 
 
-def _sync_fts_locked(vault_root: Path) -> dict[str, Any]:
-    notes, issues = scan_vault_notes(vault_root)
+def _sync_items_locked(vault_root: Path, *, is_ref: bool) -> dict[str, Any]:
+    spec = _TABLE_SPECS[is_ref]
+    table, fts_table, vec_table, vec_id_col = (
+        spec["table"], spec["fts_table"], spec["vec_table"], spec["vec_id_col"]
+    )
+    items: list[Any]
+    items, issues = scan_reference_sheets(vault_root) if is_ref else scan_vault_notes(vault_root)
     conn = open_index_db(vault_root)
-    added = 0
-    updated = 0
-    removed = 0
+    added = updated = removed = 0
     try:
-        existing_rows = conn.execute(
-            "SELECT id, rel_path, project, entity, compartment, type, status, title, "
-            "files_json, tags_json, supersedes, superseded_by, body_sha256, embed_sha256, mtime_ns, size_bytes "
-            "FROM notes"
-        ).fetchall()
-        existing = {str(r["id"]): dict(r) for r in existing_rows}
-        current_ids = {n.id for n in notes}
+        sel_cols = ", ".join(("id", *spec["compare_cols"]))
+        existing = {str(r["id"]): dict(r) for r in conn.execute(f"SELECT {sel_cols} FROM {table}").fetchall()}
+        current_ids = {item.id for item in items}
 
-        stale_ids = [nid for nid in existing if nid not in current_ids]
-        for nid in stale_ids:
-            conn.execute("DELETE FROM notes WHERE id = ?", (nid,))
-            conn.execute("DELETE FROM notes_fts WHERE id = ?", (nid,))
-            conn.execute("DELETE FROM note_vectors WHERE note_id = ?", (nid,))
+        for stale_id in [cid for cid in existing if cid not in current_ids]:
+            conn.execute(f"DELETE FROM {table} WHERE id = ?", (stale_id,))
+            conn.execute(f"DELETE FROM {fts_table} WHERE id = ?", (stale_id,))
+            conn.execute(f"DELETE FROM {vec_table} WHERE {vec_id_col} = ?", (stale_id,))
             removed += 1
 
-        for note in notes:
-            files_json = json.dumps(list(note.files), ensure_ascii=False)
-            tags_json = json.dumps(list(note.tags), ensure_ascii=False)
-            embed_sha = compute_embed_sha256(note)
-            prev = existing.get(note.id)
-            unchanged = (
-                prev is not None
-                and prev["rel_path"] == note.rel_path
-                and prev["project"] == note.project
-                and prev["entity"] == note.entity
-                and prev["compartment"] == note.compartment
-                and prev["type"] == note.type
-                and prev["status"] == note.status
-                and prev["title"] == note.title
-                and prev["files_json"] == files_json
-                and prev["tags_json"] == tags_json
-                and prev["supersedes"] == note.supersedes
-                and prev["superseded_by"] == note.superseded_by
-                and prev["body_sha256"] == note.body_sha256
-                and prev["embed_sha256"] == embed_sha
-                and prev["mtime_ns"] == note.mtime_ns
-                and prev["size_bytes"] == note.size_bytes
-            )
-            if unchanged:
-                continue
+        insert_cols = spec["insert_cols"]
+        insert_sql = f"INSERT OR REPLACE INTO {table}({', '.join(insert_cols)}) VALUES ({', '.join('?' for _ in insert_cols)})"
+        fts_cols = spec["fts_cols"]
+        fts_sql = f"INSERT INTO {fts_table}({', '.join(fts_cols)}) VALUES ({', '.join('?' for _ in fts_cols)})"
 
+        for item in items:
+            files_json = json.dumps(list(item.files), ensure_ascii=False)
+            tags_json = json.dumps(list(item.tags), ensure_ascii=False)
+            embed_sha = compute_ref_embed_sha256(item) if is_ref else compute_embed_sha256(item)
+            row_map: dict[str, Any] = {
+                "id": item.id, "rel_path": item.rel_path, "project": item.project, "entity": item.entity,
+                "compartment": item.compartment, "status": item.status, "title": item.title,
+                "files_json": files_json, "tags_json": tags_json, "created": item.created,
+                "updated": item.updated, "body": item.body, "body_sha256": item.body_sha256,
+                "embed_sha256": embed_sha, "mtime_ns": item.mtime_ns, "size_bytes": item.size_bytes,
+            }
+            if is_ref:
+                row_map.update(
+                    source_file=item.source_file, source_sha256=item.source_sha256,
+                    source_pages=item.source_pages, vrf_receipt=item.vrf_receipt,
+                )
+            else:
+                row_map.update(type=item.type, supersedes=item.supersedes, superseded_by=item.superseded_by)
+
+            prev = existing.get(item.id)
+            if prev is not None and all(prev[c] == row_map[c] for c in spec["compare_cols"]):
+                continue
             if prev is None:
                 added += 1
             else:
                 updated += 1
-                # Evict stale vector only if embedded content changed.
                 if prev["embed_sha256"] != embed_sha:
-                    conn.execute("DELETE FROM note_vectors WHERE note_id = ?", (note.id,))
+                    conn.execute(f"DELETE FROM {vec_table} WHERE {vec_id_col} = ?", (item.id,))
 
-            # Guard against rel_path collision if a file was recreated with a new ID.
-            conn.execute("DELETE FROM notes WHERE rel_path = ? AND id != ?", (note.rel_path, note.id))
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO notes(
-                    id, rel_path, project, entity, compartment, type, status, title,
-                    files_json, tags_json, supersedes, superseded_by, created, updated,
-                    body, body_sha256, embed_sha256, mtime_ns, size_bytes
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    note.id,
-                    note.rel_path,
-                    note.project,
-                    note.entity,
-                    note.compartment,
-                    note.type,
-                    note.status,
-                    note.title,
-                    files_json,
-                    tags_json,
-                    note.supersedes,
-                    note.superseded_by,
-                    note.created,
-                    note.updated,
-                    note.body,
-                    note.body_sha256,
-                    embed_sha,
-                    note.mtime_ns,
-                    note.size_bytes,
-                ),
+            conn.execute(f"DELETE FROM {table} WHERE rel_path = ? AND id != ?", (item.rel_path, item.id))
+            conn.execute(insert_sql, tuple(row_map[c] for c in insert_cols))
+            conn.execute(f"DELETE FROM {fts_table} WHERE id = ?", (item.id,))
+            fts_vals = (
+                (item.id, item.title, " ".join(item.tags), " ".join(item.files), item.source_file, item.body)
+                if is_ref
+                else (item.id, item.title, " ".join(item.tags), " ".join(item.files), item.body)
             )
-            conn.execute("DELETE FROM notes_fts WHERE id = ?", (note.id,))
-            conn.execute(
-                "INSERT INTO notes_fts(id, title, tags, files, body) VALUES (?, ?, ?, ?, ?)",
-                (note.id, note.title, " ".join(note.tags), " ".join(note.files), note.body),
-            )
-
+            conn.execute(fts_sql, fts_vals)
         conn.commit()
     finally:
         conn.close()
 
-    return {
-        "total_notes": len(notes),
-        "added": added,
-        "updated": updated,
-        "removed": removed,
-        "skipped_issues": issues,
-    }
+    return {spec["total_key"]: len(items), "added": added, "updated": updated, "removed": removed, "skipped_issues": issues}
+
+
+def sync_fts(vault_root: Path) -> dict[str, Any]:
+    """Incrementally sync Markdown vault notes into SQLite notes + notes_fts tables."""
+    with _INDEX_LOCK:
+        return _sync_items_locked(vault_root, is_ref=False)
+
+
+def sync_ref_fts(vault_root: Path) -> dict[str, Any]:
+    """Incrementally sync distilled Markdown reference sheets into ref_sheets + ref_sheets_fts."""
+    with _INDEX_LOCK:
+        return _sync_items_locked(vault_root, is_ref=True)
+
+
+def _sync_item_vectors(
+    vault_root: Path,
+    embed_cfg: EmbedConfig,
+    *,
+    is_ref: bool,
+    allowed_entities: tuple[str, ...] | None = None,
+    project: str | None = None,
+    include_archived: bool = False,
+) -> dict[str, Any]:
+    if not embed_cfg.enabled:
+        return {"embedded": 0, "cached": 0, "failed": 0, "model_key": embed_cfg.model_key}
+    spec = _TABLE_SPECS[is_ref]
+    table, vec_table, vec_id_col = spec["table"], spec["vec_table"], spec["vec_id_col"]
+    extra_sel = "t.source_file, " if is_ref else ""
+
+    conn = open_index_db(vault_root)
+    try:
+        where_clauses: list[str] = []
+        params: list[Any] = []
+        if not include_archived:
+            where_clauses.append("t.status IN (?, ?)")
+            params.extend(ACTIVE_STATUSES)
+        if allowed_entities is not None:
+            if not allowed_entities:
+                return {"embedded": 0, "cached": 0, "failed": 0, "model_key": embed_cfg.model_key}
+            where_clauses.append(f"t.entity IN ({','.join('?' for _ in allowed_entities)})")
+            params.extend(allowed_entities)
+        if project is not None:
+            where_clauses.append("(t.project = ? OR t.project = '_global')")
+            params.append(project)
+
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        rows = conn.execute(
+            f"""
+            SELECT t.id, t.title, {extra_sel}t.files_json, t.tags_json, t.body, t.embed_sha256,
+                   v.body_sha256 AS cached_sha, v.dim AS cached_dim, v.vec AS cached_vec
+            FROM {table} t
+            LEFT JOIN {vec_table} v
+              ON v.{vec_id_col} = t.id AND v.model_key = ?
+            {where_sql}
+            """,
+            [embed_cfg.model_key, *params],
+        ).fetchall()
+
+        to_embed: list[tuple[str, str, str]] = []
+        cached = 0
+        for r in rows:
+            if (
+                r["cached_sha"] == r["embed_sha256"]
+                and isinstance(r["cached_dim"], int)
+                and r["cached_vec"] is not None
+                and unpack_vector(r["cached_vec"], r["cached_dim"]) is not None
+            ):
+                cached += 1
+                continue
+            files = json.loads(r["files_json"]) if r["files_json"] else []
+            tags = json.loads(r["tags_json"]) if r["tags_json"] else []
+            src = str(r["source_file"] or "") if is_ref else ""
+            text = _build_embed_text(str(r["title"] or ""), tags, files, str(r["body"] or ""), source_file=src)
+            to_embed.append((str(r["id"]), str(r["embed_sha256"]), text))
+
+        if not to_embed:
+            return {"embedded": 0, "cached": cached, "failed": 0, "model_key": embed_cfg.model_key}
+
+        vectors = embed_texts([t[2] for t in to_embed], embed_cfg, prefix=DOC_PREFIX)
+        embedded = failed = 0
+        for (item_id, sha, _text), vec in zip(to_embed, vectors):
+            if vec is None:
+                failed += 1
+                continue
+            conn.execute(
+                f"INSERT OR REPLACE INTO {vec_table}({vec_id_col}, body_sha256, model_key, dim, vec) VALUES (?, ?, ?, ?, ?)",
+                (item_id, sha, embed_cfg.model_key, len(vec), pack_vector(vec)),
+            )
+            embedded += 1
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {"embedded": embedded, "cached": cached, "failed": failed, "model_key": embed_cfg.model_key}
 
 
 def sync_vectors(
@@ -427,86 +536,25 @@ def sync_vectors(
     include_archived: bool = False,
 ) -> dict[str, Any]:
     """Selectively compute and cache Nomic vectors ONLY for missing/changed notes."""
-    if not embed_cfg.enabled:
-        return {"embedded": 0, "cached": 0, "failed": 0, "model_key": embed_cfg.model_key}
+    return _sync_item_vectors(
+        vault_root, embed_cfg, is_ref=False,
+        allowed_entities=allowed_entities, project=project, include_archived=include_archived,
+    )
 
-    conn = open_index_db(vault_root)
-    try:
-        where_clauses: list[str] = []
-        params: list[Any] = []
-        if not include_archived:
-            where_clauses.append("n.status IN (?, ?)")
-            params.extend(ACTIVE_STATUSES)
-        if allowed_entities is not None:
-            if not allowed_entities:
-                return {"embedded": 0, "cached": 0, "failed": 0, "model_key": embed_cfg.model_key}
-            placeholders = ",".join("?" for _ in allowed_entities)
-            where_clauses.append(f"n.entity IN ({placeholders})")
-            params.extend(allowed_entities)
-        if project is not None:
-            where_clauses.append("(n.project = ? OR n.project = '_global')")
-            params.append(project)
 
-        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
-        rows = conn.execute(
-            f"""
-            SELECT n.id, n.title, n.files_json, n.tags_json, n.body, n.embed_sha256,
-                   v.body_sha256 AS cached_sha, v.dim AS cached_dim, v.vec AS cached_vec
-            FROM notes n
-            LEFT JOIN note_vectors v
-              ON v.note_id = n.id AND v.model_key = ?
-            {where_sql}
-            """,
-            [embed_cfg.model_key, *params],
-        ).fetchall()
-
-        to_embed: list[tuple[str, str, str]] = []
-        cached = 0
-        for r in rows:
-            cached_sha = r["cached_sha"]
-            cached_dim = r["cached_dim"]
-            cached_vec = r["cached_vec"]
-            if (
-                cached_sha == r["embed_sha256"]
-                and isinstance(cached_dim, int)
-                and cached_vec is not None
-                and unpack_vector(cached_vec, cached_dim) is not None
-            ):
-                cached += 1
-                continue
-            files = json.loads(r["files_json"]) if r["files_json"] else []
-            tags = json.loads(r["tags_json"]) if r["tags_json"] else []
-            text = build_embed_text(str(r["title"] or ""), tags, files, str(r["body"] or ""))
-            to_embed.append((str(r["id"]), str(r["embed_sha256"]), text))
-
-        if not to_embed:
-            return {"embedded": 0, "cached": cached, "failed": 0, "model_key": embed_cfg.model_key}
-
-        vectors = embed_texts([t[2] for t in to_embed], embed_cfg, prefix=DOC_PREFIX)
-        embedded = 0
-        failed = 0
-        for (nid, sha, _text), vec in zip(to_embed, vectors):
-            if vec is None:
-                failed += 1
-                continue
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO note_vectors(note_id, body_sha256, model_key, dim, vec)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (nid, sha, embed_cfg.model_key, len(vec), pack_vector(vec)),
-            )
-            embedded += 1
-        conn.commit()
-    finally:
-        conn.close()
-
-    return {
-        "embedded": embedded,
-        "cached": cached,
-        "failed": failed,
-        "model_key": embed_cfg.model_key,
-    }
+def sync_ref_vectors(
+    vault_root: Path,
+    embed_cfg: EmbedConfig,
+    *,
+    allowed_entities: tuple[str, ...] | None = None,
+    project: str | None = None,
+    include_archived: bool = False,
+) -> dict[str, Any]:
+    """Selectively compute and cache Nomic vectors ONLY for missing/changed reference sheets."""
+    return _sync_item_vectors(
+        vault_root, embed_cfg, is_ref=True,
+        allowed_entities=allowed_entities, project=project, include_archived=include_archived,
+    )
 
 
 def sanitize_fts5_query(raw_query: str) -> str:
@@ -571,6 +619,36 @@ def _build_scope_where(
     return " AND ".join(clauses), params
 
 
+def _fetch_scoped_items(
+    vault_root: Path,
+    *,
+    is_ref: bool,
+    allowed_entities: tuple[str, ...],
+    project: str | None = None,
+    include_archived: bool = False,
+) -> dict[str, dict[str, Any]]:
+    spec = _TABLE_SPECS[is_ref]
+    where_sql, params = _build_scope_where(
+        allowed_entities=allowed_entities, project=project, include_archived=include_archived, table_alias="t",
+    )
+    cols_sql = ", ".join(f"t.{c}" for c in spec["fetch_cols"])
+    conn = open_index_db(vault_root)
+    try:
+        rows = conn.execute(f"SELECT {cols_sql} FROM {spec['table']} t WHERE {where_sql}", params).fetchall()
+    finally:
+        conn.close()
+
+    out: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        item = dict(r)
+        if is_ref:
+            item["type"] = "reference"
+        item["files"] = json.loads(item.pop("files_json") or "[]")
+        item["tags"] = json.loads(item.pop("tags_json") or "[]")
+        out[str(item["id"])] = item
+    return out
+
+
 def fetch_scoped_notes(
     vault_root: Path,
     *,
@@ -579,34 +657,59 @@ def fetch_scoped_notes(
     include_archived: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """Load note metadata rows matching strict entity/project/status scope."""
+    return _fetch_scoped_items(
+        vault_root, is_ref=False, allowed_entities=allowed_entities, project=project, include_archived=include_archived,
+    )
+
+
+def fetch_scoped_ref_sheets(
+    vault_root: Path,
+    *,
+    allowed_entities: tuple[str, ...],
+    project: str | None = None,
+    include_archived: bool = False,
+) -> dict[str, dict[str, Any]]:
+    """Load reference sheet rows matching strict entity/project/status scope."""
+    return _fetch_scoped_items(
+        vault_root, is_ref=True, allowed_entities=allowed_entities, project=project, include_archived=include_archived,
+    )
+
+
+def _fts_search_items(
+    vault_root: Path,
+    query: str,
+    *,
+    is_ref: bool,
+    allowed_entities: tuple[str, ...],
+    project: str | None = None,
+    include_archived: bool = False,
+    limit: int = 32,
+) -> list[tuple[str, float]]:
+    fts_q = sanitize_fts5_query(query)
+    if not fts_q or not allowed_entities:
+        return []
+    spec = _TABLE_SPECS[is_ref]
     where_sql, params = _build_scope_where(
-        allowed_entities=allowed_entities,
-        project=project,
-        include_archived=include_archived,
-        table_alias="n",
+        allowed_entities=allowed_entities, project=project, include_archived=include_archived, table_alias="t",
     )
     conn = open_index_db(vault_root)
     try:
         rows = conn.execute(
             f"""
-            SELECT n.id, n.rel_path, n.project, n.entity, n.compartment, n.type, n.status,
-                   n.title, n.files_json, n.tags_json, n.supersedes, n.superseded_by,
-                   n.created, n.updated, n.body, n.body_sha256, n.embed_sha256
-            FROM notes n
-            WHERE {where_sql}
+            SELECT t.id, {spec['bm25_sql']} AS score
+            FROM {spec['fts_table']}
+            JOIN {spec['table']} t ON t.id = {spec['fts_table']}.id
+            WHERE {spec['fts_table']} MATCH ? AND {where_sql}
+            ORDER BY score ASC
+            LIMIT ?
             """,
-            params,
+            [fts_q, *params, max(1, limit)],
         ).fetchall()
+        return [(str(r["id"]), float(r["score"])) for r in rows]
+    except sqlite3.OperationalError:
+        return []
     finally:
         conn.close()
-
-    out: dict[str, dict[str, Any]] = {}
-    for r in rows:
-        item = dict(r)
-        item["files"] = json.loads(item.pop("files_json") or "[]")
-        item["tags"] = json.loads(item.pop("tags_json") or "[]")
-        out[str(item["id"])] = item
-    return out
 
 
 def fts_search(
@@ -619,33 +722,74 @@ def fts_search(
     limit: int = 32,
 ) -> list[tuple[str, float]]:
     """Run sanitized SQLite FTS5 BM25 search strictly scoped by entity/project/status."""
-    fts_q = sanitize_fts5_query(query)
-    if not fts_q or not allowed_entities:
+    return _fts_search_items(
+        vault_root, query, is_ref=False, allowed_entities=allowed_entities,
+        project=project, include_archived=include_archived, limit=limit,
+    )
+
+
+def ref_fts_search(
+    vault_root: Path,
+    query: str,
+    *,
+    allowed_entities: tuple[str, ...],
+    project: str | None = None,
+    include_archived: bool = False,
+    limit: int = 32,
+) -> list[tuple[str, float]]:
+    """Run sanitized SQLite FTS5 BM25 search over ref_sheets scoped by entity/project/status."""
+    return _fts_search_items(
+        vault_root, query, is_ref=True, allowed_entities=allowed_entities,
+        project=project, include_archived=include_archived, limit=limit,
+    )
+
+
+def _vector_search_items(
+    vault_root: Path,
+    query_vec: list[float],
+    model_key: str,
+    *,
+    is_ref: bool,
+    allowed_entities: tuple[str, ...],
+    project: str | None = None,
+    include_archived: bool = False,
+    min_similarity: float = 0.45,
+    limit: int = 32,
+) -> list[tuple[str, float]]:
+    if not query_vec or not allowed_entities:
         return []
+    spec = _TABLE_SPECS[is_ref]
+    q_dim = len(query_vec)
     where_sql, params = _build_scope_where(
-        allowed_entities=allowed_entities,
-        project=project,
-        include_archived=include_archived,
-        table_alias="n",
+        allowed_entities=allowed_entities, project=project, include_archived=include_archived, table_alias="t",
     )
     conn = open_index_db(vault_root)
     try:
         rows = conn.execute(
             f"""
-            SELECT n.id, bm25(notes_fts, 4.0, 2.0, 2.5, 1.0) AS score
-            FROM notes_fts
-            JOIN notes n ON n.id = notes_fts.id
-            WHERE notes_fts MATCH ? AND {where_sql}
-            ORDER BY score ASC
-            LIMIT ?
+            SELECT t.id, v.dim, v.vec
+            FROM {spec['vec_table']} v
+            JOIN {spec['table']} t ON t.id = v.{spec['vec_id_col']}
+            WHERE v.model_key = ? AND {where_sql}
             """,
-            [fts_q, *params, max(1, limit)],
+            [model_key, *params],
         ).fetchall()
-        return [(str(r["id"]), float(r["score"])) for r in rows]
-    except sqlite3.OperationalError:
-        return []
     finally:
         conn.close()
+
+    scored: list[tuple[str, float]] = []
+    for r in rows:
+        dim = int(r["dim"] or 0)
+        if dim != q_dim:
+            continue
+        vec = unpack_vector(r["vec"], dim)
+        if vec is None:
+            continue
+        sim = cosine_similarity(query_vec, vec)
+        if sim >= min_similarity:
+            scored.append((str(r["id"]), sim))
+    scored.sort(key=lambda pair: pair[1], reverse=True)
+    return scored[: max(1, limit)]
 
 
 def vector_search(
@@ -660,334 +804,10 @@ def vector_search(
     limit: int = 32,
 ) -> list[tuple[str, float]]:
     """Score cached Nomic vectors with corruption-safe unpack + strict entity/status filtering."""
-    if not query_vec or not allowed_entities:
-        return []
-    q_dim = len(query_vec)
-    where_sql, params = _build_scope_where(
-        allowed_entities=allowed_entities,
-        project=project,
-        include_archived=include_archived,
-        table_alias="n",
+    return _vector_search_items(
+        vault_root, query_vec, model_key, is_ref=False, allowed_entities=allowed_entities,
+        project=project, include_archived=include_archived, min_similarity=min_similarity, limit=limit,
     )
-    conn = open_index_db(vault_root)
-    try:
-        rows = conn.execute(
-            f"""
-            SELECT n.id, v.dim, v.vec
-            FROM note_vectors v
-            JOIN notes n ON n.id = v.note_id
-            WHERE v.model_key = ? AND {where_sql}
-            """,
-            [model_key, *params],
-        ).fetchall()
-    finally:
-        conn.close()
-
-    scored: list[tuple[str, float]] = []
-    for r in rows:
-        dim = int(r["dim"] or 0)
-        if dim != q_dim:
-            continue
-        vec = unpack_vector(r["vec"], dim)
-        if vec is None:
-            continue
-        sim = cosine_similarity(query_vec, vec)
-        if sim >= min_similarity:
-            scored.append((str(r["id"]), sim))
-    scored.sort(key=lambda pair: pair[1], reverse=True)
-    return scored[: max(1, limit)]
-
-
-def sync_ref_fts(vault_root: Path) -> dict[str, Any]:
-    """Incrementally sync distilled Markdown reference sheets into ref_sheets + ref_sheets_fts."""
-    with _INDEX_LOCK:
-        return _sync_ref_fts_locked(vault_root)
-
-
-def _sync_ref_fts_locked(vault_root: Path) -> dict[str, Any]:
-    sheets, issues = scan_reference_sheets(vault_root)
-    conn = open_index_db(vault_root)
-    added = 0
-    updated = 0
-    removed = 0
-    try:
-        existing_rows = conn.execute(
-            "SELECT id, rel_path, project, entity, compartment, status, title, "
-            "source_file, source_sha256, source_pages, files_json, tags_json, vrf_receipt, "
-            "body_sha256, embed_sha256, mtime_ns, size_bytes FROM ref_sheets"
-        ).fetchall()
-        existing = {str(r["id"]): dict(r) for r in existing_rows}
-        current_ids = {s.id for s in sheets}
-
-        for rid in [rid for rid in existing if rid not in current_ids]:
-            conn.execute("DELETE FROM ref_sheets WHERE id = ?", (rid,))
-            conn.execute("DELETE FROM ref_sheets_fts WHERE id = ?", (rid,))
-            conn.execute("DELETE FROM ref_sheet_vectors WHERE ref_id = ?", (rid,))
-            removed += 1
-
-        for sheet in sheets:
-            files_json = json.dumps(list(sheet.files), ensure_ascii=False)
-            tags_json = json.dumps(list(sheet.tags), ensure_ascii=False)
-            embed_sha = compute_ref_embed_sha256(sheet)
-            prev = existing.get(sheet.id)
-            unchanged = (
-                prev is not None
-                and prev["rel_path"] == sheet.rel_path
-                and prev["project"] == sheet.project
-                and prev["entity"] == sheet.entity
-                and prev["compartment"] == sheet.compartment
-                and prev["status"] == sheet.status
-                and prev["title"] == sheet.title
-                and prev["source_file"] == sheet.source_file
-                and prev["source_sha256"] == sheet.source_sha256
-                and prev["source_pages"] == sheet.source_pages
-                and prev["files_json"] == files_json
-                and prev["tags_json"] == tags_json
-                and prev["vrf_receipt"] == sheet.vrf_receipt
-                and prev["body_sha256"] == sheet.body_sha256
-                and prev["embed_sha256"] == embed_sha
-                and prev["mtime_ns"] == sheet.mtime_ns
-                and prev["size_bytes"] == sheet.size_bytes
-            )
-            if unchanged:
-                continue
-
-            if prev is None:
-                added += 1
-            else:
-                updated += 1
-                if prev["embed_sha256"] != embed_sha:
-                    conn.execute("DELETE FROM ref_sheet_vectors WHERE ref_id = ?", (sheet.id,))
-
-            conn.execute("DELETE FROM ref_sheets WHERE rel_path = ? AND id != ?", (sheet.rel_path, sheet.id))
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO ref_sheets(
-                    id, rel_path, project, entity, compartment, status, title,
-                    source_file, source_sha256, source_pages, files_json, tags_json,
-                    vrf_receipt, created, updated, body, body_sha256, embed_sha256,
-                    mtime_ns, size_bytes
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    sheet.id,
-                    sheet.rel_path,
-                    sheet.project,
-                    sheet.entity,
-                    sheet.compartment,
-                    sheet.status,
-                    sheet.title,
-                    sheet.source_file,
-                    sheet.source_sha256,
-                    sheet.source_pages,
-                    files_json,
-                    tags_json,
-                    sheet.vrf_receipt,
-                    sheet.created,
-                    sheet.updated,
-                    sheet.body,
-                    sheet.body_sha256,
-                    embed_sha,
-                    sheet.mtime_ns,
-                    sheet.size_bytes,
-                ),
-            )
-            conn.execute("DELETE FROM ref_sheets_fts WHERE id = ?", (sheet.id,))
-            conn.execute(
-                "INSERT INTO ref_sheets_fts(id, title, tags, files, source_file, body) VALUES (?, ?, ?, ?, ?, ?)",
-                (
-                    sheet.id,
-                    sheet.title,
-                    " ".join(sheet.tags),
-                    " ".join(sheet.files),
-                    sheet.source_file,
-                    sheet.body,
-                ),
-            )
-
-        conn.commit()
-    finally:
-        conn.close()
-
-    return {
-        "total_references": len(sheets),
-        "added": added,
-        "updated": updated,
-        "removed": removed,
-        "skipped_issues": issues,
-    }
-
-
-def sync_ref_vectors(
-    vault_root: Path,
-    embed_cfg: EmbedConfig,
-    *,
-    allowed_entities: tuple[str, ...] | None = None,
-    project: str | None = None,
-    include_archived: bool = False,
-) -> dict[str, Any]:
-    """Selectively compute and cache Nomic vectors ONLY for missing/changed reference sheets."""
-    if not embed_cfg.enabled:
-        return {"embedded": 0, "cached": 0, "failed": 0, "model_key": embed_cfg.model_key}
-
-    conn = open_index_db(vault_root)
-    try:
-        where_clauses: list[str] = []
-        params: list[Any] = []
-        if not include_archived:
-            where_clauses.append("r.status IN (?, ?)")
-            params.extend(ACTIVE_STATUSES)
-        if allowed_entities is not None:
-            if not allowed_entities:
-                return {"embedded": 0, "cached": 0, "failed": 0, "model_key": embed_cfg.model_key}
-            placeholders = ",".join("?" for _ in allowed_entities)
-            where_clauses.append(f"r.entity IN ({placeholders})")
-            params.extend(allowed_entities)
-        if project is not None:
-            where_clauses.append("(r.project = ? OR r.project = '_global')")
-            params.append(project)
-
-        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
-        rows = conn.execute(
-            f"""
-            SELECT r.id, r.title, r.source_file, r.files_json, r.tags_json, r.body, r.embed_sha256,
-                   v.body_sha256 AS cached_sha, v.dim AS cached_dim, v.vec AS cached_vec
-            FROM ref_sheets r
-            LEFT JOIN ref_sheet_vectors v
-              ON v.ref_id = r.id AND v.model_key = ?
-            {where_sql}
-            """,
-            [embed_cfg.model_key, *params],
-        ).fetchall()
-
-        to_embed: list[tuple[str, str, str]] = []
-        cached = 0
-        for r in rows:
-            cached_sha = r["cached_sha"]
-            cached_dim = r["cached_dim"]
-            cached_vec = r["cached_vec"]
-            if (
-                cached_sha == r["embed_sha256"]
-                and isinstance(cached_dim, int)
-                and cached_vec is not None
-                and unpack_vector(cached_vec, cached_dim) is not None
-            ):
-                cached += 1
-                continue
-            files = json.loads(r["files_json"]) if r["files_json"] else []
-            tags = json.loads(r["tags_json"]) if r["tags_json"] else []
-            text = build_ref_embed_text(
-                str(r["title"] or ""), tags, files, str(r["source_file"] or ""), str(r["body"] or "")
-            )
-            to_embed.append((str(r["id"]), str(r["embed_sha256"]), text))
-
-        if not to_embed:
-            return {"embedded": 0, "cached": cached, "failed": 0, "model_key": embed_cfg.model_key}
-
-        vectors = embed_texts([t[2] for t in to_embed], embed_cfg, prefix=DOC_PREFIX)
-        embedded = 0
-        failed = 0
-        for (rid, sha, _text), vec in zip(to_embed, vectors):
-            if vec is None:
-                failed += 1
-                continue
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO ref_sheet_vectors(ref_id, body_sha256, model_key, dim, vec)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (rid, sha, embed_cfg.model_key, len(vec), pack_vector(vec)),
-            )
-            embedded += 1
-        conn.commit()
-    finally:
-        conn.close()
-
-    return {
-        "embedded": embedded,
-        "cached": cached,
-        "failed": failed,
-        "model_key": embed_cfg.model_key,
-    }
-
-
-def fetch_scoped_ref_sheets(
-    vault_root: Path,
-    *,
-    allowed_entities: tuple[str, ...],
-    project: str | None = None,
-    include_archived: bool = False,
-) -> dict[str, dict[str, Any]]:
-    """Load reference sheet rows matching strict entity/project/status scope."""
-    where_sql, params = _build_scope_where(
-        allowed_entities=allowed_entities,
-        project=project,
-        include_archived=include_archived,
-        table_alias="r",
-    )
-    conn = open_index_db(vault_root)
-    try:
-        rows = conn.execute(
-            f"""
-            SELECT r.id, r.rel_path, r.project, r.entity, r.compartment, r.status,
-                   r.title, r.source_file, r.source_sha256, r.source_pages,
-                   r.files_json, r.tags_json, r.vrf_receipt, r.created, r.updated,
-                   r.body, r.body_sha256, r.embed_sha256
-            FROM ref_sheets r
-            WHERE {where_sql}
-            """,
-            params,
-        ).fetchall()
-    finally:
-        conn.close()
-
-    out: dict[str, dict[str, Any]] = {}
-    for r in rows:
-        item = dict(r)
-        item["type"] = "reference"
-        item["files"] = json.loads(item.pop("files_json") or "[]")
-        item["tags"] = json.loads(item.pop("tags_json") or "[]")
-        out[str(item["id"])] = item
-    return out
-
-
-def ref_fts_search(
-    vault_root: Path,
-    query: str,
-    *,
-    allowed_entities: tuple[str, ...],
-    project: str | None = None,
-    include_archived: bool = False,
-    limit: int = 32,
-) -> list[tuple[str, float]]:
-    """Run sanitized SQLite FTS5 BM25 search over ref_sheets scoped by entity/project/status."""
-    fts_q = sanitize_fts5_query(query)
-    if not fts_q or not allowed_entities:
-        return []
-    where_sql, params = _build_scope_where(
-        allowed_entities=allowed_entities,
-        project=project,
-        include_archived=include_archived,
-        table_alias="r",
-    )
-    conn = open_index_db(vault_root)
-    try:
-        rows = conn.execute(
-            f"""
-            SELECT r.id, bm25(ref_sheets_fts, 0.0, 4.0, 2.0, 2.5, 2.0, 1.0) AS score
-            FROM ref_sheets_fts
-            JOIN ref_sheets r ON r.id = ref_sheets_fts.id
-            WHERE ref_sheets_fts MATCH ? AND {where_sql}
-            ORDER BY score ASC
-            LIMIT ?
-            """,
-            [fts_q, *params, max(1, limit)],
-        ).fetchall()
-        return [(str(r["id"]), float(r["score"])) for r in rows]
-    except sqlite3.OperationalError:
-        return []
-    finally:
-        conn.close()
 
 
 def ref_vector_search(
@@ -1002,42 +822,10 @@ def ref_vector_search(
     limit: int = 32,
 ) -> list[tuple[str, float]]:
     """Score cached reference sheet vectors with corruption-safe unpack and entity/status filtering."""
-    if not query_vec or not allowed_entities:
-        return []
-    q_dim = len(query_vec)
-    where_sql, params = _build_scope_where(
-        allowed_entities=allowed_entities,
-        project=project,
-        include_archived=include_archived,
-        table_alias="r",
+    return _vector_search_items(
+        vault_root, query_vec, model_key, is_ref=True, allowed_entities=allowed_entities,
+        project=project, include_archived=include_archived, min_similarity=min_similarity, limit=limit,
     )
-    conn = open_index_db(vault_root)
-    try:
-        rows = conn.execute(
-            f"""
-            SELECT r.id, v.dim, v.vec
-            FROM ref_sheet_vectors v
-            JOIN ref_sheets r ON r.id = v.ref_id
-            WHERE v.model_key = ? AND {where_sql}
-            """,
-            [model_key, *params],
-        ).fetchall()
-    finally:
-        conn.close()
-
-    scored: list[tuple[str, float]] = []
-    for r in rows:
-        dim = int(r["dim"] or 0)
-        if dim != q_dim:
-            continue
-        vec = unpack_vector(r["vec"], dim)
-        if vec is None:
-            continue
-        sim = cosine_similarity(query_vec, vec)
-        if sim >= min_similarity:
-            scored.append((str(r["id"]), sim))
-    scored.sort(key=lambda pair: pair[1], reverse=True)
-    return scored[: max(1, limit)]
 
 
 def find_ref_by_source(

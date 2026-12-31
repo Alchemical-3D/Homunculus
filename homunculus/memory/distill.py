@@ -737,19 +737,7 @@ def cross_check_sections(
                     if row is None or (heading, nid) in seen_pairs:
                         continue
                     seen_pairs.add((heading, nid))
-                    conflicts.append(
-                        {
-                            "section": heading,
-                            "memory_id": nid,
-                            "memory_title": row["title"],
-                            "memory_type": row["type"],
-                            "memory_status": row["status"],
-                            "memory_rel_path": row["rel_path"],
-                            "similarity": round(sim, 4),
-                            "match_reason": "semantic_overlap",
-                            "memory_excerpt": str(row["body"])[:240],
-                        }
-                    )
+                    conflicts.append(_conflict_entry(heading, nid, row, "semantic_overlap", round(sim, 4)))
             else:
                 vectors_synced = True
                 nomic_ready = False
@@ -759,31 +747,16 @@ def cross_check_sections(
             for nid, row in scoped_notes.items():
                 if (heading, nid) in seen_pairs or not row["files"]:
                     continue
-                matched_exact = False
-                for qf in clean_files:
-                    boost, kind = compute_file_overlap_boost(row["files"], qf)
-                    if boost >= 0.03 and kind == "exact_or_suffix":
-                        matched_exact = True
-                        break
-                if not matched_exact:
+                if not any(
+                    compute_file_overlap_boost(row["files"], qf) == (0.035, "exact_or_suffix")
+                    for qf in clean_files
+                ):
                     continue
                 mem_tokens = _meaningful_tokens(f"{row['title']} {row['body']}")
                 shared = sec_tokens & mem_tokens
                 if len(shared) >= 3 or (len(shared) >= 2 and not nomic_ready and len(shared) / float(min(len(sec_tokens), len(mem_tokens)) or 1) >= 0.30):
                     seen_pairs.add((heading, nid))
-                    conflicts.append(
-                        {
-                            "section": heading,
-                            "memory_id": nid,
-                            "memory_title": row["title"],
-                            "memory_type": row["type"],
-                            "memory_status": row["status"],
-                            "memory_rel_path": row["rel_path"],
-                            "similarity": None,
-                            "match_reason": "file_and_topic_overlap",
-                            "memory_excerpt": str(row["body"])[:240],
-                        }
-                    )
+                    conflicts.append(_conflict_entry(heading, nid, row, "file_and_topic_overlap", None))
 
         # 3. FTS5 + lexical containment check (catches contradictions offline when Nomic is disabled/down).
         if not nomic_ready and sec_tokens:
@@ -808,21 +781,29 @@ def cross_check_sections(
                     len(shared) >= 4 and row["status"] == "pinned"
                 ):
                     seen_pairs.add((heading, nid))
-                    conflicts.append(
-                        {
-                            "section": heading,
-                            "memory_id": nid,
-                            "memory_title": row["title"],
-                            "memory_type": row["type"],
-                            "memory_status": row["status"],
-                            "memory_rel_path": row["rel_path"],
-                            "similarity": None,
-                            "match_reason": "fts_lexical_overlap",
-                            "memory_excerpt": str(row["body"])[:240],
-                        }
-                    )
+                    conflicts.append(_conflict_entry(heading, nid, row, "fts_lexical_overlap", None))
 
     return conflicts
+
+
+def _conflict_entry(
+    heading: str,
+    nid: str,
+    row: dict[str, Any],
+    reason: str,
+    similarity: float | None,
+) -> dict[str, Any]:
+    return {
+        "section": heading,
+        "memory_id": nid,
+        "memory_title": row["title"],
+        "memory_type": row["type"],
+        "memory_status": row["status"],
+        "memory_rel_path": row["rel_path"],
+        "similarity": similarity,
+        "match_reason": reason,
+        "memory_excerpt": str(row["body"])[:240],
+    }
 
 
 def distill_document(
@@ -916,39 +897,27 @@ def distill_document(
     planned_rel_path = plan_reference_rel_path(vault_root, meta.project, clean_title)
     overwrite_rel = (existing_exact or existing_prior) if force else None
 
+    base_resp: dict[str, Any] = {
+        "project": meta.project,
+        "entity": meta.entity,
+        "compartment": meta.compartment,
+        "title": clean_title,
+        "source_file": safe_source_file,
+        "source_sha256": clean_sha,
+        "source_pages": clean_pages,
+        "prior_sheet": existing_prior,
+        "warnings": warnings,
+        "section_conflicts": section_conflicts,
+    }
     if dry_run:
         return {
             "status": "already_distilled" if (existing_exact and not force) else "dry_run_ok",
             "written": False,
-            "project": meta.project,
-            "entity": meta.entity,
-            "compartment": meta.compartment,
-            "title": clean_title,
+            **base_resp,
             "rel_path": overwrite_rel or existing_exact or planned_rel_path,
-            "source_file": safe_source_file,
-            "source_sha256": clean_sha,
-            "source_pages": clean_pages,
-            "prior_sheet": existing_prior,
-            "warnings": warnings,
-            "section_conflicts": section_conflicts,
         }
-
     if existing_exact and not force:
-        return {
-            "status": "already_distilled",
-            "written": False,
-            "project": meta.project,
-            "entity": meta.entity,
-            "compartment": meta.compartment,
-            "title": clean_title,
-            "rel_path": existing_exact,
-            "source_file": safe_source_file,
-            "source_sha256": clean_sha,
-            "source_pages": clean_pages,
-            "prior_sheet": existing_prior,
-            "warnings": warnings,
-            "section_conflicts": section_conflicts,
-        }
+        return {"status": "already_distilled", "written": False, **base_resp, "rel_path": existing_exact}
 
     sheet = write_reference_sheet(
         vault_root,
@@ -973,15 +942,10 @@ def distill_document(
         "status": "ok",
         "written": True,
         "id": sheet.id,
+        **base_resp,
         "title": sheet.title,
-        "project": sheet.project,
-        "entity": sheet.entity,
-        "compartment": sheet.compartment,
         "rel_path": sheet.rel_path,
         "source_file": sheet.source_file,
         "source_sha256": sheet.source_sha256,
         "source_pages": sheet.source_pages,
-        "prior_sheet": existing_prior,
-        "warnings": warnings,
-        "section_conflicts": section_conflicts,
     }
